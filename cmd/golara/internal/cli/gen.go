@@ -14,7 +14,7 @@ func newGenCmd() *cobra.Command {
 		Use:   "gen",
 		Short: "Generate code",
 	}
-	cmd.AddCommand(newGenRulesCmd())
+	cmd.AddCommand(newGenRulesCmd(), newGenModelsCmd())
 	return cmd
 }
 
