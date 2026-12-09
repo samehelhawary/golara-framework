@@ -145,5 +145,6 @@ func frameworkCommands(a *App) []console.Command {
 		&storageLinkCommand{app: a},
 		&configShowCommand{app: a},
 		&envCommand{app: a},
+		&routeListCommand{app: a},
 	}
 }

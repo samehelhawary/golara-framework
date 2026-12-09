@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/samehelhawary/golara-framework/routing"
+
 	"github.com/samehelhawary/golara-framework/log"
 
 	"github.com/samehelhawary/golara-framework/config"
@@ -118,6 +120,7 @@ type Builder struct {
 	deferWorkers int
 	clock        chrono.Clock
 	commands     []console.Command
+	routing      []func(r *routing.Router)
 }
 
 // Configure starts building an application. With no options, the base path
@@ -244,6 +247,7 @@ func (b *Builder) CreateContext(ctx context.Context) (*App, error) {
 		b.handleExceptions,
 		b.registerProviders,
 		bootProviders,
+		b.loadRoutes,
 		seal,
 	}
 	for _, step := range steps {
@@ -354,6 +358,9 @@ func (b *Builder) handleExceptions(_ context.Context, a *App) error {
 		a.logCloser = closer
 	}
 	a.handler = errors.NewHandler(a.logger)
+	// As in the source framework, errors that carry an HTTP status are
+	// part of normal control flow and are not reported.
+	errors.DontReport[*errors.HTTPError](a.handler)
 	for _, fn := range b.exceptions {
 		fn(a.handler)
 	}
@@ -362,6 +369,8 @@ func (b *Builder) handleExceptions(_ context.Context, a *App) error {
 
 func (b *Builder) registerProviders(_ context.Context, a *App) error {
 	c := a.container
+	a.router = routing.New(routing.WithErrorHandler(a.renderError))
+	container.Instance(c, a.router)
 	container.Instance(c, a)
 	container.Instance(c, a.config)
 	container.Instance(c, a.env)
@@ -385,6 +394,16 @@ func (b *Builder) registerProviders(_ context.Context, a *App) error {
 		}
 	}
 	return a.checkDeferred()
+}
+
+func (b *Builder) loadRoutes(_ context.Context, a *App) error {
+	for _, fn := range b.routing {
+		fn(a.router)
+	}
+	if err := a.router.Compile(); err != nil {
+		return fmt.Errorf("foundation: routes: %w", err)
+	}
+	return nil
 }
 
 func bootProviders(ctx context.Context, a *App) error {

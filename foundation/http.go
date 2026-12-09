@@ -1,0 +1,149 @@
+package foundation
+
+import (
+	"context"
+	stderrors "errors"
+	"fmt"
+	stdlog "log"
+	"log/slog"
+	"net"
+	stdhttp "net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/samehelhawary/golara-framework/errors"
+	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/routing"
+)
+
+// WithRouting registers routes and middleware. The hooks run after the
+// providers have booted, in the order given, and the router is compiled
+// right after them, so a route error fails Create. It is the equivalent of
+// the source framework's withRouting and withMiddleware.
+//
+//	foundation.Configure(foundation.BasePath(dir)).
+//		WithRouting(func(r *routing.Router) {
+//			r.Get("/", home).As("home")
+//		})
+func (b *Builder) WithRouting(fns ...func(r *routing.Router)) *Builder {
+	b.routing = append(b.routing, fns...)
+	return b
+}
+
+// Router returns the application router. Providers may add routes to it in
+// their Boot method; it is compiled when the app finishes booting.
+func (a *App) Router() *routing.Router { return a.router }
+
+// Handler returns the application as a net/http Handler: the HTTP kernel.
+// It recovers panics, reports them and renders a 500 response.
+func (a *App) Handler() stdhttp.Handler { return (*kernel)(a) }
+
+// kernel is the HTTP kernel. It is the App under another method set, so
+// Handler allocates nothing.
+type kernel App
+
+func (k *kernel) ServeHTTP(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+	a := (*App)(k)
+	c := http.AcquireCtx(w, r)
+	defer func() {
+		if v := recover(); v != nil {
+			if v == stdhttp.ErrAbortHandler { //nolint:errorlint // sentinel compared by identity, as net/http does
+				http.ReleaseCtx(c)
+				panic(v)
+			}
+			a.renderError(c, errors.NewPanicError(v))
+		}
+		http.ReleaseCtx(c)
+	}()
+	a.router.Handle(c)
+	http.RunAfterResponse(c)
+}
+
+// renderError reports err and, when nothing was written yet, renders it.
+// Errors that carry an HTTP status (*errors.HTTPError) are not reported, as
+// in the source framework.
+func (a *App) renderError(c *http.Ctx, err error) {
+	a.handler.Report(c, err)
+	if c.W.Written() {
+		return
+	}
+	http.WriteError(c, err)
+}
+
+// ServeOptions configures App.Serve.
+type ServeOptions struct {
+	// Addr is the listen address. The default is ":8000", like the source
+	// framework's serve command.
+	Addr string
+	// ShutdownTimeout bounds the graceful shutdown. The default is 10s.
+	ShutdownTimeout time.Duration
+	// Server, when set, is used as the base server; its Handler and Addr
+	// are overwritten.
+	Server *stdhttp.Server
+	// Listener, when set, is served instead of listening on Addr.
+	Listener net.Listener
+	// Signals stop the server gracefully. The default is os.Interrupt and
+	// SIGTERM.
+	Signals []os.Signal
+}
+
+// Serve runs the HTTP server until ctx is done or a stop signal arrives,
+// then shuts down gracefully: in-flight requests finish (bounded by
+// ShutdownTimeout), then the app's Shutdown runs terminating callbacks,
+// waits for deferred work and closes the logger.
+func (a *App) Serve(ctx context.Context, opts ServeOptions) error {
+	if opts.Addr == "" {
+		opts.Addr = ":8000"
+	}
+	if opts.ShutdownTimeout <= 0 {
+		opts.ShutdownTimeout = 10 * time.Second
+	}
+	if len(opts.Signals) == 0 {
+		opts.Signals = []os.Signal{os.Interrupt, syscall.SIGTERM}
+	}
+	srv := opts.Server
+	if srv == nil {
+		srv = &stdhttp.Server{
+			ReadHeaderTimeout: 10 * time.Second,
+			IdleTimeout:       120 * time.Second,
+		}
+	}
+	srv.Addr = opts.Addr
+	srv.Handler = a.Handler()
+	if srv.ErrorLog == nil {
+		srv.ErrorLog = slogErrorLog(a)
+	}
+
+	ctx, stop := signal.NotifyContext(ctx, opts.Signals...)
+	defer stop()
+
+	errc := make(chan error, 1)
+	go func() {
+		var err error
+		if opts.Listener != nil {
+			err = srv.Serve(opts.Listener)
+		} else {
+			err = srv.ListenAndServe()
+		}
+		errc <- err
+	}()
+
+	var serveErr error
+	select {
+	case err := <-errc:
+		if !stderrors.Is(err, stdhttp.ErrServerClosed) {
+			serveErr = fmt.Errorf("foundation: serve: %w", err)
+		}
+	case <-ctx.Done():
+	}
+
+	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), opts.ShutdownTimeout)
+	defer cancel()
+	return stderrors.Join(serveErr, srv.Shutdown(sctx), a.Shutdown(sctx))
+}
+
+func slogErrorLog(a *App) *stdlog.Logger {
+	return slog.NewLogLogger(a.logger.Handler(), slog.LevelError)
+}

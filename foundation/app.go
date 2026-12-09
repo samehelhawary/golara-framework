@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/samehelhawary/golara-framework/routing"
+
 	"github.com/samehelhawary/golara-framework/log"
 
 	"github.com/samehelhawary/golara-framework/config"
@@ -43,6 +45,7 @@ type App struct {
 	container  *container.Container
 	logger     *slog.Logger
 	logManager *log.Manager
+	router     *routing.Router
 	logCloser  io.Closer
 	handler    *errors.Handler
 	clock      chrono.Clock
