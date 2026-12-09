@@ -39,3 +39,5 @@ Email
 ErrorsFormat
 MessageBagFirst
 ValidatedSmallForm
+SQLiteSelectOne
+TransactionNoop
