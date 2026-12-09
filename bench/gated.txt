@@ -15,3 +15,6 @@ SeqMapFilterTake
 MakeSingleton
 MakeScoped
 ConfigGet
+LogInfoJSON
+LogInfoDiscard
+DriverCached
