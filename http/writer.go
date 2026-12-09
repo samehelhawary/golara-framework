@@ -14,6 +14,7 @@ type ResponseWriter struct {
 	status  int
 	size    int64
 	written bool
+	before  []func() // BeforeWriteHeader hooks
 }
 
 func (w *ResponseWriter) reset(rw stdhttp.ResponseWriter) {
@@ -21,7 +22,16 @@ func (w *ResponseWriter) reset(rw stdhttp.ResponseWriter) {
 	w.status = 0
 	w.size = 0
 	w.written = false
+	clear(w.before)
+	w.before = w.before[:0]
 }
+
+// BeforeWriteHeader registers fn to run once, just before the status line
+// and headers are sent. Middleware uses it for headers that must reflect
+// the final state of the request, such as the session cookie. Hooks run in
+// registration order; a hook registered after the headers were sent never
+// runs.
+func (w *ResponseWriter) BeforeWriteHeader(fn func()) { w.before = append(w.before, fn) }
 
 // Unwrap returns the underlying writer, for http.ResponseController.
 func (w *ResponseWriter) Unwrap() stdhttp.ResponseWriter { return w.w }
@@ -34,8 +44,13 @@ func (w *ResponseWriter) WriteHeader(status int) {
 	if w.written {
 		return
 	}
-	w.status = status
+	// Mark as written first, so a hook that writes cannot recurse, and set
+	// the status first, so hooks can read it.
 	w.written = true
+	w.status = status
+	for i := 0; i < len(w.before); i++ {
+		w.before[i]()
+	}
 	w.w.WriteHeader(status)
 }
 
@@ -92,4 +107,14 @@ func (w *ResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 		return h.Hijack()
 	}
 	return nil, nil, errors.New("http: response writer does not support hijacking")
+}
+
+// Swap replaces the underlying writer and returns the previous one.
+// Middleware that must see the whole response before it is sent (ETag
+// computation, compression) swaps in a buffering writer, runs the handler,
+// swaps the original back and writes the transformed response to it.
+func (w *ResponseWriter) Swap(inner stdhttp.ResponseWriter) stdhttp.ResponseWriter {
+	prev := w.w
+	w.w = inner
+	return prev
 }

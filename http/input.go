@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/samehelhawary/golara-framework/errors"
+	"github.com/samehelhawary/golara-framework/support/str"
 )
 
 // DefaultMaxBodyBytes is the largest request body the input parser reads,
@@ -255,8 +256,10 @@ func (c *Ctx) normalize(m map[string]any) map[string]any {
 func normalizeValue(v any, path string, o InputOptions) any {
 	switch t := v.(type) {
 	case string:
-		if o.Trim && !slices.Contains(o.TrimExcept, path) {
-			t = strings.TrimSpace(t)
+		if o.Trim && !trimExcepted(o.TrimExcept, path) {
+			// str.Trim also strips the invisible characters the source
+			// framework's Str::trim removes (zero-width space, BOM, ...).
+			t = str.Trim(t)
 		}
 		if o.EmptyToNil && t == "" {
 			return nil
@@ -407,4 +410,16 @@ func finalizeLists(v any) any {
 		list[n] = e
 	}
 	return list
+}
+
+// trimExcepted reports whether path matches one of the except patterns. As
+// in the source framework, patterns use Str::is globs, so "items.*.name"
+// matches every item's name.
+func trimExcepted(except []string, path string) bool {
+	for _, p := range except {
+		if p == path || (strings.IndexByte(p, '*') >= 0 && str.Is(p, path)) {
+			return true
+		}
+	}
+	return false
 }

@@ -52,11 +52,13 @@ type Ctx struct {
 	// R is the underlying request.
 	R *stdhttp.Request
 
-	params  [maxInlineParams]Param
-	nparams int
-	extra   []Param // parameters beyond maxInlineParams
-	route   RouteInfo
-	after   []func(c *Ctx) // AfterResponse hooks
+	params    [maxInlineParams]Param
+	nparams   int
+	extra     []Param // parameters beyond maxInlineParams
+	route     RouteInfo
+	after     []func(c *Ctx) // AfterResponse hooks
+	session   Session
+	cookieEnc func(ck *stdhttp.Cookie)
 
 	rw     ResponseWriter // backing storage for W, to avoid a separate allocation
 	values map[any]any    // request-scoped values set with Set; nil until first use
@@ -87,6 +89,8 @@ func ReleaseCtx(c *Ctx) {
 	c.nparams = 0
 	c.extra = c.extra[:0]
 	c.route = nil
+	c.session = nil
+	c.cookieEnc = nil
 	clear(c.after)
 	c.after = c.after[:0]
 	clear(c.values)
@@ -215,6 +219,17 @@ var _ context.Context = (*Ctx)(nil)
 // still on the request goroutine, before the Ctx is released.
 func (c *Ctx) AfterResponse(fn func(c *Ctx)) { c.after = append(c.after, fn) }
 
+// Finish completes the response: if the handler wrote nothing, it sends an
+// empty 200 through the ResponseWriter (so BeforeWriteHeader hooks run),
+// then it runs the AfterResponse hooks. The kernel and the router call it
+// once the handler chain has finished.
+func Finish(c *Ctx) {
+	if !c.W.Written() {
+		c.W.WriteHeader(stdhttp.StatusOK)
+	}
+	RunAfterResponse(c)
+}
+
 // RunAfterResponse flushes the response to the client and then runs the
 // AfterResponse hooks. The kernel and the router call it once the handler
 // chain has finished; application code does not need to.
@@ -228,4 +243,7 @@ func RunAfterResponse(c *Ctx) {
 	for i := 0; i < len(c.after); i++ { // hooks may register more hooks
 		c.after[i](c)
 	}
+	// Each hook runs once, even if Finish is called again.
+	clear(c.after)
+	c.after = c.after[:0]
 }

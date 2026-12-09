@@ -368,3 +368,21 @@ func TestBodyErrorWrapsCause(t *testing.T) {
 		t.Fail()
 	}
 }
+
+func TestTrimMatchesSourceRules(t *testing.T) {
+	// Source: TrimStringsTest (invisible characters, wildcard except keys)
+	c, _ := newCtx(t, formReq("POST", "/", "name=%E2%80%8B+Taylor%EF%BB%BF+&items[0][name]=+a+&items[0][note]=+b+&password=+secret+"))
+	c.SetInputOptions(InputOptions{Trim: true, TrimExcept: []string{"password", "items.*.name"}})
+	if got := c.InputString("name"); got != "Taylor" {
+		t.Errorf("name = %q, want invisible characters trimmed", got)
+	}
+	if got := c.InputString("items.0.name"); got != " a " {
+		t.Errorf("items.0.name = %q, want untouched (wildcard except)", got)
+	}
+	if got := c.InputString("items.0.note"); got != "b" {
+		t.Errorf("items.0.note = %q, want trimmed", got)
+	}
+	if got := c.InputString("password"); got != " secret " {
+		t.Errorf("password = %q, want untouched", got)
+	}
+}

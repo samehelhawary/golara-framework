@@ -58,7 +58,7 @@ func (k *kernel) ServeHTTP(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 		http.ReleaseCtx(c)
 	}()
 	a.router.Handle(c)
-	http.RunAfterResponse(c)
+	http.Finish(c)
 }
 
 // renderError reports err and, when nothing was written yet, renders it.

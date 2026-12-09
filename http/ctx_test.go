@@ -272,3 +272,17 @@ func TestSetInputOptionsReparsesMultipart(t *testing.T) {
 		t.Errorf("multipart re-parse: %q", c.Input("a"))
 	}
 }
+
+func TestFinishRunsBeforeHeaderHooksForEmptyResponses(t *testing.T) {
+	rec := stdhttptest.NewRecorder()
+	c := AcquireCtx(rec, stdhttptest.NewRequest("GET", "/", nil))
+	defer ReleaseCtx(c)
+	ran := 0
+	c.W.BeforeWriteHeader(func() { ran++; c.W.Header().Set("X-Hook", "1") })
+	c.AfterResponse(func(*Ctx) { ran += 10 })
+	Finish(c)
+	Finish(c) // idempotent: every hook runs once
+	if rec.Code != 200 || rec.Header().Get("X-Hook") != "1" || ran != 11 {
+		t.Errorf("code=%d hook=%q ran=%d", rec.Code, rec.Header().Get("X-Hook"), ran)
+	}
+}
