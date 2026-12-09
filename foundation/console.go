@@ -137,7 +137,7 @@ func (b *Builder) bootMaintenance(a *App) error {
 }
 
 func frameworkCommands(a *App) []console.Command {
-	return []console.Command{
+	cmds := []console.Command{
 		&aboutCommand{app: a},
 		&downCommand{app: a},
 		&upCommand{app: a},
@@ -147,4 +147,6 @@ func frameworkCommands(a *App) []console.Command {
 		&envCommand{app: a},
 		&routeListCommand{app: a},
 	}
+	cmds = append(cmds, migrateCommands(a)...)
+	return append(cmds, seedCommands(a)...)
 }
