@@ -51,6 +51,7 @@ func init() {
 		"benchgate":     {"compare two benchmark files and fail on gated regressions: benchgate <old> <new>", benchGate},
 		"compose-check": {"validate docker-compose.yml", composeCheck},
 		"ci":            {"vet, lint, test (race where supported) and vuln, in that order", ci},
+		"loadtest":      {"end-to-end throughput, golara vs raw net/http [-cores 1] [-rounds 3] [-d 5s] [-min 0.90]", loadtest},
 	}
 }
 
@@ -347,4 +348,22 @@ func ci([]string) error {
 	}
 	fmt.Println("dev ci: all checks passed")
 	return nil
+}
+
+// loadtest builds the load-test tool and runs its compare mode. A built
+// binary is used (not go run) so the servers re-execute a stable file.
+func loadtest(args []string) error {
+	dir, err := os.MkdirTemp("", "golara-loadtest")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	bin := filepath.Join(dir, "loadtest")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	if err := run(".", "go", "build", "-o", bin, "./internal/tools/loadtest"); err != nil {
+		return err
+	}
+	return run(".", bin, append([]string{"compare"}, args...)...)
 }

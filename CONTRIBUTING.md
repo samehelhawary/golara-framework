@@ -61,6 +61,7 @@ Golara moves work that other frameworks do with runtime reflection to build time
 - On hot paths: no `fmt.Sprintf` (use `strconv` / `strings.Builder`), no `any` boxing, and pre-sized slices and maps.
 - Use `internal/bufpool` for temporary buffers.
 - **Gated benchmarks:** benchmarks listed in `bench/gated.txt` are protected. On every pull request, CI benchmarks the base and the head with `-count=10` and fails if a gated benchmark becomes more than 10% slower (sec/op) or allocates more (allocs/op), with statistical significance as computed by benchstat. Add a benchmark to the file when it covers a performance-critical path.
+- **End-to-end throughput:** `go run ./internal/tools/dev loadtest [-cores 1|4]` serves a hello world from Golara and from raw `net/http` with identical `http.Server` settings and compares them under keep-alive load. A change to the request path must keep Golara at 90% or more of raw `net/http`. For stable numbers, run it on Linux, where the servers and the load generator are pinned to separate CPUs with `taskset`, for example in a `golang:1.27` container.
 
 ## Architecture decisions
 
