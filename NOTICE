@@ -1,5 +1,5 @@
 Golara
-Copyright (c) 2026 samehelhawary and the Golara contributors
+Copyright (c) 2026 Sameh Elhawary
 
 Golara is a Go redesign of the Laravel framework (https://github.com/laravel/framework).
 Its public API, behaviour, conventions, wire formats and parts of its
