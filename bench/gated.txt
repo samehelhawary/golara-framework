@@ -43,3 +43,4 @@ SQLiteSelectOne
 TransactionNoop
 CompileSimpleSelect
 LengthAwareJSON
+Scan10kTracked
