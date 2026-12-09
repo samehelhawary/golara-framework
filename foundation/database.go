@@ -6,6 +6,7 @@ import (
 	"github.com/samehelhawary/golara-framework/config/env"
 	"github.com/samehelhawary/golara-framework/container"
 	"github.com/samehelhawary/golara-framework/database"
+	"github.com/samehelhawary/golara-framework/database/strata"
 	"github.com/samehelhawary/golara-framework/session/dbsession"
 	"github.com/samehelhawary/golara-framework/validation"
 	"github.com/samehelhawary/golara-framework/validation/dbrule"
@@ -101,5 +102,9 @@ func (a *App) registerDatabase() error {
 	if a.sessions != nil {
 		dbsession.Register(a.sessions, a.db)
 	}
+	// Encrypted model casts use the application encrypter (the source
+	// framework's Model::encryptUsing); without APP_KEY it is nil and they
+	// return strata.ErrNoEncrypter.
+	strata.SetEncrypter(a.encrypter)
 	return nil
 }

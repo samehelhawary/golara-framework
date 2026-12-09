@@ -9,9 +9,13 @@ import (
 // equivalent reports whether two column values are the same, the
 // source framework's originalIsEquivalent without casts: comparable
 // values compare with ==, bytes with bytes.Equal, times with Equal and
-// driver.Valuer values by their database value. Values of other kinds
+// driver.Valuer values by their database value; casts implementing
+// CastComparer decide for themselves. Values of other kinds
 // (slices, maps...) are never equivalent, so they always count as dirty.
 func equivalent(a, b any) bool {
+	if c, ok := a.(CastComparer); ok {
+		return c.StrataEquivalent(b)
+	}
 	if va, ok := a.(driver.Valuer); ok {
 		x, err := va.Value()
 		if err != nil {
@@ -76,11 +80,18 @@ func comparableEqual(a, b any) (eq bool) {
 //
 // The copy is shallow: pointer, slice and map fields share their targets
 // with m, so changing *m.Bio or m.Tags[0] in place is not seen as dirty,
-// while assigning a new value to the field is.
+// while assigning a new value to the field is. Casts implementing
+// CastSnapshotter (JSON, Encrypted) record their encoded value in the
+// copy, so in-place changes to their maps and slices are seen.
 func (meta *Meta[T]) snapshot(m *T) *T {
 	orig := new(T)
 	*orig = *m
 	*meta.State(orig) = State{}
+	for i := range meta.Columns {
+		if s, ok := meta.Ptr(orig, i).(CastSnapshotter); ok {
+			s.StrataSnapshot()
+		}
+	}
 	return orig
 }
 
