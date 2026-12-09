@@ -43,6 +43,27 @@ type Meta[T any] struct {
 	// turns it off, so saves write every column.
 	Track bool
 
+	// SoftDelete is the soft-delete column ("deleted_at") when the model
+	// embeds SoftDeletes or sets the softdeletes=column option; "" when
+	// the model does not soft delete.
+	SoftDelete string
+	// UniqueIDs is the kind of unique ID generated on insert for the
+	// UniqueIDColumns that are empty: "uuid" (ordered, version 7: the
+	// source's HasUuids), "uuid4" (HasVersion4Uuids) or "ulid" (HasUlids);
+	// "" generates none. The generator sets it from an embedded UUIDModel
+	// or ULIDModel or the uuid, uuid4 and ulid options.
+	UniqueIDs string
+	// UniqueIDColumns are the columns that receive unique IDs (the
+	// source's uniqueIds); the generator defaults it to the primary key.
+	UniqueIDColumns []string
+	// Fillable and Guarded are the mass-assignment lists (the source's
+	// $fillable and $guarded) used by Fill and the attribute-map helpers.
+	// The generator fills them from fields tagged fillable:"" and
+	// guarded:""; a model with neither tag is totally guarded
+	// (Guarded = ["*"]), as in the source, unless it has the
+	// "//golara:model unguarded" option.
+	Fillable, Guarded []string
+
 	// Ptr returns a scan destination for column i, for sql.Rows.Scan:
 	// normally a pointer to the field. A column whose Go type cannot hold
 	// NULL may return a NULL-tolerant destination that stores the zero
@@ -93,6 +114,30 @@ type IDModel struct {
 	ID        int64     `db:"id"`
 	CreatedAt time.Time `db:"created_at"`
 	UpdatedAt time.Time `db:"updated_at"`
+}
+
+// UUIDModel is Model plus a string id that receives an ordered UUID on
+// insert and the two timestamps: the source framework's HasUuids.
+type UUIDModel struct {
+	Model
+	ID        string    `db:"id"`
+	CreatedAt time.Time `db:"created_at"`
+	UpdatedAt time.Time `db:"updated_at"`
+}
+
+// ULIDModel is UUIDModel with a ULID id: the source's HasUlids.
+type ULIDModel struct {
+	Model
+	ID        string    `db:"id"`
+	CreatedAt time.Time `db:"created_at"`
+	UpdatedAt time.Time `db:"updated_at"`
+}
+
+// SoftDeletes is embedded by models that soft delete (the source's
+// SoftDeletes trait): deleting sets DeletedAt instead of removing the
+// row, and queries leave trashed rows out unless asked for them.
+type SoftDeletes struct {
+	DeletedAt *time.Time `db:"deleted_at"`
 }
 
 // StrataState returns the runtime state. Generated Meta.State functions
