@@ -42,3 +42,4 @@ ValidatedSmallForm
 SQLiteSelectOne
 TransactionNoop
 CompileSimpleSelect
+LengthAwareJSON
