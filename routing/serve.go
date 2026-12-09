@@ -142,6 +142,8 @@ func (r *Router) compileRoute(rt *Route) error {
 		return fmt.Errorf("%w (route %s)", err, rt.URI())
 	}
 	rt.gathered = names
+	rt.urlNames, rt.urlOptional = templateNames(rt.domain, rt.uri)
+	rt.urlReady = true
 	rt.chain = compose(mws, rt.handler)
 	rt.defaultList = rt.defaultList[:0]
 	for _, k := range slices.Sorted(maps.Keys(rt.defaults)) {
@@ -197,7 +199,7 @@ func compileDomain(pattern string, wheres map[string]string) (*domainTree, error
 func (r *Router) ServeHTTP(w stdhttp.ResponseWriter, req *stdhttp.Request) {
 	c := http.AcquireCtx(w, req)
 	r.Handle(c)
-	http.RunAfterResponse(c)
+	http.Finish(c)
 	http.ReleaseCtx(c)
 }
 

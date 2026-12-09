@@ -34,6 +34,8 @@ type Router struct {
 	resources resourceConfig
 
 	errorHandler func(c *http.Ctx, err error)
+	binders      map[string]binder
+	urlGen       atomic.Pointer[URLGenerator]
 
 	compiled bool
 	ready    atomic.Bool

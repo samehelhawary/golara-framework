@@ -53,6 +53,11 @@ type Route struct {
 	chain       http.Handler
 	gathered    []string
 	defaultList []http.Param
+	urlNames    []string        // domain and URI parameter names, for URL generation
+	urlOptional map[string]bool // optional parameter names
+	urlReady    bool
+
+	missing func(c *http.Ctx, err error) error // see Missing
 }
 
 // Name returns the route name, or "" when the route is unnamed. Within a
