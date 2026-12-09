@@ -62,3 +62,33 @@ type (
 	// Plain is not a model.
 	Plain struct{ X int }
 )
+
+// Doc uses ULID keys, soft deletes and mass-assignment tags.
+//
+//golara:model uniqueids=id,ref
+type Doc struct {
+	s.ULIDModel
+	s.SoftDeletes
+	Ref   string `db:"ref"`
+	Title string `db:"title" fillable:""`
+	Body  string `db:"body" fillable:""`
+}
+
+// Secret guards one column and soft deletes with its own column.
+//
+//golara:model uuid4 notimestamps softdeletes=removed_at
+type Secret struct {
+	s.Model
+	ID        string     `db:"id"`
+	Admin     bool       `db:"is_admin" guarded:""`
+	RemovedAt *time.Time `db:"removed_at"`
+	Meta      Settings   `db:"meta" fillable:""`
+}
+
+// Open is not guarded.
+//
+//golara:model unguarded notimestamps
+type Open struct {
+	s.Model
+	ID int64
+}

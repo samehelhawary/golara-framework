@@ -36,6 +36,21 @@
 //	created_at=col    created_at column; "created_at=" disables it
 //	updated_at=col    updated_at column; "updated_at=" disables it
 //	notrack           no dirty tracking: saves write every column
+//	softdeletes=col   soft deletes with this column (embedding
+//	                  strata.SoftDeletes uses deleted_at)
+//	uuid              ordered (version 7) UUIDs for the key on insert
+//	uuid4             version 4 UUIDs (the source's HasVersion4Uuids)
+//	ulid              lower-case ULIDs
+//	uniqueids=a,b     the columns that receive unique IDs (default: key);
+//	                  a unique key column makes the key a string key
+//	unguarded         no default mass-assignment guard
+//
+// strata.UUIDModel and strata.ULIDModel are IDModel with a string id that
+// receives a UUID or ULID. Mass assignment (strata.Fill and the attribute
+// map helpers) accepts the fields tagged fillable:"" and refuses those
+// tagged guarded:""; without guarded tags the model is guarded with "*",
+// so only fillable fields are mass assignable, as in the source framework,
+// unless the unguarded option is set.
 //
 // Non-pointer fields of the basic types (strings, booleans, integers,
 // floats and time.Time) scan through NULL-tolerant destinations that store
@@ -308,6 +323,14 @@ type model struct {
 	updatedAt    string
 	track        bool
 	columns      []column
+	// softDelete is the soft-delete column, or "".
+	softDelete string
+	// uniqueIDs is the unique ID kind ("uuid", "uuid4", "ulid") or "".
+	uniqueIDs string
+	// uniqueIDColumns are the columns that receive unique IDs.
+	uniqueIDColumns []string
+	// unguarded disables the default Guarded = ["*"].
+	unguarded bool
 }
 
 type column struct {
@@ -319,6 +342,8 @@ type column struct {
 	// (type Role string → string), so dirty checks compare plain values
 	// and drivers get them without reflection; "" returns the field as is.
 	convert string
+	// fillable and guarded are set by the fillable:"" and guarded:"" tags.
+	fillable, guarded bool
 }
 
 func (p *pkgInfo) model(d *decl) (*model, error) {
@@ -362,7 +387,51 @@ func (p *pkgInfo) model(d *decl) (*model, error) {
 			}
 		}
 	}
+	if err := m.lifecycle(&w, seen); err != nil {
+		return nil, p.errorf(d.spec.Pos(), "%s: %v", name, err)
+	}
 	return m, nil
+}
+
+// lifecycle settles the soft-delete, unique ID and mass-assignment
+// settings from the embedded types, the options and the field tags.
+func (m *model) lifecycle(w *walker, seen map[string]bool) error {
+	if m.softDelete == "" && w.softDeletes {
+		m.softDelete = "deleted_at"
+	}
+	if m.softDelete != "" && !seen[m.softDelete] {
+		return fmt.Errorf("soft-delete column %q is not a field; embed strata.SoftDeletes or add the field", m.softDelete)
+	}
+	if m.uniqueIDs == "" {
+		m.uniqueIDs = w.uniqueIDs
+	}
+	if len(m.uniqueIDColumns) > 0 && m.uniqueIDs == "" {
+		return fmt.Errorf("option uniqueids needs uuid, uuid4 or ulid")
+	}
+	if m.uniqueIDs != "" {
+		if len(m.uniqueIDColumns) == 0 {
+			m.uniqueIDColumns = []string{m.key}
+		}
+		for _, c := range m.uniqueIDColumns {
+			if !seen[c] {
+				return fmt.Errorf("unique ID column %q is not a field", c)
+			}
+			if c == m.key {
+				// The source framework's HasUniqueStringIds: a unique
+				// string key is not incrementing.
+				m.keyType = "string"
+				m.incrementing = false
+			}
+		}
+	}
+	var guarded bool
+	for _, c := range m.columns {
+		guarded = guarded || c.guarded
+	}
+	if m.unguarded && guarded {
+		return fmt.Errorf("option unguarded conflicts with guarded:\"\" tags")
+	}
+	return nil
 }
 
 func timestampOption(col string, m *model) string {
@@ -414,7 +483,27 @@ func (m *model) options(s string) error {
 			} else {
 				m.updatedAt = value
 			}
-		case "noincrement", "notimestamps", "notrack":
+		case "softdeletes":
+			if err := valued(); err != nil {
+				return err
+			}
+			if value == "" {
+				return fmt.Errorf("option %s needs a value", key)
+			}
+			m.softDelete = value
+		case "uniqueids":
+			if err := valued(); err != nil {
+				return err
+			}
+			for c := range strings.SplitSeq(value, ",") {
+				if c = strings.TrimSpace(c); c != "" {
+					m.uniqueIDColumns = append(m.uniqueIDColumns, c)
+				}
+			}
+			if len(m.uniqueIDColumns) == 0 {
+				return fmt.Errorf("option %s needs a value", key)
+			}
+		case "noincrement", "notimestamps", "notrack", "uuid", "uuid4", "ulid", "unguarded":
 			if hasValue {
 				return fmt.Errorf("option %s takes no value", key)
 			}
@@ -425,6 +514,13 @@ func (m *model) options(s string) error {
 				m.timestamps = false
 			case "notrack":
 				m.track = false
+			case "unguarded":
+				m.unguarded = true
+			default:
+				if m.uniqueIDs != "" && m.uniqueIDs != key {
+					return fmt.Errorf("options %s and %s conflict", m.uniqueIDs, key)
+				}
+				m.uniqueIDs = key
 			}
 		default:
 			return fmt.Errorf("unknown option %q", opt)
@@ -442,6 +538,10 @@ type walker struct {
 	seen     map[string]bool
 	columns  []column
 	hasModel bool
+	// softDeletes is set by an embedded strata.SoftDeletes.
+	softDeletes bool
+	// uniqueIDs is set by an embedded strata.UUIDModel or ULIDModel.
+	uniqueIDs string
 }
 
 func (w *walker) fields(d *decl, prefix string) error {
@@ -457,9 +557,15 @@ func (w *walker) fields(d *decl, prefix string) error {
 		if db == "-" {
 			continue
 		}
+		_, fillable := lookupTag(tag, "fillable")
+		_, guarded := lookupTag(tag, "guarded")
 		if len(f.Names) == 0 { // embedded
+			n := len(w.columns)
 			if err := w.embedded(d, f, prefix, db, hasDB); err != nil {
 				return err
+			}
+			if hasDB && db != "" && len(w.columns) == n+1 {
+				w.columns[n].fillable, w.columns[n].guarded = fillable, guarded
 			}
 			continue
 		}
@@ -471,7 +577,9 @@ func (w *walker) fields(d *decl, prefix string) error {
 			if col == "" {
 				col = columnName(n.Name)
 			}
-			w.columns = append(w.columns, w.column(d, col, n.Name, prefix+n.Name, f.Type))
+			c := w.column(d, col, n.Name, prefix+n.Name, f.Type)
+			c.fillable, c.guarded = fillable, guarded
+			w.columns = append(w.columns, c)
 		}
 	}
 	return nil
@@ -499,6 +607,23 @@ func (w *walker) embedded(d *decl, f *ast.Field, prefix, db string, hasDB bool) 
 					column{name: "updated_at", field: "UpdatedAt", path: base + "UpdatedAt", adapt: "time"},
 				)
 				return nil
+			case "UUIDModel", "ULIDModel":
+				w.hasModel = true
+				w.uniqueIDs = "uuid"
+				if sel.Sel.Name == "ULIDModel" {
+					w.uniqueIDs = "ulid"
+				}
+				base := prefix + sel.Sel.Name + "."
+				w.columns = append(w.columns,
+					column{name: "id", field: "ID", path: base + "ID", adapt: "string"},
+					column{name: "created_at", field: "CreatedAt", path: base + "CreatedAt", adapt: "time"},
+					column{name: "updated_at", field: "UpdatedAt", path: base + "UpdatedAt", adapt: "time"},
+				)
+				return nil
+			case "SoftDeletes":
+				w.softDeletes = true
+				w.columns = append(w.columns, column{name: "deleted_at", field: "DeletedAt", path: prefix + "SoftDeletes.DeletedAt"})
+				return nil
 			}
 		}
 	}
@@ -512,7 +637,7 @@ func (w *walker) embedded(d *decl, f *ast.Field, prefix, db string, hasDB bool) 
 			return w.fields(inner, prefix+id.Name+".")
 		}
 	}
-	return w.p.errorf(f.Pos(), "embedded field %s is not supported: embed strata.Model, strata.IDModel or a struct of this package, or tag it db:\"column\" to store it as one column", exprString(typ))
+	return w.p.errorf(f.Pos(), "embedded field %s is not supported: embed strata.Model, strata.IDModel, strata.UUIDModel, strata.ULIDModel, strata.SoftDeletes or a struct of this package, or tag it db:\"column\" to store it as one column", exprString(typ))
 }
 
 // columnName is the default column of a field: snake_case that keeps Go

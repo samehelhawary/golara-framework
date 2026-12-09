@@ -211,9 +211,15 @@ func TestFillQueryOnAndSyncOriginal(t *testing.T) {
 	conn := setup(t)
 	ctx := context.Background()
 	var u testUser
+	// A qualified key is not mass assignable (the source's isFillable
+	// refuses keys with a dot); ForceFill accepts it.
 	must(t, Fill(&u, map[string]any{"name": "a", "email": "a@x", "users.votes": int64(3)}))
-	if u.Name != "a" || u.Votes != 3 {
+	if u.Name != "a" || u.Votes != 0 {
 		t.Errorf("Fill = %+v", u)
+	}
+	must(t, ForceFill(&u, map[string]any{"users.votes": int64(3)}))
+	if u.Votes != 3 {
+		t.Errorf("ForceFill = %+v", u)
 	}
 	if err := Fill(&u, map[string]any{"nope": 1}); err == nil {
 		t.Error("Fill unknown column")

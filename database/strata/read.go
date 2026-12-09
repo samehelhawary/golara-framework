@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"iter"
 
+	"github.com/samehelhawary/golara-framework/database"
 	"github.com/samehelhawary/golara-framework/database/query"
 	"github.com/samehelhawary/golara-framework/pagination"
 )
@@ -152,7 +153,7 @@ func (q *Q[T]) Value(ctx context.Context, column any) (any, error) {
 	if err := q.Err(); err != nil {
 		return nil, err
 	}
-	return q.b.Value(q.readContext(ctx), column)
+	return q.scoped().b.Value(q.readContext(ctx), column)
 }
 
 // Pluck returns the values of a column.
@@ -160,7 +161,7 @@ func (q *Q[T]) Pluck(ctx context.Context, column any) ([]any, error) {
 	if err := q.Err(); err != nil {
 		return nil, err
 	}
-	return q.b.Pluck(q.readContext(ctx), column)
+	return q.scoped().b.Pluck(q.readContext(ctx), column)
 }
 
 // Count returns the number of matching rows.
@@ -168,7 +169,7 @@ func (q *Q[T]) Count(ctx context.Context, columns ...any) (int64, error) {
 	if err := q.Err(); err != nil {
 		return 0, err
 	}
-	return q.b.Count(q.readContext(ctx), columns...)
+	return q.scoped().b.Count(q.readContext(ctx), columns...)
 }
 
 // Exists reports whether any row matches.
@@ -176,7 +177,7 @@ func (q *Q[T]) Exists(ctx context.Context) (bool, error) {
 	if err := q.Err(); err != nil {
 		return false, err
 	}
-	return q.b.Exists(q.readContext(ctx))
+	return q.scoped().b.Exists(q.readContext(ctx))
 }
 
 // DoesntExist reports whether no row matches.
@@ -187,29 +188,29 @@ func (q *Q[T]) DoesntExist(ctx context.Context) (bool, error) {
 
 // Min returns the minimum of a column.
 func (q *Q[T]) Min(ctx context.Context, column any) (any, error) {
-	return q.aggregate(ctx, func(ctx context.Context) (any, error) { return q.b.Min(ctx, column) })
+	return q.aggregate(ctx, func(ctx context.Context, b *query.Builder) (any, error) { return b.Min(ctx, column) })
 }
 
 // Max returns the maximum of a column.
 func (q *Q[T]) Max(ctx context.Context, column any) (any, error) {
-	return q.aggregate(ctx, func(ctx context.Context) (any, error) { return q.b.Max(ctx, column) })
+	return q.aggregate(ctx, func(ctx context.Context, b *query.Builder) (any, error) { return b.Max(ctx, column) })
 }
 
 // Sum returns the sum of a column.
 func (q *Q[T]) Sum(ctx context.Context, column any) (any, error) {
-	return q.aggregate(ctx, func(ctx context.Context) (any, error) { return q.b.Sum(ctx, column) })
+	return q.aggregate(ctx, func(ctx context.Context, b *query.Builder) (any, error) { return b.Sum(ctx, column) })
 }
 
 // Avg returns the average of a column.
 func (q *Q[T]) Avg(ctx context.Context, column any) (any, error) {
-	return q.aggregate(ctx, func(ctx context.Context) (any, error) { return q.b.Avg(ctx, column) })
+	return q.aggregate(ctx, func(ctx context.Context, b *query.Builder) (any, error) { return b.Avg(ctx, column) })
 }
 
-func (q *Q[T]) aggregate(ctx context.Context, fn func(context.Context) (any, error)) (any, error) {
+func (q *Q[T]) aggregate(ctx context.Context, fn func(context.Context, *query.Builder) (any, error)) (any, error) {
 	if err := q.Err(); err != nil {
 		return nil, err
 	}
-	return fn(q.readContext(ctx))
+	return fn(q.readContext(ctx), q.scoped().b)
 }
 
 // --- chunking -------------------------------------------------------------------
@@ -381,7 +382,7 @@ func (q *Q[T]) PaginateWith(ctx context.Context, o query.PageOptions) (*paginati
 	if o.Total != nil {
 		total = *o.Total
 	} else {
-		n, err := q.b.GetCountForPagination(q.readContext(ctx))
+		n, err := q.scoped().b.GetCountForPagination(q.readContext(ctx))
 		if err != nil {
 			return nil, err
 		}
@@ -456,6 +457,7 @@ func (q *Q[T]) CursorPaginateWith(ctx context.Context, o query.CursorOptions) (*
 		return nil, err
 	}
 	meta := q.meta
+	s := q.scoped()
 	param := func(item any, name string) (any, bool) {
 		m, ok := item.(T)
 		if !ok {
@@ -467,5 +469,13 @@ func (q *Q[T]) CursorPaginateWith(ctx context.Context, o query.CursorOptions) (*
 		}
 		return meta.Value(&m, i), true
 	}
-	return query.CursorPaginateScan(q.readContext(ctx), q.b, o, meta.fromRecord, param)
+	retrieved := meta.firesRetrieved(ctx)
+	build := func(r database.Record) (T, error) {
+		m, err := meta.fromRecord(r)
+		if err == nil && retrieved {
+			err = fire(ctx, Retrieved, &m)
+		}
+		return m, err
+	}
+	return query.CursorPaginateScan(q.readContext(ctx), s.b, o, build, param)
 }

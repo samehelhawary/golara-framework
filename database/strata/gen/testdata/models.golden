@@ -100,6 +100,7 @@ func init() {
 		UpdatedAt:    "updated_at",
 		Columns:      []string{AccountColID, AccountColCreatedAt, AccountColUpdatedAt, AccountColName, AccountColFlag, AccountColI8, AccountColI16, AccountColI32, AccountColU, AccountColU8, AccountColU16, AccountColU64, AccountColF32, AccountColB, AccountColR, AccountColNote, AccountColPayload, AccountColSettings, AccountColStamp, AccountColKind, AccountColBlob, AccountColCustom, AccountColWhen},
 		Track:        true,
+		Guarded:      []string{"*"},
 		Ptr: func(m *Account, i int) any {
 			switch i {
 			case 0:
@@ -231,6 +232,7 @@ func init() {
 		Timestamps:   false,
 		Columns:      []string{TagColID, TagColName},
 		Track:        true,
+		Guarded:      []string{"*"},
 		Ptr: func(m *Tag, i int) any {
 			switch i {
 			case 0:
@@ -250,6 +252,201 @@ func init() {
 			return nil
 		},
 		State: func(m *Tag) *strata.State { return m.StrataState() },
+	})
+}
+
+// Column names of Doc.
+const (
+	DocColID        = "id"
+	DocColCreatedAt = "created_at"
+	DocColUpdatedAt = "updated_at"
+	DocColDeletedAt = "deleted_at"
+	DocColRef       = "ref"
+	DocColTitle     = "title"
+	DocColBody      = "body"
+)
+
+// DocCols holds the column names of Doc.
+var DocCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+	DeletedAt string
+	Ref       string
+	Title     string
+	Body      string
+}{
+	ID:        DocColID,
+	CreatedAt: DocColCreatedAt,
+	UpdatedAt: DocColUpdatedAt,
+	DeletedAt: DocColDeletedAt,
+	Ref:       DocColRef,
+	Title:     DocColTitle,
+	Body:      DocColBody,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Doc]{
+		Name:            "Doc",
+		Table:           "docs",
+		PrimaryKey:      "id",
+		KeyType:         "string",
+		Incrementing:    false,
+		Timestamps:      true,
+		CreatedAt:       "created_at",
+		UpdatedAt:       "updated_at",
+		Columns:         []string{DocColID, DocColCreatedAt, DocColUpdatedAt, DocColDeletedAt, DocColRef, DocColTitle, DocColBody},
+		Track:           true,
+		SoftDelete:      DocColDeletedAt,
+		UniqueIDs:       "ulid",
+		UniqueIDColumns: []string{DocColID, DocColRef},
+		Fillable:        []string{DocColTitle, DocColBody},
+		Guarded:         []string{"*"},
+		Ptr: func(m *Doc, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullString)(&m.ULIDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.ULIDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.ULIDModel.UpdatedAt)
+			case 3:
+				return &m.SoftDeletes.DeletedAt
+			case 4:
+				return (*strataNullString)(&m.Ref)
+			case 5:
+				return (*strataNullString)(&m.Title)
+			case 6:
+				return (*strataNullString)(&m.Body)
+			}
+			return nil
+		},
+		Value: func(m *Doc, i int) any {
+			switch i {
+			case 0:
+				return m.ULIDModel.ID
+			case 1:
+				return m.ULIDModel.CreatedAt
+			case 2:
+				return m.ULIDModel.UpdatedAt
+			case 3:
+				return m.SoftDeletes.DeletedAt
+			case 4:
+				return m.Ref
+			case 5:
+				return m.Title
+			case 6:
+				return m.Body
+			}
+			return nil
+		},
+		State: func(m *Doc) *strata.State { return m.StrataState() },
+	})
+}
+
+// Column names of Secret.
+const (
+	SecretColID        = "id"
+	SecretColAdmin     = "is_admin"
+	SecretColRemovedAt = "removed_at"
+	SecretColMeta      = "meta"
+)
+
+// SecretCols holds the column names of Secret.
+var SecretCols = struct {
+	ID        string
+	Admin     string
+	RemovedAt string
+	Meta      string
+}{
+	ID:        SecretColID,
+	Admin:     SecretColAdmin,
+	RemovedAt: SecretColRemovedAt,
+	Meta:      SecretColMeta,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Secret]{
+		Name:            "Secret",
+		Table:           "secrets",
+		PrimaryKey:      "id",
+		KeyType:         "string",
+		Incrementing:    false,
+		Timestamps:      false,
+		Columns:         []string{SecretColID, SecretColAdmin, SecretColRemovedAt, SecretColMeta},
+		Track:           true,
+		SoftDelete:      SecretColRemovedAt,
+		UniqueIDs:       "uuid4",
+		UniqueIDColumns: []string{SecretColID},
+		Fillable:        []string{SecretColMeta},
+		Guarded:         []string{SecretColAdmin},
+		Ptr: func(m *Secret, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullString)(&m.ID)
+			case 1:
+				return (*strataNullBool)(&m.Admin)
+			case 2:
+				return &m.RemovedAt
+			case 3:
+				return &m.Meta
+			}
+			return nil
+		},
+		Value: func(m *Secret, i int) any {
+			switch i {
+			case 0:
+				return m.ID
+			case 1:
+				return m.Admin
+			case 2:
+				return m.RemovedAt
+			case 3:
+				return m.Meta
+			}
+			return nil
+		},
+		State: func(m *Secret) *strata.State { return m.StrataState() },
+	})
+}
+
+// Column names of Open.
+const (
+	OpenColID = "id"
+)
+
+// OpenCols holds the column names of Open.
+var OpenCols = struct {
+	ID string
+}{
+	ID: OpenColID,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Open]{
+		Name:         "Open",
+		Table:        "opens",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   false,
+		Columns:      []string{OpenColID},
+		Track:        true,
+		Ptr: func(m *Open, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.ID)
+			}
+			return nil
+		},
+		Value: func(m *Open, i int) any {
+			switch i {
+			case 0:
+				return m.ID
+			}
+			return nil
+		},
+		State: func(m *Open) *strata.State { return m.StrataState() },
 	})
 }
 

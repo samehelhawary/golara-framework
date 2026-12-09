@@ -105,15 +105,6 @@ func WasRecentlyCreated[T any](m *T) bool {
 	return err == nil && meta.State(m).WasRecentlyCreated
 }
 
-// Fill assigns attributes to m by column name.
-func Fill[T any](m *T, attrs map[string]any) error {
-	meta, err := MetaOf[T]()
-	if err != nil {
-		return err
-	}
-	return meta.fill(m, attrs)
-}
-
 // conn resolves the connection of the model: its own connection name,
 // else the one named in ctx (database.WithConnection), else the default.
 func (meta *Meta[T]) conn(ctx context.Context) (*database.Connection, error) {

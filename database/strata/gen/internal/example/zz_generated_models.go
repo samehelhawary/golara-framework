@@ -10,6 +10,194 @@ import (
 	"github.com/samehelhawary/golara-framework/database/strata"
 )
 
+// Column names of Profile.
+const (
+	ProfileColID        = "id"
+	ProfileColCreatedAt = "created_at"
+	ProfileColUpdatedAt = "updated_at"
+	ProfileColSettings  = "settings"
+	ProfileColRoles     = "roles"
+	ProfileColSecret    = "secret"
+	ProfileColBalance   = "balance"
+	ProfileColBirthday  = "birthday"
+	ProfileColWebsite   = "website"
+	ProfileColRef       = "ref"
+)
+
+// ProfileCols holds the column names of Profile.
+var ProfileCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+	Settings  string
+	Roles     string
+	Secret    string
+	Balance   string
+	Birthday  string
+	Website   string
+	Ref       string
+}{
+	ID:        ProfileColID,
+	CreatedAt: ProfileColCreatedAt,
+	UpdatedAt: ProfileColUpdatedAt,
+	Settings:  ProfileColSettings,
+	Roles:     ProfileColRoles,
+	Secret:    ProfileColSecret,
+	Balance:   ProfileColBalance,
+	Birthday:  ProfileColBirthday,
+	Website:   ProfileColWebsite,
+	Ref:       ProfileColRef,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Profile]{
+		Name:         "Profile",
+		Table:        "profiles",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{ProfileColID, ProfileColCreatedAt, ProfileColUpdatedAt, ProfileColSettings, ProfileColRoles, ProfileColSecret, ProfileColBalance, ProfileColBirthday, ProfileColWebsite, ProfileColRef},
+		Track:        true,
+		Guarded:      []string{"*"},
+		Ptr: func(m *Profile, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			case 3:
+				return &m.Settings
+			case 4:
+				return &m.Roles
+			case 5:
+				return &m.Secret
+			case 6:
+				return &m.Balance
+			case 7:
+				return &m.Birthday
+			case 8:
+				return &m.Website
+			case 9:
+				return &m.Ref
+			}
+			return nil
+		},
+		Value: func(m *Profile, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			case 3:
+				return m.Settings
+			case 4:
+				return m.Roles
+			case 5:
+				return m.Secret
+			case 6:
+				return m.Balance
+			case 7:
+				return m.Birthday
+			case 8:
+				return m.Website
+			case 9:
+				return m.Ref
+			}
+			return nil
+		},
+		State: func(m *Profile) *strata.State { return m.StrataState() },
+	})
+}
+
+// Column names of Article.
+const (
+	ArticleColID        = "id"
+	ArticleColCreatedAt = "created_at"
+	ArticleColUpdatedAt = "updated_at"
+	ArticleColDeletedAt = "deleted_at"
+	ArticleColTitle     = "title"
+	ArticleColViews     = "views"
+)
+
+// ArticleCols holds the column names of Article.
+var ArticleCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+	DeletedAt string
+	Title     string
+	Views     string
+}{
+	ID:        ArticleColID,
+	CreatedAt: ArticleColCreatedAt,
+	UpdatedAt: ArticleColUpdatedAt,
+	DeletedAt: ArticleColDeletedAt,
+	Title:     ArticleColTitle,
+	Views:     ArticleColViews,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Article]{
+		Name:            "Article",
+		Table:           "articles",
+		PrimaryKey:      "id",
+		KeyType:         "string",
+		Incrementing:    false,
+		Timestamps:      true,
+		CreatedAt:       "created_at",
+		UpdatedAt:       "updated_at",
+		Columns:         []string{ArticleColID, ArticleColCreatedAt, ArticleColUpdatedAt, ArticleColDeletedAt, ArticleColTitle, ArticleColViews},
+		Track:           true,
+		SoftDelete:      ArticleColDeletedAt,
+		UniqueIDs:       "ulid",
+		UniqueIDColumns: []string{ArticleColID},
+		Fillable:        []string{ArticleColTitle},
+		Guarded:         []string{"*"},
+		Ptr: func(m *Article, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullString)(&m.ULIDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.ULIDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.ULIDModel.UpdatedAt)
+			case 3:
+				return &m.SoftDeletes.DeletedAt
+			case 4:
+				return (*strataNullString)(&m.Title)
+			case 5:
+				return (*strataNullInt)(&m.Views)
+			}
+			return nil
+		},
+		Value: func(m *Article, i int) any {
+			switch i {
+			case 0:
+				return m.ULIDModel.ID
+			case 1:
+				return m.ULIDModel.CreatedAt
+			case 2:
+				return m.ULIDModel.UpdatedAt
+			case 3:
+				return m.SoftDeletes.DeletedAt
+			case 4:
+				return m.Title
+			case 5:
+				return m.Views
+			}
+			return nil
+		},
+		State: func(m *Article) *strata.State { return m.StrataState() },
+	})
+}
+
 // Column names of User.
 const (
 	UserColID        = "id"
@@ -85,6 +273,8 @@ func init() {
 		UpdatedAt:    "updated_at",
 		Columns:      []string{UserColID, UserColCreatedAt, UserColUpdatedAt, UserColName, UserColEmail, UserColBio, UserColAdmin, UserColAge, UserColScore, UserColSmall, UserColCount, UserColMeta, UserColBorn, UserColSeen, UserColRole, UserColLevel, UserColStatus, UserColTags},
 		Track:        true,
+		Fillable:     []string{UserColName, UserColEmail, UserColBio},
+		Guarded:      []string{"*"},
 		Ptr: func(m *User, i int) any {
 			switch i {
 			case 0:
@@ -208,6 +398,7 @@ func init() {
 		UpdatedAt:    "",
 		Columns:      []string{PostColUUID, PostColTitle, PostColCreatedAt, PostColCity, PostColZip},
 		Track:        false,
+		Guarded:      []string{"*"},
 		Ptr: func(m *Post, i int) any {
 			switch i {
 			case 0:
@@ -267,6 +458,7 @@ func init() {
 		Timestamps:   false,
 		Columns:      []string{PostCommentColID, PostCommentColBody},
 		Track:        true,
+		Guarded:      []string{"*"},
 		Ptr: func(m *PostComment, i int) any {
 			switch i {
 			case 0:

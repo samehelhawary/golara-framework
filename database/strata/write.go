@@ -35,20 +35,47 @@ func Save[T any](ctx context.Context, m *T) error {
 // Create inserts m (Save for a new model).
 func Create[T any](ctx context.Context, m *T) error { return Save(ctx, m) }
 
+// save is the source framework's save: saving, then an insert (creating,
+// created) or, when the model is dirty, an update (updating, updated),
+// then saved. The original values are synced after the saved event, so
+// the after-events still see the model's changes with IsDirty.
 func (meta *Meta[T]) save(ctx context.Context, conn *database.Connection, m *T) error {
-	if meta.State(m).Exists {
-		return meta.performUpdate(ctx, conn, m)
+	if err := fire(ctx, Saving, m); err != nil {
+		return err
 	}
-	return meta.performInsert(ctx, conn, m)
+	var (
+		wrote bool
+		err   error
+	)
+	if meta.State(m).Exists {
+		if len(meta.dirty(m)) > 0 {
+			wrote, err = meta.performUpdate(ctx, conn, m)
+		}
+	} else {
+		wrote, err = meta.performInsert(ctx, conn, m)
+	}
+	if err == nil {
+		err = fire(ctx, Saved, m)
+	}
+	if wrote || err == nil {
+		meta.syncOriginal(m)
+	}
+	return err
 }
 
-func (meta *Meta[T]) performInsert(ctx context.Context, conn *database.Connection, m *T) error {
+func (meta *Meta[T]) performInsert(ctx context.Context, conn *database.Connection, m *T) (bool, error) {
+	if err := meta.setUniqueIDs(m); err != nil {
+		return false, err
+	}
+	if err := fire(ctx, Creating, m); err != nil {
+		return false, err
+	}
 	if meta.usesTimestamps(ctx) {
 		now := FreshTimestamp(ctx)
 		for _, c := range []string{meta.UpdatedAt, meta.CreatedAt} {
 			if i, ok := meta.column(c); ok && c != "" && isUnset(meta.Value(m, i)) {
 				if err := meta.set(m, i, now); err != nil {
-					return err
+					return false, err
 				}
 			}
 		}
@@ -65,10 +92,10 @@ func (meta *Meta[T]) performInsert(ctx context.Context, conn *database.Connectio
 		}
 		id, err := b.InsertGetKey(ctx, values, meta.PrimaryKey)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if err := meta.set(m, pk, id); err != nil {
-			return err
+			return true, err
 		}
 	} else {
 		row := make(query.Row, len(meta.Columns))
@@ -76,15 +103,14 @@ func (meta *Meta[T]) performInsert(ctx context.Context, conn *database.Connectio
 			row[i] = query.Pair{Column: c, Value: meta.Value(m, i)}
 		}
 		if err := b.InsertRows(ctx, row); err != nil {
-			return err
+			return false, err
 		}
 	}
 	st := meta.State(m)
 	st.Exists = true
 	st.WasRecentlyCreated = true
 	st.Changes = nil
-	meta.syncOriginal(m)
-	return nil
+	return true, fire(ctx, Created, m)
 }
 
 // saveKey returns the key the row was loaded with (the source framework's
@@ -100,22 +126,25 @@ func (meta *Meta[T]) saveKey(m *T) (any, error) {
 	return meta.Value(m, pk), nil
 }
 
-func (meta *Meta[T]) performUpdate(ctx context.Context, conn *database.Connection, m *T) error {
-	if len(meta.dirty(m)) == 0 {
-		return nil
+func (meta *Meta[T]) performUpdate(ctx context.Context, conn *database.Connection, m *T) (bool, error) {
+	if err := fire(ctx, Updating, m); err != nil {
+		return false, err
 	}
 	if meta.usesTimestamps(ctx) {
 		if i, ok := meta.column(meta.UpdatedAt); ok && meta.UpdatedAt != "" && (!meta.Track || !meta.isDirtyColumn(m, i)) {
 			if err := meta.set(m, i, FreshTimestamp(ctx)); err != nil {
-				return err
+				return false, err
 			}
 		}
 	}
 	key, err := meta.saveKey(m)
 	if err != nil {
-		return err
+		return false, err
 	}
 	dirty := meta.dirty(m)
+	if len(dirty) == 0 {
+		return false, nil
+	}
 	pairs := make([]query.Pair, len(dirty))
 	changes := make(map[string]any, len(dirty))
 	for j, i := range dirty {
@@ -124,16 +153,16 @@ func (meta *Meta[T]) performUpdate(ctx context.Context, conn *database.Connectio
 		changes[meta.Columns[i]] = v
 	}
 	if _, err := query.Table(conn, meta.Table).Where(meta.PrimaryKey, "=", key).UpdatePairs(ctx, pairs...); err != nil {
-		return err
+		return false, err
 	}
-	st := meta.State(m)
-	st.Changes = changes
-	meta.syncOriginal(m)
-	return nil
+	meta.State(m).Changes = changes
+	return true, fire(ctx, Updated, m)
 }
 
-// Delete deletes m by its key. A model that does not exist is left alone.
-func Delete[T any](ctx context.Context, m *T) error {
+// Update fills m with attrs, obeying the mass-assignment rules, and saves
+// it (the source framework's update). A model that does not exist is
+// left alone.
+func Update[T any](ctx context.Context, m *T, attrs map[string]any) error {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return err
@@ -141,19 +170,51 @@ func Delete[T any](ctx context.Context, m *T) error {
 	if !meta.State(m).Exists {
 		return nil
 	}
-	conn, err := meta.conn(ctx)
+	if err := meta.fillGuarded(ctx, m, attrs); err != nil {
+		return err
+	}
+	return Save(ctx, m)
+}
+
+// Delete deletes m by its key, firing deleting and deleted. A model that
+// soft deletes is trashed instead (see ForceDelete). A model that does
+// not exist is left alone.
+func Delete[T any](ctx context.Context, m *T) error {
+	meta, err := MetaOf[T]()
 	if err != nil {
 		return err
+	}
+	_, err = meta.delete(ctx, m)
+	return err
+}
+
+// delete reports whether the model was deleted.
+func (meta *Meta[T]) delete(ctx context.Context, m *T) (bool, error) {
+	if !meta.State(m).Exists {
+		return false, nil
 	}
 	key, err := meta.saveKey(m)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if _, err := query.Table(conn, meta.Table).Where(meta.PrimaryKey, "=", key).Delete(ctx); err != nil {
-		return err
+	conn, err := meta.conn(ctx)
+	if err != nil {
+		return false, err
 	}
-	meta.State(m).Exists = false
-	return nil
+	if err := fire(ctx, Deleting, m); err != nil {
+		return false, err
+	}
+	if meta.SoftDelete != "" && !IsForceDeleting(ctx) {
+		if err := meta.runSoftDelete(ctx, conn, m, key); err != nil {
+			return false, err
+		}
+	} else {
+		if _, err := query.Table(conn, meta.Table).Where(meta.PrimaryKey, "=", key).Delete(ctx); err != nil {
+			return false, err
+		}
+		meta.State(m).Exists = false
+	}
+	return true, fire(ctx, Deleted, m)
 }
 
 // Fresh reloads m from the database into a new model; ok is false when m
@@ -171,7 +232,7 @@ func Fresh[T any](ctx context.Context, m *T) (T, bool, error) {
 	if err != nil {
 		return zero, false, err
 	}
-	return Query[T](ctx).Find(ctx, key)
+	return Query[T](ctx).WithoutGlobalScopes().Find(ctx, key)
 }
 
 // Refresh reloads m's columns from the database. A model that does not
@@ -197,23 +258,24 @@ func Refresh[T any](ctx context.Context, m *T) error {
 }
 
 // Replicate returns a new, unsaved copy of m without its key, its
-// timestamps and the except columns.
-func Replicate[T any](m *T, except ...string) (T, error) {
+// timestamps, its unique ID columns and the except columns, and fires the
+// replicating event on the copy.
+func Replicate[T any](ctx context.Context, m *T, except ...string) (T, error) {
 	c := *m
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return c, err
 	}
 	*meta.State(&c) = State{}
-	skip := append([]string{meta.PrimaryKey, meta.CreatedAt, meta.UpdatedAt}, except...)
-	for _, name := range skip {
+	skip := append([]string{meta.PrimaryKey, meta.CreatedAt, meta.UpdatedAt}, meta.UniqueIDColumns...)
+	for _, name := range append(skip, except...) {
 		if i, ok := meta.column(name); ok && name != "" {
 			if err := meta.set(&c, i, nil); err != nil {
 				return c, err
 			}
 		}
 	}
-	return c, nil
+	return c, fire(ctx, Replicating, &c)
 }
 
 // Touch sets the update timestamp (or the given columns) to now and
@@ -276,24 +338,25 @@ func All[T any](ctx context.Context) ([]T, error) { return Query[T](ctx).Get(ctx
 
 // --- create helpers ---------------------------------------------------------------
 
-// newModel returns a model filled with the merged attribute maps.
-func (q *Q[T]) newModel(sets ...map[string]any) (T, error) {
+// newModel returns a model filled with the merged attribute maps,
+// obeying the mass-assignment rules.
+func (q *Q[T]) newModel(ctx context.Context, sets ...map[string]any) (T, error) {
 	var m T
+	merged := map[string]any{}
 	for _, attrs := range sets {
-		if err := q.meta.fill(&m, attrs); err != nil {
-			return m, err
-		}
+		maps.Copy(merged, attrs)
 	}
-	return m, nil
+	return m, q.meta.fillGuarded(ctx, &m, merged)
 }
 
-// Create fills a new model with attrs and inserts it.
+// Create fills a new model with attrs, obeying the mass-assignment rules,
+// and inserts it.
 func (q *Q[T]) Create(ctx context.Context, attrs map[string]any) (T, error) {
 	if err := q.Err(); err != nil {
 		var zero T
 		return zero, err
 	}
-	m, err := q.newModel(attrs)
+	m, err := q.newModel(ctx, attrs)
 	if err != nil {
 		return m, err
 	}
@@ -311,7 +374,7 @@ func (q *Q[T]) FirstOrNew(ctx context.Context, attrs, values map[string]any) (T,
 	if err != nil || ok {
 		return m, err
 	}
-	return q.newModel(attrs, values)
+	return q.newModel(ctx, attrs, values)
 }
 
 // FirstOrCreate returns the first model matching attrs, or creates one
@@ -374,7 +437,7 @@ func (q *Q[T]) UpdateOrCreate(ctx context.Context, attrs, values map[string]any)
 	if err != nil || q.meta.State(&m).WasRecentlyCreated {
 		return m, err
 	}
-	if err := q.meta.fill(&m, values); err != nil {
+	if err := q.meta.fillGuarded(ctx, &m, values); err != nil {
 		return m, err
 	}
 	return m, q.meta.save(ctx, q.conn, &m)
@@ -433,7 +496,7 @@ func (q *Q[T]) Update(ctx context.Context, values map[string]any) (int64, error)
 	if err := q.Err(); err != nil {
 		return 0, err
 	}
-	return q.b.UpdatePairs(ctx, q.withUpdatedAt(ctx, values)...)
+	return q.scoped().b.UpdatePairs(ctx, q.withUpdatedAt(ctx, values)...)
 }
 
 // withUpdatedAt orders the values by column and adds the qualified update
@@ -501,14 +564,34 @@ func (q *Q[T]) incDec(ctx context.Context, column string, amount any, extra []ma
 	for _, p := range q.withUpdatedAt(ctx, values) {
 		ex[p.Column] = p.Value
 	}
+	b := q.scoped().b
 	if inc {
-		return q.b.Increment(ctx, column, amount, ex)
+		return b.Increment(ctx, column, amount, ex)
 	}
-	return q.b.Decrement(ctx, column, amount, ex)
+	return b.Decrement(ctx, column, amount, ex)
 }
 
-// Delete deletes the matching rows.
+// Delete deletes the matching rows, without models or events. For a
+// model that soft deletes it sets the soft-delete column instead (and the
+// update timestamp), like the source framework's SoftDeletingScope.
 func (q *Q[T]) Delete(ctx context.Context) (int64, error) {
+	if err := q.Err(); err != nil {
+		return 0, err
+	}
+	if q.meta.SoftDelete != "" {
+		col := q.meta.SoftDelete
+		if len(q.b.Clauses().Joins) > 0 {
+			col = q.meta.qualify(col)
+		}
+		return q.Update(ctx, map[string]any{col: FreshTimestamp(ctx)})
+	}
+	return q.scoped().b.Delete(ctx)
+}
+
+// ForceDelete deletes the matching rows even for a model that soft
+// deletes. Like the source framework, it runs on the query without its
+// global scopes, so trashed rows match too.
+func (q *Q[T]) ForceDelete(ctx context.Context) (int64, error) {
 	if err := q.Err(); err != nil {
 		return 0, err
 	}

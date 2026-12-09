@@ -100,6 +100,7 @@ func writeModel(w *bytes.Buffer, m *model, used map[string]bool) {
 	}
 	w.WriteString("},\n")
 	fmt.Fprintf(w, "\t\tTrack: %t,\n", m.track)
+	writeLifecycle(w, m, names)
 
 	fmt.Fprintf(w, "\t\tPtr: func(m *%s, i int) any {\n\t\t\tswitch i {\n", m.name)
 	for i, c := range m.columns {
@@ -123,6 +124,50 @@ func writeModel(w *bytes.Buffer, m *model, used map[string]bool) {
 	w.WriteString("\t\t\t}\n\t\t\treturn nil\n\t\t},\n")
 	fmt.Fprintf(w, "\t\tState: func(m *%s) *strata.State { return m.StrataState() },\n", m.name)
 	w.WriteString("\t})\n}\n\n")
+}
+
+// writeLifecycle writes the soft-delete, unique ID and mass-assignment
+// fields of the Meta.
+func writeLifecycle(w *bytes.Buffer, m *model, names []string) {
+	constOf := map[string]string{}
+	for i, c := range m.columns {
+		constOf[c.name] = m.name + "Col" + names[i]
+	}
+	list := func(cols []string) string {
+		parts := make([]string, len(cols))
+		for i, c := range cols {
+			if k, ok := constOf[c]; ok {
+				parts[i] = k
+			} else {
+				parts[i] = strconv.Quote(c)
+			}
+		}
+		return "[]string{" + strings.Join(parts, ", ") + "}"
+	}
+	if m.softDelete != "" {
+		fmt.Fprintf(w, "\t\tSoftDelete: %s,\n", constOf[m.softDelete])
+	}
+	if m.uniqueIDs != "" {
+		fmt.Fprintf(w, "\t\tUniqueIDs: %q,\n\t\tUniqueIDColumns: %s,\n", m.uniqueIDs, list(m.uniqueIDColumns))
+	}
+	var fillable, guarded []string
+	for _, c := range m.columns {
+		if c.fillable {
+			fillable = append(fillable, c.name)
+		}
+		if c.guarded {
+			guarded = append(guarded, c.name)
+		}
+	}
+	if len(fillable) > 0 {
+		fmt.Fprintf(w, "\t\tFillable: %s,\n", list(fillable))
+	}
+	switch {
+	case len(guarded) > 0:
+		fmt.Fprintf(w, "\t\tGuarded: %s,\n", list(guarded))
+	case !m.unguarded:
+		w.WriteString("\t\tGuarded: []string{\"*\"},\n")
+	}
 }
 
 // bitSize is the strconv bit size of a numeric kind (0 for int and uint).

@@ -15,9 +15,9 @@ import (
 //golara:model
 type User struct {
 	orm.IDModel
-	Name    string     `db:"name"`
-	Email   string     `db:"email"`
-	Bio     *string    `db:"bio"`
+	Name    string     `db:"name" fillable:""`
+	Email   string     `db:"email" fillable:""`
+	Bio     *string    `db:"bio" fillable:""`
 	Admin   bool       `db:"is_admin"`
 	Age     int        `db:"age"`
 	Score   float64    `db:"score"`

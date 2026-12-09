@@ -33,19 +33,28 @@ func (meta *Meta[T]) plan(columns []string) []int {
 // scanner scans rows of one result set into models.
 type scanner[T any] struct {
 	meta *Meta[T]
+	ctx  context.Context
 	plan []int
 	dest []any
+	// retrieved is set when the model has a retrieved hook or listener.
+	retrieved bool
 	// snap is a block of original copies, handed out per row so a page
 	// of rows costs one allocation instead of one per row.
 	snap []T
 }
 
-func (meta *Meta[T]) newScanner(rows *sql.Rows) (*scanner[T], error) {
+func (meta *Meta[T]) newScanner(ctx context.Context, rows *sql.Rows) (*scanner[T], error) {
 	cols, err := rows.Columns()
 	if err != nil {
 		return nil, err
 	}
-	return &scanner[T]{meta: meta, plan: meta.plan(cols), dest: make([]any, len(cols))}, nil
+	return &scanner[T]{meta: meta, ctx: ctx, plan: meta.plan(cols), dest: make([]any, len(cols)), retrieved: meta.firesRetrieved(ctx)}, nil
+}
+
+// firesRetrieved reports whether reads in ctx fire the retrieved event:
+// checked once per query, so models without one pay nothing per row.
+func (meta *Meta[T]) firesRetrieved(ctx context.Context) bool {
+	return !eventsDisabled(ctx) && registryOf[T]().has(Retrieved)
 }
 
 // scan reads the current row into m and marks it as existing.
@@ -72,6 +81,9 @@ func (s *scanner[T]) scan(rows *sql.Rows, m *T) error {
 		*s.meta.State(orig) = State{}
 		st.original = orig
 	}
+	if s.retrieved {
+		return registryOf[T]().fire(s.ctx, Retrieved, m)
+	}
 	return nil
 }
 
@@ -89,6 +101,7 @@ func (q *Q[T]) rows(ctx context.Context) (*sql.Rows, error) {
 	if err := q.Err(); err != nil {
 		return nil, err
 	}
+	q = q.scoped()
 	cl := q.b.Clauses()
 	original := cl.Columns
 	if cl.Columns == nil {
@@ -109,7 +122,7 @@ func (q *Q[T]) Get(ctx context.Context) ([]T, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	s, err := q.meta.newScanner(rows)
+	s, err := q.meta.newScanner(ctx, rows)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +151,7 @@ func (q *Q[T]) Cursor(ctx context.Context) iter.Seq2[T, error] {
 			return
 		}
 		defer rows.Close()
-		s, err := q.meta.newScanner(rows)
+		s, err := q.meta.newScanner(ctx, rows)
 		if err != nil {
 			yield(zero, err)
 			return

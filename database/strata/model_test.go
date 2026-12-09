@@ -197,7 +197,7 @@ func TestReplicate(t *testing.T) {
 	u := seedUsers(t, "a")[0]
 	bio := "hi"
 	u.Bio = &bio
-	c, err := Replicate(&u, "email")
+	c, err := Replicate(ctx, &u, "email")
 	must(t, err)
 	if c.ID != 0 || !c.CreatedAt.IsZero() || !c.UpdatedAt.IsZero() || c.Email != "" || c.Name != "a" || *c.Bio != "hi" || Exists(&c) {
 		t.Fatalf("Replicate = %+v", c)
@@ -502,7 +502,7 @@ func TestUnregisteredModel(t *testing.T) {
 	if IsDirty(&u) || Exists(&u) || Key(&u) != nil || GetDirty(&u) != nil || WasChanged(&u) || Is(&u, &u) {
 		t.Error("state of unregistered model")
 	}
-	if _, err := Replicate(&u); err == nil {
+	if _, err := Replicate(context.Background(), &u); err == nil {
 		t.Error("Replicate of unregistered")
 	}
 }

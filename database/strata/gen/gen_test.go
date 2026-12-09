@@ -34,7 +34,7 @@ func TestRenderGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	golden(t, "models", src)
-	if got := strings.Join(models, ","); got != "Account,Tag" {
+	if got := strings.Join(models, ","); got != "Account,Tag,Doc,Secret,Open" {
 		t.Errorf("models = %s", got)
 	}
 	again, _, _ := Render(filepath.Join("testdata", "models"), DefaultOutput)
@@ -187,12 +187,54 @@ func TestErrors(t *testing.T) {
 		"generic":          "//golara:model\ntype M[T any] struct{ strata.IDModel }\n",
 		"foreign embed":    "//golara:model\ntype M struct{ strata.IDModel; strata.State }\n",
 		"recursive embed":  "type A struct{ B }\ntype B struct{ A }\n//golara:model\ntype M struct{ strata.IDModel; A }\n",
+		"no soft column":   "//golara:model softdeletes=gone\ntype M struct{ strata.IDModel }\n",
+		"empty soft":       "//golara:model softdeletes=\ntype M struct{ strata.IDModel }\n",
+		"soft no value":    "//golara:model softdeletes\ntype M struct{ strata.IDModel }\n",
+		"ids without kind": "//golara:model uniqueids=id\ntype M struct{ strata.IDModel }\n",
+		"ids no value":     "//golara:model uniqueids\ntype M struct{ strata.IDModel }\n",
+		"ids empty":        "//golara:model uuid uniqueids=,\ntype M struct{ strata.IDModel }\n",
+		"ids no column":    "//golara:model uuid uniqueids=nope\ntype M struct{ strata.IDModel }\n",
+		"kinds conflict":   "//golara:model uuid ulid\ntype M struct{ strata.IDModel }\n",
+		"uuid value":       "//golara:model uuid=1\ntype M struct{ strata.IDModel }\n",
+		"unguarded guard":  "//golara:model unguarded\ntype M struct{ strata.IDModel; A string `guarded:\"\"` }\n",
 	} {
 		if _, err := renderSrc(t, body); err == nil {
 			t.Errorf("%s: expected an error", name)
 		} else if !strings.Contains(err.Error(), "m.go:") && name != "unknown option" {
 			t.Logf("%s: %v", name, err)
 		}
+	}
+}
+
+func TestLifecycleOptions(t *testing.T) {
+	src, err := renderSrc(t, "//golara:model\ntype M struct {\n\tstrata.UUIDModel\n\tstrata.SoftDeletes\n\tName string `fillable:\"\"`\n}\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`KeyType:         "string"`, "Incrementing:    false", "SoftDelete:      MColDeletedAt",
+		`UniqueIDs:       "uuid"`, "UniqueIDColumns: []string{MColID}", "Fillable:        []string{MColName}",
+		`Guarded:         []string{"*"}`, "return (*strataNullString)(&m.UUIDModel.ID)", "return &m.SoftDeletes.DeletedAt"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("output lacks %q:\n%s", want, src)
+		}
+	}
+	// A unique ID column that is not the key keeps the integer key.
+	src, err = renderSrc(t, "//golara:model ulid uniqueids=ref unguarded\ntype M struct {\n\tstrata.IDModel\n\tRef string\n}\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`KeyType:         "int"`, "Incrementing:    true", `UniqueIDs:       "ulid"`, "UniqueIDColumns: []string{MColRef}"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("output lacks %q:\n%s", want, src)
+		}
+	}
+	if strings.Contains(src, "Guarded") {
+		t.Errorf("unguarded model has Guarded:\n%s", src)
+	}
+	// A column stored from an embedded struct takes its tags.
+	src, err = renderSrc(t, "type Geo struct{ City string }\n//golara:model\ntype M struct {\n\tstrata.IDModel\n\tGeo `db:\"geo\" guarded:\"\"`\n}\n")
+	if err != nil || !strings.Contains(src, "Guarded:      []string{MColGeo}") {
+		t.Errorf("err=%v\n%s", err, src)
 	}
 }
 

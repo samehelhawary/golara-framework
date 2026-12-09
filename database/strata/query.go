@@ -17,6 +17,13 @@ type Q[T any] struct {
 	b      *query.Builder
 	err    error
 	writer bool
+
+	// Global scopes: the query's own scopes, the removed scope names
+	// (removeAll removes every scope) and whether they are applied.
+	extra     []globalScope[T]
+	removed   []string
+	removeAll bool
+	applied   bool
 }
 
 // Query starts a query for models of type T on the model's connection
@@ -68,16 +75,17 @@ func (q *Q[T]) Clone() *Q[T] {
 	return &c
 }
 
-// ToSQL compiles the select.
+// ToSQL compiles the select, with the global scopes applied.
 func (q *Q[T]) ToSQL() (string, error) {
 	if q.err != nil {
 		return "", q.err
 	}
-	return q.b.ToSQL()
+	return q.scoped().b.ToSQL()
 }
 
-// Bindings returns the bindings of the select.
-func (q *Q[T]) Bindings() []any { return q.b.Bindings() }
+// Bindings returns the bindings of the select, with the global scopes
+// applied.
+func (q *Q[T]) Bindings() []any { return q.scoped().b.Bindings() }
 
 // QualifyColumn returns "table.column" for the model's table.
 func (q *Q[T]) QualifyColumn(column string) string {

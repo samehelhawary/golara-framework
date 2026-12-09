@@ -149,5 +149,6 @@ func frameworkCommands(a *App) []console.Command {
 	}
 	cmds = append(cmds, &makeSessionTableCommand{app: a})
 	cmds = append(cmds, migrateCommands(a)...)
+	cmds = append(cmds, modelCommands(a)...)
 	return append(cmds, seedCommands(a)...)
 }
