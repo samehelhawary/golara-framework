@@ -114,6 +114,9 @@ type Result struct {
 	// distinct caches the sibling index of each distinct pattern and mode,
 	// built once per run as the source framework caches distinct values.
 	distinct map[string]*distinctIndex
+
+	// ruleErr is the first error a rule reported (presence.go).
+	ruleErr error
 }
 
 // Validate validates data against the set. data is JSON-like (see FromMap
@@ -383,7 +386,7 @@ func (r *Result) isValidatable(st *attrState, cr *compiledRule, v *Value) bool {
 		return false
 	}
 	// hasNotFailedPreviousRuleIfPresenceRule
-	if (cr.name == "unique" || cr.name == "exists") && len(r.failures[st.attr]) > 0 {
+	if isPresenceRule(cr) && len(r.failures[st.attr]) > 0 {
 		return false
 	}
 	return true

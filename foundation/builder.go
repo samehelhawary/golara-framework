@@ -304,15 +304,20 @@ func (b *Builder) loadConfiguration(_ context.Context, a *App) error {
 			"running_tests":     a.envName == "testing",
 			"framework_version": Version,
 		},
-		// The source framework's config/session.php defaults. The database
-		// driver arrives in Phase 3, so the default driver is "file".
 		"database": defaultDatabaseConfig(e, a),
+		// The source framework's config/session.php defaults, except the
+		// driver: the source defaults to "database" because its application
+		// skeleton ships the sessions migration. Golara keeps "file" until
+		// its skeleton does; SESSION_DRIVER=database works once the table
+		// exists (make:session-table).
 		"session": map[string]any{
 			"driver":          e.String("SESSION_DRIVER", "file"),
 			"lifetime":        e.Int("SESSION_LIFETIME", 120),
 			"expire_on_close": e.Bool("SESSION_EXPIRE_ON_CLOSE", false),
 			"encrypt":         e.Bool("SESSION_ENCRYPT", false),
 			"files":           a.StoragePath("framework", "sessions"),
+			"connection":      e.String("SESSION_CONNECTION", ""),
+			"table":           e.String("SESSION_TABLE", "sessions"),
 			"path":            e.String("SESSION_PATH", "/"),
 			"domain":          e.String("SESSION_DOMAIN", ""),
 			"http_only":       e.Bool("SESSION_HTTP_ONLY", true),

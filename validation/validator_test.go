@@ -36,9 +36,6 @@ func init() {
 	Register(RuleDef{Name: "t_args", MaxArgs: -1, Fn: func(v *Value, p *Params) bool {
 		return strings.Join(p.Args, "|") == v.Value
 	}})
-	if _, ok := LookupRule("unique"); !ok {
-		Register(RuleDef{Name: "unique", Fn: func(*Value, *Params) bool { return false }})
-	}
 }
 
 func validate(t *testing.T, rules any, data map[string]any, opts ...Option) *Result {
@@ -470,7 +467,7 @@ func TestBailAndImplicitStop(t *testing.T) {
 		t.Errorf("passing implicit rule = %v", got)
 	}
 	// unique/exists are skipped once the attribute failed.
-	r = validate(t, Rules{"e": "t_string|unique"}, map[string]any{"e": 1})
+	r = validate(t, Rules{"e": "t_string|unique:users"}, map[string]any{"e": 1})
 	if got := failedNames(r, "e"); !reflect.DeepEqual(got, []string{"t_string"}) {
 		t.Errorf("presence rule after failure = %v", got)
 	}

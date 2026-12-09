@@ -15,7 +15,7 @@ import (
 
 // Config mirrors the source framework's config/session.php.
 type Config struct {
-	Driver        string // file, array, null or cookie (database: Phase 3; redis/cache: Phase 7)
+	Driver        string // file, array, null, cookie or database (session/dbsession); redis/cache: Phase 7
 	Lifetime      int    // minutes
 	ExpireOnClose bool
 	Encrypt       bool
@@ -116,7 +116,10 @@ func NewManager(cfg Config, enc *crypt.Encrypter) *Manager {
 	m.Extend("cookie", func(c Config) (Handler, error) {
 		return NewCookieHandler(c.Lifetime, c.ExpireOnClose), nil
 	})
-	for _, d := range []string{"database", "redis", "memcached", "dynamodb", "apc", "cache"} {
+	m.Extend("database", func(Config) (Handler, error) {
+		return nil, fmt.Errorf("%w: the database session driver needs a database: register it with dbsession.Register", manager.ErrDriverNotSupported)
+	})
+	for _, d := range []string{"redis", "memcached", "dynamodb", "apc", "cache"} {
 		m.Extend(d, func(Config) (Handler, error) {
 			return nil, fmt.Errorf("%w: the %q session driver is not available yet", manager.ErrDriverNotSupported, d)
 		})

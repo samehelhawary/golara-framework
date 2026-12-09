@@ -11,8 +11,9 @@
 //		"avatar": rule.ImageFile().Max("2mb").Dimensions(rule.Dimensions().MaxWidth(1000)),
 //	}
 //
-// Rules that need a database (Exists, Unique) or the gate (Can) come with
-// those packages; Password lives in validation/password.
+// The database rules (Exists, Unique) live in validation/dbrule; rules
+// that need the gate (Can) come with that package. Password is in this
+// package (password.go).
 package rule
 
 import (

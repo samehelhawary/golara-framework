@@ -24,6 +24,7 @@ type Value struct {
 
 	ctx   context.Context
 	scope scope
+	err   error // ReportError outside a run
 }
 
 // scope is implemented by the engine; it gives rules access to the rest of

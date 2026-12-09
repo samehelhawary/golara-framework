@@ -147,6 +147,7 @@ func frameworkCommands(a *App) []console.Command {
 		&envCommand{app: a},
 		&routeListCommand{app: a},
 	}
+	cmds = append(cmds, &makeSessionTableCommand{app: a})
 	cmds = append(cmds, migrateCommands(a)...)
 	return append(cmds, seedCommands(a)...)
 }

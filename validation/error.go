@@ -51,6 +51,9 @@ type Error struct {
 
 // Err returns nil when the validation passed, otherwise an *Error.
 func (r *Result) Err() error {
+	if r.ruleErr != nil {
+		return r.ruleErr
+	}
 	if !r.Fails() {
 		return nil
 	}

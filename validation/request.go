@@ -169,7 +169,10 @@ func Validated[T any](c *http.Ctx, opts ...Option) (*T, error) {
 
 	res := run(c, set, data, all)
 	if verr := res.Err(); verr != nil {
-		e := verr.(*Error) //nolint:errorlint,forcetypeassert // Err returns *Error
+		e, ok := verr.(*Error) //nolint:errorlint // Err returns *Error or a rule's error
+		if !ok {
+			return nil, verr
+		}
 		if r, ok := any(req).(Redirector); ok {
 			e.RedirectTo = r.RedirectTo(c)
 		}

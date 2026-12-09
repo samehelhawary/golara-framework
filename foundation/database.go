@@ -6,6 +6,9 @@ import (
 	"github.com/samehelhawary/golara-framework/config/env"
 	"github.com/samehelhawary/golara-framework/container"
 	"github.com/samehelhawary/golara-framework/database"
+	"github.com/samehelhawary/golara-framework/session/dbsession"
+	"github.com/samehelhawary/golara-framework/validation"
+	"github.com/samehelhawary/golara-framework/validation/dbrule"
 )
 
 // DB returns the database manager built from the "database" configuration.
@@ -85,5 +88,11 @@ func (a *App) registerDatabase() error {
 	a.db = database.NewManager(cfg)
 	database.SetDefault(a.db)
 	container.Instance(a.container, a.db)
+	// The exists and unique validation rules count records through the
+	// database, and SESSION_DRIVER=database stores sessions in it.
+	validation.SetPresenceVerifier(dbrule.NewVerifier(a.db))
+	if a.sessions != nil {
+		dbsession.Register(a.sessions, a.db)
+	}
 	return nil
 }
