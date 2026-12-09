@@ -3,3 +3,8 @@
 # Use one name per line. The "Benchmark" prefix is optional.
 # See CONTRIBUTING.md, section "Performance".
 GetPut
+Snake
+Studly
+Slug
+GetDeep
+Report
