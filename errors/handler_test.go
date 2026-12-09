@@ -290,3 +290,25 @@ func BenchmarkReport(b *testing.B) {
 		h.Report(ctx, err)
 	}
 }
+
+func TestRenderHooks(t *testing.T) {
+	h := NewHandler(nil)
+	if h.MapError(nil) != nil || h.RenderJSONWhen() != nil || h.Responder() != nil || len(h.Renderers()) != 0 {
+		t.Fatal("new handler should have no render hooks")
+	}
+	sentinel := New("mapped")
+	Map(h, func(*HTTPError) error { return sentinel })
+	if !Is(h.MapError(HTTP(404)), sentinel) {
+		t.Error("MapError should apply Map callbacks")
+	}
+	h.AddRenderer(func(context.Context, error) (bool, error) { return true, nil })
+	h.SetRenderJSONWhen(func(context.Context, error) bool { return true })
+	h.SetResponder(func(_ context.Context, _ error, render func() error) error { return render() })
+	if len(h.Renderers()) != 1 || h.RenderJSONWhen() == nil || h.Responder() == nil {
+		t.Error("hooks not stored")
+	}
+	h.DontFlash("password", "token")
+	if got := h.DontFlashKeys(); len(got) != len(DefaultDontFlash)+1 {
+		t.Errorf("DontFlashKeys = %v", got)
+	}
+}

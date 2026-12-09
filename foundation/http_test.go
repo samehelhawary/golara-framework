@@ -56,9 +56,9 @@ func TestKernelRoutesRequests(t *testing.T) {
 	}{
 		{"/", 200, "home", false},
 		{"/posts/42", 200, "post 42", false},
-		{"/missing", 404, "No such thing", false},      // HTTP errors are not reported
-		{"/boom", 500, "Internal Server Error", true},  // internal details never leak
-		{"/panic", 500, "Internal Server Error", true}, // panics are recovered and reported
+		{"/missing", 404, "Not Found", false}, // HTTP errors are not reported; the 404 page shows the status text
+		{"/boom", 500, "Server Error", true},  // internal details never leak
+		{"/panic", 500, "Server Error", true}, // panics are recovered and reported
 		{"/nowhere", 404, "Not Found", false},
 	}
 	for _, tt := range tests {
@@ -279,3 +279,20 @@ func (d *discardWriter) Header() stdhttp.Header            { return d.h }
 func (d *discardWriter) Write(p []byte) (int, error)       { return len(p), nil }
 func (d *discardWriter) WriteHeader(int)                   {}
 func (d *discardWriter) WriteString(s string) (int, error) { return len(s), nil }
+
+func TestKernelDebugRendering(t *testing.T) {
+	app := mustCreate(t, Configure(BasePath(t.TempDir())).WithEnvLookup(lookupOf(map[string]string{"APP_DEBUG": "true"})).
+		WithRouting(func(r *routing.Router) {
+			r.Get("/boom", func(*http.Ctx) error { return errors.New("database down") })
+		}).
+		WithExceptions(func(h *errors.Handler) {
+			h.SetLogger(&recordingLogger{})
+			http.ShouldRenderJSONWhen(h, func(c *http.Ctx, _ error) bool { return c.Query("json") != "" })
+		}))
+	if w := do(app, "GET", "/boom"); w.Code != 500 || !strings.Contains(w.Body.String(), "database down") {
+		t.Errorf("debug page = %d %q", w.Code, w.Body.String())
+	}
+	if w := do(app, "GET", "/boom?json=1"); !strings.Contains(w.Body.String(), `"exception"`) {
+		t.Errorf("debug JSON = %q", w.Body.String())
+	}
+}

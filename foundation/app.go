@@ -23,6 +23,7 @@ import (
 	"github.com/samehelhawary/golara-framework/crypt"
 	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/foundation/maintenance"
+	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/session"
 	"github.com/samehelhawary/golara-framework/support/chrono"
 	"github.com/samehelhawary/golara-framework/support/str"
@@ -72,12 +73,17 @@ type App struct {
 	encrypterErr error
 	sessions     *session.Manager
 	limiter      *ratelimit.Limiter
-	commands     []console.Command
-	consoleOnce  sync.Once
-	consoleApp   *console.Application
-	consoleErr   error
-	aboutMu      sync.Mutex
-	abouts       []aboutSection
+
+	// debug is app.debug, read once at boot; errorView renders error
+	// pages through the template engine (Phase 3).
+	debug       bool
+	errorView   func(c *http.Ctx, status int, err error) (bool, error)
+	commands    []console.Command
+	consoleOnce sync.Once
+	consoleApp  *console.Application
+	consoleErr  error
+	aboutMu     sync.Mutex
+	abouts      []aboutSection
 }
 
 type paths struct {

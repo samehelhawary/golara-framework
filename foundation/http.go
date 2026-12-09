@@ -61,7 +61,8 @@ func (k *kernel) ServeHTTP(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 	http.Finish(c)
 }
 
-// renderError reports err and, when nothing was written yet, renders it.
+// renderError reports err and, when nothing was written yet, renders it
+// with http.RenderError (JSON or an HTML error page; details when app.debug).
 // Errors that carry an HTTP status (*errors.HTTPError) are not reported, as
 // in the source framework.
 func (a *App) renderError(c *http.Ctx, err error) {
@@ -69,7 +70,7 @@ func (a *App) renderError(c *http.Ctx, err error) {
 	if c.W.Written() {
 		return
 	}
-	http.WriteError(c, err)
+	http.RenderError(c, a.handler, err, http.RenderOptions{Debug: a.debug, View: a.errorView})
 }
 
 // ServeOptions configures App.Serve.

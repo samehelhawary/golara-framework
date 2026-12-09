@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 )
 
@@ -42,12 +43,28 @@ type Handler struct {
 
 	withoutDuplicates bool
 	recent            recentSet
+
+	// Rendering hooks. They take a context.Context so this package does
+	// not depend on http; the http package's typed wrappers (http.Render,
+	// http.ShouldRenderJSONWhen, http.Respond) pass the request's *http.Ctx.
+	renderers      []RenderFunc
+	renderJSONWhen func(ctx context.Context, err error) bool
+	responder      func(ctx context.Context, err error, render func() error) error
+	dontFlash      []string
 }
+
+// RenderFunc renders err for the request in ctx. It reports whether it
+// handled the error; a non-nil error is rendered in its place.
+type RenderFunc func(ctx context.Context, err error) (handled bool, rerr error)
+
+// DefaultDontFlash lists the input keys never flashed back to the session
+// after a validation error, as in the source framework.
+var DefaultDontFlash = []string{"current_password", "password", "password_confirmation"}
 
 // NewHandler returns a Handler that logs to logger. A nil logger discards
 // reports until SetLogger is called.
 func NewHandler(logger Logger) *Handler {
-	return &Handler{logger: logger}
+	return &Handler{logger: logger, dontFlash: slices.Clone(DefaultDontFlash)}
 }
 
 // SetLogger replaces the logger reports are written to.
@@ -294,4 +311,80 @@ func sameValue(a, b error) (same bool) {
 
 func typeName(err error) string {
 	return fmt.Sprintf("%T", err)
+}
+
+// MapError applies the Map callbacks to err, as Report and rendering do.
+func (h *Handler) MapError(err error) error {
+	if err == nil {
+		return nil
+	}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.mapLocked(err)
+}
+
+// AddRenderer registers a low-level render callback. Most code uses the
+// typed http.Render[T] instead.
+func (h *Handler) AddRenderer(fn RenderFunc) {
+	h.mu.Lock()
+	h.renderers = append(h.renderers, fn)
+	h.mu.Unlock()
+}
+
+// Renderers returns the render callbacks in registration order.
+func (h *Handler) Renderers() []RenderFunc {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.renderers
+}
+
+// SetRenderJSONWhen sets the callback deciding whether an error is rendered
+// as JSON, the source framework's shouldRenderJsonWhen. Most code uses
+// http.ShouldRenderJSONWhen.
+func (h *Handler) SetRenderJSONWhen(fn func(ctx context.Context, err error) bool) {
+	h.mu.Lock()
+	h.renderJSONWhen = fn
+	h.mu.Unlock()
+}
+
+// RenderJSONWhen returns the callback set with SetRenderJSONWhen, or nil.
+func (h *Handler) RenderJSONWhen() func(ctx context.Context, err error) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.renderJSONWhen
+}
+
+// SetResponder sets the callback that wraps the rendering of every error,
+// the source framework's respond(). Most code uses http.Respond.
+func (h *Handler) SetResponder(fn func(ctx context.Context, err error, render func() error) error) {
+	h.mu.Lock()
+	h.responder = fn
+	h.mu.Unlock()
+}
+
+// Responder returns the callback set with SetResponder, or nil.
+func (h *Handler) Responder() func(ctx context.Context, err error, render func() error) error {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.responder
+}
+
+// DontFlash adds input keys that are never flashed to the session when a
+// validation error redirects back.
+func (h *Handler) DontFlash(keys ...string) {
+	h.mu.Lock()
+	for _, k := range keys {
+		if !slices.Contains(h.dontFlash, k) {
+			h.dontFlash = append(h.dontFlash, k)
+		}
+	}
+	h.mu.Unlock()
+}
+
+// DontFlashKeys returns the keys registered with DontFlash, including
+// DefaultDontFlash.
+func (h *Handler) DontFlashKeys() []string {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return slices.Clone(h.dontFlash)
 }

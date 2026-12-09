@@ -211,6 +211,7 @@ func (a *App) URL() *routing.URLGenerator { return a.router.URL() }
 // them while they boot.
 func (a *App) registerHTTPServices() error {
 	c := a.container
+	a.debug = config.Get[bool](a.config, "app.debug")
 	key := config.Get[string](a.config, "app.key")
 	a.encrypter, a.encrypterErr = buildEncrypter(a.config, key)
 	if a.encrypter != nil {
