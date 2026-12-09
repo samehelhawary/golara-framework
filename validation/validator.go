@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/samehelhawary/golara-framework/translation"
 )
 
 // sizeTypeOf returns the size type of a value ("numeric", "file", "array" or
@@ -20,6 +22,14 @@ type options struct {
 	stopOnFirstFailure bool
 	after              []func(r *Result)
 	keepUnvalidated    bool
+	only               func(attr string) bool
+
+	// Message options (messages.go).
+	messages   map[string]string
+	attributes map[string]string
+	translator *translation.Translator
+	errorBag   string
+	values     map[string]map[string]string
 }
 
 // StopOnFirstFailure stops validating after the first attribute that fails.
@@ -36,6 +46,13 @@ func After(fn func(r *Result)) Option {
 // framework).
 func ExcludeUnvalidatedArrayKeys(exclude bool) Option {
 	return func(o *options) { o.keepUnvalidated = !exclude }
+}
+
+// OnlyAttributes keeps only the concrete attributes for which keep returns
+// true, as if the others had no rules (the source framework filters the
+// exploded rules this way for precognitive requests).
+func OnlyAttributes(keep func(attr string) bool) Option {
+	return func(o *options) { o.only = keep }
 }
 
 // attrState is one concrete attribute and its rules in a run.
@@ -90,6 +107,10 @@ type Result struct {
 	failed    map[string]map[string][]string
 	excluded  map[string]bool
 
+	// msgs caches the formatted messages (messages.go); failures added
+	// after they are built are formatted as they come.
+	msgs *formatter
+
 	// distinct caches the sibling index of each distinct pattern and mode,
 	// built once per run as the source framework caches distinct values.
 	distinct map[string]*distinctIndex
@@ -142,6 +163,17 @@ func (r *Result) explode(fields []compiledField) {
 				r.merge(e, f.pattern, r.explicitRules(e.key, items))
 			}
 		}
+	}
+	if keep := r.opts.only; keep != nil {
+		kept := r.attrs[:0]
+		for _, st := range r.attrs {
+			if keep(st.attr) {
+				kept = append(kept, st)
+			} else {
+				delete(r.index, st.attr)
+			}
+		}
+		r.attrs = kept
 	}
 	for _, st := range r.attrs {
 		st.computeFlags()
@@ -291,6 +323,12 @@ func (r *Result) validateAttribute(st *attrState, cr *compiledRule, v *Value) {
 	}
 	if cr.custom != nil {
 		if err := cr.custom.Validate(v); err != nil {
+			if fl, ok := err.(Failures); ok { //nolint:errorlint // a rule's own result, never wrapped
+				for _, f := range fl {
+					r.addFailure(st.attr, f)
+				}
+				return
+			}
 			r.addFailure(st.attr, Failure{Rule: cr.label, Message: err.Error()})
 		}
 		return
@@ -407,6 +445,9 @@ func (r *Result) addFailure(attr string, f Failure) {
 		args = []string{}
 	}
 	r.failed[attr][f.Rule] = args
+	if r.msgs != nil && r.msgs.bag != nil {
+		r.msgs.bag.Add(attr, r.formatFailure(attr, f))
+	}
 }
 
 func (r *Result) excludeAttribute(attr string) {
