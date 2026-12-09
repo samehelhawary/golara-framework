@@ -74,6 +74,25 @@ type Meta[T any] struct {
 	// selects. The generator fills it from fields tagged readonly:"".
 	ReadOnly []string
 
+	// Serialization (the source's HidesAttributes, $appends and
+	// serializeDate), used by MarshalJSON and ToMap. Keys are column
+	// names and snake-cased relation names ("profile_photo").
+	//
+	// Hidden lists keys left out of the output (fields tagged hidden:"");
+	// Visible, when not empty, is the only keys shown (visible:"").
+	Hidden, Visible []string
+	// Appends are computed values added to the output (the source's
+	// $appends), from the appends=a|b model option naming methods of the
+	// model: appends=full_name calls FullName().
+	Appends []Append[T]
+	// DateFormat is the Go layout of every time value in the output; ""
+	// uses the source's default, ISO-8601 in UTC with microseconds
+	// ("2006-01-02T15:04:05.000000Z"). DateFormats overrides it per key
+	// (fields tagged format:"2006-01-02"; the source's date:/datetime:
+	// cast formats).
+	DateFormat  string
+	DateFormats map[string]string
+
 	// Ptr returns a scan destination for column i, for sql.Rows.Scan:
 	// normally a pointer to the field. A column whose Go type cannot hold
 	// NULL may return a NULL-tolerant destination that stores the zero
@@ -157,6 +176,14 @@ func (s *State) pivotRow() map[string]any {
 		return nil
 	}
 	return s.extra.pivot
+}
+
+// Append is a computed value added to a model's serialized output.
+type Append[T any] struct {
+	// Name is the output key ("full_name").
+	Name string
+	// Value returns the value for m.
+	Value func(m *T) any
 }
 
 // Model is embedded by models. It carries the runtime State; the key and
