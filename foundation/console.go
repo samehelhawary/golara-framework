@@ -1,0 +1,149 @@
+package foundation
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/samehelhawary/golara-framework/config"
+	"github.com/samehelhawary/golara-framework/console"
+	"github.com/samehelhawary/golara-framework/foundation/maintenance"
+)
+
+// ShutdownTimeout bounds how long Builder.RunConsole waits for deferred work
+// and terminating callbacks after a command finishes.
+var ShutdownTimeout = 5 * time.Second
+
+// WithCommands registers console commands, in addition to the framework
+// commands (about, down, up, key:generate, storage:link, config:show, env).
+func (b *Builder) WithCommands(cmds ...console.Command) *Builder {
+	b.commands = append(b.commands, cmds...)
+	return b
+}
+
+// RunConsole is the console entry point, the equivalent of the source
+// framework's artisan script. It reads --env from args before booting,
+// creates the application in console mode, runs the command, shuts the
+// application down and returns the exit code:
+//
+//	func main() { os.Exit(app.Builder().RunConsole(os.Args[1:])) }
+func (b *Builder) RunConsole(args []string) int {
+	return b.runConsole(context.Background(), args, os.Stdin, os.Stdout, os.Stderr)
+}
+
+func (b *Builder) runConsole(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	if name, ok := envOption(args); ok {
+		b.WithEnvironment(name)
+	}
+	b.InConsole()
+	app, err := b.CreateContext(ctx)
+	if err != nil {
+		fmt.Fprintf(stderr, "%v\n", err)
+		return 1
+	}
+	code := app.RunWith(ctx, args, stdin, stdout, stderr)
+
+	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), ShutdownTimeout)
+	defer cancel()
+	if err := app.Shutdown(sctx); err != nil {
+		fmt.Fprintf(stderr, "%v\n", err)
+		if code == 0 {
+			code = 1
+		}
+	}
+	return code
+}
+
+// envOption returns the value of --env=name or --env name, the way the
+// source framework reads it before the application boots. Arguments after
+// "--" are not options.
+func envOption(args []string) (string, bool) {
+	for i, a := range args {
+		switch {
+		case a == "--":
+			return "", false
+		case a == "--env" && i+1 < len(args):
+			return args[i+1], true
+		case strings.HasPrefix(a, "--env="):
+			return strings.TrimPrefix(a, "--env="), true
+		}
+	}
+	return "", false
+}
+
+// Console returns the console application, built on first use. It holds the
+// framework commands and the commands given to Builder.WithCommands.
+func (a *App) Console() *console.Application {
+	a.consoleOnce.Do(func() {
+		name := config.Get[string](a.config, "app.name")
+		if name == "" {
+			name = "Golara"
+		}
+		c := console.New(name, Version)
+		c.SetBasePath(a.BasePath())
+		c.SetMutex(&console.FileMutex{Dir: a.StoragePath("framework", "locks")})
+		if err := c.Register(frameworkCommands(a)...); err != nil {
+			panic(err) // the framework signatures are constant
+		}
+		a.consoleErr = c.Register(a.commands...)
+		a.consoleApp = c
+	})
+	return a.consoleApp
+}
+
+// Run runs a console command line (without the program name) against the
+// process's standard streams and returns the exit code.
+func (a *App) Run(ctx context.Context, args []string) int {
+	return a.RunWith(ctx, args, os.Stdin, os.Stdout, os.Stderr)
+}
+
+// RunWith is Run with explicit streams.
+func (a *App) RunWith(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	c := a.Console()
+	if a.consoleErr != nil {
+		fmt.Fprintf(stderr, "%v\n", a.consoleErr)
+		return 1
+	}
+	return c.Run(WithApp(ctx, a), args, stdin, stdout, stderr)
+}
+
+// MaintenanceMode returns the maintenance mode driver selected by the
+// app.maintenance.driver configuration ("file" by default).
+func (a *App) MaintenanceMode() maintenance.Mode { return a.maintenance }
+
+// IsDownForMaintenance reports whether the application is in maintenance
+// mode. Errors reading the state count as "not down".
+func (a *App) IsDownForMaintenance() bool {
+	if a.maintenance == nil {
+		return false
+	}
+	ok, err := a.maintenance.Active(context.Background())
+	return err == nil && ok
+}
+
+func (b *Builder) bootMaintenance(a *App) error {
+	m := maintenance.NewManager(a.StoragePath(), func() string {
+		return config.Get[string](a.config, "app.maintenance.driver")
+	})
+	mode, err := m.Driver()
+	if err != nil {
+		return fmt.Errorf("foundation: maintenance mode: %w", err)
+	}
+	a.maintenance = mode
+	return nil
+}
+
+func frameworkCommands(a *App) []console.Command {
+	return []console.Command{
+		&aboutCommand{app: a},
+		&downCommand{app: a},
+		&upCommand{app: a},
+		&keyGenerateCommand{app: a},
+		&storageLinkCommand{app: a},
+		&configShowCommand{app: a},
+		&envCommand{app: a},
+	}
+}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/config/env"
+	"github.com/samehelhawary/golara-framework/console"
 	"github.com/samehelhawary/golara-framework/container"
 	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/support/chrono"
@@ -116,6 +117,7 @@ type Builder struct {
 	booted       []func(*App) error
 	deferWorkers int
 	clock        chrono.Clock
+	commands     []console.Command
 }
 
 // Configure starts building an application. With no options, the base path
@@ -232,6 +234,7 @@ func (b *Builder) CreateContext(ctx context.Context) (*App, error) {
 		registered: map[string]bool{},
 		booting:    append([]func(*App) error(nil), b.booting...),
 		booted:     append([]func(*App) error(nil), b.booted...),
+		commands:   append([]console.Command(nil), b.commands...),
 	}
 	a.deferPool = newDeferPool(b.deferWorkers, a)
 
@@ -368,6 +371,10 @@ func (b *Builder) registerProviders(_ context.Context, a *App) error {
 		container.Instance(c, a.logManager)
 	}
 	container.Instance[chrono.Clock](c, a.clock)
+	if err := b.bootMaintenance(a); err != nil {
+		return err
+	}
+	container.Instance(c, a.maintenance)
 
 	for _, fn := range b.bindings {
 		fn(c)

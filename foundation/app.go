@@ -15,8 +15,10 @@ import (
 
 	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/config/env"
+	"github.com/samehelhawary/golara-framework/console"
 	"github.com/samehelhawary/golara-framework/container"
 	"github.com/samehelhawary/golara-framework/errors"
+	"github.com/samehelhawary/golara-framework/foundation/maintenance"
 	"github.com/samehelhawary/golara-framework/support/chrono"
 	"github.com/samehelhawary/golara-framework/support/str"
 )
@@ -57,6 +59,14 @@ type App struct {
 	deferPool *deferPool
 	shutdown  sync.Once
 	shutErr   error
+
+	maintenance maintenance.Mode
+	commands    []console.Command
+	consoleOnce sync.Once
+	consoleApp  *console.Application
+	consoleErr  error
+	aboutMu     sync.Mutex
+	abouts      []aboutSection
 }
 
 type paths struct {
