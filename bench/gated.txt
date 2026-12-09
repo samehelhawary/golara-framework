@@ -36,3 +36,6 @@ Validate10Fields
 Wildcard1000Items
 Distinct1000
 Email
+ErrorsFormat
+MessageBagFirst
+ValidatedSmallForm
