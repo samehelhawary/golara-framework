@@ -29,3 +29,4 @@ StoreStartSave
 LimiterHit
 Throttle
 CORSSimple
+FakeGet
