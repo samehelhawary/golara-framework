@@ -15,12 +15,15 @@ import (
 
 	"github.com/samehelhawary/golara-framework/log"
 
+	"github.com/samehelhawary/golara-framework/cache/ratelimit"
 	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/config/env"
 	"github.com/samehelhawary/golara-framework/console"
 	"github.com/samehelhawary/golara-framework/container"
+	"github.com/samehelhawary/golara-framework/crypt"
 	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/foundation/maintenance"
+	"github.com/samehelhawary/golara-framework/session"
 	"github.com/samehelhawary/golara-framework/support/chrono"
 	"github.com/samehelhawary/golara-framework/support/str"
 )
@@ -64,12 +67,17 @@ type App struct {
 	shutErr   error
 
 	maintenance maintenance.Mode
-	commands    []console.Command
-	consoleOnce sync.Once
-	consoleApp  *console.Application
-	consoleErr  error
-	aboutMu     sync.Mutex
-	abouts      []aboutSection
+
+	encrypter    *crypt.Encrypter
+	encrypterErr error
+	sessions     *session.Manager
+	limiter      *ratelimit.Limiter
+	commands     []console.Command
+	consoleOnce  sync.Once
+	consoleApp   *console.Application
+	consoleErr   error
+	aboutMu      sync.Mutex
+	abouts       []aboutSection
 }
 
 type paths struct {

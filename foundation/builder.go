@@ -121,6 +121,7 @@ type Builder struct {
 	clock        chrono.Clock
 	commands     []console.Command
 	routing      []func(r *routing.Router)
+	middleware   []func(m *Middleware)
 }
 
 // Configure starts building an application. With no options, the base path
@@ -303,7 +304,25 @@ func (b *Builder) loadConfiguration(_ context.Context, a *App) error {
 			"running_tests":     a.envName == "testing",
 			"framework_version": Version,
 		},
+		// The source framework's config/session.php defaults. The database
+		// driver arrives in Phase 3, so the default driver is "file".
+		"session": map[string]any{
+			"driver":          e.String("SESSION_DRIVER", "file"),
+			"lifetime":        e.Int("SESSION_LIFETIME", 120),
+			"expire_on_close": e.Bool("SESSION_EXPIRE_ON_CLOSE", false),
+			"encrypt":         e.Bool("SESSION_ENCRYPT", false),
+			"files":           a.StoragePath("framework", "sessions"),
+			"path":            e.String("SESSION_PATH", "/"),
+			"domain":          e.String("SESSION_DOMAIN", ""),
+			"http_only":       e.Bool("SESSION_HTTP_ONLY", true),
+			"same_site":       e.String("SESSION_SAME_SITE", "lax"),
+			"partitioned":     e.Bool("SESSION_PARTITIONED_COOKIE", false),
+			"secure":          e.Bool("SESSION_SECURE_COOKIE", false),
+		},
 	})
+	if v, ok := e.Get("SESSION_COOKIE"); ok && v != "" {
+		_ = a.config.Set("session.cookie", v)
+	}
 	for _, fn := range b.configs {
 		if err := fn(a.config); err != nil {
 			return fmt.Errorf("foundation: configure: %w", err)
@@ -384,6 +403,9 @@ func (b *Builder) registerProviders(_ context.Context, a *App) error {
 		return err
 	}
 	container.Instance(c, a.maintenance)
+	if err := a.registerHTTPServices(); err != nil {
+		return fmt.Errorf("foundation: %w", err)
+	}
 
 	for _, fn := range b.bindings {
 		fn(c)
@@ -397,6 +419,9 @@ func (b *Builder) registerProviders(_ context.Context, a *App) error {
 }
 
 func (b *Builder) loadRoutes(_ context.Context, a *App) error {
+	if err := b.installMiddleware(a); err != nil {
+		return fmt.Errorf("foundation: middleware: %w", err)
+	}
 	for _, fn := range b.routing {
 		fn(a.router)
 	}
