@@ -12,3 +12,6 @@ CollectionMapFilter10k
 GroupBy
 SortBy10k
 SeqMapFilterTake
+MakeSingleton
+MakeScoped
+ConfigGet
