@@ -68,6 +68,11 @@ type Meta[T any] struct {
 	// (Guarded = ["*"]), as in the source, unless it has the
 	// "//golara:model unguarded" option.
 	Fillable, Guarded []string
+	// ReadOnly lists columns that are scanned when a query selects them
+	// but never inserted, updated or dirty-checked: fields that hold
+	// aggregates ("posts_count" from WithCount) or other computed
+	// selects. The generator fills it from fields tagged readonly:"".
+	ReadOnly []string
 
 	// Ptr returns a scan destination for column i, for sql.Rows.Scan:
 	// normally a pointer to the field. A column whose Go type cannot hold
@@ -129,6 +134,10 @@ type stateExtra struct {
 	// through a HasOneThrough or HasManyThrough relation (the source's
 	// laravel_through_key attribute).
 	throughKey any
+	// aggregates holds the results of WithCount, WithSum... (and other
+	// selected columns the model has no field for) by alias
+	// ("posts_count"); read them with Aggregate.
+	aggregates map[string]any //nolint:unused // contract: slice 5
 }
 
 // more returns the extra state, allocating it on first use.
