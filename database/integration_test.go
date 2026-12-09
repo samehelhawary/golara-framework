@@ -134,3 +134,27 @@ func TestIntegration(t *testing.T) {
 		})
 	}
 }
+
+// A MySQL connection without any session settings (no charset, timezone,
+// strict mode or modes) used to panic on connect.
+func TestIntegrationMySQLWithoutSessionSettings(t *testing.T) {
+	if os.Getenv("GOLARA_DB_INTEGRATION") == "" {
+		t.Skip("set GOLARA_DB_INTEGRATION=1 to run against docker compose")
+	}
+	u := os.Getenv("GOLARA_DB_MYSQL_URL")
+	if u == "" {
+		u = "mysql://root@127.0.0.1:3306/golara"
+	}
+	cfg, err := ParseConnectionConfig("bare", map[string]any{"url": u})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Open(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.Disconnect() }()
+	if v, err := c.Scalar(context.Background(), "select 1"); err != nil || fmt.Sprint(v) != "1" {
+		t.Fatalf("select = %v, %v", v, err)
+	}
+}

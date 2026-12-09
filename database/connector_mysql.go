@@ -38,7 +38,11 @@ func mysqlConnector(cfg ConnectionConfig, host string) (driver.Connector, error)
 			}
 			version = v
 		}
-		return statementSetup(mysqlSession(cfg, version))(ctx, conn)
+		setup := statementSetup(mysqlSession(cfg, version))
+		if setup == nil { // no session settings configured
+			return nil
+		}
+		return setup(ctx, conn)
 	}), nil
 }
 
