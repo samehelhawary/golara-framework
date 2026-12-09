@@ -1,0 +1,21 @@
+package migrations
+
+import (
+	"context"
+
+	"github.com/samehelhawary/golara-framework/database/migrate"
+	"github.com/samehelhawary/golara-framework/database/schema"
+)
+
+func init() {
+	migrate.Register("{{ migration }}",
+		// Run the migrations.
+		func(ctx context.Context, s *schema.Builder) error {
+			return nil
+		},
+		// Reverse the migrations.
+		func(ctx context.Context, s *schema.Builder) error {
+			return nil
+		},
+	)
+}
