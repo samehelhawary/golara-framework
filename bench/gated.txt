@@ -19,3 +19,7 @@ LogInfoJSON
 LogInfoDiscard
 DriverCached
 Boot20Providers
+Router300
+RouterParam
+CtxAcquireRelease
+HelloWorldKernel
