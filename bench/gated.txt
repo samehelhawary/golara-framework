@@ -41,3 +41,4 @@ MessageBagFirst
 ValidatedSmallForm
 SQLiteSelectOne
 TransactionNoop
+CompileSimpleSelect
