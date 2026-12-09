@@ -238,3 +238,17 @@ func myIntegration(t *testing.T, driver string) {
 		t.Fatalf("after truncate = %d %v", n, err)
 	}
 }
+
+// *database.Connection reports its server version, so the MySQL grammar
+// picks the window-function group limit on MySQL 8 and MariaDB.
+var _ ServerVersioner = (*database.Connection)(nil)
+
+func TestIntegrationMySQLGroupLimitForm(t *testing.T) {
+	for _, driver := range []string{"mysql", "mariadb"} {
+		c := myIntegrationConn(t, driver, nil)
+		b := Table(c, "users")
+		if legacy := (MySQLGrammar{}).UseLegacyGroupLimit(b); legacy {
+			t.Errorf("%s (%s) uses the legacy group limit", driver, c.ServerVersion())
+		}
+	}
+}

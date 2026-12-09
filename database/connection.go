@@ -43,6 +43,9 @@ type Connection struct {
 	durHandlers    []*durationHandler
 	hasDurHandlers atomic.Bool
 	totalDuration  atomic.Int64
+
+	// version caches ServerVersion.
+	version atomic.Pointer[string]
 }
 
 // Open returns a connection for cfg using the registered connector of its
