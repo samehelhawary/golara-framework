@@ -1,0 +1,29 @@
+{{- if .HasPages}}
+    <div class="ui pagination menu" role="navigation">
+        {{if .OnFirstPage}}
+            <a class="icon item disabled" aria-disabled="true" aria-label="{{.Lang "pagination.previous"}}"> <i class="left chevron icon"></i> </a>
+        {{else}}
+            <a class="icon item" href="{{.PreviousPageURL}}" rel="prev" aria-label="{{.Lang "pagination.previous"}}"> <i class="left chevron icon"></i> </a>
+        {{end}}
+
+        {{range .Elements}}
+            {{if .Dots}}
+                <a class="icon item disabled" aria-disabled="true">...</a>
+            {{else}}
+                {{range .Pages}}
+                    {{if eq .Page $.CurrentPage}}
+                        <a class="item active" href="{{.URL}}" aria-current="page">{{.Page}}</a>
+                    {{else}}
+                        <a class="item" href="{{.URL}}">{{.Page}}</a>
+                    {{end}}
+                {{end}}
+            {{end}}
+        {{end}}
+
+        {{if .HasMorePages}}
+            <a class="icon item" href="{{.NextPageURL}}" rel="next" aria-label="{{.Lang "pagination.next"}}"> <i class="right chevron icon"></i> </a>
+        {{else}}
+            <a class="icon item disabled" aria-disabled="true" aria-label="{{.Lang "pagination.next"}}"> <i class="right chevron icon"></i> </a>
+        {{end}}
+    </div>
+{{end -}}

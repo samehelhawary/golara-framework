@@ -1,0 +1,39 @@
+{{- if .HasPages}}
+    <nav>
+        <ul class="pagination">
+            {{if .OnFirstPage}}
+                <li class="disabled" aria-disabled="true" aria-label="{{.Lang "pagination.previous"}}">
+                    <span aria-hidden="true">&lsaquo;</span>
+                </li>
+            {{else}}
+                <li>
+                    <a href="{{.PreviousPageURL}}" rel="prev" aria-label="{{.Lang "pagination.previous"}}">&lsaquo;</a>
+                </li>
+            {{end}}
+
+            {{range .Elements}}
+                {{if .Dots}}
+                    <li class="disabled" aria-disabled="true"><span>...</span></li>
+                {{else}}
+                    {{range .Pages}}
+                        {{if eq .Page $.CurrentPage}}
+                            <li class="active" aria-current="page"><span>{{.Page}}</span></li>
+                        {{else}}
+                            <li><a href="{{.URL}}">{{.Page}}</a></li>
+                        {{end}}
+                    {{end}}
+                {{end}}
+            {{end}}
+
+            {{if .HasMorePages}}
+                <li>
+                    <a href="{{.NextPageURL}}" rel="next" aria-label="{{.Lang "pagination.next"}}">&rsaquo;</a>
+                </li>
+            {{else}}
+                <li class="disabled" aria-disabled="true" aria-label="{{.Lang "pagination.next"}}">
+                    <span aria-hidden="true">&rsaquo;</span>
+                </li>
+            {{end}}
+        </ul>
+    </nav>
+{{end -}}
