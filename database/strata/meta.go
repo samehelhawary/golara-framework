@@ -1,0 +1,123 @@
+package strata
+
+import (
+	"fmt"
+	"sync"
+	"time"
+)
+
+// This file is the contract between "golara gen models" and the strata
+// runtime. The generator writes, for every //golara:model struct T, an
+// init function that calls Register with a *Meta[T]; the runtime reads
+// only the Meta, never the struct through reflection.
+//
+// Columns are addressed by their index in Meta.Columns. The generator
+// emits the column constants, field pointers and values in that order.
+
+// Meta describes one model type: its table, keys, columns and the
+// generated accessors the runtime uses to scan, insert and update it.
+type Meta[T any] struct {
+	// Name is the Go type name ("User"); it names the model in errors.
+	Name string
+	// Table is the table name: the //golara:model table= option, or the
+	// snake_case plural of the type name, as the source framework does.
+	Table string
+	// Connection is the connection name; "" uses the default connection.
+	Connection string
+	// PrimaryKey is the primary key column ("id").
+	PrimaryKey string
+	// KeyType is "int" or "string" (UUID/ULID keys), as the source's
+	// $keyType.
+	KeyType string
+	// Incrementing is true when the database generates the key.
+	Incrementing bool
+	// Timestamps is true when the model maintains CreatedAt/UpdatedAt.
+	Timestamps bool
+	// CreatedAt and UpdatedAt are the timestamp columns ("created_at",
+	// "updated_at"); "" disables one of them, as setting the source's
+	// CREATED_AT or UPDATED_AT constant to null does.
+	CreatedAt, UpdatedAt string
+	// Columns lists the database columns in field order.
+	Columns []string
+	// Track enables dirty tracking (the default); "//golara:model notrack"
+	// turns it off, so saves write every column.
+	Track bool
+
+	// Ptr returns a scan destination for column i, for sql.Rows.Scan:
+	// normally a pointer to the field. A column whose Go type cannot hold
+	// NULL may return a NULL-tolerant destination that stores the zero
+	// value instead (the generator decides; it must not allocate per row
+	// for common types).
+	Ptr func(m *T, i int) any
+	// Value returns the value of column i, for inserts, updates and
+	// dirty checks.
+	Value func(m *T, i int) any
+	// State returns the model's embedded runtime state (see Model).
+	State func(m *T) *State
+}
+
+// State is the per-instance runtime state of a model, embedded through
+// Model: whether the row exists in the database and the original column
+// values used for dirty tracking. The runtime owns its contents.
+type State struct {
+	// Exists reports whether the model was loaded from or saved to the
+	// database (the source framework's $exists).
+	Exists bool
+	// WasRecentlyCreated is true after an insert (the source's
+	// $wasRecentlyCreated).
+	WasRecentlyCreated bool
+	// Original holds the column values as last loaded or saved, indexed
+	// like Meta.Columns; nil when tracking is off or before loading.
+	Original []any
+	// Changes holds the columns written by the last save, by name.
+	Changes map[string]any
+}
+
+// Model is embedded by models. It carries the runtime State; the key and
+// timestamp fields are declared by the model itself (or by embedding
+// IDModel, which adds the common ID, CreatedAt and UpdatedAt fields).
+type Model struct {
+	state State
+}
+
+// IDModel is Model plus the common columns of the source framework's
+// default model: an auto-incrementing id and the two timestamps.
+type IDModel struct {
+	Model
+	ID        int64     `db:"id"`
+	CreatedAt time.Time `db:"created_at"`
+	UpdatedAt time.Time `db:"updated_at"`
+}
+
+// StrataState returns the runtime state. Generated Meta.State functions
+// call it; application code normally uses the strata functions instead.
+func (m *Model) StrataState() *State { return &m.state }
+
+var (
+	metasMu sync.RWMutex
+	metas   = map[any]any{}
+)
+
+// metaKey is a distinct comparable key per model type, without reflect.
+func metaKey[T any]() any { return (*T)(nil) }
+
+// Register installs the Meta of model type T. Generated code calls it
+// from init; registering a type twice replaces the earlier Meta.
+func Register[T any](m *Meta[T]) {
+	metasMu.Lock()
+	defer metasMu.Unlock()
+	metas[metaKey[T]()] = m
+}
+
+// MetaOf returns the registered Meta of T. It returns an error telling
+// the developer to run "golara gen models" when T was never generated.
+func MetaOf[T any]() (*Meta[T], error) {
+	metasMu.RLock()
+	m, ok := metas[metaKey[T]()]
+	metasMu.RUnlock()
+	if !ok {
+		var zero T
+		return nil, fmt.Errorf("strata: %T is not a registered model; mark it //golara:model and run \"golara gen models\"", zero)
+	}
+	return m.(*Meta[T]), nil
+}
