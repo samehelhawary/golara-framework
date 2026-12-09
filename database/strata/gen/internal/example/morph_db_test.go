@@ -42,7 +42,7 @@ func TestGeneratedMorphRoundTrip(t *testing.T) {
 		`create table clips (id integer primary key autoincrement, title text, created_at datetime, updated_at datetime)`,
 		`create table reactions (id integer primary key autoincrement, reactable_type text, reactable_id integer, body text, created_at datetime, updated_at datetime)`,
 		`create table covers (id integer primary key autoincrement, coverable_type text, coverable_id integer, url text, created_at datetime, updated_at datetime)`,
-		`create table labels (id integer primary key autoincrement, name text, created_at datetime, updated_at datetime)`,
+		`create table labels (id integer primary key autoincrement, name text, secret text, created_at datetime, updated_at datetime)`,
 		`create table labelables (label_id integer, labelable_id integer, labelable_type text)`,
 	} {
 		must(conn.Statement(ctx, s))

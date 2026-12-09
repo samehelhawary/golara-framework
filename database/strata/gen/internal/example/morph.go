@@ -57,5 +57,6 @@ type Cover struct {
 type Label struct {
 	orm.IDModel
 	Name   string  `db:"name" fillable:""`
+	Secret string  `db:"secret" hidden:""`
 	Photos []Photo `rel:"morphedByMany,name=labelable"`
 }

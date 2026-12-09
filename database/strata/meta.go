@@ -92,6 +92,11 @@ type Meta[T any] struct {
 	// cast formats).
 	DateFormat  string
 	DateFormats map[string]string
+	// AppendJSON appends the JSON of column i of m to b, formatting a
+	// time with layout ("" for the default), without boxing the basic
+	// values (the strata.AppendJSON* helpers). The generator emits it;
+	// without it MarshalJSON encodes the values Value returns.
+	AppendJSON func(b []byte, m *T, i int, layout string) ([]byte, error)
 
 	// Ptr returns a scan destination for column i, for sql.Rows.Scan:
 	// normally a pointer to the field. A column whose Go type cannot hold
@@ -106,9 +111,11 @@ type Meta[T any] struct {
 	State func(m *T) *State
 
 	// The runtime fills these lazily; generated code leaves them unset.
-	indexOnce sync.Once
-	index     map[string]int
-	pk        int
+	serialOnce sync.Once
+	serial     serialInfo
+	indexOnce  sync.Once
+	index      map[string]int
+	pk         int
 	// readonly marks the ReadOnly columns by index; nil when there are
 	// none, so the write and dirty paths pay one nil check.
 	readonly []bool
@@ -160,6 +167,14 @@ type stateExtra struct {
 	// selected columns the model has no field for) by alias
 	// ("posts_count"); read them with Aggregate.
 	aggregates map[string]any
+	// aggKeys is the order of the aggregates (the select order).
+	aggKeys []string
+	// pivotInfo describes the pivot row: its column order, accessor and
+	// timestamp columns.
+	pivotInfo *pivotKeys
+	// serial holds the instance serialization overrides (MakeHidden,
+	// SetVisible, SetAppends...).
+	serial *serialOverride
 }
 
 // more returns the extra state, allocating it on first use.

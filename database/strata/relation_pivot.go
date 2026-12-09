@@ -44,6 +44,11 @@ type pivotKeys struct {
 	// aliases are the select expressions of the pivot columns:
 	// "table.column as pivot_column".
 	aliases []any
+	// accessor is the key of the pivot in serialized output (the
+	// relation's PivotAccessor); timestamps is set when the pivot keeps
+	// created_at/updated_at.
+	accessor   string
+	timestamps bool
 }
 
 // pivotRelation is the per-relation runtime state of a BelongsToMany
@@ -113,6 +118,10 @@ func (r *Relation[P, R]) pivotKeys(parent *Meta[P], class string) pivotKeys {
 	if r.Kind.morph() {
 		k.morphType, k.morphClass = r.MorphType, class
 	}
+	k.accessor, k.timestamps = r.PivotAccessor, r.PivotTimestamps
+	if k.accessor == "" {
+		k.accessor = "pivot"
+	}
 	if k.createdAt == "" {
 		k.createdAt = "created_at"
 	}
@@ -173,7 +182,7 @@ func pivotScanMeta[R any](related *Meta[R], k *pivotKeys) *Meta[R] {
 			if i < n {
 				return related.Ptr(m, i)
 			}
-			return &pivotDest{st: state(m), column: k.columns[i-n]}
+			return &pivotDest{st: state(m), column: k.columns[i-n], keys: k}
 		},
 		Value: func(m *R, i int) any {
 			if i < n {
@@ -188,12 +197,16 @@ func pivotScanMeta[R any](related *Meta[R], k *pivotKeys) *Meta[R] {
 type pivotDest struct {
 	st     *State
 	column string
+	keys   *pivotKeys
 }
 
 func (d *pivotDest) Scan(src any) error {
 	x := d.st.more()
 	if x.pivot == nil {
 		x.pivot = make(map[string]any, 4)
+	}
+	if d.keys != nil {
+		x.pivotInfo = d.keys
 	}
 	if b, ok := src.([]byte); ok {
 		// The driver may reuse the buffer; text is what the source holds.

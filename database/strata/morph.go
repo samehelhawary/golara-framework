@@ -51,6 +51,10 @@ type morphModel interface {
 	// loadAggregate loads aggregates of relations into models (*T
 	// values), as LoadCountMany (relation_aggregate.go).
 	loadAggregate(ctx context.Context, models []any, items []any, column any, fn string) error
+	// appendJSON and mapValue serialize a model (a *T) of this type
+	// (serialize.go).
+	appendJSON(e *jsonEnc, m any) error
+	mapValue(enc *mapEnc, m any) (any, error)
 }
 
 // morphTypeLoad is what a MorphTo eager load applies to the query of one

@@ -107,6 +107,9 @@ func (j JSON[T]) Value() (driver.Value, error) {
 // MarshalJSON encodes V.
 func (j JSON[T]) MarshalJSON() ([]byte, error) { return marshalJSON(&j.V) }
 
+// jsonPayload returns the value MarshalJSON encodes (serialize.go).
+func (j *JSON[T]) jsonPayload() any { return &j.V }
+
 // UnmarshalJSON decodes into V.
 func (j *JSON[T]) UnmarshalJSON(b []byte) error {
 	j.raw = nil

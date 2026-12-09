@@ -353,6 +353,10 @@ func (meta *Meta[T]) setAggregate(m *T, name string, v any) error {
 	if x.aggregates == nil {
 		x.aggregates = map[string]any{}
 	}
+	if _, seen := x.aggregates[name]; !seen {
+		// Copy on append: the key list may be shared with other models.
+		x.aggKeys = append(x.aggKeys[:len(x.aggKeys):len(x.aggKeys)], name)
+	}
 	x.aggregates[name] = v
 	return nil
 }

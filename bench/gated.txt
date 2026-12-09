@@ -45,3 +45,5 @@ CompileSimpleSelect
 LengthAwareJSON
 Scan10kTracked
 EagerLoad
+Marshal1k
+Marshal1kSlice

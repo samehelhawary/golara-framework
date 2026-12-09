@@ -112,9 +112,35 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Profile, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			case 3:
+				return strata.AppendJSONValue(b, &m.Settings, layout)
+			case 4:
+				return strata.AppendJSONValue(b, &m.Roles, layout)
+			case 5:
+				return strata.AppendJSONValue(b, &m.Secret, layout)
+			case 6:
+				return strata.AppendJSONValue(b, &m.Balance, layout)
+			case 7:
+				return strata.AppendJSONValue(b, &m.Birthday, layout)
+			case 8:
+				return strata.AppendJSONValue(b, &m.Website, layout)
+			}
+			return strata.AppendJSONValue(b, &m.Ref, layout)
+		},
 		State: func(m *Profile) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Profile as the source framework's toJson.
+func (m Profile) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // Column names of Article.
 const (
@@ -194,9 +220,30 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Article, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strata.AppendJSONString(b, m.ULIDModel.ID), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.ULIDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.ULIDModel.UpdatedAt, layout), nil
+			case 3:
+				if m.SoftDeletes.DeletedAt == nil {
+					return append(b, "null"...), nil
+				}
+				return strata.AppendJSONTime(b, *m.SoftDeletes.DeletedAt, layout), nil
+			case 4:
+				return strata.AppendJSONString(b, m.Title), nil
+			}
+			return strconv.AppendInt(b, int64(m.Views), 10), nil
+		},
 		State: func(m *Article) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Article as the source framework's toJson.
+func (m Article) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // UserRel holds the relations of User.
 var UserRel = struct {
@@ -369,9 +416,57 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *User, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			case 3:
+				return strata.AppendJSONString(b, m.Name), nil
+			case 4:
+				return strata.AppendJSONString(b, m.Email), nil
+			case 5:
+				if m.Bio == nil {
+					return append(b, "null"...), nil
+				}
+				return strata.AppendJSONString(b, *m.Bio), nil
+			case 6:
+				return strconv.AppendBool(b, m.Admin), nil
+			case 7:
+				return strconv.AppendInt(b, int64(m.Age), 10), nil
+			case 8:
+				return strata.AppendJSONFloat(b, m.Score, 64)
+			case 9:
+				return strconv.AppendInt(b, int64(m.Small), 10), nil
+			case 10:
+				return strconv.AppendUint(b, uint64(m.Count), 10), nil
+			case 11:
+				return strata.AppendJSONBytes(b, []byte(m.Meta)), nil
+			case 12:
+				return strata.AppendJSONTime(b, m.Born, layout), nil
+			case 13:
+				if m.Seen == nil {
+					return append(b, "null"...), nil
+				}
+				return strata.AppendJSONTime(b, *m.Seen, layout), nil
+			case 14:
+				return strata.AppendJSONString(b, string(m.Role)), nil
+			case 15:
+				return strata.AppendJSONString(b, string(m.Level)), nil
+			case 16:
+				return strata.AppendJSONValue(b, &m.Status, layout)
+			}
+			return strata.AppendJSONBytes(b, []byte(m.Tags)), nil
+		},
 		State: func(m *User) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes User as the source framework's toJson.
+func (m User) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // Column names of Post.
 const (
@@ -441,9 +536,25 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Post, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strata.AppendJSONString(b, m.UUID), nil
+			case 1:
+				return strata.AppendJSONString(b, m.Title), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.CreatedAt, layout), nil
+			case 3:
+				return strata.AppendJSONString(b, m.Address.City), nil
+			}
+			return strata.AppendJSONString(b, m.Address.Zip), nil
+		},
 		State: func(m *Post) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Post as the source framework's toJson.
+func (m Post) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // Column names of PostComment.
 const (
@@ -489,9 +600,19 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *PostComment, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.ID, 10), nil
+			}
+			return strata.AppendJSONString(b, m.Body), nil
+		},
 		State: func(m *PostComment) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes PostComment as the source framework's toJson.
+func (m PostComment) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // PhotoRel holds the relations of Photo.
 var PhotoRel = struct {
@@ -582,9 +703,23 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Photo, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			}
+			return strata.AppendJSONString(b, m.Title), nil
+		},
 		State: func(m *Photo) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Photo as the source framework's toJson.
+func (m Photo) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // ClipRel holds the relations of Clip.
 var ClipRel = struct {
@@ -660,9 +795,23 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Clip, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			}
+			return strata.AppendJSONString(b, m.Title), nil
+		},
 		State: func(m *Clip) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Clip as the source framework's toJson.
+func (m Clip) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // ReactionRel holds the relations of Reaction.
 var ReactionRel = struct {
@@ -752,9 +901,27 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Reaction, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			case 3:
+				return strata.AppendJSONString(b, m.ReactableType), nil
+			case 4:
+				return strconv.AppendInt(b, m.ReactableID, 10), nil
+			}
+			return strata.AppendJSONString(b, m.Body), nil
+		},
 		State: func(m *Reaction) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Reaction as the source framework's toJson.
+func (m Reaction) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // CoverRel holds the relations of Cover.
 var CoverRel = struct {
@@ -844,9 +1011,27 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Cover, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			case 3:
+				return strata.AppendJSONString(b, m.CoverableType), nil
+			case 4:
+				return strconv.AppendInt(b, m.CoverableID, 10), nil
+			}
+			return strata.AppendJSONString(b, m.URL), nil
+		},
 		State: func(m *Cover) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Cover as the source framework's toJson.
+func (m Cover) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // LabelRel holds the relations of Label.
 var LabelRel = struct {
@@ -866,6 +1051,7 @@ const (
 	LabelColCreatedAt = "created_at"
 	LabelColUpdatedAt = "updated_at"
 	LabelColName      = "name"
+	LabelColSecret    = "secret"
 )
 
 // LabelCols holds the column names of Label.
@@ -874,11 +1060,13 @@ var LabelCols = struct {
 	CreatedAt string
 	UpdatedAt string
 	Name      string
+	Secret    string
 }{
 	ID:        LabelColID,
 	CreatedAt: LabelColCreatedAt,
 	UpdatedAt: LabelColUpdatedAt,
 	Name:      LabelColName,
+	Secret:    LabelColSecret,
 }
 
 func init() {
@@ -891,10 +1079,11 @@ func init() {
 		Timestamps:   true,
 		CreatedAt:    "created_at",
 		UpdatedAt:    "updated_at",
-		Columns:      []string{LabelColID, LabelColCreatedAt, LabelColUpdatedAt, LabelColName},
+		Columns:      []string{LabelColID, LabelColCreatedAt, LabelColUpdatedAt, LabelColName, LabelColSecret},
 		Track:        true,
 		Fillable:     []string{LabelColName},
 		Guarded:      []string{"*"},
+		Hidden:       []string{LabelColSecret},
 		Relations:    []strata.Relationship[Label]{LabelRel.Photos},
 		Ptr: func(m *Label, i int) any {
 			switch i {
@@ -906,6 +1095,8 @@ func init() {
 				return (*strataNullTime)(&m.IDModel.UpdatedAt)
 			case 3:
 				return (*strataNullString)(&m.Name)
+			case 4:
+				return (*strataNullString)(&m.Secret)
 			}
 			return nil
 		},
@@ -919,12 +1110,30 @@ func init() {
 				return m.IDModel.UpdatedAt
 			case 3:
 				return m.Name
+			case 4:
+				return m.Secret
 			}
 			return nil
+		},
+		AppendJSON: func(b []byte, m *Label, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			case 3:
+				return strata.AppendJSONString(b, m.Name), nil
+			}
+			return strata.AppendJSONString(b, m.Secret), nil
 		},
 		State: func(m *Label) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Label as the source framework's toJson.
+func (m Label) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // TeamRel holds the relations of Team.
 var TeamRel = struct {
@@ -976,7 +1185,10 @@ func init() {
 		Fillable:     []string{TeamColName},
 		Guarded:      []string{"*"},
 		ReadOnly:     []string{TeamColMembersCount},
-		Relations:    []strata.Relationship[Team]{TeamRel.Members},
+		Appends: []strata.Append[Team]{
+			{Name: "display_name", Value: func(m *Team) any { return m.DisplayName() }},
+		},
+		Relations: []strata.Relationship[Team]{TeamRel.Members},
 		Ptr: func(m *Team, i int) any {
 			switch i {
 			case 0:
@@ -1007,9 +1219,25 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Team, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			case 3:
+				return strata.AppendJSONString(b, m.Name), nil
+			}
+			return strconv.AppendInt(b, m.MembersCount, 10), nil
+		},
 		State: func(m *Team) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Team as the source framework's toJson.
+func (m Team) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // MemberRel holds the relations of Member.
 var MemberRel = struct {
@@ -1075,6 +1303,7 @@ func init() {
 		Track:        true,
 		Fillable:     []string{MemberColName},
 		Guarded:      []string{"*"},
+		Hidden:       []string{MemberColCreatedAt, MemberColUpdatedAt},
 		Relations:    []strata.Relationship[Member]{MemberRel.Team, MemberRel.Badge, MemberRel.Notes},
 		Ptr: func(m *Member, i int) any {
 			switch i {
@@ -1106,9 +1335,25 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Member, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			case 3:
+				return strconv.AppendInt(b, m.TeamID, 10), nil
+			}
+			return strata.AppendJSONString(b, m.Name), nil
+		},
 		State: func(m *Member) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Member as the source framework's toJson.
+func (m Member) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // BadgeRel holds the relations of Badge.
 var BadgeRel = struct {
@@ -1191,9 +1436,25 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Badge, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			case 3:
+				return strconv.AppendInt(b, m.OwnerID, 10), nil
+			}
+			return strata.AppendJSONString(b, m.Label), nil
+		},
 		State: func(m *Badge) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Badge as the source framework's toJson.
+func (m Badge) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // NoteRel holds the relations of Note.
 var NoteRel = struct {
@@ -1245,6 +1506,7 @@ func init() {
 		Track:        true,
 		Fillable:     []string{NoteColBody},
 		Guarded:      []string{"*"},
+		DateFormat:   "2006-01-02 15:04",
 		Relations:    []strata.Relationship[Note]{NoteRel.Member},
 		Ptr: func(m *Note, i int) any {
 			switch i {
@@ -1276,9 +1538,25 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Note, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			case 3:
+				return strconv.AppendInt(b, m.MemberID, 10), nil
+			}
+			return strata.AppendJSONString(b, m.Body), nil
+		},
 		State: func(m *Note) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Note as the source framework's toJson.
+func (m Note) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // RegionRel holds the relations of Region.
 var RegionRel = struct {
@@ -1362,9 +1640,23 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Region, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			}
+			return strata.AppendJSONString(b, m.Name), nil
+		},
 		State: func(m *Region) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Region as the source framework's toJson.
+func (m Region) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // StoreRel holds the relations of Store.
 var StoreRel = struct {
@@ -1455,9 +1747,25 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Store, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			case 3:
+				return strconv.AppendInt(b, m.RegionID, 10), nil
+			}
+			return strata.AppendJSONString(b, m.Name), nil
+		},
 		State: func(m *Store) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Store as the source framework's toJson.
+func (m Store) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // Column names of Sale.
 const (
@@ -1527,9 +1835,25 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Sale, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			case 3:
+				return strconv.AppendInt(b, m.StoreID, 10), nil
+			}
+			return strconv.AppendInt(b, m.Amount, 10), nil
+		},
 		State: func(m *Sale) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Sale as the source framework's toJson.
+func (m Sale) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // strataNullBool scans a bool column, storing the zero value for NULL.
 type strataNullBool bool

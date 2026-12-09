@@ -148,6 +148,10 @@ type Relationship[P any] interface {
 	morphParts() (typeColumn, idColumn, ownerKey string, err error)
 	morphValue(p *P) *Morph
 	eagerConstraint(fn any) (any, error)
+
+	// Serialization (serialize.go).
+	appendJSON(e *jsonEnc, p *P) error
+	mapValue(enc *mapEnc, p *P) (any, error)
 }
 
 // Relation describes one relation from model P to model R. The generator

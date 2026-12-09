@@ -7,7 +7,9 @@ import (
 // Team has members. MembersCount is read-only: queries that count the
 // members (WithCount) fill it; saves never write it.
 //
-//golara:model
+// It appends its display name to its JSON.
+//
+//golara:model appends=display_name
 type Team struct {
 	orm.IDModel
 	Name         string   `db:"name" fillable:""`
@@ -15,10 +17,15 @@ type Team struct {
 	Members      []Member `rel:"hasMany"`
 }
 
+// DisplayName is the display_name append of Team.
+func (t Team) DisplayName() string { return "Team " + t.Name }
+
 // Member belongs to a team (touching it when saved), has one badge and
 // many notes.
 //
-//golara:model
+// Its timestamps are hidden from its JSON.
+//
+//golara:model hidden=created_at|updated_at
 type Member struct {
 	orm.IDModel
 	TeamID int64  `db:"team_id"`
@@ -40,7 +47,9 @@ type Badge struct {
 
 // Note belongs to a member and touches it.
 //
-//golara:model
+// Its JSON writes times as "2006-01-02 15:04".
+//
+//golara:model dateformat="2006-01-02 15:04"
 type Note struct {
 	orm.IDModel
 	MemberID int64   `db:"member_id"`

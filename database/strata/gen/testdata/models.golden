@@ -204,9 +204,64 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Account, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			case 3:
+				return strata.AppendJSONString(b, m.Name), nil
+			case 4:
+				return strconv.AppendBool(b, m.Flag), nil
+			case 5:
+				return strconv.AppendInt(b, int64(m.I8), 10), nil
+			case 6:
+				return strconv.AppendInt(b, int64(m.I16), 10), nil
+			case 7:
+				return strconv.AppendInt(b, int64(m.I32), 10), nil
+			case 8:
+				return strconv.AppendUint(b, uint64(m.U), 10), nil
+			case 9:
+				return strconv.AppendUint(b, uint64(m.U8), 10), nil
+			case 10:
+				return strconv.AppendUint(b, uint64(m.U16), 10), nil
+			case 11:
+				return strconv.AppendUint(b, m.U64, 10), nil
+			case 12:
+				return strata.AppendJSONFloat(b, float64(m.F32), 32)
+			case 13:
+				return strconv.AppendUint(b, uint64(m.B), 10), nil
+			case 14:
+				return strconv.AppendInt(b, int64(m.R), 10), nil
+			case 15:
+				if m.Note == nil {
+					return append(b, "null"...), nil
+				}
+				return strata.AppendJSONString(b, *m.Note), nil
+			case 16:
+				return strata.AppendJSONBytes(b, []byte(m.Payload)), nil
+			case 17:
+				return strata.AppendJSONValue(b, &m.Settings, layout)
+			case 18:
+				return strata.AppendJSONTime(b, m.Stamp, layout), nil
+			case 19:
+				return strconv.AppendInt(b, int64(m.Kind), 10), nil
+			case 20:
+				return strata.AppendJSONBytes(b, []byte(m.Blob)), nil
+			case 21:
+				return strata.AppendJSONValue(b, &m.Custom, layout)
+			}
+			return strata.AppendJSONValue(b, &m.When, layout)
+		},
 		State: func(m *Account) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Account as the source framework's toJson.
+func (m Account) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // Column names of Tag.
 const (
@@ -252,9 +307,19 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Tag, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.ID, 10), nil
+			}
+			return strata.AppendJSONString(b, m.Name), nil
+		},
 		State: func(m *Tag) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Tag as the source framework's toJson.
+func (m Tag) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // Column names of Doc.
 const (
@@ -349,9 +414,34 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Doc, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strata.AppendJSONString(b, m.ULIDModel.ID), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.ULIDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.ULIDModel.UpdatedAt, layout), nil
+			case 3:
+				if m.SoftDeletes.DeletedAt == nil {
+					return append(b, "null"...), nil
+				}
+				return strata.AppendJSONTime(b, *m.SoftDeletes.DeletedAt, layout), nil
+			case 4:
+				return strata.AppendJSONString(b, m.Ref), nil
+			case 5:
+				return strata.AppendJSONString(b, m.Title), nil
+			case 6:
+				return strata.AppendJSONString(b, m.Body), nil
+			}
+			return strconv.AppendInt(b, m.PagesCount, 10), nil
+		},
 		State: func(m *Doc) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Doc as the source framework's toJson.
+func (m Doc) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // Column names of Secret.
 const (
@@ -415,9 +505,26 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Secret, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strata.AppendJSONString(b, m.ID), nil
+			case 1:
+				return strconv.AppendBool(b, m.Admin), nil
+			case 2:
+				if m.RemovedAt == nil {
+					return append(b, "null"...), nil
+				}
+				return strata.AppendJSONTime(b, *m.RemovedAt, layout), nil
+			}
+			return strata.AppendJSONValue(b, &m.Meta, layout)
+		},
 		State: func(m *Secret) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Secret as the source framework's toJson.
+func (m Secret) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // Column names of Open.
 const (
@@ -455,9 +562,17 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Open, i int, layout string) ([]byte, error) {
+			switch i {
+			}
+			return strconv.AppendInt(b, m.ID, 10), nil
+		},
 		State: func(m *Open) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Open as the source framework's toJson.
+func (m Open) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // ClubRel holds the relations of Club.
 var ClubRel = struct {
@@ -571,9 +686,23 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Club, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			}
+			return strconv.AppendInt(b, m.OwnerID, 10), nil
+		},
 		State: func(m *Club) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Club as the source framework's toJson.
+func (m Club) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // CrestRel holds the relations of Crest.
 var CrestRel = struct {
@@ -647,9 +776,23 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *Crest, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			}
+			return strconv.AppendInt(b, m.ClubID, 10), nil
+		},
 		State: func(m *Crest) *strata.State { return m.StrataState() },
 	})
 }
+
+// MarshalJSON encodes Crest as the source framework's toJson.
+func (m Crest) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // LeagueRel holds the relations of League.
 var LeagueRel = struct {
@@ -815,7 +958,308 @@ func init() {
 			}
 			return nil
 		},
+		AppendJSON: func(b []byte, m *League, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			}
+			return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+		},
 		State: func(m *League) *strata.State { return m.StrataState() },
+	})
+}
+
+// MarshalJSON encodes League as the source framework's toJson.
+func (m League) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
+
+// Column names of Member.
+const (
+	MemberColID        = "id"
+	MemberColCreatedAt = "created_at"
+	MemberColUpdatedAt = "updated_at"
+	MemberColFirst     = "first"
+	MemberColLast      = "last"
+	MemberColBorn      = "born"
+	MemberColSeen      = "seen"
+	MemberColLevel     = "level"
+	MemberColGrade     = "grade"
+	MemberColMood      = "mood"
+	MemberColNick      = "nick"
+	MemberColAge       = "age"
+	MemberColWeight    = "weight"
+	MemberColActive    = "active"
+	MemberColRaw       = "raw"
+	MemberColBlob      = "blob"
+	MemberColPrefs     = "prefs"
+	MemberColCounter   = "counter"
+	MemberColRatio     = "ratio"
+	MemberColSettings  = "settings"
+)
+
+// MemberCols holds the column names of Member.
+var MemberCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+	First     string
+	Last      string
+	Born      string
+	Seen      string
+	Level     string
+	Grade     string
+	Mood      string
+	Nick      string
+	Age       string
+	Weight    string
+	Active    string
+	Raw       string
+	Blob      string
+	Prefs     string
+	Counter   string
+	Ratio     string
+	Settings  string
+}{
+	ID:        MemberColID,
+	CreatedAt: MemberColCreatedAt,
+	UpdatedAt: MemberColUpdatedAt,
+	First:     MemberColFirst,
+	Last:      MemberColLast,
+	Born:      MemberColBorn,
+	Seen:      MemberColSeen,
+	Level:     MemberColLevel,
+	Grade:     MemberColGrade,
+	Mood:      MemberColMood,
+	Nick:      MemberColNick,
+	Age:       MemberColAge,
+	Weight:    MemberColWeight,
+	Active:    MemberColActive,
+	Raw:       MemberColRaw,
+	Blob:      MemberColBlob,
+	Prefs:     MemberColPrefs,
+	Counter:   MemberColCounter,
+	Ratio:     MemberColRatio,
+	Settings:  MemberColSettings,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Member]{
+		Name:         "Member",
+		Table:        "members",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{MemberColID, MemberColCreatedAt, MemberColUpdatedAt, MemberColFirst, MemberColLast, MemberColBorn, MemberColSeen, MemberColLevel, MemberColGrade, MemberColMood, MemberColNick, MemberColAge, MemberColWeight, MemberColActive, MemberColRaw, MemberColBlob, MemberColPrefs, MemberColCounter, MemberColRatio, MemberColSettings},
+		Track:        true,
+		Guarded:      []string{"*"},
+		Hidden:       []string{MemberColUpdatedAt, MemberColFirst},
+		Visible:      []string{MemberColLast},
+		Appends: []strata.Append[Member]{
+			{Name: "full_name", Value: func(m *Member) any { return m.FullName() }},
+			{Name: "is_new", Value: func(m *Member) any { return m.IsNew() }},
+		},
+		DateFormat:  "2006-01-02 15:04:05",
+		DateFormats: map[string]string{MemberColBorn: "2006-01-02", MemberColSeen: "15:04"},
+		Ptr: func(m *Member, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			case 3:
+				return (*strataNullString)(&m.First)
+			case 4:
+				return (*strataNullString)(&m.Last)
+			case 5:
+				return &m.Born
+			case 6:
+				return &m.Seen
+			case 7:
+				return (*strataNullString)(&m.Level)
+			case 8:
+				return &m.Grade
+			case 9:
+				return (*strataNullInt)(&m.Mood)
+			case 10:
+				return &m.Nick
+			case 11:
+				return &m.Age
+			case 12:
+				return &m.Weight
+			case 13:
+				return &m.Active
+			case 14:
+				return &m.Raw
+			case 15:
+				return (*strataNullBytes)(&m.Blob)
+			case 16:
+				return &m.Prefs
+			case 17:
+				return (*strataNullUint32)(&m.Counter)
+			case 18:
+				return (*strataNullFloat64)(&m.Ratio)
+			case 19:
+				return &m.Settings
+			}
+			return nil
+		},
+		Value: func(m *Member, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			case 3:
+				return m.First
+			case 4:
+				return m.Last
+			case 5:
+				return m.Born
+			case 6:
+				return m.Seen
+			case 7:
+				return string(m.Level)
+			case 8:
+				return m.Grade
+			case 9:
+				return int(m.Mood)
+			case 10:
+				return m.Nick
+			case 11:
+				return m.Age
+			case 12:
+				return m.Weight
+			case 13:
+				return m.Active
+			case 14:
+				return m.Raw
+			case 15:
+				return []byte(m.Blob)
+			case 16:
+				return m.Prefs
+			case 17:
+				return m.Counter
+			case 18:
+				return m.Ratio
+			case 19:
+				return m.Settings
+			}
+			return nil
+		},
+		AppendJSON: func(b []byte, m *Member, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			case 3:
+				return strata.AppendJSONString(b, m.First), nil
+			case 4:
+				return strata.AppendJSONString(b, m.Last), nil
+			case 5:
+				return strata.AppendJSONValue(b, &m.Born, layout)
+			case 6:
+				if m.Seen == nil {
+					return append(b, "null"...), nil
+				}
+				return strata.AppendJSONTime(b, *m.Seen, layout), nil
+			case 7:
+				return strata.AppendJSONString(b, string(m.Level)), nil
+			case 8:
+				if m.Grade == nil {
+					return append(b, "null"...), nil
+				}
+				return strata.AppendJSONString(b, string(*m.Grade)), nil
+			case 9:
+				return strata.AppendJSONValue(b, &m.Mood, layout)
+			case 10:
+				if m.Nick == nil {
+					return append(b, "null"...), nil
+				}
+				return strata.AppendJSONString(b, *m.Nick), nil
+			case 11:
+				if m.Age == nil {
+					return append(b, "null"...), nil
+				}
+				return strconv.AppendInt(b, int64(*m.Age), 10), nil
+			case 12:
+				if m.Weight == nil {
+					return append(b, "null"...), nil
+				}
+				return strata.AppendJSONFloat(b, float64(*m.Weight), 32)
+			case 13:
+				if m.Active == nil {
+					return append(b, "null"...), nil
+				}
+				return strconv.AppendBool(b, *m.Active), nil
+			case 14:
+				return strata.AppendJSONBytes(b, []byte(m.Raw)), nil
+			case 15:
+				return strata.AppendJSONBytes(b, []byte(m.Blob)), nil
+			case 16:
+				return strata.AppendJSONValue(b, &m.Prefs, layout)
+			case 17:
+				return strconv.AppendUint(b, uint64(m.Counter), 10), nil
+			case 18:
+				return strata.AppendJSONFloat(b, m.Ratio, 64)
+			}
+			return strata.AppendJSONValue(b, m.Settings, layout)
+		},
+		State: func(m *Member) *strata.State { return m.StrataState() },
+	})
+}
+
+// MarshalJSON encodes Member as the source framework's toJson.
+func (m Member) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
+
+// Column names of Raw.
+const (
+	RawColID = "id"
+)
+
+// RawCols holds the column names of Raw.
+var RawCols = struct {
+	ID string
+}{
+	ID: RawColID,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Raw]{
+		Name:         "Raw",
+		Table:        "raws",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   false,
+		Columns:      []string{RawColID},
+		Track:        true,
+		Guarded:      []string{"*"},
+		Ptr: func(m *Raw, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.ID)
+			}
+			return nil
+		},
+		Value: func(m *Raw, i int) any {
+			switch i {
+			case 0:
+				return m.ID
+			}
+			return nil
+		},
+		State: func(m *Raw) *strata.State { return m.StrataState() },
 	})
 }
 
@@ -895,6 +1339,61 @@ func (n *strataNullFloat32) Scan(v any) error {
 		return err
 	}
 	*n = strataNullFloat32(s.V)
+	return nil
+}
+
+// strataNullFloat64 scans a float64 column, storing the zero value for NULL.
+type strataNullFloat64 float64
+
+func (n *strataNullFloat64) Scan(v any) error {
+	switch x := v.(type) {
+	case nil:
+		*n = 0
+		return nil
+	case float64:
+		*n = strataNullFloat64(x)
+		return nil
+	case int64:
+		*n = strataNullFloat64(x)
+		return nil
+	case []byte:
+		if f, err := strconv.ParseFloat(string(x), 64); err == nil {
+			*n = strataNullFloat64(f)
+			return nil
+		}
+	}
+	var s sql.Null[float64]
+	if err := s.Scan(v); err != nil {
+		return err
+	}
+	*n = strataNullFloat64(s.V)
+	return nil
+}
+
+// strataNullInt scans an int column, storing the zero value for NULL.
+type strataNullInt int
+
+func (n *strataNullInt) Scan(v any) error {
+	switch x := v.(type) {
+	case nil:
+		*n = 0
+		return nil
+	case int64:
+		if int64(int(x)) == x {
+			*n = strataNullInt(x)
+			return nil
+		}
+	case []byte:
+		if i, err := strconv.ParseInt(string(x), 10, 0); err == nil {
+			*n = strataNullInt(i)
+			return nil
+		}
+	}
+	var s sql.Null[int]
+	if err := s.Scan(v); err != nil {
+		return err
+	}
+	*n = strataNullInt(s.V)
 	return nil
 }
 
@@ -1114,6 +1613,33 @@ func (n *strataNullUint16) Scan(v any) error {
 		return err
 	}
 	*n = strataNullUint16(s.V)
+	return nil
+}
+
+// strataNullUint32 scans a uint32 column, storing the zero value for NULL.
+type strataNullUint32 uint32
+
+func (n *strataNullUint32) Scan(v any) error {
+	switch x := v.(type) {
+	case nil:
+		*n = 0
+		return nil
+	case int64:
+		if x >= 0 && int64(uint32(x)) == x {
+			*n = strataNullUint32(x)
+			return nil
+		}
+	case []byte:
+		if u, err := strconv.ParseUint(string(x), 10, 32); err == nil {
+			*n = strataNullUint32(u)
+			return nil
+		}
+	}
+	var s sql.Null[uint32]
+	if err := s.Scan(v); err != nil {
+		return err
+	}
+	*n = strataNullUint32(s.V)
 	return nil
 }
 

@@ -44,6 +44,17 @@
 //	uniqueids=a,b     the columns that receive unique IDs (default: key);
 //	                  a unique key column makes the key a string key
 //	unguarded         no default mass-assignment guard
+//	hidden=a|b        keys left out of the JSON (with the hidden:"" tags);
+//	                  for keys without a field, such as the IDModel columns
+//	visible=a|b       the only keys shown in the JSON (with visible:"")
+//	appends=a|b       accessors added to the JSON: the key full_name calls
+//	                  the method FullName() of the model, which takes no
+//	                  argument and returns one value
+//	dateformat=layout the Go time layout of the times in the JSON; quote a
+//	                  layout with spaces: dateformat="2006-01-02 15:04:05"
+//	nojson            no MarshalJSON method
+//
+// Values are Go-quoted when they hold spaces or quotes (key="a b").
 //
 // strata.UUIDModel and strata.ULIDModel are IDModel with a string id that
 // receives a UUID or ULID. Mass assignment (strata.Fill and the attribute
@@ -57,6 +68,13 @@
 // they are scanned when a query selects them but never inserted, updated,
 // dirty-checked or mass assigned. A key, timestamp, soft-delete or unique
 // ID column cannot be read-only.
+//
+// Every model gets a MarshalJSON method that encodes it as the source
+// framework's toJson (strata.MarshalJSON), unless the nojson option is
+// set; a model declaring its own MarshalJSON must set it. Fields tagged
+// hidden:"" are left out, fields tagged visible:"" are the only ones shown,
+// and format:"layout" sets the Go time layout of a time.Time or
+// strata.Date field.
 //
 // Relations are fields tagged rel:"kind,options": *Related for belongsTo
 // and hasOne, []Related for hasMany and belongsToMany. The related type is
@@ -184,6 +202,14 @@ type pkgInfo struct {
 	named   map[string]namedType // non-struct type declarations
 	scanner map[string]bool      // types declaring a Scan method
 	valuer  map[string]bool      // types declaring a Value method
+	// methods holds the methods each type of the package declares.
+	methods map[string]map[string]*ast.FuncDecl
+}
+
+// hasMethod reports whether type name declares method.
+func (p *pkgInfo) hasMethod(name, method string) bool {
+	_, ok := p.methods[name][method]
+	return ok
 }
 
 // namedType is a non-struct type declaration, such as type Role string.
@@ -214,7 +240,7 @@ func load(dir, output string) (*pkgInfo, error) {
 		files = append(files, n)
 	}
 	slices.Sort(files)
-	p := &pkgInfo{fset: token.NewFileSet(), byKey: map[string]*decl{}, named: map[string]namedType{}, scanner: map[string]bool{}, valuer: map[string]bool{}}
+	p := &pkgInfo{fset: token.NewFileSet(), byKey: map[string]*decl{}, named: map[string]namedType{}, scanner: map[string]bool{}, valuer: map[string]bool{}, methods: map[string]map[string]*ast.FuncDecl{}}
 	for _, n := range files {
 		path := filepath.Join(dir, n)
 		src, err := os.ReadFile(path)
@@ -236,6 +262,12 @@ func load(dir, output string) (*pkgInfo, error) {
 		imports := fileImports(f)
 		for _, d := range f.Decls {
 			if fd, ok := d.(*ast.FuncDecl); ok {
+				if name := recvName(fd); name != "" {
+					if p.methods[name] == nil {
+						p.methods[name] = map[string]*ast.FuncDecl{}
+					}
+					p.methods[name][fd.Name.Name] = fd
+				}
 				if name := recvName(fd); name != "" && fd.Name.Name == "Scan" {
 					p.scanner[name] = true
 				} else if name != "" && fd.Name.Name == "Value" {
@@ -357,6 +389,12 @@ type model struct {
 	relations []relation
 	// imports are the packages of related types, by local name.
 	imports map[string]string
+	// hidden, visible and appends are the serialization keys of the
+	// options (the tags add to hidden and visible); dateFormat is the
+	// dateformat option; noJSON is the nojson option.
+	hidden, visible, appends []string
+	dateFormat               string
+	noJSON                   bool
 }
 
 type column struct {
@@ -372,6 +410,19 @@ type column struct {
 	fillable, guarded bool
 	// readonly is set by the readonly:"" tag.
 	readonly bool
+	// hidden and visible are set by the hidden:"" and visible:"" tags,
+	// format by format:"layout".
+	hidden, visible bool
+	format          string
+	// json is how the generated AppendJSON writes the field (jsonString,
+	// jsonTime...); ptr is set for pointer fields and named for named
+	// types, which convert to the basic type.
+	json  string
+	ptr   bool
+	named bool
+	// timeLike is set for time.Time and strata.Date fields and their
+	// pointers, which take a format.
+	timeLike bool
 }
 
 func (p *pkgInfo) model(d *decl) (*model, error) {
@@ -420,8 +471,43 @@ func (p *pkgInfo) model(d *decl) (*model, error) {
 	if err := m.lifecycle(&w, seen); err != nil {
 		return nil, p.errorf(d.spec.Pos(), "%s: %v", name, err)
 	}
+	if err := p.serialization(m); err != nil {
+		return nil, p.errorf(d.spec.Pos(), "%s: %v", name, err)
+	}
 	return m, nil
 }
+
+// serialization checks the JSON settings of m: formats on time fields,
+// appends naming methods of the model, and a MarshalJSON of the model's
+// own only with nojson.
+func (p *pkgInfo) serialization(m *model) error {
+	for _, c := range m.columns {
+		if c.format != "" && !c.timeLike {
+			return fmt.Errorf("format:%q on column %q: only time.Time and strata.Date fields take a format", c.format, c.name)
+		}
+		if c.hidden && c.visible {
+			return fmt.Errorf("column %q is tagged both hidden and visible", c.name)
+		}
+	}
+	for _, a := range m.appends {
+		method := appendMethod(a)
+		fd, ok := p.methods[m.name][method]
+		if !ok {
+			return fmt.Errorf("append %q: %s has no method %s", a, m.name, method)
+		}
+		if fd.Type.Params.NumFields() != 0 || fd.Type.Results.NumFields() != 1 || fd.Type.TypeParams != nil {
+			return fmt.Errorf("append %q: method %s must take no arguments and return one value", a, method)
+		}
+	}
+	if !m.noJSON && p.hasMethod(m.name, "MarshalJSON") {
+		return fmt.Errorf("%s declares MarshalJSON; set the nojson option", m.name)
+	}
+	return nil
+}
+
+// appendMethod is the method an append key calls: full_name calls
+// FullName.
+func appendMethod(key string) string { return str.Studly(key) }
 
 // lifecycle settles the soft-delete, unique ID and mass-assignment
 // settings from the embedded types, the options and the field tags.
@@ -499,7 +585,11 @@ func timestampOption(col string, m *model) string {
 }
 
 func (m *model) options(s string) error {
-	for _, opt := range strings.Fields(s) {
+	opts, err := splitOptions(s)
+	if err != nil {
+		return err
+	}
+	for _, opt := range opts {
 		key, value, hasValue := strings.Cut(opt, "=")
 		valued := func() error {
 			if !hasValue {
@@ -560,6 +650,40 @@ func (m *model) options(s string) error {
 			if len(m.uniqueIDColumns) == 0 {
 				return fmt.Errorf("option %s needs a value", key)
 			}
+		case "hidden", "visible", "appends":
+			if err := valued(); err != nil {
+				return err
+			}
+			var keys []string
+			for k := range strings.SplitSeq(value, "|") {
+				if k = strings.TrimSpace(k); k != "" {
+					keys = append(keys, k)
+				}
+			}
+			if len(keys) == 0 {
+				return fmt.Errorf("option %s needs a value", key)
+			}
+			switch key {
+			case "hidden":
+				m.hidden = append(m.hidden, keys...)
+			case "visible":
+				m.visible = append(m.visible, keys...)
+			default:
+				m.appends = append(m.appends, keys...)
+			}
+		case "dateformat":
+			if err := valued(); err != nil {
+				return err
+			}
+			if value == "" {
+				return fmt.Errorf("option %s needs a value", key)
+			}
+			m.dateFormat = value
+		case "nojson":
+			if hasValue {
+				return fmt.Errorf("option %s takes no value", key)
+			}
+			m.noJSON = true
 		case "noincrement", "notimestamps", "notrack", "uuid", "uuid4", "ulid", "unguarded":
 			if hasValue {
 				return fmt.Errorf("option %s takes no value", key)
@@ -625,13 +749,20 @@ func (w *walker) fields(d *decl, prefix string) error {
 		_, fillable := lookupTag(tag, "fillable")
 		_, guarded := lookupTag(tag, "guarded")
 		_, readonly := lookupTag(tag, "readonly")
+		_, hidden := lookupTag(tag, "hidden")
+		_, visible := lookupTag(tag, "visible")
+		format, _ := lookupTag(tag, "format")
+		tags := func(c *column) {
+			c.fillable, c.guarded, c.readonly = fillable, guarded, readonly
+			c.hidden, c.visible, c.format = hidden, visible, format
+		}
 		if len(f.Names) == 0 { // embedded
 			n := len(w.columns)
 			if err := w.embedded(d, f, prefix, db, hasDB); err != nil {
 				return err
 			}
 			if hasDB && db != "" && len(w.columns) == n+1 {
-				w.columns[n].fillable, w.columns[n].guarded, w.columns[n].readonly = fillable, guarded, readonly
+				tags(&w.columns[n])
 			}
 			continue
 		}
@@ -644,7 +775,7 @@ func (w *walker) fields(d *decl, prefix string) error {
 				col = columnName(n.Name)
 			}
 			c := w.column(d, col, n.Name, prefix+n.Name, f.Type)
-			c.fillable, c.guarded, c.readonly = fillable, guarded, readonly
+			tags(&c)
 			w.columns = append(w.columns, c)
 		}
 	}
@@ -668,9 +799,9 @@ func (w *walker) embedded(d *decl, f *ast.Field, prefix, db string, hasDB bool) 
 				w.hasModel = true
 				base := prefix + "IDModel."
 				w.columns = append(w.columns,
-					column{name: "id", field: "ID", path: base + "ID", adapt: "int64"},
-					column{name: "created_at", field: "CreatedAt", path: base + "CreatedAt", adapt: "time"},
-					column{name: "updated_at", field: "UpdatedAt", path: base + "UpdatedAt", adapt: "time"},
+					column{name: "id", field: "ID", path: base + "ID", adapt: "int64", json: "int64"},
+					column{name: "created_at", field: "CreatedAt", path: base + "CreatedAt", adapt: "time", json: "time", timeLike: true},
+					column{name: "updated_at", field: "UpdatedAt", path: base + "UpdatedAt", adapt: "time", json: "time", timeLike: true},
 				)
 				return nil
 			case "UUIDModel", "ULIDModel":
@@ -681,14 +812,14 @@ func (w *walker) embedded(d *decl, f *ast.Field, prefix, db string, hasDB bool) 
 				}
 				base := prefix + sel.Sel.Name + "."
 				w.columns = append(w.columns,
-					column{name: "id", field: "ID", path: base + "ID", adapt: "string"},
-					column{name: "created_at", field: "CreatedAt", path: base + "CreatedAt", adapt: "time"},
-					column{name: "updated_at", field: "UpdatedAt", path: base + "UpdatedAt", adapt: "time"},
+					column{name: "id", field: "ID", path: base + "ID", adapt: "string", json: "string"},
+					column{name: "created_at", field: "CreatedAt", path: base + "CreatedAt", adapt: "time", json: "time", timeLike: true},
+					column{name: "updated_at", field: "UpdatedAt", path: base + "UpdatedAt", adapt: "time", json: "time", timeLike: true},
 				)
 				return nil
 			case "SoftDeletes":
 				w.softDeletes = true
-				w.columns = append(w.columns, column{name: "deleted_at", field: "DeletedAt", path: prefix + "SoftDeletes.DeletedAt"})
+				w.columns = append(w.columns, column{name: "deleted_at", field: "DeletedAt", path: prefix + "SoftDeletes.DeletedAt", json: "time", ptr: true, timeLike: true})
 				return nil
 			}
 		}
@@ -755,7 +886,68 @@ func (w *walker) column(d *decl, name, field, path string, typ ast.Expr) column 
 	c := column{name: name, field: field, path: path}
 	c.adapt = w.adapter(typ, d.imports, map[string]bool{})
 	c.convert = w.conversion(typ, c.adapt)
+	w.jsonKind(&c, typ, d.imports)
 	return c
+}
+
+// jsonKind sets how the generated AppendJSON writes a field: directly for
+// the basic types, time.Time, byte slices, their pointers and named types
+// of this package over them that do not marshal themselves; through
+// strata.AppendJSONValue for the others (casts, structs, named types with
+// a MarshalJSON or MarshalText method).
+func (w *walker) jsonKind(c *column, typ ast.Expr, imports map[string]string) {
+	c.json = "value"
+	if s, ok := typ.(*ast.StarExpr); ok {
+		c.ptr = true
+		typ = s.X
+	}
+	if sel, ok := typ.(*ast.SelectorExpr); ok {
+		if pkg, ok := sel.X.(*ast.Ident); ok {
+			switch {
+			case imports[pkg.Name] == "time" && sel.Sel.Name == "Time":
+				c.json, c.timeLike = "time", true
+			case imports[pkg.Name] == strataPath && sel.Sel.Name == "Date":
+				c.timeLike = true
+			}
+		}
+		return
+	}
+	if isByteSlice(typ) {
+		if !c.ptr {
+			c.json = "bytes"
+		}
+		return
+	}
+	id, ok := typ.(*ast.Ident)
+	if !ok {
+		return
+	}
+	kind := w.adapter(typ, imports, map[string]bool{})
+	if kind == "" || kind == "time" {
+		return
+	}
+	if _, basic := basicAdapters[id.Name]; !basic {
+		for name, seen := id.Name, map[string]bool{}; !seen[name]; {
+			seen[name] = true
+			if w.p.hasMethod(name, "MarshalJSON") || w.p.hasMethod(name, "MarshalText") {
+				return
+			}
+			nt, ok := w.p.named[name]
+			if !ok {
+				break
+			}
+			next, ok := nt.typ.(*ast.Ident)
+			if !ok {
+				break
+			}
+			name = next.Name
+		}
+		c.named = true
+	}
+	if kind == "bytes" && c.ptr {
+		return
+	}
+	c.json = kind
 }
 
 // conversion returns the basic type a named field type of this package
@@ -876,4 +1068,50 @@ func lookupTag(tag, key string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// splitOptions splits directive options at spaces; a Go-quoted part of an
+// option, such as the value of dateformat="2006-01-02 15:04", may hold
+// spaces and quotes.
+func splitOptions(s string) ([]string, error) {
+	var out []string
+	var cur strings.Builder
+	started := false
+	for i := 0; i < len(s); {
+		switch c := s[i]; c {
+		case ' ', '\t':
+			if started {
+				out = append(out, cur.String())
+				cur.Reset()
+				started = false
+			}
+			i++
+		case '"', '`':
+			j := i + 1
+			for j < len(s) && s[j] != c {
+				if c == '"' && s[j] == '\\' {
+					j++
+				}
+				j++
+			}
+			if j >= len(s) {
+				return nil, fmt.Errorf("unterminated quote in options: %s", s[i:])
+			}
+			v, err := strconv.Unquote(s[i : j+1])
+			if err != nil {
+				return nil, fmt.Errorf("bad quoted option value %s: %w", s[i:j+1], err)
+			}
+			cur.WriteString(v)
+			started = true
+			i = j + 1
+		default:
+			cur.WriteByte(c)
+			started = true
+			i++
+		}
+	}
+	if started {
+		out = append(out, cur.String())
+	}
+	return out, nil
 }

@@ -47,6 +47,9 @@ type scanner[T any] struct {
 	// unless the query selected aggregates.
 	aggs    []aggSlot
 	aggVals []any
+	// aggKeys are the aggregate names in select order, shared by every
+	// model of the result as its aggregate order.
+	aggKeys []string
 }
 
 // aggSlot is a result column kept as an aggregate.
@@ -68,6 +71,10 @@ func (meta *Meta[T]) newScanner(ctx context.Context, rows *sql.Rows, aggs []stri
 			}
 		}
 		s.aggVals = make([]any, len(s.aggs))
+		s.aggKeys = make([]string, len(s.aggs))
+		for k, a := range s.aggs {
+			s.aggKeys[k] = a.name
+		}
 	}
 	return s, nil
 }
@@ -119,6 +126,7 @@ func (s *scanner[T]) keepAggregates(st *State) {
 	x := st.more()
 	if x.aggregates == nil {
 		x.aggregates = make(map[string]any, len(s.aggs))
+		x.aggKeys = s.aggKeys
 	}
 	for k, a := range s.aggs {
 		v := s.aggVals[k]
