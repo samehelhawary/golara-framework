@@ -71,7 +71,7 @@ Significant design decisions are recorded as ADRs (Architecture Decision Records
 
 Every PR must:
 1. Pass `go run ./internal/tools/dev ci`: vet, lint (including the forbidigo and depguard rules), tests and govulncheck.
-2. Pass the integration tests for any driver it touches (`docker compose up -d <service>`).
+2. Pass the integration tests for any driver it touches (`docker compose up -d <service>`). The database tests run against the compose services with `GOLARA_DB_INTEGRATION=1 go test ./database/...`; `GOLARA_DB_PGSQL_URL`, `GOLARA_DB_MYSQL_URL` and `GOLARA_DB_MARIADB_URL` override the default URLs.
 3. Not regress any gated benchmark.
 4. Keep coverage of new packages at 80% or higher (`go test -cover`).
 5. Use a focused commit history with imperative commit subjects ("Add radix router", not "Added …").
