@@ -315,7 +315,7 @@ func (r *Relation[P, R]) eagerQuery(ctx context.Context, conn *database.Connecti
 func (r *Relation[P, R]) constrainEager(rq *Q[R], n *eagerNode[P]) error {
 	if len(n.columns) > 0 {
 		cols := n.columns
-		if r.Kind == BelongsToMany {
+		if r.Kind.pivoted() || r.Kind.through() {
 			cols = make([]any, len(n.columns))
 			for i, c := range n.columns {
 				if s, ok := c.(string); ok {
@@ -346,9 +346,15 @@ func (r *Relation[P, R]) eagerLoad(ctx context.Context, conn *database.Connectio
 	if len(parents) == 0 {
 		return nil
 	}
+	switch {
+	case r.Kind.morph():
+		return r.morphEager(ctx, conn, parents, n)
+	case r.Kind.through():
+		return r.throughEager(ctx, conn, parents, n)
+	}
 	rq := r.eagerQuery(ctx, conn, n)
 	r.initRelation(parents)
-	if r.Kind == BelongsToMany {
+	if r.Kind.pivoted() {
 		// Join the pivot first, so pivot clauses in the constraint
 		// (WherePivot, OrderByPivot) see it.
 		rq = r.belongsToManyJoin(rq)
@@ -530,6 +536,9 @@ func (r *Relation[P, R]) assignMany(parents []*P, results []R) {
 func (r *Relation[P, R]) loadMissing(ctx context.Context, conn *database.Connection, parents []*P, n *eagerNode[P]) error {
 	if err := r.Resolve(); err != nil {
 		return err
+	}
+	if r.Kind == MorphTo {
+		return r.morphToLoadMissing(ctx, conn, parents, n)
 	}
 	var need, have []*P
 	for _, p := range parents {

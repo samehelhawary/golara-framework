@@ -10,6 +10,9 @@ import (
 // setForeign sets the foreign key of the HasOne/HasMany model m to p's
 // local key (the source framework's setForeignAttributesForCreate).
 func (r *Relation[P, R]) setForeign(p *P, m *R) error {
+	if r.Kind == MorphOne || r.Kind == MorphMany {
+		return r.setMorphForeign(p, m)
+	}
 	return r.rm.set(m, r.rCol, r.pm.Value(p, r.pCol))
 }
 
@@ -29,7 +32,7 @@ func (r *Relation[P, R]) Save(ctx context.Context, p *P, m *R) error {
 	if err := r.need("Save", HasOne, HasMany, BelongsToMany); err != nil {
 		return err
 	}
-	if r.Kind == BelongsToMany {
+	if r.Kind.pivoted() {
 		return r.belongsToManySave(ctx, p, m, nil)
 	}
 	if err := r.setForeign(p, m); err != nil {

@@ -58,13 +58,20 @@ import (
 // RelKind is the kind of a relation.
 type RelKind uint8
 
-// The relation kinds of this slice; through, morph and ofMany relations
-// are added later.
+// The relation kinds. HasOne and MorphOne also cover the source's
+// latestOfMany, oldestOfMany and ofMany (see Relation.OfMany).
 const (
 	BelongsTo RelKind = iota + 1
 	HasOne
 	HasMany
 	BelongsToMany
+	HasOneThrough
+	HasManyThrough
+	MorphOne
+	MorphMany
+	MorphTo
+	MorphToMany
+	MorphedByMany
 )
 
 // String returns the source framework's name of the kind ("belongsTo").
@@ -78,12 +85,43 @@ func (k RelKind) String() string {
 		return "hasMany"
 	case BelongsToMany:
 		return "belongsToMany"
+	case HasOneThrough:
+		return "hasOneThrough"
+	case HasManyThrough:
+		return "hasManyThrough"
+	case MorphOne:
+		return "morphOne"
+	case MorphMany:
+		return "morphMany"
+	case MorphTo:
+		return "morphTo"
+	case MorphToMany:
+		return "morphToMany"
+	case MorphedByMany:
+		return "morphedByMany"
 	}
 	return "unknown"
 }
 
-// one reports whether the kind loads a single model.
-func (k RelKind) one() bool { return k == BelongsTo || k == HasOne }
+// one reports whether the kind loads a single model (a *R field; a
+// *Morph field for MorphTo).
+func (k RelKind) one() bool {
+	return k == BelongsTo || k == HasOne || k == HasOneThrough || k == MorphOne || k == MorphTo
+}
+
+// pivoted reports whether the kind goes through a pivot table: the
+// relation_pivot.go code handles all three, adding the morph type
+// constraint for the morph kinds.
+func (k RelKind) pivoted() bool {
+	return k == BelongsToMany || k == MorphToMany || k == MorphedByMany
+}
+
+// morph reports whether the kind is polymorphic (relation_morph.go).
+func (k RelKind) morph() bool { return k >= MorphOne && k <= MorphedByMany }
+
+// through reports whether the kind goes through an intermediate model
+// (relation_through.go).
+func (k RelKind) through() bool { return k == HasOneThrough || k == HasManyThrough }
 
 // Relationship is the type-erased view of a relation of model P, as held
 // in Meta.Relations. Only *Relation implements it.
@@ -148,9 +186,38 @@ type Relation[P, R any] struct {
 	// nil when there is no related row (the source's withDefault()).
 	WithDefault bool
 
-	// One returns the field of a BelongsTo or HasOne relation.
+	// Through is the intermediate model of HasOneThrough and
+	// HasManyThrough: ThroughOf[M]().
+	Through *ThroughModel
+	// FirstKey is the column on the intermediate model holding P's key
+	// (default snake(P) + "_" + LocalKey); SecondKey the column on R
+	// holding the intermediate model's key (default snake(M) + "_" +
+	// SecondLocalKey); SecondLocalKey the intermediate model's column
+	// SecondKey refers to (default its key). LocalKey is P's column.
+	FirstKey, SecondKey, SecondLocalKey string
+
+	// MorphName is the morph name ("commentable", "taggable"): the
+	// prefix of the type and id columns.
+	MorphName string
+	// MorphType and MorphID are the type and id columns (default
+	// MorphName + "_type" and MorphName + "_id"): on R for MorphOne and
+	// MorphMany, on P for MorphTo, on the pivot table for MorphToMany and
+	// MorphedByMany (whose MorphID is the foreign or related pivot key).
+	// The type column holds morph aliases (see MorphAlias); the morph map
+	// is always enforced.
+	MorphType, MorphID string
+
+	// OfMany turns a HasOne or MorphOne into the source's one-of-many
+	// relation: "max" or "min" of OfManyColumn per parent. The generator
+	// sets "max" for latestOfMany, "min" for oldestOfMany and both fields
+	// for ofMany=column:aggregate. OfManyColumn defaults to R's key.
+	OfMany, OfManyColumn string
+
+	// One returns the field of a one relation (BelongsTo, HasOne,
+	// HasOneThrough, MorphOne; for MorphTo R is Morph).
 	One func(p *P) **R
-	// Many returns the field of a HasMany or BelongsToMany relation.
+	// Many returns the field of a many relation (HasMany, BelongsToMany,
+	// HasManyThrough, MorphMany, MorphToMany, MorphedByMany).
 	Many func(p *P) *[]R
 
 	// index is the relation's position in Meta[P].Relations, found when
@@ -189,6 +256,12 @@ func (r *Relation[P, R]) Resolve() error {
 }
 
 func (r *Relation[P, R]) resolve() error {
+	switch {
+	case r.Kind.morph():
+		return r.resolveMorph()
+	case r.Kind.through():
+		return r.resolveThrough()
+	}
 	pm, err := MetaOf[P]()
 	if err != nil {
 		return err
@@ -210,7 +283,7 @@ func (r *Relation[P, R]) resolve() error {
 	switch {
 	case r.Kind.one() && r.One == nil:
 		return fail("One is not set")
-	case (r.Kind == HasMany || r.Kind == BelongsToMany) && r.Many == nil:
+	case !r.Kind.one() && r.Many == nil:
 		return fail("Many is not set")
 	}
 	var pName, rName string
@@ -333,7 +406,12 @@ func (r *Relation[P, R]) Query(ctx context.Context, p *P) *Q[R] {
 	if err := r.Resolve(); err != nil {
 		return errQ[R](err)
 	}
-	if r.Kind == BelongsToMany {
+	switch {
+	case r.Kind.morph():
+		return r.morphQuery(ctx, p)
+	case r.Kind.through():
+		return r.throughQuery(ctx, p)
+	case r.Kind.pivoted():
 		return r.belongsToManyQuery(ctx, p)
 	}
 	conn, err := r.parentConn(ctx)

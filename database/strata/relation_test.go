@@ -31,7 +31,7 @@ func TestRelationDefaults(t *testing.T) {
 		btm.ParentKey != "id" || btm.RelatedKey != "id" || btm.PivotAccessor != "pivot" {
 		t.Errorf("belongsToMany defaults: %+v", btm)
 	}
-	if k := BelongsToMany.String() + HasOne.String() + RelKind(9).String(); k != "belongsToManyhasOneunknown" {
+	if k := BelongsToMany.String() + HasOne.String() + RelKind(99).String(); k != "belongsToManyhasOneunknown" {
 		t.Errorf("kinds = %s", k)
 	}
 	for name, r := range map[string]interface{ Resolve() error }{
