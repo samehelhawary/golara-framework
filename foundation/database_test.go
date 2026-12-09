@@ -2,11 +2,16 @@ package foundation
 
 import (
 	"context"
+	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/container"
 	"github.com/samehelhawary/golara-framework/database"
+	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/routing"
 )
 
 func TestDatabaseWiring(t *testing.T) {
@@ -53,5 +58,56 @@ func TestDatabaseBadConfig(t *testing.T) {
 	}).Create()
 	if err == nil {
 		t.Fatal("expected an error for a malformed connection")
+	}
+}
+
+// TestStickyWritesThroughKernel uses two SQLite files as the write and
+// read pools: after a write in a request, reads in that request see it.
+func TestStickyWritesThroughKernel(t *testing.T) {
+	dir := t.TempDir()
+	writer, reader := filepath.Join(dir, "w.db"), filepath.Join(dir, "r.db")
+	for _, p := range []string{writer, reader} {
+		if err := os.WriteFile(p, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func(ctx context.Context) string {
+		v, err := database.Conn().Scalar(ctx, "select count(*) from posts")
+		if err != nil {
+			return err.Error()
+		}
+		return fmt.Sprint(v)
+	}
+	app := mustCreate(t, Configure(BasePath(dir)).WithEnvLookup(noEnv).
+		WithConfig(func(r *config.Repository) error {
+			return r.Set("database.connections.sqlite", map[string]any{
+				"driver": "sqlite", "sticky": true,
+				"read":  map[string]any{"database": reader},
+				"write": map[string]any{"database": writer},
+			})
+		}).
+		WithRouting(func(r *routing.Router) {
+			r.Get("/write", func(c *http.Ctx) error {
+				if err := database.Conn().Insert(c, "insert into posts (id) values (1)"); err != nil {
+					return err
+				}
+				return c.String(200, count(c))
+			})
+			r.Get("/read", func(c *http.Ctx) error { return c.String(200, count(c)) })
+		}))
+	ctx := context.Background()
+	t.Cleanup(func() { _ = app.Shutdown(ctx) })
+	w, _ := app.DB().Connection("sqlite::write")
+	r, _ := app.DB().Connection("sqlite::read")
+	for _, c := range []*database.Connection{w, r} {
+		if err := c.Statement(ctx, "create table posts (id integer)"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := do(app, "GET", "/write").Body.String(); got != "1" {
+		t.Errorf("read after write in the same request = %q, want 1 (from the writer)", got)
+	}
+	if got := do(app, "GET", "/read").Body.String(); got != "0" {
+		t.Errorf("read in a new request = %q, want 0 (from the reader)", got)
 	}
 }

@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/samehelhawary/golara-framework/database"
+
 	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/routing"
@@ -46,6 +48,10 @@ type kernel App
 
 func (k *kernel) ServeHTTP(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 	a := (*App)(k)
+	if a.stickyDB {
+		// Reads after a write in this request go to the write pool.
+		r = r.WithContext(database.WithStickyScope(r.Context()))
+	}
 	c := http.AcquireCtx(w, r)
 	defer func() {
 		if v := recover(); v != nil {

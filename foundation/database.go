@@ -86,6 +86,13 @@ func (a *App) registerDatabase() error {
 		return fmt.Errorf("foundation: database: %w", err)
 	}
 	a.db = database.NewManager(cfg)
+	for _, c := range cfg.Connections {
+		if c.Sticky {
+			// Requests get a sticky scope only when a connection uses it,
+			// so apps without read replicas pay nothing per request.
+			a.stickyDB = true
+		}
+	}
 	database.SetDefault(a.db)
 	container.Instance(a.container, a.db)
 	// The exists and unique validation rules count records through the

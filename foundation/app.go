@@ -75,6 +75,7 @@ type App struct {
 	encrypterErr error
 	sessions     *session.Manager
 	db           *database.Manager
+	stickyDB     bool
 	limiter      *ratelimit.Limiter
 
 	// debug is app.debug, read once at boot; errorView renders error
