@@ -54,6 +54,11 @@ type Meta[T any] struct {
 	Value func(m *T, i int) any
 	// State returns the model's embedded runtime state (see Model).
 	State func(m *T) *State
+
+	// The runtime fills these lazily; generated code leaves them unset.
+	indexOnce sync.Once
+	index     map[string]int
+	pk        int
 }
 
 // State is the per-instance runtime state of a model, embedded through
@@ -66,9 +71,10 @@ type State struct {
 	// WasRecentlyCreated is true after an insert (the source's
 	// $wasRecentlyCreated).
 	WasRecentlyCreated bool
-	// Original holds the column values as last loaded or saved, indexed
-	// like Meta.Columns; nil when tracking is off or before loading.
-	Original []any
+	// original is a copy of the model as last loaded or saved (a *T with
+	// a cleared State); nil when tracking is off or before loading. Read
+	// it with OriginalModel or GetOriginal.
+	original any
 	// Changes holds the columns written by the last save, by name.
 	Changes map[string]any
 }
