@@ -30,3 +30,9 @@ LimiterHit
 Throttle
 CORSSimple
 FakeGet
+GetHit
+GetReplace
+Validate10Fields
+Wildcard1000Items
+Distinct1000
+Email
