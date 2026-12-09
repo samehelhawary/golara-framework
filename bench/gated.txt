@@ -8,3 +8,7 @@ Studly
 Slug
 GetDeep
 Report
+CollectionMapFilter10k
+GroupBy
+SortBy10k
+SeqMapFilterTake
