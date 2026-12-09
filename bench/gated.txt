@@ -18,3 +18,4 @@ ConfigGet
 LogInfoJSON
 LogInfoDiscard
 DriverCached
+Boot20Providers

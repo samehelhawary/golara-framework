@@ -1,0 +1,249 @@
+package foundation
+
+import (
+	"context"
+	stderrors "errors"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/samehelhawary/golara-framework/log"
+
+	"github.com/samehelhawary/golara-framework/config"
+	"github.com/samehelhawary/golara-framework/config/env"
+	"github.com/samehelhawary/golara-framework/container"
+	"github.com/samehelhawary/golara-framework/errors"
+	"github.com/samehelhawary/golara-framework/support/chrono"
+	"github.com/samehelhawary/golara-framework/support/str"
+)
+
+// Version is the framework version reported by App.Version. Release builds
+// set it with -ldflags "-X github.com/samehelhawary/golara-framework/foundation.Version=v1.2.3".
+var Version = "0.0.0-dev"
+
+// ErrBooted is returned when an operation needs an application that has not
+// booted yet, for example registering a provider after Create.
+var ErrBooted = stderrors.New("foundation: application already booted")
+
+// App is a booted application: its paths, environment, configuration,
+// container, logger and error handler. Create one with Configure(...).Create().
+type App struct {
+	paths   paths
+	envName string
+	console atomic.Bool
+
+	env        *env.Env
+	config     *config.Repository
+	container  *container.Container
+	logger     *slog.Logger
+	logManager *log.Manager
+	logCloser  io.Closer
+	handler    *errors.Handler
+	clock      chrono.Clock
+
+	providers  []Provider
+	registered map[string]bool
+	booting    []func(*App) error
+	booted     []func(*App) error
+	isBooted   atomic.Bool
+
+	termMu      sync.Mutex
+	terminating []func(context.Context) error
+
+	deferPool *deferPool
+	shutdown  sync.Once
+	shutErr   error
+}
+
+type paths struct {
+	base, bootstrap, config, database, lang, public, resources, storage, envDir, envFile string
+}
+
+func defaultPaths(base string) paths {
+	return paths{
+		base:      base,
+		bootstrap: filepath.Join(base, "bootstrap"),
+		config:    filepath.Join(base, "config"),
+		database:  filepath.Join(base, "database"),
+		lang:      filepath.Join(base, "lang"),
+		public:    filepath.Join(base, "public"),
+		resources: filepath.Join(base, "resources"),
+		storage:   filepath.Join(base, "storage"),
+		envDir:    base,
+		envFile:   ".env",
+	}
+}
+
+func join(root string, sub []string) string {
+	if len(sub) == 0 {
+		return root
+	}
+	return filepath.Join(append([]string{root}, sub...)...)
+}
+
+// BasePath returns the application root, joined with the optional sub-path.
+func (a *App) BasePath(sub ...string) string { return join(a.paths.base, sub) }
+
+// BootstrapPath returns the bootstrap directory, joined with the optional sub-path.
+func (a *App) BootstrapPath(sub ...string) string { return join(a.paths.bootstrap, sub) }
+
+// ConfigPath returns the config directory, joined with the optional sub-path.
+func (a *App) ConfigPath(sub ...string) string { return join(a.paths.config, sub) }
+
+// DatabasePath returns the database directory, joined with the optional sub-path.
+func (a *App) DatabasePath(sub ...string) string { return join(a.paths.database, sub) }
+
+// LangPath returns the language files directory, joined with the optional sub-path.
+func (a *App) LangPath(sub ...string) string { return join(a.paths.lang, sub) }
+
+// PublicPath returns the public web root, joined with the optional sub-path.
+func (a *App) PublicPath(sub ...string) string { return join(a.paths.public, sub) }
+
+// ResourcePath returns the resources directory, joined with the optional sub-path.
+func (a *App) ResourcePath(sub ...string) string { return join(a.paths.resources, sub) }
+
+// StoragePath returns the storage directory, joined with the optional sub-path.
+func (a *App) StoragePath(sub ...string) string { return join(a.paths.storage, sub) }
+
+// EnvironmentPath returns the directory that holds the environment file.
+func (a *App) EnvironmentPath() string { return a.paths.envDir }
+
+// EnvironmentFile returns the name of the environment file, ".env" by default.
+func (a *App) EnvironmentFile() string { return a.paths.envFile }
+
+// EnvironmentFilePath returns the full path of the environment file that was
+// loaded, or of the default file when none was found.
+func (a *App) EnvironmentFilePath() string {
+	if p := a.env.Path(); p != "" {
+		return p
+	}
+	return filepath.Join(a.paths.envDir, a.paths.envFile)
+}
+
+// Environment returns the application environment, for example "local" or
+// "production". It comes from Builder.WithEnvironment, else APP_ENV, else
+// "production".
+func (a *App) Environment() string { return a.envName }
+
+// IsEnvironment reports whether the environment matches any of the patterns.
+// A pattern may use '*' as a wildcard, for example "local*".
+func (a *App) IsEnvironment(patterns ...string) bool {
+	for _, p := range patterns {
+		if str.Is(p, a.envName) {
+			return true
+		}
+	}
+	return false
+}
+
+// IsLocal reports whether the environment is "local".
+func (a *App) IsLocal() bool { return a.envName == "local" }
+
+// IsProduction reports whether the environment is "production".
+func (a *App) IsProduction() bool { return a.envName == "production" }
+
+// RunningUnitTests reports whether the environment is "testing".
+func (a *App) RunningUnitTests() bool { return a.envName == "testing" }
+
+// RunningInConsole reports whether the application runs a console command.
+// The console kernel sets it; APP_RUNNING_IN_CONSOLE=true forces it on.
+func (a *App) RunningInConsole() bool { return a.console.Load() }
+
+// SetRunningInConsole marks the application as running a console command.
+func (a *App) SetRunningInConsole(v bool) { a.console.Store(v) }
+
+// IsDebug reports whether debug mode is on (config app.debug).
+func (a *App) IsDebug() bool { return config.Get[bool](a.config, "app.debug") }
+
+// IsBooted reports whether Create has finished booting the application.
+func (a *App) IsBooted() bool { return a.isBooted.Load() }
+
+// Version returns the framework version.
+func (a *App) Version() string { return Version }
+
+// Env returns the loaded environment variables.
+func (a *App) Env() *env.Env { return a.env }
+
+// Config returns the configuration repository. It is frozen after boot.
+func (a *App) Config() *config.Repository { return a.config }
+
+// Container returns the service container. It is sealed after boot.
+func (a *App) Container() *container.Container { return a.container }
+
+// Logger returns the application logger.
+func (a *App) Logger() *slog.Logger { return a.logger }
+
+// ErrorHandler returns the error reporting handler.
+func (a *App) ErrorHandler() *errors.Handler { return a.handler }
+
+// Clock returns the application clock. Its times are in the configured
+// timezone (config app.timezone).
+func (a *App) Clock() chrono.Clock { return a.clock }
+
+// Report sends err to the error handler.
+func (a *App) Report(ctx context.Context, err error) { a.handler.Report(ctx, err) }
+
+// tzClock returns the times of an underlying clock in a fixed location.
+type tzClock struct {
+	base chrono.Clock
+	loc  *time.Location
+}
+
+func (c tzClock) Now() time.Time { return c.base.Now().In(c.loc) }
+
+type appKey struct{}
+
+// WithApp returns a copy of ctx that carries app.
+func WithApp(ctx context.Context, app *App) context.Context {
+	return context.WithValue(ctx, appKey{}, app)
+}
+
+// FromContext returns the application in ctx, or else the default application.
+func FromContext(ctx context.Context) *App {
+	if a, ok := ctx.Value(appKey{}).(*App); ok {
+		return a
+	}
+	return Default()
+}
+
+var defaultApp atomic.Pointer[App]
+
+// Default returns the application most recently created, the equivalent of
+// the source framework's app() helper, or nil before any Create. Prefer
+// passing *App or ctx explicitly; Default exists for facade-style helpers.
+// Because it is process-wide, tests that create applications must not run
+// in parallel when they rely on it.
+func Default() *App { return defaultApp.Load() }
+
+// SetDefault replaces the default application. Create calls it.
+func SetDefault(app *App) { defaultApp.Store(app) }
+
+func runningInConsoleFromEnv(e *env.Env) bool {
+	if v, ok := e.Get("APP_RUNNING_IN_CONSOLE"); ok {
+		return v == "true" || v == "1"
+	}
+	return false
+}
+
+// absolute makes p absolute, resolving it against the working directory.
+func absolute(p string) string {
+	if p == "" {
+		wd, err := os.Getwd()
+		if err != nil {
+			return "."
+		}
+		return wd
+	}
+	if abs, err := filepath.Abs(p); err == nil {
+		return abs
+	}
+	return p
+}
+
+// LogManager returns the log manager, or nil when a custom logger was set
+// with Builder.WithLogger.
+func (a *App) LogManager() *log.Manager { return a.logManager }
