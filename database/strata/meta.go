@@ -56,6 +56,11 @@ type Meta[T any] struct {
 	// UniqueIDColumns are the columns that receive unique IDs (the
 	// source's uniqueIds); the generator defaults it to the primary key.
 	UniqueIDColumns []string
+	// Relations lists the model's relations, in field order. The
+	// generator emits one *Relation per rel:"..." field (see relation.go)
+	// and the same values in the <Model>Rel variable.
+	Relations []Relationship[T]
+
 	// Fillable and Guarded are the mass-assignment lists (the source's
 	// $fillable and $guarded) used by Fill and the attribute-map helpers.
 	// The generator fills them from fields tagged fillable:"" and
@@ -98,6 +103,14 @@ type State struct {
 	original any
 	// Changes holds the columns written by the last save, by name.
 	Changes map[string]any
+	// loaded has bit i set when Meta.Relations[i] has been loaded into
+	// the model (eagerly or with Load), the source's relationLoaded.
+	// Models with more than 64 relations track the rest in loadedMore.
+	loaded     uint64       //nolint:unused // contract: used by the relation work
+	loadedMore map[int]bool //nolint:unused // contract
+	// pivot holds the pivot row of a model loaded through a
+	// belongsToMany relation (the source's $model->pivot), by column.
+	pivot map[string]any //nolint:unused // contract
 }
 
 // Model is embedded by models. It carries the runtime State; the key and
