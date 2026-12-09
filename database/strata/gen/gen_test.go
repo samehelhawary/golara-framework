@@ -197,6 +197,11 @@ func TestErrors(t *testing.T) {
 		"kinds conflict":   "//golara:model uuid ulid\ntype M struct{ strata.IDModel }\n",
 		"uuid value":       "//golara:model uuid=1\ntype M struct{ strata.IDModel }\n",
 		"unguarded guard":  "//golara:model unguarded\ntype M struct{ strata.IDModel; A string `guarded:\"\"` }\n",
+		"readonly fill":    "//golara:model\ntype M struct{ strata.IDModel; A int64 `readonly:\"\" fillable:\"\"` }\n",
+		"readonly key":     "//golara:model\ntype M struct{ strata.Model; ID int64 `readonly:\"\"`; CreatedAt, UpdatedAt time.Time }\n",
+		"readonly stamp":   "//golara:model\ntype M struct{ strata.Model; ID int64; CreatedAt time.Time `readonly:\"\"`; UpdatedAt time.Time }\n",
+		"readonly soft":    "//golara:model softdeletes=gone\ntype M struct{ strata.IDModel; Gone *time.Time `readonly:\"\"` }\n",
+		"readonly id col":  "//golara:model uuid uniqueids=ref\ntype M struct{ strata.IDModel; Ref string `readonly:\"\"` }\n",
 	} {
 		if _, err := renderSrc(t, body); err == nil {
 			t.Errorf("%s: expected an error", name)
@@ -230,6 +235,11 @@ func TestLifecycleOptions(t *testing.T) {
 	}
 	if strings.Contains(src, "Guarded") {
 		t.Errorf("unguarded model has Guarded:\n%s", src)
+	}
+	// Read-only columns, also stored from an embedded struct.
+	src, err = renderSrc(t, "type Geo struct{ City string }\n//golara:model\ntype M struct {\n\tstrata.IDModel\n\tPostsCount int64 `readonly:\"\"`\n\tGeo `db:\"geo\" readonly:\"\"`\n}\n")
+	if err != nil || !strings.Contains(src, "ReadOnly:     []string{MColPostsCount, MColGeo}") {
+		t.Errorf("err=%v\n%s", err, src)
 	}
 	// A column stored from an embedded struct takes its tags.
 	src, err = renderSrc(t, "type Geo struct{ City string }\n//golara:model\ntype M struct {\n\tstrata.IDModel\n\tGeo `db:\"geo\" guarded:\"\"`\n}\n")

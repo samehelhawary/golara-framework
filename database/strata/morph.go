@@ -42,16 +42,27 @@ type morphModel interface {
 	// key, then fires saved on model (a *T, or nil when not loaded) and
 	// touches its owners.
 	touch(ctx context.Context, conn *database.Connection, ownerKey string, key, model any, seen map[touchKey]bool) error
+	// hasQuery returns the subquery of a HasMorph check for this type
+	// (relation_exists.go).
+	hasQuery(conn *database.Connection, from, foreignKey, ownerKey string, s hasSpec) (*query.Builder, error)
+	// ownerKeys returns the ownerKey values of the models in v; ok is
+	// false when v holds no model of this type.
+	ownerKeys(v any, ownerKey string) (keys []any, ok bool, err error)
+	// loadAggregate loads aggregates of relations into models (*T
+	// values), as LoadCountMany (relation_aggregate.go).
+	loadAggregate(ctx context.Context, models []any, items []any, column any, fn string) error
 }
 
 // morphTypeLoad is what a MorphTo eager load applies to the query of one
 // type: the nested loads shared by every type, the type's own (from
-// MorphWith) and its constraint (from MorphConstrain).
+// MorphWith), its constraint (from MorphConstrain) and its relation
+// counts (from MorphWithCount).
 type morphTypeLoad struct {
 	nested    []any
 	without   []string
 	columns   []any
 	constrain any
+	counts    []any
 }
 
 var (
@@ -215,6 +226,9 @@ func (m *morphOf[T]) load(ctx context.Context, conn *database.Connection, ownerK
 		q.Select(spec.columns...)
 	}
 	q.WhereIn(meta.qualify(ownerKey), keys)
+	if len(spec.counts) > 0 {
+		q.WithCount(spec.counts...)
+	}
 	if spec.constrain != nil {
 		fn, ok := spec.constrain.(func(*Q[T]))
 		if !ok {

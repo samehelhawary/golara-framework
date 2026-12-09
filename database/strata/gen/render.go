@@ -182,6 +182,15 @@ func writeLifecycle(w *bytes.Buffer, m *model, names []string) {
 	case !m.unguarded:
 		w.WriteString("\t\tGuarded: []string{\"*\"},\n")
 	}
+	var readonly []string
+	for _, c := range m.columns {
+		if c.readonly {
+			readonly = append(readonly, c.name)
+		}
+	}
+	if len(readonly) > 0 {
+		fmt.Fprintf(w, "\t\tReadOnly: %s,\n", list(readonly))
+	}
 }
 
 // bitSize is the strconv bit size of a numeric kind (0 for int and uint).

@@ -86,12 +86,13 @@ func (meta *Meta[T]) performInsert(ctx context.Context, conn *database.Connectio
 		}
 	}
 	pk := meta.keyIndex()
+	ro := meta.readOnlyMask()
 	getKey := meta.Incrementing && pk >= 0 && isZeroKey(meta.Value(m, pk))
 	b := query.Table(conn, meta.Table)
 	if getKey {
 		values := make(map[string]any, len(meta.Columns))
 		for i, c := range meta.Columns {
-			if i != pk {
+			if i != pk && (ro == nil || !ro[i]) {
 				values[c] = meta.Value(m, i)
 			}
 		}
@@ -103,9 +104,11 @@ func (meta *Meta[T]) performInsert(ctx context.Context, conn *database.Connectio
 			return true, err
 		}
 	} else {
-		row := make(query.Row, len(meta.Columns))
+		row := make(query.Row, 0, len(meta.Columns))
 		for i, c := range meta.Columns {
-			row[i] = query.Pair{Column: c, Value: meta.Value(m, i)}
+			if ro == nil || !ro[i] {
+				row = append(row, query.Pair{Column: c, Value: meta.Value(m, i)})
+			}
 		}
 		if err := b.InsertRows(ctx, row); err != nil {
 			return false, err

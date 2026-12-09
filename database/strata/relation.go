@@ -139,6 +139,15 @@ type Relationship[P any] interface {
 	unset(p *P)
 	touchRelated(ctx context.Context, p *P, seen map[touchKey]bool) error
 	touches() bool
+
+	// Existence queries and aggregates (relation_exists.go,
+	// relation_aggregate.go).
+	hasQuery(conn *database.Connection, p parentRef, s hasSpec) (*query.Builder, error)
+	aggregateQuery(conn *database.Connection, p parentRef, column any, fn string, constrain any) (*query.Builder, error)
+	relatedKeys(v any) (relatedKeySet, bool, error)
+	morphParts() (typeColumn, idColumn, ownerKey string, err error)
+	morphValue(p *P) *Morph
+	eagerConstraint(fn any) (any, error)
 }
 
 // Relation describes one relation from model P to model R. The generator

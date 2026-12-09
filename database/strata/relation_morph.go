@@ -47,7 +47,9 @@ func As[T any](m *Morph) (*T, bool) {
 // MorphTypes configures the eager load of a MorphTo relation per morph
 // type (the source framework's MorphTo::morphWith and constrain), keyed
 // by alias: With adds nested loads for the models of that type, Constrain
-// holds a func(*strata.Q[T]) for the type's model T. Pass it as the
+// holds a func(*strata.Q[T]) for the type's model T, Count lists the
+// relations of that type's models to count (the source's morphWithCount,
+// as WithCount). Pass it as the
 // constraint of a string path, or build it with Relation.MorphWith and
 // MorphConstrain:
 //
@@ -62,6 +64,7 @@ func As[T any](m *Morph) (*T, bool) {
 type MorphTypes struct {
 	With      map[string][]any
 	Constrain map[string]any
+	Count     map[string][]any
 }
 
 // MorphEagerLoad is an eager load of a MorphTo relation with per-type
@@ -110,6 +113,26 @@ func (e *MorphEagerLoad[P]) MorphConstrain(types map[string]any) *MorphEagerLoad
 	}
 	for k, v := range types {
 		c.types.Constrain[k] = v
+	}
+	return &c
+}
+
+// MorphWithCount returns an eager load of the MorphTo relation that
+// counts relations of the models of each type: types maps aliases to
+// WithCount items for that type's model (the source's morphWithCount).
+func (r *Relation[P, R]) MorphWithCount(types map[string][]any) *MorphEagerLoad[P] {
+	return (&MorphEagerLoad[P]{name: r.Name, rel: r}).MorphWithCount(types)
+}
+
+// MorphWithCount returns e with more per-type relation counts.
+func (e *MorphEagerLoad[P]) MorphWithCount(types map[string][]any) *MorphEagerLoad[P] {
+	c := *e
+	c.types.Count = make(map[string][]any, len(e.types.Count)+len(types))
+	for k, v := range e.types.Count {
+		c.types.Count[k] = v
+	}
+	for k, v := range types {
+		c.types.Count[k] = append(append([]any(nil), c.types.Count[k]...), v...)
 	}
 	return &c
 }
@@ -528,6 +551,7 @@ func (r *Relation[P, R]) morphToEager(ctx context.Context, conn *database.Connec
 			without:   n.without,
 			columns:   n.columns,
 			constrain: spec.Constrain[typ],
+			counts:    spec.Count[typ],
 		}
 		if g.models, err = g.entry.load(ctx, conn, r.OwnerKey, g.keys, ts); err != nil {
 			return err

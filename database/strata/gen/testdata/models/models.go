@@ -63,15 +63,17 @@ type (
 	Plain struct{ X int }
 )
 
-// Doc uses ULID keys, soft deletes and mass-assignment tags.
+// Doc uses ULID keys, soft deletes, mass-assignment tags and a read-only
+// aggregate column.
 //
 //golara:model uniqueids=id,ref
 type Doc struct {
 	s.ULIDModel
 	s.SoftDeletes
-	Ref   string `db:"ref"`
-	Title string `db:"title" fillable:""`
-	Body  string `db:"body" fillable:""`
+	Ref        string `db:"ref"`
+	Title      string `db:"title" fillable:""`
+	Body       string `db:"body" fillable:""`
+	PagesCount int64  `readonly:""`
 }
 
 // Secret guards one column and soft deletes with its own column.

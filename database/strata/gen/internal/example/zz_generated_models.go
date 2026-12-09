@@ -939,23 +939,26 @@ var TeamRel = struct {
 
 // Column names of Team.
 const (
-	TeamColID        = "id"
-	TeamColCreatedAt = "created_at"
-	TeamColUpdatedAt = "updated_at"
-	TeamColName      = "name"
+	TeamColID           = "id"
+	TeamColCreatedAt    = "created_at"
+	TeamColUpdatedAt    = "updated_at"
+	TeamColName         = "name"
+	TeamColMembersCount = "members_count"
 )
 
 // TeamCols holds the column names of Team.
 var TeamCols = struct {
-	ID        string
-	CreatedAt string
-	UpdatedAt string
-	Name      string
+	ID           string
+	CreatedAt    string
+	UpdatedAt    string
+	Name         string
+	MembersCount string
 }{
-	ID:        TeamColID,
-	CreatedAt: TeamColCreatedAt,
-	UpdatedAt: TeamColUpdatedAt,
-	Name:      TeamColName,
+	ID:           TeamColID,
+	CreatedAt:    TeamColCreatedAt,
+	UpdatedAt:    TeamColUpdatedAt,
+	Name:         TeamColName,
+	MembersCount: TeamColMembersCount,
 }
 
 func init() {
@@ -968,10 +971,11 @@ func init() {
 		Timestamps:   true,
 		CreatedAt:    "created_at",
 		UpdatedAt:    "updated_at",
-		Columns:      []string{TeamColID, TeamColCreatedAt, TeamColUpdatedAt, TeamColName},
+		Columns:      []string{TeamColID, TeamColCreatedAt, TeamColUpdatedAt, TeamColName, TeamColMembersCount},
 		Track:        true,
 		Fillable:     []string{TeamColName},
 		Guarded:      []string{"*"},
+		ReadOnly:     []string{TeamColMembersCount},
 		Relations:    []strata.Relationship[Team]{TeamRel.Members},
 		Ptr: func(m *Team, i int) any {
 			switch i {
@@ -983,6 +987,8 @@ func init() {
 				return (*strataNullTime)(&m.IDModel.UpdatedAt)
 			case 3:
 				return (*strataNullString)(&m.Name)
+			case 4:
+				return (*strataNullInt64)(&m.MembersCount)
 			}
 			return nil
 		},
@@ -996,6 +1002,8 @@ func init() {
 				return m.IDModel.UpdatedAt
 			case 3:
 				return m.Name
+			case 4:
+				return m.MembersCount
 			}
 			return nil
 		},

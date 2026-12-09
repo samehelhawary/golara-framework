@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 
 	"github.com/samehelhawary/golara-framework/database"
+	"github.com/samehelhawary/golara-framework/database/query"
 )
 
 // eagerNode is one relation to eager load from models of type P: the
@@ -333,7 +334,56 @@ func (r *Relation[P, R]) constrainEager(rq *Q[R], n *eagerNode[P]) error {
 		}
 		fn(rq)
 	}
+	r.eagerLimit(rq)
 	return nil
+}
+
+// eagerLimit turns a limit set on an eager query into a limit per parent
+// (the source framework's limit on HasOneOrMany, BelongsToMany and
+// HasOneOrManyThrough relations whose parent does not exist): the query
+// numbers the related rows of each parent with row_number() and keeps
+// the first n, after the offset if one is set. Other kinds keep a plain
+// limit, as in the source.
+func (r *Relation[P, R]) eagerLimit(rq *Q[R]) {
+	cl := rq.b.Clauses()
+	if !cl.HasLimit {
+		return
+	}
+	col, ok := r.groupLimitColumn(rq)
+	if !ok {
+		return
+	}
+	rq.b.GroupLimit(cl.Limit, col)
+	cl.Limit, cl.HasLimit = 0, false
+}
+
+// groupLimitColumn returns the column that groups the related rows by
+// parent (the source's getExistenceCompareKey), or the alias the legacy
+// MySQL group limit (before 8.0.11) partitions the derived table by.
+func (r *Relation[P, R]) groupLimitColumn(rq *Q[R]) (string, bool) {
+	legacy := false
+	if l, ok := rq.b.Grammar().(interface{ UseLegacyGroupLimit(*query.Builder) bool }); ok {
+		legacy = l.UseLegacyGroupLimit(rq.b)
+	}
+	switch {
+	case r.Kind == HasOne || r.Kind == HasMany || r.Kind == MorphOne || r.Kind == MorphMany:
+		return r.rm.qualify(r.rm.Columns[r.rCol]), true
+	case r.Kind.pivoted():
+		pr, err := r.pivot()
+		if err != nil {
+			return "", false
+		}
+		if legacy {
+			return "pivot_" + pr.keys.foreignPivotKey, true
+		}
+		return pr.keys.table + "." + pr.keys.foreignPivotKey, true
+	case r.Kind.through():
+		if legacy {
+			return throughKeyAlias, true
+		}
+		return r.tm.qualify(r.FirstKey), true
+	}
+	return "", false
 }
 
 // eagerLoad loads the relation for all parents with one query (the

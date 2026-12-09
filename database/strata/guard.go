@@ -62,6 +62,11 @@ func (meta *Meta[T]) totallyGuarded() bool {
 // isFillable reports whether key may be mass assigned, the source
 // framework's isFillable.
 func (meta *Meta[T]) isFillable(ctx context.Context, key string) bool {
+	if i, ok := meta.column(key); ok && meta.isReadOnly(i) {
+		// ReadOnly columns are filled by queries only (ForceFill aside),
+		// even when unguarded.
+		return false
+	}
 	if isUnguarded(ctx) {
 		return true
 	}

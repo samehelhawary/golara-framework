@@ -90,6 +90,9 @@ type Meta[T any] struct {
 	indexOnce sync.Once
 	index     map[string]int
 	pk        int
+	// readonly marks the ReadOnly columns by index; nil when there are
+	// none, so the write and dirty paths pay one nil check.
+	readonly []bool
 	// touching lists the relations with the touch option.
 	touching []Relationship[T]
 }
@@ -137,7 +140,7 @@ type stateExtra struct {
 	// aggregates holds the results of WithCount, WithSum... (and other
 	// selected columns the model has no field for) by alias
 	// ("posts_count"); read them with Aggregate.
-	aggregates map[string]any //nolint:unused // contract: slice 5
+	aggregates map[string]any
 }
 
 // more returns the extra state, allocating it on first use.

@@ -4,13 +4,15 @@ import (
 	orm "github.com/samehelhawary/golara-framework/database/strata"
 )
 
-// Team has members.
+// Team has members. MembersCount is read-only: queries that count the
+// members (WithCount) fill it; saves never write it.
 //
 //golara:model
 type Team struct {
 	orm.IDModel
-	Name    string   `db:"name" fillable:""`
-	Members []Member `rel:"hasMany"`
+	Name         string   `db:"name" fillable:""`
+	MembersCount int64    `db:"members_count" readonly:""`
+	Members      []Member `rel:"hasMany"`
 }
 
 // Member belongs to a team (touching it when saved), has one badge and

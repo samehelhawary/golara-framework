@@ -113,8 +113,12 @@ func (meta *Meta[T]) orig(m *T) *T {
 // column is dirty.
 func (meta *Meta[T]) dirty(m *T) []int {
 	o := meta.orig(m)
+	ro := meta.readOnlyMask()
 	out := make([]int, 0, len(meta.Columns))
 	for i := range meta.Columns {
+		if ro != nil && ro[i] {
+			continue
+		}
 		if !meta.Track || o == nil || !equivalent(meta.Value(m, i), meta.Value(o, i)) {
 			out = append(out, i)
 		}
@@ -122,7 +126,12 @@ func (meta *Meta[T]) dirty(m *T) []int {
 	return out
 }
 
+// isDirtyColumn reports whether column i changed; ReadOnly columns never
+// do.
 func (meta *Meta[T]) isDirtyColumn(m *T, i int) bool {
+	if meta.isReadOnly(i) {
+		return false
+	}
 	o := meta.orig(m)
 	return !meta.Track || o == nil || !equivalent(meta.Value(m, i), meta.Value(o, i))
 }
@@ -161,8 +170,9 @@ func GetDirty[T any](m *T) map[string]any {
 	return out
 }
 
-// GetOriginal returns the original values, by column; nil when the model
-// does not track changes or was not loaded.
+// GetOriginal returns the original values, by column (without the
+// ReadOnly columns); nil when the model does not track changes or was not
+// loaded.
 func GetOriginal[T any](m *T) map[string]any {
 	meta, err := MetaOf[T]()
 	if err != nil {
@@ -172,9 +182,12 @@ func GetOriginal[T any](m *T) map[string]any {
 	if o == nil {
 		return nil
 	}
+	ro := meta.readOnlyMask()
 	out := make(map[string]any, len(meta.Columns))
 	for i, c := range meta.Columns {
-		out[c] = meta.Value(o, i)
+		if ro == nil || !ro[i] {
+			out[c] = meta.Value(o, i)
+		}
 	}
 	return out
 }

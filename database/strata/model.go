@@ -23,6 +23,14 @@ func (meta *Meta[T]) buildIndex() {
 		if i, ok := meta.index[meta.PrimaryKey]; ok {
 			meta.pk = i
 		}
+		for _, c := range meta.ReadOnly {
+			if i, ok := meta.index[c]; ok {
+				if meta.readonly == nil {
+					meta.readonly = make([]bool, len(meta.Columns))
+				}
+				meta.readonly[i] = true
+			}
+		}
 		for _, rel := range meta.Relations {
 			if rel.touches() {
 				meta.touching = append(meta.touching, rel)
@@ -43,6 +51,20 @@ func (meta *Meta[T]) column(name string) (int, bool) {
 		return i, ok
 	}
 	return 0, false
+}
+
+// isReadOnly reports whether column i is a ReadOnly column: scanned
+// when selected, never written or dirty-checked.
+func (meta *Meta[T]) isReadOnly(i int) bool {
+	ro := meta.readOnlyMask()
+	return ro != nil && ro[i]
+}
+
+// readOnlyMask returns the ReadOnly flags by column index, or nil when
+// the model has none; loops fetch it once.
+func (meta *Meta[T]) readOnlyMask() []bool {
+	meta.buildIndex()
+	return meta.readonly
 }
 
 // keyIndex returns the primary key column index, or -1.

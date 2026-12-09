@@ -27,6 +27,11 @@ type Q[T any] struct {
 
 	// eager lists the relations to eager load (With).
 	eager []*eagerNode[T]
+
+	// aggs lists the aliases of the selected relation aggregates
+	// (WithCount...), which the scan keeps with the models that have no
+	// field for them.
+	aggs []string
 }
 
 // Query starts a query for models of type T on the model's connection

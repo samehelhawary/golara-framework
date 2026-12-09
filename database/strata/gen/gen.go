@@ -52,6 +52,12 @@
 // so only fillable fields are mass assignable, as in the source framework,
 // unless the unguarded option is set.
 //
+// Fields tagged readonly:"" hold computed selects, such as the counts
+// WithCount loads (PostsCount int64 `db:"posts_count" readonly:""`):
+// they are scanned when a query selects them but never inserted, updated,
+// dirty-checked or mass assigned. A key, timestamp, soft-delete or unique
+// ID column cannot be read-only.
+//
 // Relations are fields tagged rel:"kind,options": *Related for belongsTo
 // and hasOne, []Related for hasMany and belongsToMany. The related type is
 // a model of this package or a type of an imported package. The generated
@@ -364,6 +370,8 @@ type column struct {
 	convert string
 	// fillable and guarded are set by the fillable:"" and guarded:"" tags.
 	fillable, guarded bool
+	// readonly is set by the readonly:"" tag.
+	readonly bool
 }
 
 func (p *pkgInfo) model(d *decl) (*model, error) {
@@ -449,11 +457,38 @@ func (m *model) lifecycle(w *walker, seen map[string]bool) error {
 	var guarded bool
 	for _, c := range m.columns {
 		guarded = guarded || c.guarded
+		if err := m.checkReadOnly(c); err != nil {
+			return err
+		}
 	}
 	if m.unguarded && guarded {
 		return fmt.Errorf("option unguarded conflicts with guarded:\"\" tags")
 	}
 	return nil
+}
+
+// checkReadOnly refuses read-only columns the runtime has to write.
+func (m *model) checkReadOnly(c column) error {
+	if !c.readonly {
+		return nil
+	}
+	if c.fillable || c.guarded {
+		return fmt.Errorf("read-only column %q cannot be tagged fillable or guarded", c.name)
+	}
+	role := ""
+	switch {
+	case c.name == m.key:
+		role = "the primary key"
+	case m.timestamps && (c.name == m.createdAt || c.name == m.updatedAt):
+		role = "a timestamp column"
+	case c.name == m.softDelete:
+		role = "the soft-delete column"
+	case slices.Contains(m.uniqueIDColumns, c.name):
+		role = "a unique ID column"
+	default:
+		return nil
+	}
+	return fmt.Errorf("read-only column %q is %s, which strata writes", c.name, role)
 }
 
 func timestampOption(col string, m *model) string {
@@ -589,13 +624,14 @@ func (w *walker) fields(d *decl, prefix string) error {
 		}
 		_, fillable := lookupTag(tag, "fillable")
 		_, guarded := lookupTag(tag, "guarded")
+		_, readonly := lookupTag(tag, "readonly")
 		if len(f.Names) == 0 { // embedded
 			n := len(w.columns)
 			if err := w.embedded(d, f, prefix, db, hasDB); err != nil {
 				return err
 			}
 			if hasDB && db != "" && len(w.columns) == n+1 {
-				w.columns[n].fillable, w.columns[n].guarded = fillable, guarded
+				w.columns[n].fillable, w.columns[n].guarded, w.columns[n].readonly = fillable, guarded, readonly
 			}
 			continue
 		}
@@ -608,7 +644,7 @@ func (w *walker) fields(d *decl, prefix string) error {
 				col = columnName(n.Name)
 			}
 			c := w.column(d, col, n.Name, prefix+n.Name, f.Type)
-			c.fillable, c.guarded = fillable, guarded
+			c.fillable, c.guarded, c.readonly = fillable, guarded, readonly
 			w.columns = append(w.columns, c)
 		}
 	}

@@ -258,32 +258,35 @@ func init() {
 
 // Column names of Doc.
 const (
-	DocColID        = "id"
-	DocColCreatedAt = "created_at"
-	DocColUpdatedAt = "updated_at"
-	DocColDeletedAt = "deleted_at"
-	DocColRef       = "ref"
-	DocColTitle     = "title"
-	DocColBody      = "body"
+	DocColID         = "id"
+	DocColCreatedAt  = "created_at"
+	DocColUpdatedAt  = "updated_at"
+	DocColDeletedAt  = "deleted_at"
+	DocColRef        = "ref"
+	DocColTitle      = "title"
+	DocColBody       = "body"
+	DocColPagesCount = "pages_count"
 )
 
 // DocCols holds the column names of Doc.
 var DocCols = struct {
-	ID        string
-	CreatedAt string
-	UpdatedAt string
-	DeletedAt string
-	Ref       string
-	Title     string
-	Body      string
+	ID         string
+	CreatedAt  string
+	UpdatedAt  string
+	DeletedAt  string
+	Ref        string
+	Title      string
+	Body       string
+	PagesCount string
 }{
-	ID:        DocColID,
-	CreatedAt: DocColCreatedAt,
-	UpdatedAt: DocColUpdatedAt,
-	DeletedAt: DocColDeletedAt,
-	Ref:       DocColRef,
-	Title:     DocColTitle,
-	Body:      DocColBody,
+	ID:         DocColID,
+	CreatedAt:  DocColCreatedAt,
+	UpdatedAt:  DocColUpdatedAt,
+	DeletedAt:  DocColDeletedAt,
+	Ref:        DocColRef,
+	Title:      DocColTitle,
+	Body:       DocColBody,
+	PagesCount: DocColPagesCount,
 }
 
 func init() {
@@ -296,13 +299,14 @@ func init() {
 		Timestamps:      true,
 		CreatedAt:       "created_at",
 		UpdatedAt:       "updated_at",
-		Columns:         []string{DocColID, DocColCreatedAt, DocColUpdatedAt, DocColDeletedAt, DocColRef, DocColTitle, DocColBody},
+		Columns:         []string{DocColID, DocColCreatedAt, DocColUpdatedAt, DocColDeletedAt, DocColRef, DocColTitle, DocColBody, DocColPagesCount},
 		Track:           true,
 		SoftDelete:      DocColDeletedAt,
 		UniqueIDs:       "ulid",
 		UniqueIDColumns: []string{DocColID, DocColRef},
 		Fillable:        []string{DocColTitle, DocColBody},
 		Guarded:         []string{"*"},
+		ReadOnly:        []string{DocColPagesCount},
 		Ptr: func(m *Doc, i int) any {
 			switch i {
 			case 0:
@@ -319,6 +323,8 @@ func init() {
 				return (*strataNullString)(&m.Title)
 			case 6:
 				return (*strataNullString)(&m.Body)
+			case 7:
+				return (*strataNullInt64)(&m.PagesCount)
 			}
 			return nil
 		},
@@ -338,6 +344,8 @@ func init() {
 				return m.Title
 			case 6:
 				return m.Body
+			case 7:
+				return m.PagesCount
 			}
 			return nil
 		},

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"iter"
+	"slices"
 
 	"github.com/samehelhawary/golara-framework/database"
 )
@@ -41,14 +42,34 @@ type scanner[T any] struct {
 	// snap is a block of original copies, handed out per row so a page
 	// of rows costs one allocation instead of one per row.
 	snap []T
+	// aggs are the result columns of relation aggregates the model has
+	// no field for, scanned into aggVals and kept with the model; empty
+	// unless the query selected aggregates.
+	aggs    []aggSlot
+	aggVals []any
 }
 
-func (meta *Meta[T]) newScanner(ctx context.Context, rows *sql.Rows) (*scanner[T], error) {
+// aggSlot is a result column kept as an aggregate.
+type aggSlot struct {
+	col  int
+	name string
+}
+
+func (meta *Meta[T]) newScanner(ctx context.Context, rows *sql.Rows, aggs []string) (*scanner[T], error) {
 	cols, err := rows.Columns()
 	if err != nil {
 		return nil, err
 	}
-	return &scanner[T]{meta: meta, ctx: ctx, plan: meta.plan(cols), dest: make([]any, len(cols)), retrieved: meta.firesRetrieved(ctx)}, nil
+	s := &scanner[T]{meta: meta, ctx: ctx, plan: meta.plan(cols), dest: make([]any, len(cols)), retrieved: meta.firesRetrieved(ctx)}
+	if len(aggs) > 0 {
+		for j, i := range s.plan {
+			if i < 0 && slices.Contains(aggs, cols[j]) {
+				s.aggs = append(s.aggs, aggSlot{col: j, name: cols[j]})
+			}
+		}
+		s.aggVals = make([]any, len(s.aggs))
+	}
+	return s, nil
 }
 
 // firesRetrieved reports whether reads in ctx fire the retrieved event:
@@ -66,11 +87,17 @@ func (s *scanner[T]) scan(rows *sql.Rows, m *T) error {
 			s.dest[j] = s.meta.Ptr(m, i)
 		}
 	}
+	for k, a := range s.aggs {
+		s.dest[a.col] = &s.aggVals[k]
+	}
 	if err := rows.Scan(s.dest...); err != nil {
 		return err
 	}
 	st := s.meta.State(m)
 	st.Exists = true
+	if len(s.aggs) > 0 {
+		s.keepAggregates(st)
+	}
 	if s.meta.Track {
 		if len(s.snap) == 0 {
 			s.snap = make([]T, 64)
@@ -85,6 +112,22 @@ func (s *scanner[T]) scan(rows *sql.Rows, m *T) error {
 		return registryOf[T]().fire(s.ctx, Retrieved, m)
 	}
 	return nil
+}
+
+// keepAggregates stores the scanned aggregates of the row in st.
+func (s *scanner[T]) keepAggregates(st *State) {
+	x := st.more()
+	if x.aggregates == nil {
+		x.aggregates = make(map[string]any, len(s.aggs))
+	}
+	for k, a := range s.aggs {
+		v := s.aggVals[k]
+		if b, ok := v.([]byte); ok {
+			v = string(b)
+		}
+		x.aggregates[a.name] = v
+		s.aggVals[k] = nil
+	}
 }
 
 // readContext returns ctx for reads: on the write connection when the
@@ -122,7 +165,7 @@ func (q *Q[T]) Get(ctx context.Context) ([]T, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	s, err := q.meta.newScanner(ctx, rows)
+	s, err := q.meta.newScanner(ctx, rows, q.aggs)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +201,7 @@ func (q *Q[T]) Cursor(ctx context.Context) iter.Seq2[T, error] {
 			return
 		}
 		defer rows.Close()
-		s, err := q.meta.newScanner(ctx, rows)
+		s, err := q.meta.newScanner(ctx, rows, q.aggs)
 		if err != nil {
 			yield(zero, err)
 			return
