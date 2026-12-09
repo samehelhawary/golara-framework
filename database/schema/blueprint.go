@@ -227,7 +227,7 @@ type FluentPrimarySkipper interface {
 // alter it: the commands named by AlterCommands are followed by an "alter"
 // command, and the blueprint gets a state from NewBlueprintState.
 type AlterGrammar interface {
-	AlterCommands() []string
+	AlterCommands(c *Compiler) []string
 	NewBlueprintState(c *Compiler, bp *Blueprint) (BlueprintState, error)
 }
 
@@ -342,7 +342,7 @@ func (bp *Blueprint) addAlterCommands(c *Compiler) {
 		return
 	}
 	alter := map[string]bool{}
-	for _, n := range ag.AlterCommands() {
+	for _, n := range ag.AlterCommands(c) {
 		alter[n] = true
 	}
 	var (
