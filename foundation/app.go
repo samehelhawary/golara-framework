@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/samehelhawary/golara-framework/database"
+
 	"github.com/samehelhawary/golara-framework/routing"
 
 	"github.com/samehelhawary/golara-framework/log"
@@ -72,6 +74,7 @@ type App struct {
 	encrypter    *crypt.Encrypter
 	encrypterErr error
 	sessions     *session.Manager
+	db           *database.Manager
 	limiter      *ratelimit.Limiter
 
 	// debug is app.debug, read once at boot; errorView renders error

@@ -46,6 +46,11 @@ func (a *App) Shutdown(ctx context.Context) error {
 		if err := a.deferPool.close(ctx); err != nil {
 			errs = append(errs, err)
 		}
+		if a.db != nil {
+			if err := a.db.Close(); err != nil {
+				errs = append(errs, fmt.Errorf("foundation: close database: %w", err))
+			}
+		}
 		if a.logCloser != nil {
 			if err := a.logCloser.Close(); err != nil {
 				errs = append(errs, fmt.Errorf("foundation: close logger: %w", err))

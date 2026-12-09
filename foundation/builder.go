@@ -306,6 +306,7 @@ func (b *Builder) loadConfiguration(_ context.Context, a *App) error {
 		},
 		// The source framework's config/session.php defaults. The database
 		// driver arrives in Phase 3, so the default driver is "file".
+		"database": defaultDatabaseConfig(e, a),
 		"session": map[string]any{
 			"driver":          e.String("SESSION_DRIVER", "file"),
 			"lifetime":        e.Int("SESSION_LIFETIME", 120),
@@ -405,6 +406,9 @@ func (b *Builder) registerProviders(_ context.Context, a *App) error {
 	container.Instance(c, a.maintenance)
 	if err := a.registerHTTPServices(); err != nil {
 		return fmt.Errorf("foundation: %w", err)
+	}
+	if err := a.registerDatabase(); err != nil {
+		return err
 	}
 
 	for _, fn := range b.bindings {
