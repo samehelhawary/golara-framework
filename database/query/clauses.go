@@ -265,7 +265,13 @@ func (b *Builder) OrderByVectorDistance(column string, vector any) *Builder {
 
 // InRandomOrder orders randomly, with an optional seed (MySQL).
 func (b *Builder) InRandomOrder(seed ...string) *Builder {
-	return b.OrderByRaw(b.grammar.CompileRandom(firstString(seed, "")))
+	s := firstString(seed, "")
+	if v, ok := b.grammar.(interface{ CheckRandomSeed(string) error }); ok {
+		if err := v.CheckRandomSeed(s); err != nil {
+			return b.fail(err)
+		}
+	}
+	return b.OrderByRaw(b.grammar.CompileRandom(s))
 }
 
 // InOrderOf orders rows by the position of column's value in values.
