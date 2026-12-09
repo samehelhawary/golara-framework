@@ -1,0 +1,115 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: none
+  enable:
+    - govet
+    - staticcheck
+    - errcheck
+    - ineffassign
+    - unused
+    - errorlint
+    - misspell
+    - revive
+    - forbidigo
+    - depguard
+
+  settings:
+    # Performance rule 1: no reflection after boot. Reflection is allowed only
+    # in internal/reflectx (boot-time helpers), internal/gen (code generation),
+    # in tests and in dev tooling. See the exclusions below.
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: '^reflect\.'
+          msg: "reflection is not allowed on runtime paths; use generics or generated code (reflection belongs in internal/reflectx or internal/gen)"
+
+    # Dependency policy: the core module stays small. Heavy SDKs belong in
+    # contrib/* sub-modules. Add a package here only after review.
+    depguard:
+      rules:
+        core:
+          list-mode: strict
+          files:
+            - "$all"
+            - "!$test"
+            - "!**/cmd/**"
+            - "!**/internal/tools/**"
+            - "!**/contrib/**"
+          allow:
+            - $gostd
+            - github.com/samehelhawary/golara-framework
+            - golang.org/x/crypto
+            - golang.org/x/sync
+            - golang.org/x/text
+            - github.com/jackc/pgx/v5
+            - github.com/go-sql-driver/mysql
+            - modernc.org/sqlite
+            - github.com/redis/go-redis/v9
+            - github.com/google/uuid
+            - github.com/oklog/ulid/v2
+            - github.com/robfig/cron/v3
+            - github.com/yuin/goldmark
+            - github.com/wneessen/go-mail
+            - github.com/shopspring/decimal
+            - github.com/maypok86/otter
+            - github.com/joho/godotenv
+        cli:
+          list-mode: strict
+          files:
+            - "**/cmd/**"
+          allow:
+            - $gostd
+            - github.com/samehelhawary/golara-framework
+            - github.com/spf13/cobra
+
+    revive:
+      rules:
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: error-return
+        - name: error-strings
+        - name: error-naming
+        - name: exported
+        - name: increment-decrement
+        - name: var-declaration
+        - name: package-comments
+        - name: range
+        - name: receiver-naming
+        - name: time-naming
+        - name: unexported-return
+        - name: indent-error-flow
+        - name: errorf
+        - name: unreachable-code
+        - name: redefines-builtin-id
+
+  exclusions:
+    presets:
+      - std-error-handling
+    rules:
+      - path: 'internal/(reflectx|gen)/'
+        linters: [forbidigo]
+      - path: '_test\.go'
+        linters: [forbidigo]
+      - path: 'internal/tools/'
+        linters: [forbidigo]
+      # Some Golara packages deliberately reuse standard library names
+      # (errors, http, log, testing). Their imports are always qualified.
+      - linters: [revive]
+        text: "var-naming: avoid package names that conflict with Go standard library package names"
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    gofmt:
+      simplify: true
+    goimports:
+      local-prefixes:
+        - github.com/samehelhawary/golara-framework

@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install pinned linters
+        run: go run ./internal/tools/dev setup
+      - name: go vet
+        run: go run ./internal/tools/dev vet
+      - name: golangci-lint + actionlint
+        run: go run ./internal/tools/dev lint
+
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test with race detector
+        if: runner.os == 'Linux'
+        run: go run ./internal/tools/dev test -race -cover
+      - name: Test
+        if: runner.os != 'Linux'
+        run: go run ./internal/tools/dev test
+
+  vuln:
+    name: Vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: govulncheck
+        run: go run ./internal/tools/dev vuln
+
+  compose:
+    name: docker-compose config
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate docker-compose.yml
+        run: docker compose config -q
+
+  bench:
+    name: Benchmarks (gate)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pull request
+        uses: actions/checkout@v4
+        with:
+          path: head
+      - name: Checkout base branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: head/go.mod
+          cache-dependency-path: |
+            head/go.sum
+            head/tools/go.sum
+      - name: Benchmark base
+        working-directory: base
+        run: |
+          if [ -f internal/tools/dev/main.go ]; then
+            go run ./internal/tools/dev bench -o "$GITHUB_WORKSPACE/bench-old.txt"
+          else
+            echo "base has no benchmark runner; skipping comparison" > "$GITHUB_WORKSPACE/bench-old.txt"
+          fi
+      - name: Benchmark pull request
+        working-directory: head
+        run: go run ./internal/tools/dev bench -o "$GITHUB_WORKSPACE/bench-new.txt"
+      - name: Gate regressions
+        working-directory: head
+        run: |
+          if grep -q '^Benchmark' "$GITHUB_WORKSPACE/bench-old.txt"; then
+            go run ./internal/tools/dev benchgate "$GITHUB_WORKSPACE/bench-old.txt" "$GITHUB_WORKSPACE/bench-new.txt"
+          else
+            echo "No base benchmarks to compare against."
+          fi
+      - name: Upload benchmark results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmarks
+          path: |
+            bench-old.txt
+            bench-new.txt

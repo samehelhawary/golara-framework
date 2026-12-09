@@ -1,0 +1,23 @@
+# Planning docs are kept locally and never committed.
+/docs/
+
+# Build output
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+
+# Coverage and benchmark output
+coverage.*
+bench-*.txt
+
+# Local environment and editors
+.env
+.idea/
+.vscode/
+.DS_Store
+
+# Go workspaces are per-developer
+go.work
+go.work.sum

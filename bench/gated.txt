@@ -1,0 +1,5 @@
+# Gated ("star") benchmarks. CI fails a pull request when one of these gets
+# more than 10% slower, or allocates more, with statistical significance.
+# Use one name per line. The "Benchmark" prefix is optional.
+# See CONTRIBUTING.md, section "Performance".
+GetPut
