@@ -3,6 +3,7 @@ package schema
 import (
 	"context"
 	"fmt"
+	"io"
 	"sync"
 
 	"github.com/samehelhawary/golara-framework/database"
@@ -22,6 +23,17 @@ type State interface {
 type StateOptions struct {
 	// MigrationTable is the migrations table whose rows are dumped.
 	MigrationTable string
+	// WithoutMigrationData dumps the schema without the migrations table
+	// rows (schema:dump --without-migration-data).
+	WithoutMigrationData bool
+	// Output receives the tools' diagnostic output (their stderr), the
+	// source framework's handleOutputUsing. Nil discards it.
+	Output io.Writer
+	// Runner runs the command-line tools; nil runs them with os/exec.
+	Runner ProcessRunner
+	// Binaries overrides tool paths by name ("pg_dump", "mysql",
+	// "sqlite3"...); tools not listed are looked up on PATH.
+	Binaries map[string]string
 }
 
 // StateFactory builds the State of a driver.
