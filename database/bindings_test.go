@@ -64,3 +64,18 @@ func BenchmarkPlaceholders(b *testing.B) {
 		_ = Placeholders(q)
 	}
 }
+
+func TestRegisterPlaceholders(t *testing.T) {
+	RegisterPlaceholders("custom", func(q string) string { return q + "!" })
+	t.Cleanup(func() { RegisterPlaceholders("custom", nil) })
+	if fn := placeholderRewriter("custom"); fn == nil || fn("a") != "a!" {
+		t.Fatal("custom rewriter not registered")
+	}
+	if placeholderRewriter("pgsql") == nil || placeholderRewriter("mysql") != nil {
+		t.Fatal("default rewriters wrong")
+	}
+	RegisterPlaceholders("custom", nil)
+	if placeholderRewriter("custom") != nil {
+		t.Fatal("nil did not unregister")
+	}
+}

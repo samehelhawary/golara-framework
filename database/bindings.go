@@ -3,6 +3,7 @@ package database
 import (
 	"strconv"
 	"strings"
+	"sync"
 )
 
 // Expression is a raw SQL fragment that query builders insert as is,
@@ -16,6 +17,31 @@ func Raw(sql string) Expression { return Expression{SQL: sql} }
 
 // String returns the SQL of the expression.
 func (e Expression) String() string { return e.SQL }
+
+var (
+	rewritersMu sync.RWMutex
+	rewriters   = map[string]func(string) string{"pgsql": Placeholders}
+)
+
+// RegisterPlaceholders sets how a driver's connections rewrite the "?"
+// placeholders the grammars emit before a query runs (Postgres uses
+// Placeholders; a nil fn sends queries unchanged). Connections read it when
+// they are created, so register before opening them.
+func RegisterPlaceholders(driver string, fn func(query string) string) {
+	rewritersMu.Lock()
+	defer rewritersMu.Unlock()
+	if fn == nil {
+		delete(rewriters, driver)
+		return
+	}
+	rewriters[driver] = fn
+}
+
+func placeholderRewriter(driver string) func(string) string {
+	rewritersMu.RLock()
+	defer rewritersMu.RUnlock()
+	return rewriters[driver]
+}
 
 // Placeholders converts the "?" placeholders of query to the numbered
 // "$1", "$2"... style used by Postgres. Placeholders inside string

@@ -22,8 +22,10 @@ type executor interface {
 type Connection struct {
 	name   string
 	driver string
-	cfg    ConnectionConfig
-	prefix atomic.Pointer[string]
+	// rewrite converts ? placeholders to the driver's style, or is nil.
+	rewrite func(string) string
+	cfg     ConnectionConfig
+	prefix  atomic.Pointer[string]
 
 	mu     sync.Mutex
 	writer *sql.DB
@@ -88,7 +90,7 @@ func NewConnection(cfg ConnectionConfig, writer, reader *sql.DB) *Connection {
 }
 
 func newConnection(cfg ConnectionConfig) *Connection {
-	c := &Connection{name: cfg.Name, driver: cfg.Driver, cfg: cfg}
+	c := &Connection{name: cfg.Name, driver: cfg.Driver, cfg: cfg, rewrite: placeholderRewriter(cfg.Driver)}
 	p := cfg.Prefix
 	c.prefix.Store(&p)
 	return c
@@ -204,8 +206,8 @@ func (c *Connection) run(ctx context.Context, query string, bindings []any, writ
 	rw := "write"
 	if !c.Pretending(ctx) {
 		q := query
-		if c.driver == "pgsql" {
-			q = Placeholders(query)
+		if c.rewrite != nil {
+			q = c.rewrite(query)
 		}
 		var (
 			ex  executor
