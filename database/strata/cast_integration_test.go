@@ -137,3 +137,71 @@ func TestIntegrationMariaDBVector(t *testing.T) {
 		t.Errorf("vec_totext = %v", text)
 	}
 }
+
+// pgVecRow is a model with pgvector columns.
+type pgVecRow struct {
+	Model
+	ID   int64
+	Emb  Vector
+	Opt  Vector
+	Name string
+}
+
+func init() {
+	Register(&Meta[pgVecRow]{
+		Name: "PgVec", Table: "strata_pgvectors", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
+		Columns: []string{"id", "emb", "opt", "name"},
+		Ptr:     func(m *pgVecRow, i int) any { return []any{&m.ID, &m.Emb, &m.Opt, &m.Name}[i] },
+		Value:   func(m *pgVecRow, i int) any { return []any{m.ID, m.Emb, m.Opt, m.Name}[i] },
+		State:   func(m *pgVecRow) *State { return m.StrataState() },
+	})
+}
+
+// Source: AsVector on PostgreSQL (pgvector "vector" columns).
+func TestIntegrationPgVector(t *testing.T) {
+	conn := integrationManager(t, "pgsql")
+	bg := context.Background()
+	if err := conn.Statement(bg, "create extension if not exists vector"); err != nil {
+		t.Skipf("no pgvector extension: %v", err)
+	}
+	must(t, conn.Statement(bg, "drop table if exists strata_pgvectors"))
+	must(t, conn.Statement(bg, "create table strata_pgvectors (id bigserial primary key, emb vector(3) not null, opt vector(3), name text not null)"))
+	t.Cleanup(func() { _ = conn.Statement(context.Background(), "drop table if exists strata_pgvectors") })
+
+	a := pgVecRow{Emb: Vector{1, 2.5, -3}, Name: "a"}
+	b := pgVecRow{Emb: Vector{10, 10, 10}, Opt: Vector{0.5, 0, 1}, Name: "b"}
+	must(t, Create(bg, &a))
+	must(t, Create(bg, &b))
+
+	got, err := FindOrFail[pgVecRow](bg, a.ID)
+	must(t, err)
+	if len(got.Emb) != 3 || got.Emb[0] != 1 || got.Emb[1] != 2.5 || got.Emb[2] != -3 || got.Opt != nil || IsDirty(&got) {
+		t.Errorf("a = %+v dirty %v", got, GetDirty(&got))
+	}
+	text, err := conn.Scalar(bg, "select emb::text from strata_pgvectors where id = ?", a.ID)
+	must(t, err)
+	if s, _ := textOf(text); s != "[1,2.5,-3]" {
+		t.Errorf("emb::text = %v", text)
+	}
+
+	// Changing the vector marks it dirty and saves only that column.
+	got.Opt = Vector{1, 1, 1}
+	if !IsDirty(&got, "opt") || IsDirty(&got, "emb") {
+		t.Errorf("dirty = %v", GetDirty(&got))
+	}
+	must(t, Save(bg, &got))
+	again, err := FindOrFail[pgVecRow](bg, a.ID)
+	must(t, err)
+	if len(again.Opt) != 3 || again.Opt[2] != 1 || IsDirty(&again) {
+		t.Errorf("after save %+v", again)
+	}
+
+	// Nearest neighbour by L2 distance, with the vector as a binding.
+	q := Query[pgVecRow](bg)
+	q.Builder().OrderByRaw("emb <-> ?::vector", Vector{9, 9, 9})
+	near, ok, err := q.First(bg)
+	must(t, err)
+	if !ok || near.Name != "b" {
+		t.Errorf("nearest = %+v (ok %v)", near, ok)
+	}
+}
