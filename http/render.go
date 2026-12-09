@@ -124,6 +124,7 @@ func RenderError(c *Ctx, h *errors.Handler, err error, o RenderOptions) {
 	}
 	if h != nil {
 		err = h.MapError(err)
+		c.Set(errorHandlerKey{}, h)
 	}
 	render := func() error { return renderError(c, h, err, &o) }
 	if h != nil {
@@ -353,3 +354,21 @@ func debugPage(c *Ctx, err error, status int) string {
 	})
 	return buf.String()
 }
+
+type errorHandlerKey struct{}
+
+// ErrorHandler returns the error handler rendering the current error, for
+// errors that render themselves and need its settings (DontFlash keys,
+// ShouldRenderJSONWhen). It is nil outside RenderError or when rendering
+// without a handler.
+func ErrorHandler(c *Ctx) *errors.Handler {
+	v, _ := c.Get(errorHandlerKey{})
+	h, _ := v.(*errors.Handler)
+	return h
+}
+
+// WantsJSON reports whether err should be rendered as JSON for this request:
+// the handler's ShouldRenderJSONWhen callback when one is set, otherwise
+// Ctx.ExpectsJSON. Self-rendering errors use it to match the default
+// rendering.
+func WantsJSON(c *Ctx, err error) bool { return wantsJSON(c, ErrorHandler(c), err) }

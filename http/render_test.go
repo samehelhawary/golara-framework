@@ -253,3 +253,27 @@ func TestHandlerRenderHooksIgnoreOtherContexts(t *testing.T) {
 		t.Errorf("DontFlashKeys = %v", keys)
 	}
 }
+
+type handlerProbe struct{ got *errors.Handler }
+
+func (p *handlerProbe) Error() string { return "probe" }
+func (p *handlerProbe) Render(c *Ctx) error {
+	p.got = ErrorHandler(c)
+	if WantsJSON(c, p) {
+		return c.String(200, "json")
+	}
+	return c.String(200, "html")
+}
+
+func TestErrorHandlerVisibleToRenderers(t *testing.T) {
+	h := errors.NewHandler(nil)
+	ShouldRenderJSONWhen(h, func(*Ctx, error) bool { return true })
+	p := &handlerProbe{}
+	if _, body, _ := renderWith(t, renderCase{h: h}, p); p.got != h || body != "json" {
+		t.Errorf("handler = %v, body %q", p.got, body)
+	}
+	p2 := &handlerProbe{}
+	if _, body, _ := renderWith(t, renderCase{}, p2); p2.got != nil || body != "html" {
+		t.Errorf("without handler: %v %q", p2.got, body)
+	}
+}
