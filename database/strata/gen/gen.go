@@ -52,6 +52,22 @@
 // so only fillable fields are mass assignable, as in the source framework,
 // unless the unguarded option is set.
 //
+// Relations are fields tagged rel:"kind,options": *Related for belongsTo
+// and hasOne, []Related for hasMany and belongsToMany. The related type is
+// a model of this package or a type of an imported package. The generated
+// <Model>Rel variable holds one *strata.Relation per field, named after
+// the field in lower camel case ("posts"); keys that are not given are
+// resolved at run time with the source framework's defaults. Options:
+//
+//	foreignKey=col     belongsTo, hasOne, hasMany
+//	localKey=col       hasOne, hasMany
+//	ownerKey=col       belongsTo
+//	table=name, foreignPivotKey=col, relatedPivotKey=col,
+//	parentKey=col, relatedKey=col, withPivot=a|b, timestamps, as=name
+//	                   belongsToMany
+//	touch              belongsTo, belongsToMany: saving touches the related models
+//	withDefault        belongsTo, hasOne: a new model instead of nil
+//
 // Non-pointer fields of the basic types (strings, booleans, integers,
 // floats and time.Time) scan through NULL-tolerant destinations that store
 // the zero value for NULL; they are pointer conversions, so scanning does
@@ -331,6 +347,10 @@ type model struct {
 	uniqueIDColumns []string
 	// unguarded disables the default Guarded = ["*"].
 	unguarded bool
+	// relations are the model's relations, in field order.
+	relations []relation
+	// imports are the packages of related types, by local name.
+	imports map[string]string
 }
 
 type column struct {
@@ -370,6 +390,8 @@ func (p *pkgInfo) model(d *decl) (*model, error) {
 		return nil, p.errorf(d.spec.Pos(), "%s must embed strata.Model (or strata.IDModel)", name)
 	}
 	m.columns = w.columns
+	m.relations = w.relations
+	m.imports = w.imports
 	seen := map[string]bool{}
 	for _, c := range m.columns {
 		if seen[c.name] {
@@ -542,6 +564,11 @@ type walker struct {
 	softDeletes bool
 	// uniqueIDs is set by an embedded strata.UUIDModel or ULIDModel.
 	uniqueIDs string
+	// relations are the fields tagged rel:"...".
+	relations []relation
+	// imports are the packages of related types from other packages, by
+	// local name.
+	imports map[string]string
 }
 
 func (w *walker) fields(d *decl, prefix string) error {
@@ -550,7 +577,10 @@ func (w *walker) fields(d *decl, prefix string) error {
 		if f.Tag != nil {
 			tag, _ = strconv.Unquote(f.Tag.Value)
 		}
-		if _, isRel := lookupTag(tag, "rel"); isRel {
+		if rel, isRel := lookupTag(tag, "rel"); isRel {
+			if err := w.relation(d, f, prefix, rel); err != nil {
+				return err
+			}
 			continue
 		}
 		db, hasDB := lookupTag(tag, "db")

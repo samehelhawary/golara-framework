@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	shop "example.com/shop/models"
 	"github.com/samehelhawary/golara-framework/database/strata"
 )
 
@@ -447,6 +448,198 @@ func init() {
 			return nil
 		},
 		State: func(m *Open) *strata.State { return m.StrataState() },
+	})
+}
+
+// ClubRel holds the relations of Club.
+var ClubRel = struct {
+	Owner   *strata.Relation[Club, shop.Customer]
+	Crest   *strata.Relation[Club, Crest]
+	Crests  *strata.Relation[Club, Crest]
+	Fans    *strata.Relation[Club, shop.Customer]
+	URLPath *strata.Relation[Club, Crest]
+}{
+	Owner: &strata.Relation[Club, shop.Customer]{
+		Name:        "owner",
+		Kind:        strata.BelongsTo,
+		ForeignKey:  "owner_id",
+		OwnerKey:    "uuid",
+		Touch:       true,
+		WithDefault: true,
+		One:         func(m *Club) **shop.Customer { return &m.Owner },
+	},
+	Crest: &strata.Relation[Club, Crest]{
+		Name:       "crest",
+		Kind:       strata.HasOne,
+		ForeignKey: "club_ref",
+		LocalKey:   "id",
+		One:        func(m *Club) **Crest { return &m.Crest },
+	},
+	Crests: &strata.Relation[Club, Crest]{
+		Name: "crests",
+		Kind: strata.HasMany,
+		Many: func(m *Club) *[]Crest { return &m.Crests },
+	},
+	Fans: &strata.Relation[Club, shop.Customer]{
+		Name:            "fans",
+		Kind:            strata.BelongsToMany,
+		Table:           "club_fans",
+		ForeignPivotKey: "club",
+		RelatedPivotKey: "fan",
+		ParentKey:       "id",
+		RelatedKey:      "uuid",
+		PivotColumns:    []string{"since", "level"},
+		PivotTimestamps: true,
+		PivotAccessor:   "membership",
+		Touch:           true,
+		Many:            func(m *Club) *[]shop.Customer { return &m.Fans },
+	},
+	URLPath: &strata.Relation[Club, Crest]{
+		Name:       "urlPath",
+		Kind:       strata.HasMany,
+		ForeignKey: "path_id",
+		Many:       func(m *Club) *[]Crest { return &m.URLPath },
+	},
+}
+
+// Column names of Club.
+const (
+	ClubColID        = "id"
+	ClubColCreatedAt = "created_at"
+	ClubColUpdatedAt = "updated_at"
+	ClubColOwnerID   = "owner_id"
+)
+
+// ClubCols holds the column names of Club.
+var ClubCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+	OwnerID   string
+}{
+	ID:        ClubColID,
+	CreatedAt: ClubColCreatedAt,
+	UpdatedAt: ClubColUpdatedAt,
+	OwnerID:   ClubColOwnerID,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Club]{
+		Name:         "Club",
+		Table:        "clubs",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{ClubColID, ClubColCreatedAt, ClubColUpdatedAt, ClubColOwnerID},
+		Track:        true,
+		Guarded:      []string{"*"},
+		Relations:    []strata.Relationship[Club]{ClubRel.Owner, ClubRel.Crest, ClubRel.Crests, ClubRel.Fans, ClubRel.URLPath},
+		Ptr: func(m *Club, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			case 3:
+				return (*strataNullInt64)(&m.OwnerID)
+			}
+			return nil
+		},
+		Value: func(m *Club, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			case 3:
+				return m.OwnerID
+			}
+			return nil
+		},
+		State: func(m *Club) *strata.State { return m.StrataState() },
+	})
+}
+
+// CrestRel holds the relations of Crest.
+var CrestRel = struct {
+	Club *strata.Relation[Crest, Club]
+}{
+	Club: &strata.Relation[Crest, Club]{
+		Name: "club",
+		Kind: strata.BelongsTo,
+		One:  func(m *Crest) **Club { return &m.Club },
+	},
+}
+
+// Column names of Crest.
+const (
+	CrestColID        = "id"
+	CrestColCreatedAt = "created_at"
+	CrestColUpdatedAt = "updated_at"
+	CrestColClubID    = "club_id"
+)
+
+// CrestCols holds the column names of Crest.
+var CrestCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+	ClubID    string
+}{
+	ID:        CrestColID,
+	CreatedAt: CrestColCreatedAt,
+	UpdatedAt: CrestColUpdatedAt,
+	ClubID:    CrestColClubID,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Crest]{
+		Name:         "Crest",
+		Table:        "crests",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{CrestColID, CrestColCreatedAt, CrestColUpdatedAt, CrestColClubID},
+		Track:        true,
+		Guarded:      []string{"*"},
+		Relations:    []strata.Relationship[Crest]{CrestRel.Club},
+		Ptr: func(m *Crest, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			case 3:
+				return (*strataNullInt64)(&m.ClubID)
+			}
+			return nil
+		},
+		Value: func(m *Crest, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			case 3:
+				return m.ClubID
+			}
+			return nil
+		},
+		State: func(m *Crest) *strata.State { return m.StrataState() },
 	})
 }
 

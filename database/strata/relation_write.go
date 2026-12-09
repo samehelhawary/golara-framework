@@ -1,0 +1,254 @@
+package strata
+
+import (
+	"context"
+	"maps"
+
+	"github.com/samehelhawary/golara-framework/database"
+)
+
+// setForeign sets the foreign key of the HasOne/HasMany model m to p's
+// local key (the source framework's setForeignAttributesForCreate).
+func (r *Relation[P, R]) setForeign(p *P, m *R) error {
+	return r.rm.set(m, r.rCol, r.pm.Value(p, r.pCol))
+}
+
+// saveRelated saves m on the relation's connection.
+func (r *Relation[P, R]) saveRelated(ctx context.Context, m *R) error {
+	conn, err := r.relatedConn(ctx)
+	if err != nil {
+		return err
+	}
+	return r.rm.save(ctx, conn, m)
+}
+
+// Save sets m's foreign key to p and saves m (the source framework's
+// $user->posts()->save($post)). For BelongsToMany it saves m and attaches
+// it to p.
+func (r *Relation[P, R]) Save(ctx context.Context, p *P, m *R) error {
+	if err := r.need("Save", HasOne, HasMany, BelongsToMany); err != nil {
+		return err
+	}
+	if r.Kind == BelongsToMany {
+		return r.belongsToManySave(ctx, p, m, nil)
+	}
+	if err := r.setForeign(p, m); err != nil {
+		return err
+	}
+	return r.saveRelated(ctx, m)
+}
+
+// SaveMany saves every model of ms through Save, in order.
+func (r *Relation[P, R]) SaveMany(ctx context.Context, p *P, ms []R) error {
+	for i := range ms {
+		if err := r.Save(ctx, p, &ms[i]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Make returns a new, unsaved related model filled with attrs (obeying
+// the mass-assignment rules) with its foreign key set to p (the source
+// framework's make).
+func (r *Relation[P, R]) Make(ctx context.Context, p *P, attrs map[string]any) (R, error) {
+	var m R
+	if err := r.need("Make", HasOne, HasMany); err != nil {
+		return m, err
+	}
+	if err := r.rm.fillGuarded(ctx, &m, attrs); err != nil {
+		return m, err
+	}
+	return m, r.setForeign(p, &m)
+}
+
+// Create makes a related model from attrs, obeying the mass-assignment
+// rules, and saves it through Save (the source framework's create).
+func (r *Relation[P, R]) Create(ctx context.Context, p *P, attrs map[string]any) (R, error) {
+	var m R
+	if err := r.need("Create", HasOne, HasMany, BelongsToMany); err != nil {
+		return m, err
+	}
+	if err := r.rm.fillGuarded(ctx, &m, attrs); err != nil {
+		return m, err
+	}
+	return m, r.Save(ctx, p, &m)
+}
+
+// ForceCreate is Create without the mass-assignment rules.
+func (r *Relation[P, R]) ForceCreate(ctx context.Context, p *P, attrs map[string]any) (R, error) {
+	var m R
+	if err := r.need("ForceCreate", HasOne, HasMany, BelongsToMany); err != nil {
+		return m, err
+	}
+	if err := r.rm.fill(&m, attrs); err != nil {
+		return m, err
+	}
+	return m, r.Save(ctx, p, &m)
+}
+
+// CreateMany creates a related model from each attribute map.
+func (r *Relation[P, R]) CreateMany(ctx context.Context, p *P, records []map[string]any) ([]R, error) {
+	out := make([]R, 0, len(records))
+	for _, attrs := range records {
+		m, err := r.Create(ctx, p, attrs)
+		if err != nil {
+			return out, err
+		}
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+// merged returns attrs and values in one map.
+func merged(attrs, values map[string]any) map[string]any {
+	out := maps.Clone(attrs)
+	if out == nil {
+		out = map[string]any{}
+	}
+	maps.Copy(out, values)
+	return out
+}
+
+// FirstOrNew returns the first related model of p matching attrs, or a
+// new one made from attrs and values (the source framework's
+// HasOneOrMany::firstOrNew).
+func (r *Relation[P, R]) FirstOrNew(ctx context.Context, p *P, attrs, values map[string]any) (R, error) {
+	if err := r.need("FirstOrNew", HasOne, HasMany); err != nil {
+		var zero R
+		return zero, err
+	}
+	m, ok, err := r.Query(ctx, p).Where(attrs).First(ctx)
+	if err != nil || ok {
+		return m, err
+	}
+	return r.Make(ctx, p, merged(attrs, values))
+}
+
+// FirstOrCreate returns the first related model of p matching attrs, or
+// creates one from attrs and values through CreateOrFirst.
+func (r *Relation[P, R]) FirstOrCreate(ctx context.Context, p *P, attrs, values map[string]any) (R, error) {
+	if err := r.need("FirstOrCreate", HasOne, HasMany); err != nil {
+		var zero R
+		return zero, err
+	}
+	m, ok, err := r.Query(ctx, p).Where(attrs).First(ctx)
+	if err != nil || ok {
+		return m, err
+	}
+	return r.CreateOrFirst(ctx, p, attrs, values)
+}
+
+// CreateOrFirst tries to create a related model of p from attrs and
+// values; when a unique constraint rejects it, it returns the related
+// model matching attrs, read from the write connection. Inside a
+// transaction the insert runs in a savepoint.
+func (r *Relation[P, R]) CreateOrFirst(ctx context.Context, p *P, attrs, values map[string]any) (R, error) {
+	var m R
+	if err := r.need("CreateOrFirst", HasOne, HasMany); err != nil {
+		return m, err
+	}
+	conn, err := r.relatedConn(ctx)
+	if err != nil {
+		return m, err
+	}
+	create := func(ctx context.Context) error {
+		var err error
+		m, err = r.Create(ctx, p, merged(attrs, values))
+		return err
+	}
+	if conn.TransactionLevel(ctx) > 0 {
+		err = conn.Transaction(ctx, create)
+	} else {
+		err = create(ctx)
+	}
+	if err == nil || !database.IsUniqueConstraintViolation(err) {
+		return m, err
+	}
+	found, ok, ferr := r.Query(ctx, p).UseWritePDO().Where(attrs).First(ctx)
+	if ferr != nil {
+		return found, ferr
+	}
+	if !ok {
+		return found, err
+	}
+	return found, nil
+}
+
+// UpdateOrCreate updates the first related model of p matching attrs
+// with values, or creates one from attrs and values.
+func (r *Relation[P, R]) UpdateOrCreate(ctx context.Context, p *P, attrs, values map[string]any) (R, error) {
+	m, err := r.FirstOrCreate(ctx, p, attrs, values)
+	if err != nil || r.rm.State(&m).WasRecentlyCreated {
+		return m, err
+	}
+	if err := r.rm.fillGuarded(ctx, &m, values); err != nil {
+		return m, err
+	}
+	return m, r.saveRelated(ctx, &m)
+}
+
+// --- BelongsTo ---------------------------------------------------------------------
+
+// Associate sets p's foreign key to owner's key and stores owner as the
+// loaded relation (the source framework's associate). It does not save p.
+func (r *Relation[P, R]) Associate(p *P, owner *R) error {
+	if err := r.need("Associate", BelongsTo); err != nil {
+		return err
+	}
+	if owner == nil {
+		return r.Dissociate(p)
+	}
+	if err := r.pm.set(p, r.pCol, r.rm.Value(owner, r.rCol)); err != nil {
+		return err
+	}
+	*r.One(p) = owner
+	r.markLoaded(p)
+	return nil
+}
+
+// AssociateKey sets p's foreign key to key and unsets the loaded
+// relation (associate with a key instead of a model).
+func (r *Relation[P, R]) AssociateKey(p *P, key any) error {
+	if err := r.need("AssociateKey", BelongsTo); err != nil {
+		return err
+	}
+	if err := r.pm.set(p, r.pCol, key); err != nil {
+		return err
+	}
+	r.unset(p)
+	return nil
+}
+
+// Dissociate clears p's foreign key (its zero value, or NULL for a
+// nullable field) and sets the relation to nil (the source framework's
+// dissociate). It does not save p.
+func (r *Relation[P, R]) Dissociate(p *P) error {
+	if err := r.need("Dissociate", BelongsTo); err != nil {
+		return err
+	}
+	if err := r.pm.set(p, r.pCol, nil); err != nil {
+		return err
+	}
+	*r.One(p) = nil
+	r.markLoaded(p)
+	return nil
+}
+
+// Is reports whether m is the model related to p through this one
+// relation, comparing keys without a query (the source framework's
+// $post->author()->is($user)).
+func (r *Relation[P, R]) Is(p *P, m *R) bool {
+	if m == nil || r.Resolve() != nil || !r.Kind.one() {
+		return false
+	}
+	a, _, ok := matchKey(r.pm.Value(p, r.pCol))
+	if !ok {
+		return false
+	}
+	b, _, ok := matchKey(r.rm.Value(m, r.rCol))
+	return ok && equivalent(a, b)
+}
+
+// IsNot is the opposite of Is.
+func (r *Relation[P, R]) IsNot(p *P, m *R) bool { return !r.Is(p, m) }

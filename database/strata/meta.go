@@ -85,6 +85,8 @@ type Meta[T any] struct {
 	indexOnce sync.Once
 	index     map[string]int
 	pk        int
+	// touching lists the relations with the touch option.
+	touching []Relationship[T]
 }
 
 // State is the per-instance runtime state of a model, embedded through
@@ -97,6 +99,10 @@ type State struct {
 	// WasRecentlyCreated is true after an insert (the source's
 	// $wasRecentlyCreated).
 	WasRecentlyCreated bool
+	// lazyGuard is set on models of a multi-row result while
+	// PreventLazyLoading is on: loading one of their relations on its own
+	// is a lazy-loading violation.
+	lazyGuard bool
 	// original is a copy of the model as last loaded or saved (a *T with
 	// a cleared State); nil when tracking is off or before loading. Read
 	// it with OriginalModel or GetOriginal.
@@ -105,12 +111,36 @@ type State struct {
 	Changes map[string]any
 	// loaded has bit i set when Meta.Relations[i] has been loaded into
 	// the model (eagerly or with Load), the source's relationLoaded.
-	// Models with more than 64 relations track the rest in loadedMore.
-	loaded     uint64       //nolint:unused // contract: used by the relation work
-	loadedMore map[int]bool //nolint:unused // contract
+	// Models with more than 64 relations track the rest in extra.
+	loaded uint64
+	// extra holds the rarely used state, so every model (and every
+	// dirty-tracking copy) stays small: nil for most models.
+	extra *stateExtra
+}
+
+// stateExtra is the rarely used part of State.
+type stateExtra struct {
+	// loadedMore holds the loaded flags of relations past the 64th.
+	loadedMore map[int]bool
 	// pivot holds the pivot row of a model loaded through a
 	// belongsToMany relation (the source's $model->pivot), by column.
-	pivot map[string]any //nolint:unused // contract
+	pivot map[string]any
+}
+
+// more returns the extra state, allocating it on first use.
+func (s *State) more() *stateExtra {
+	if s.extra == nil {
+		s.extra = &stateExtra{}
+	}
+	return s.extra
+}
+
+// pivotRow returns the pivot row, or nil.
+func (s *State) pivotRow() map[string]any {
+	if s.extra == nil {
+		return nil
+	}
+	return s.extra.pivot
 }
 
 // Model is embedded by models. It carries the runtime State; the key and

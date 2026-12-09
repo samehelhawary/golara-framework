@@ -137,6 +137,13 @@ func (q *Q[T]) Get(ctx context.Context) ([]T, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	rows.Close()
+	guardLazy(q.meta, out)
+	if len(q.eager) > 0 {
+		if err := eagerLoadModels(ctx, q.conn, out, q.eager); err != nil {
+			return nil, err
+		}
+	}
 	return out, nil
 }
 
@@ -161,6 +168,9 @@ func (q *Q[T]) Cursor(ctx context.Context) iter.Seq2[T, error] {
 			if err := s.scan(rows, &m); err != nil {
 				yield(zero, err)
 				return
+			}
+			if preventLazy.Load() {
+				q.meta.State(&m).lazyGuard = true
 			}
 			if !yield(m, nil) {
 				return

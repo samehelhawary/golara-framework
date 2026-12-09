@@ -24,6 +24,9 @@ type Q[T any] struct {
 	removed   []string
 	removeAll bool
 	applied   bool
+
+	// eager lists the relations to eager load (With).
+	eager []*eagerNode[T]
 }
 
 // Query starts a query for models of type T on the model's connection

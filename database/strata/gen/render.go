@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"go/format"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,7 +28,9 @@ func render(pkg string, models []*model) ([]byte, error) {
 	if used["time"] {
 		file.WriteString("\t\"time\"\n")
 	}
-	file.WriteString("\n\t\"" + strataPath + "\"\n)\n\n")
+	file.WriteString("\n\t\"" + strataPath + "\"\n")
+	writeImports(&file, models)
+	file.WriteString(")\n\n")
 	file.Write(body.Bytes())
 	writeAdapters(&file, used)
 	src, err := format.Source(file.Bytes())
@@ -65,6 +68,7 @@ func constNames(m *model) []string {
 
 func writeModel(w *bytes.Buffer, m *model, used map[string]bool) {
 	names := constNames(m)
+	writeRelations(w, m)
 	fmt.Fprintf(w, "// Column names of %s.\nconst (\n", m.name)
 	for i, c := range m.columns {
 		fmt.Fprintf(w, "\t%sCol%s = %s\n", m.name, names[i], strconv.Quote(c.name))
@@ -101,6 +105,16 @@ func writeModel(w *bytes.Buffer, m *model, used map[string]bool) {
 	w.WriteString("},\n")
 	fmt.Fprintf(w, "\t\tTrack: %t,\n", m.track)
 	writeLifecycle(w, m, names)
+	if len(m.relations) > 0 {
+		fmt.Fprintf(w, "\t\tRelations: []strata.Relationship[%s]{", m.name)
+		for i, r := range m.relations {
+			if i > 0 {
+				w.WriteString(", ")
+			}
+			fmt.Fprintf(w, "%sRel.%s", m.name, r.field)
+		}
+		w.WriteString("},\n")
+	}
 
 	fmt.Fprintf(w, "\t\tPtr: func(m *%s, i int) any {\n\t\t\tswitch i {\n", m.name)
 	for i, c := range m.columns {
@@ -267,4 +281,82 @@ func (n *%s) parse(s string) error {
 `, t, t)
 		}
 	}
+}
+
+// writeImports writes the imports of related types of other packages,
+// sorted by path, under their local names when those differ from the
+// last path element.
+func writeImports(w *bytes.Buffer, models []*model) {
+	byPath := map[string]string{}
+	for _, m := range models {
+		for name, path := range m.imports {
+			byPath[path] = name
+		}
+	}
+	if len(byPath) == 0 {
+		return
+	}
+	paths := slices.Sorted(maps.Keys(byPath))
+	for _, path := range paths {
+		name := byPath[path]
+		if path[strings.LastIndex(path, "/")+1:] == name {
+			fmt.Fprintf(w, "\t%q\n", path)
+		} else {
+			fmt.Fprintf(w, "\t%s %q\n", name, path)
+		}
+	}
+}
+
+// writeRelations writes the <Model>Rel variable: one *strata.Relation
+// per relation field, with the options of its tag.
+func writeRelations(w *bytes.Buffer, m *model) {
+	if len(m.relations) == 0 {
+		return
+	}
+	fmt.Fprintf(w, "// %sRel holds the relations of %s.\nvar %sRel = struct {\n", m.name, m.name, m.name)
+	for _, r := range m.relations {
+		fmt.Fprintf(w, "\t%s *strata.Relation[%s, %s]\n", r.field, m.name, r.related)
+	}
+	w.WriteString("}{\n")
+	for _, r := range m.relations {
+		fmt.Fprintf(w, "\t%s: &strata.Relation[%s, %s]{\n", r.field, m.name, r.related)
+		fmt.Fprintf(w, "\t\tName: %q,\n\t\tKind: %s,\n", r.name, relKinds[r.kind])
+		str := func(field, v string) {
+			if v != "" {
+				fmt.Fprintf(w, "\t\t%s: %q,\n", field, v)
+			}
+		}
+		str("ForeignKey", r.foreignKey)
+		str("LocalKey", r.localKey)
+		str("OwnerKey", r.ownerKey)
+		str("Table", r.table)
+		str("ForeignPivotKey", r.foreignPivotKey)
+		str("RelatedPivotKey", r.relatedPivotKey)
+		str("ParentKey", r.parentKey)
+		str("RelatedKey", r.relatedKey)
+		if len(r.pivotColumns) > 0 {
+			quoted := make([]string, len(r.pivotColumns))
+			for i, c := range r.pivotColumns {
+				quoted[i] = strconv.Quote(c)
+			}
+			fmt.Fprintf(w, "\t\tPivotColumns: []string{%s},\n", strings.Join(quoted, ", "))
+		}
+		if r.pivotTimestamps {
+			w.WriteString("\t\tPivotTimestamps: true,\n")
+		}
+		str("PivotAccessor", r.pivotAccessor)
+		if r.touch {
+			w.WriteString("\t\tTouch: true,\n")
+		}
+		if r.withDefault {
+			w.WriteString("\t\tWithDefault: true,\n")
+		}
+		if r.kind == "belongsTo" || r.kind == "hasOne" {
+			fmt.Fprintf(w, "\t\tOne: func(m *%s) **%s { return &m.%s },\n", m.name, r.related, r.path)
+		} else {
+			fmt.Fprintf(w, "\t\tMany: func(m *%s) *[]%s { return &m.%s },\n", m.name, r.related, r.path)
+		}
+		w.WriteString("\t},\n")
+	}
+	w.WriteString("}\n\n")
 }

@@ -57,6 +57,11 @@ func (meta *Meta[T]) save(ctx context.Context, conn *database.Connection, m *T) 
 	if err == nil {
 		err = fire(ctx, Saved, m)
 	}
+	// The source framework touches the owners when the save changed the
+	// model (finishSave).
+	if err == nil && wrote && meta.hasTouches() {
+		err = meta.touchOwners(ctx, m, nil)
+	}
 	if wrote || err == nil {
 		meta.syncOriginal(m)
 	}
@@ -204,6 +209,9 @@ func (meta *Meta[T]) delete(ctx context.Context, m *T) (bool, error) {
 	if err := fire(ctx, Deleting, m); err != nil {
 		return false, err
 	}
+	if err := meta.touchOwners(ctx, m, nil); err != nil {
+		return false, err
+	}
 	if meta.SoftDelete != "" && !IsForceDeleting(ctx) {
 		if err := meta.runSoftDelete(ctx, conn, m, key); err != nil {
 			return false, err
@@ -235,8 +243,9 @@ func Fresh[T any](ctx context.Context, m *T) (T, bool, error) {
 	return Query[T](ctx).WithoutGlobalScopes().Find(ctx, key)
 }
 
-// Refresh reloads m's columns from the database. A model that does not
-// exist is left alone; a deleted row is a *NotFoundError.
+// Refresh reloads m's columns from the database, and the relations
+// loaded into it. A model that does not exist is left alone; a deleted
+// row is a *NotFoundError.
 func Refresh[T any](ctx context.Context, m *T) error {
 	meta, err := MetaOf[T]()
 	if err != nil {
@@ -253,8 +262,18 @@ func Refresh[T any](ctx context.Context, m *T) error {
 		key, _ := meta.saveKey(m)
 		return meta.notFound(key)
 	}
+	// The source framework reloads the loaded relations.
+	var loaded []any
+	for _, rel := range meta.Relations {
+		if rel.isLoaded(m) {
+			loaded = append(loaded, rel.RelationName())
+		}
+	}
 	*m = fresh
-	return nil
+	if len(loaded) == 0 {
+		return nil
+	}
+	return load(ctx, []*T{m}, loaded, false, false)
 }
 
 // Replicate returns a new, unsaved copy of m without its key, its

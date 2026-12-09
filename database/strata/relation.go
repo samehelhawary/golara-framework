@@ -1,6 +1,17 @@
 package strata
 
-import "errors"
+import (
+	"context"
+	"database/sql/driver"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+	"unicode"
+
+	"github.com/samehelhawary/golara-framework/database"
+	"github.com/samehelhawary/golara-framework/database/query"
+)
 
 // This file is the relation contract between "golara gen models" and the
 // runtime. For every field tagged rel:"..." the generator emits a
@@ -26,23 +37,22 @@ import "errors"
 //		Posts   *strata.Relation[User, Post]
 //		...
 //	}{Posts: &strata.Relation[User, Post]{Name: "posts", Kind: strata.HasMany,
-//		ForeignKey: "user_id", LocalKey: "id",
 //		Many: func(m *User) *[]Post { return &m.Posts }}, ...}
 //
 // One relations (BelongsTo, HasOne) are *R fields: nil when there is no
 // related row (or a zero R with the withDefault option). Many relations
 // (HasMany, BelongsToMany) are []R fields.
 //
-// Key names the generator cannot know (they depend on the related model,
-// which may live in another package) are left "" and resolved by the
-// runtime from the related Meta on first use, with the source
-// framework's defaults:
+// Key names left "" are resolved by the runtime from the two Metas on
+// first use, with the source framework's defaults (snake is the Go-style
+// snake case of the generator's column names: PostComment is
+// post_comment):
 //
 //	BelongsTo      ForeignKey = snake(Name) + "_" + OwnerKey; OwnerKey = R's key
 //	HasOne/HasMany ForeignKey = snake(P's Name) + "_" + LocalKey; LocalKey = P's key
-//	BelongsToMany  Table = the two snake singular model names, sorted, joined
-//	               by "_" ("role_user"); ForeignPivotKey = snake(P) + "_" +
-//	               ParentKey; RelatedPivotKey = snake(R) + "_" + RelatedKey;
+//	BelongsToMany  Table = the two snake model names, sorted, joined by "_"
+//	               ("role_user"); ForeignPivotKey = snake(P) + "_" + P's key;
+//	               RelatedPivotKey = snake(R) + "_" + R's key;
 //	               ParentKey = P's key; RelatedKey = R's key
 
 // RelKind is the kind of a relation.
@@ -72,6 +82,9 @@ func (k RelKind) String() string {
 	return "unknown"
 }
 
+// one reports whether the kind loads a single model.
+func (k RelKind) one() bool { return k == BelongsTo || k == HasOne }
+
 // Relationship is the type-erased view of a relation of model P, as held
 // in Meta.Relations. Only *Relation implements it.
 type Relationship[P any] interface {
@@ -80,6 +93,14 @@ type Relationship[P any] interface {
 	// RelationKind returns the relation kind.
 	RelationKind() RelKind
 	relationship(P)
+
+	// The runtime's view, implemented by *Relation[P, R] for its R.
+	eagerLoad(ctx context.Context, conn *database.Connection, parents []*P, n *eagerNode[P]) error
+	loadMissing(ctx context.Context, conn *database.Connection, parents []*P, n *eagerNode[P]) error
+	isLoaded(p *P) bool
+	unset(p *P)
+	touchRelated(ctx context.Context, p *P, seen map[touchKey]bool) error
+	touches() bool
 }
 
 // Relation describes one relation from model P to model R. The generator
@@ -132,9 +153,20 @@ type Relation[P, R any] struct {
 	// Many returns the field of a HasMany or BelongsToMany relation.
 	Many func(p *P) *[]R
 
-	// index is the relation's position in Meta[P].Relations, set by
-	// Register; it selects the bit in State.loaded.
-	index int //nolint:unused // contract: set by Register
+	// index is the relation's position in Meta[P].Relations, found when
+	// the relation is resolved (-1 when it is not listed there); it
+	// selects the bit in State.loaded.
+	index int
+
+	once sync.Once
+	err  error
+	pm   *Meta[P]
+	rm   *Meta[R]
+	// pCol is the column of P the relation matches on (BelongsTo: the
+	// foreign key; HasOne/HasMany: the local key; BelongsToMany: the
+	// parent key) and rCol the column of R (BelongsTo: the owner key;
+	// HasOne/HasMany: the foreign key; BelongsToMany: the related key).
+	pCol, rCol int
 }
 
 // RelationName returns the relation name.
@@ -145,13 +177,407 @@ func (r *Relation[P, R]) RelationKind() RelKind { return r.Kind }
 
 func (r *Relation[P, R]) relationship(P) {}
 
-// errNotImplemented is returned by contract stubs not yet implemented.
-var errNotImplemented = //nolint:unused // contract stubs
-errors.New("strata: not implemented")
+func (r *Relation[P, R]) touches() bool { return r.Touch }
 
-// BelongsToMany relations are queried, eager loaded and written by the
-// methods in relation_pivot.go: belongsToManyQuery (R joined to the pivot,
-// constrained to one parent, selecting the pivot columns) and
-// belongsToManyEager (one query for all parents, assigning the related
-// models and their pivot rows). The generic relation code calls them for
-// Kind == BelongsToMany.
+// Resolve fills the empty key names with their defaults and checks the
+// relation against the two models; the runtime calls it before using the
+// relation, and it is safe to call concurrently. The exported fields
+// must not be changed afterwards.
+func (r *Relation[P, R]) Resolve() error {
+	r.once.Do(func() { r.err = r.resolve() })
+	return r.err
+}
+
+func (r *Relation[P, R]) resolve() error {
+	pm, err := MetaOf[P]()
+	if err != nil {
+		return err
+	}
+	rm, err := MetaOf[R]()
+	if err != nil {
+		return err
+	}
+	r.pm, r.rm, r.index = pm, rm, -1
+	for i, rel := range pm.Relations {
+		if rr, ok := rel.(*Relation[P, R]); ok && rr == r {
+			r.index = i
+			break
+		}
+	}
+	fail := func(format string, args ...any) error {
+		return fmt.Errorf("strata: relation %s.%s (%s): %s", pm.Name, r.Name, r.Kind, fmt.Sprintf(format, args...))
+	}
+	switch {
+	case r.Kind.one() && r.One == nil:
+		return fail("One is not set")
+	case (r.Kind == HasMany || r.Kind == BelongsToMany) && r.Many == nil:
+		return fail("Many is not set")
+	}
+	var pName, rName string
+	switch r.Kind {
+	case BelongsTo:
+		if r.OwnerKey == "" {
+			r.OwnerKey = rm.PrimaryKey
+		}
+		if r.ForeignKey == "" {
+			r.ForeignKey = snakeName(r.Name) + "_" + r.OwnerKey
+		}
+		pName, rName = r.ForeignKey, r.OwnerKey
+	case HasOne, HasMany:
+		if r.LocalKey == "" {
+			r.LocalKey = pm.PrimaryKey
+		}
+		if r.ForeignKey == "" {
+			r.ForeignKey = snakeName(pm.Name) + "_" + r.LocalKey
+		}
+		pName, rName = r.LocalKey, r.ForeignKey
+	case BelongsToMany:
+		if r.ParentKey == "" {
+			r.ParentKey = pm.PrimaryKey
+		}
+		if r.RelatedKey == "" {
+			r.RelatedKey = rm.PrimaryKey
+		}
+		if r.ForeignPivotKey == "" {
+			r.ForeignPivotKey = snakeName(pm.Name) + "_" + pm.PrimaryKey
+		}
+		if r.RelatedPivotKey == "" {
+			r.RelatedPivotKey = snakeName(rm.Name) + "_" + rm.PrimaryKey
+		}
+		if r.Table == "" {
+			segs := []string{snakeName(rm.Name), snakeName(pm.Name)}
+			slices.Sort(segs)
+			r.Table = strings.ToLower(strings.Join(segs, "_"))
+		}
+		if r.PivotAccessor == "" {
+			r.PivotAccessor = "pivot"
+		}
+		pName, rName = r.ParentKey, r.RelatedKey
+	default:
+		return fail("unknown kind %d", r.Kind)
+	}
+	var ok bool
+	if r.pCol, ok = pm.column(pName); !ok {
+		return fail("%s has no column %q", pm.Name, pName)
+	}
+	if r.rCol, ok = rm.column(rName); !ok {
+		return fail("%s has no column %q", rm.Name, rName)
+	}
+	return nil
+}
+
+// snakeName is the Go-style snake case of the generator's column names:
+// initialisms stay together (UserID is user_id, profilePhoto is
+// profile_photo).
+func snakeName(s string) string {
+	var b strings.Builder
+	rs := []rune(s)
+	for i, c := range rs {
+		if unicode.IsUpper(c) && i > 0 {
+			prev := rs[i-1]
+			nextLower := i+1 < len(rs) && unicode.IsLower(rs[i+1])
+			if unicode.IsLower(prev) || unicode.IsDigit(prev) || (unicode.IsUpper(prev) && nextLower) {
+				b.WriteByte('_')
+			}
+		}
+		b.WriteRune(unicode.ToLower(c))
+	}
+	return b.String()
+}
+
+// need returns an error unless the relation is of one of the kinds.
+func (r *Relation[P, R]) need(op string, kinds ...RelKind) error {
+	if err := r.Resolve(); err != nil {
+		return err
+	}
+	if !slices.Contains(kinds, r.Kind) {
+		return fmt.Errorf("strata: %s is not supported by the %s relation %s.%s", op, r.Kind, r.pm.Name, r.Name)
+	}
+	return nil
+}
+
+// errQ returns a query that fails with err.
+func errQ[T any](err error) *Q[T] {
+	return &Q[T]{err: err, b: query.NewBuilder(nil, nil, nil)}
+}
+
+// parentConn returns the connection of the parent model in ctx.
+func (r *Relation[P, R]) parentConn(ctx context.Context) (*database.Connection, error) {
+	return r.pm.conn(ctx)
+}
+
+// relatedQ starts a query for R: on R's own connection when it names one,
+// else on the parent's connection conn (the source framework gives a
+// related model without a connection its parent's connection).
+func (r *Relation[P, R]) relatedQ(ctx context.Context, conn *database.Connection) *Q[R] {
+	if r.rm.Connection != "" {
+		return Query[R](ctx)
+	}
+	return newQ(r.rm, conn)
+}
+
+// relatedConn returns the connection writes of R use, as relatedQ.
+func (r *Relation[P, R]) relatedConn(ctx context.Context) (*database.Connection, error) {
+	if r.rm.Connection != "" {
+		return r.rm.conn(ctx)
+	}
+	return r.parentConn(ctx)
+}
+
+// Query returns the query for the models related to p (the source
+// framework's $user->posts()): constrained to p, with R's global scopes.
+// Add constraints and run it like any query:
+//
+//	posts, err := UserRel.Posts.Query(ctx, &user).Where("published", true).Get(ctx)
+func (r *Relation[P, R]) Query(ctx context.Context, p *P) *Q[R] {
+	if err := r.Resolve(); err != nil {
+		return errQ[R](err)
+	}
+	if r.Kind == BelongsToMany {
+		return r.belongsToManyQuery(ctx, p)
+	}
+	conn, err := r.parentConn(ctx)
+	if err != nil {
+		return errQ[R](err)
+	}
+	q := r.relatedQ(ctx, conn)
+	if r.Kind == BelongsTo {
+		return q.Where(r.rm.qualify(r.OwnerKey), "=", r.pm.Value(p, r.pCol))
+	}
+	fk := r.rm.qualify(r.ForeignKey)
+	return q.Where(fk, "=", r.pm.Value(p, r.pCol)).WhereNotNull(fk)
+}
+
+// Get runs the relation's query for p and returns the related models.
+func (r *Relation[P, R]) Get(ctx context.Context, p *P) ([]R, error) {
+	return r.Query(ctx, p).Get(ctx)
+}
+
+// First runs the relation's query for p and returns the first related
+// model; ok is false when there is none.
+func (r *Relation[P, R]) First(ctx context.Context, p *P) (R, bool, error) {
+	return r.Query(ctx, p).First(ctx)
+}
+
+// --- loaded state ------------------------------------------------------------
+
+// Loaded reports whether the relation was loaded into p (the source
+// framework's relationLoaded).
+func (r *Relation[P, R]) Loaded(p *P) bool { return r.isLoaded(p) }
+
+func (r *Relation[P, R]) isLoaded(p *P) bool {
+	return r.Resolve() == nil && r.index >= 0 && r.pm.State(p).relationLoaded(r.index)
+}
+
+// Set stores related models in p's field and marks the relation loaded
+// (the source framework's setRelation): for a one relation the first
+// model, or nil without models.
+func (r *Relation[P, R]) Set(p *P, related ...R) error {
+	if err := r.Resolve(); err != nil {
+		return err
+	}
+	if r.Kind.one() {
+		var v *R
+		if len(related) > 0 {
+			v = &related[0]
+		}
+		*r.One(p) = v
+	} else {
+		if related == nil {
+			related = []R{}
+		}
+		*r.Many(p) = related
+	}
+	r.markLoaded(p)
+	return nil
+}
+
+// Unset clears p's field and marks the relation as not loaded (the
+// source framework's unsetRelation).
+func (r *Relation[P, R]) Unset(p *P) { r.unset(p) }
+
+func (r *Relation[P, R]) unset(p *P) {
+	if r.Resolve() != nil {
+		return
+	}
+	if r.Kind.one() {
+		*r.One(p) = nil
+	} else {
+		*r.Many(p) = nil
+	}
+	if r.index >= 0 {
+		r.pm.State(p).setRelationLoaded(r.index, false)
+	}
+}
+
+func (r *Relation[P, R]) markLoaded(p *P) {
+	if r.index >= 0 {
+		r.pm.State(p).setRelationLoaded(r.index, true)
+	}
+}
+
+// relationLoaded reports whether bit i is set.
+func (s *State) relationLoaded(i int) bool {
+	if i < 64 {
+		return s.loaded&(1<<uint(i)) != 0
+	}
+	return s.extra != nil && s.extra.loadedMore[i]
+}
+
+// setRelationLoaded sets or clears bit i.
+func (s *State) setRelationLoaded(i int, on bool) {
+	switch {
+	case i < 64 && on:
+		s.loaded |= 1 << uint(i)
+	case i < 64:
+		s.loaded &^= 1 << uint(i)
+	case on:
+		x := s.more()
+		if x.loadedMore == nil {
+			x.loadedMore = map[int]bool{}
+		}
+		x.loadedMore[i] = true
+	case s.extra != nil:
+		delete(s.extra.loadedMore, i)
+	}
+}
+
+// relationByName returns the relation of meta named name.
+func (meta *Meta[T]) relationByName(name string) (Relationship[T], bool) {
+	for _, rel := range meta.Relations {
+		if rel.RelationName() == name {
+			return rel, true
+		}
+	}
+	return nil, false
+}
+
+// RelationLoaded reports whether the relation name was loaded into m.
+func RelationLoaded[T any](m *T, name string) bool {
+	meta, err := MetaOf[T]()
+	if err != nil {
+		return false
+	}
+	rel, ok := meta.relationByName(name)
+	return ok && rel.isLoaded(m)
+}
+
+// UnsetRelation clears the named relations of m, or all of them without
+// names (the source framework's unsetRelation and unsetRelations). A
+// relation that does not resolve is left alone.
+func UnsetRelation[T any](m *T, names ...string) error {
+	meta, err := MetaOf[T]()
+	if err != nil {
+		return err
+	}
+	for _, rel := range meta.Relations {
+		if len(names) == 0 || slices.Contains(names, rel.RelationName()) {
+			rel.unset(m)
+		}
+	}
+	return nil
+}
+
+// --- keys ----------------------------------------------------------------------
+
+// matchKey returns the dictionary key and the binding of a key value: a
+// nil, NULL or zero key (the NULL-tolerant scanning stores 0 or "" for
+// NULL) has none.
+func matchKey(v any) (norm, bind any, ok bool) {
+	switch x := v.(type) {
+	case nil:
+		return nil, nil, false
+	case *int64:
+		if x == nil {
+			return nil, nil, false
+		}
+		v = *x
+	case *int:
+		if x == nil {
+			return nil, nil, false
+		}
+		v = *x
+	case *int32:
+		if x == nil {
+			return nil, nil, false
+		}
+		v = *x
+	case *uint64:
+		if x == nil {
+			return nil, nil, false
+		}
+		v = *x
+	case *string:
+		if x == nil {
+			return nil, nil, false
+		}
+		v = *x
+	case driver.Valuer:
+		dv, err := valuerValue(x)
+		if err != nil {
+			return nil, nil, false
+		}
+		v = dv
+	}
+	if isZeroKey(v) {
+		return nil, nil, false
+	}
+	return normalizeKey(v), v, true
+}
+
+// valuerValue calls Value, treating a panic (a nil pointer receiver) as
+// NULL.
+func valuerValue(v driver.Valuer) (out driver.Value, err error) {
+	defer func() {
+		if recover() != nil {
+			out, err = nil, nil
+		}
+	}()
+	return v.Value()
+}
+
+// keysOf returns the distinct non-NULL values of column col of the
+// models, sorted, as the source framework's getKeys.
+func keysOf[T any](meta *Meta[T], models []*T, col int) []any {
+	type kv struct{ norm, bind any }
+	seen := make(map[any]struct{}, len(models))
+	keys := make([]kv, 0, len(models))
+	for _, m := range models {
+		norm, bind, ok := matchKey(meta.Value(m, col))
+		if !ok {
+			continue
+		}
+		if _, dup := seen[norm]; dup {
+			continue
+		}
+		seen[norm] = struct{}{}
+		keys = append(keys, kv{norm, bind})
+	}
+	slices.SortStableFunc(keys, func(a, b kv) int { return compareKeys(a.norm, b.norm) })
+	out := make([]any, len(keys))
+	for i, k := range keys {
+		out[i] = k.bind
+	}
+	return out
+}
+
+// compareKeys orders integer keys numerically and string keys
+// lexically; other keys keep their order.
+func compareKeys(a, b any) int {
+	switch x := a.(type) {
+	case int64:
+		if y, ok := b.(int64); ok {
+			switch {
+			case x < y:
+				return -1
+			case x > y:
+				return 1
+			}
+		}
+	case string:
+		if y, ok := b.(string); ok {
+			return strings.Compare(x, y)
+		}
+	}
+	return 0
+}

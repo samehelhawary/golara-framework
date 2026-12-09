@@ -198,6 +198,17 @@ func init() {
 	})
 }
 
+// UserRel holds the relations of User.
+var UserRel = struct {
+	Posts *strata.Relation[User, Post]
+}{
+	Posts: &strata.Relation[User, Post]{
+		Name: "posts",
+		Kind: strata.HasMany,
+		Many: func(m *User) *[]Post { return &m.Posts },
+	},
+}
+
 // Column names of User.
 const (
 	UserColID        = "id"
@@ -275,6 +286,7 @@ func init() {
 		Track:        true,
 		Fillable:     []string{UserColName, UserColEmail, UserColBio},
 		Guarded:      []string{"*"},
+		Relations:    []strata.Relationship[User]{UserRel.Posts},
 		Ptr: func(m *User, i int) any {
 			switch i {
 			case 0:
@@ -478,6 +490,352 @@ func init() {
 			return nil
 		},
 		State: func(m *PostComment) *strata.State { return m.StrataState() },
+	})
+}
+
+// TeamRel holds the relations of Team.
+var TeamRel = struct {
+	Members *strata.Relation[Team, Member]
+}{
+	Members: &strata.Relation[Team, Member]{
+		Name: "members",
+		Kind: strata.HasMany,
+		Many: func(m *Team) *[]Member { return &m.Members },
+	},
+}
+
+// Column names of Team.
+const (
+	TeamColID        = "id"
+	TeamColCreatedAt = "created_at"
+	TeamColUpdatedAt = "updated_at"
+	TeamColName      = "name"
+)
+
+// TeamCols holds the column names of Team.
+var TeamCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+	Name      string
+}{
+	ID:        TeamColID,
+	CreatedAt: TeamColCreatedAt,
+	UpdatedAt: TeamColUpdatedAt,
+	Name:      TeamColName,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Team]{
+		Name:         "Team",
+		Table:        "teams",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{TeamColID, TeamColCreatedAt, TeamColUpdatedAt, TeamColName},
+		Track:        true,
+		Fillable:     []string{TeamColName},
+		Guarded:      []string{"*"},
+		Relations:    []strata.Relationship[Team]{TeamRel.Members},
+		Ptr: func(m *Team, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			case 3:
+				return (*strataNullString)(&m.Name)
+			}
+			return nil
+		},
+		Value: func(m *Team, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			case 3:
+				return m.Name
+			}
+			return nil
+		},
+		State: func(m *Team) *strata.State { return m.StrataState() },
+	})
+}
+
+// MemberRel holds the relations of Member.
+var MemberRel = struct {
+	Team  *strata.Relation[Member, Team]
+	Badge *strata.Relation[Member, Badge]
+	Notes *strata.Relation[Member, Note]
+}{
+	Team: &strata.Relation[Member, Team]{
+		Name:  "team",
+		Kind:  strata.BelongsTo,
+		Touch: true,
+		One:   func(m *Member) **Team { return &m.Team },
+	},
+	Badge: &strata.Relation[Member, Badge]{
+		Name:        "badge",
+		Kind:        strata.HasOne,
+		ForeignKey:  "owner_id",
+		WithDefault: true,
+		One:         func(m *Member) **Badge { return &m.Badge },
+	},
+	Notes: &strata.Relation[Member, Note]{
+		Name: "notes",
+		Kind: strata.HasMany,
+		Many: func(m *Member) *[]Note { return &m.Notes },
+	},
+}
+
+// Column names of Member.
+const (
+	MemberColID        = "id"
+	MemberColCreatedAt = "created_at"
+	MemberColUpdatedAt = "updated_at"
+	MemberColTeamID    = "team_id"
+	MemberColName      = "name"
+)
+
+// MemberCols holds the column names of Member.
+var MemberCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+	TeamID    string
+	Name      string
+}{
+	ID:        MemberColID,
+	CreatedAt: MemberColCreatedAt,
+	UpdatedAt: MemberColUpdatedAt,
+	TeamID:    MemberColTeamID,
+	Name:      MemberColName,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Member]{
+		Name:         "Member",
+		Table:        "members",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{MemberColID, MemberColCreatedAt, MemberColUpdatedAt, MemberColTeamID, MemberColName},
+		Track:        true,
+		Fillable:     []string{MemberColName},
+		Guarded:      []string{"*"},
+		Relations:    []strata.Relationship[Member]{MemberRel.Team, MemberRel.Badge, MemberRel.Notes},
+		Ptr: func(m *Member, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			case 3:
+				return (*strataNullInt64)(&m.TeamID)
+			case 4:
+				return (*strataNullString)(&m.Name)
+			}
+			return nil
+		},
+		Value: func(m *Member, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			case 3:
+				return m.TeamID
+			case 4:
+				return m.Name
+			}
+			return nil
+		},
+		State: func(m *Member) *strata.State { return m.StrataState() },
+	})
+}
+
+// BadgeRel holds the relations of Badge.
+var BadgeRel = struct {
+	Owner *strata.Relation[Badge, Member]
+}{
+	Owner: &strata.Relation[Badge, Member]{
+		Name:       "owner",
+		Kind:       strata.BelongsTo,
+		ForeignKey: "owner_id",
+		One:        func(m *Badge) **Member { return &m.Owner },
+	},
+}
+
+// Column names of Badge.
+const (
+	BadgeColID        = "id"
+	BadgeColCreatedAt = "created_at"
+	BadgeColUpdatedAt = "updated_at"
+	BadgeColOwnerID   = "owner_id"
+	BadgeColLabel     = "label"
+)
+
+// BadgeCols holds the column names of Badge.
+var BadgeCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+	OwnerID   string
+	Label     string
+}{
+	ID:        BadgeColID,
+	CreatedAt: BadgeColCreatedAt,
+	UpdatedAt: BadgeColUpdatedAt,
+	OwnerID:   BadgeColOwnerID,
+	Label:     BadgeColLabel,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Badge]{
+		Name:         "Badge",
+		Table:        "badges",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{BadgeColID, BadgeColCreatedAt, BadgeColUpdatedAt, BadgeColOwnerID, BadgeColLabel},
+		Track:        true,
+		Fillable:     []string{BadgeColLabel},
+		Guarded:      []string{"*"},
+		Relations:    []strata.Relationship[Badge]{BadgeRel.Owner},
+		Ptr: func(m *Badge, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			case 3:
+				return (*strataNullInt64)(&m.OwnerID)
+			case 4:
+				return (*strataNullString)(&m.Label)
+			}
+			return nil
+		},
+		Value: func(m *Badge, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			case 3:
+				return m.OwnerID
+			case 4:
+				return m.Label
+			}
+			return nil
+		},
+		State: func(m *Badge) *strata.State { return m.StrataState() },
+	})
+}
+
+// NoteRel holds the relations of Note.
+var NoteRel = struct {
+	Member *strata.Relation[Note, Member]
+}{
+	Member: &strata.Relation[Note, Member]{
+		Name:  "member",
+		Kind:  strata.BelongsTo,
+		Touch: true,
+		One:   func(m *Note) **Member { return &m.Member },
+	},
+}
+
+// Column names of Note.
+const (
+	NoteColID        = "id"
+	NoteColCreatedAt = "created_at"
+	NoteColUpdatedAt = "updated_at"
+	NoteColMemberID  = "member_id"
+	NoteColBody      = "body"
+)
+
+// NoteCols holds the column names of Note.
+var NoteCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+	MemberID  string
+	Body      string
+}{
+	ID:        NoteColID,
+	CreatedAt: NoteColCreatedAt,
+	UpdatedAt: NoteColUpdatedAt,
+	MemberID:  NoteColMemberID,
+	Body:      NoteColBody,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Note]{
+		Name:         "Note",
+		Table:        "notes",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{NoteColID, NoteColCreatedAt, NoteColUpdatedAt, NoteColMemberID, NoteColBody},
+		Track:        true,
+		Fillable:     []string{NoteColBody},
+		Guarded:      []string{"*"},
+		Relations:    []strata.Relationship[Note]{NoteRel.Member},
+		Ptr: func(m *Note, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			case 3:
+				return (*strataNullInt64)(&m.MemberID)
+			case 4:
+				return (*strataNullString)(&m.Body)
+			}
+			return nil
+		},
+		Value: func(m *Note, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			case 3:
+				return m.MemberID
+			case 4:
+				return m.Body
+			}
+			return nil
+		},
+		State: func(m *Note) *strata.State { return m.StrataState() },
 	})
 }
 

@@ -23,6 +23,11 @@ func (meta *Meta[T]) buildIndex() {
 		if i, ok := meta.index[meta.PrimaryKey]; ok {
 			meta.pk = i
 		}
+		for _, rel := range meta.Relations {
+			if rel.touches() {
+				meta.touching = append(meta.touching, rel)
+			}
+		}
 	})
 }
 

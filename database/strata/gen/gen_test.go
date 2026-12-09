@@ -34,7 +34,7 @@ func TestRenderGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	golden(t, "models", src)
-	if got := strings.Join(models, ","); got != "Account,Tag,Doc,Secret,Open" {
+	if got := strings.Join(models, ","); got != "Account,Tag,Doc,Secret,Open,Club,Crest" {
 		t.Errorf("models = %s", got)
 	}
 	again, _, _ := Render(filepath.Join("testdata", "models"), DefaultOutput)
@@ -251,8 +251,12 @@ type M struct {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(src, "Posts") || strings.Contains(src, "Temp") || strings.Contains(src, "hidden") {
+	if strings.Contains(src, "MColPosts") || strings.Contains(src, "Temp") || strings.Contains(src, "hidden") {
 		t.Errorf("skipped fields in output:\n%s", src)
+	}
+	// Relations are not columns; they are in MRel.
+	if !strings.Contains(src, "Posts *strata.Relation[M, M]") || !strings.Contains(src, "[]strata.Relationship[M]{MRel.Posts}") {
+		t.Errorf("relation missing:\n%s", src)
 	}
 	if !strings.Contains(src, `MColA         = "a"`) || !strings.Contains(src, `MColB         = "b"`) {
 		t.Errorf("multi-name field missing:\n%s", src)

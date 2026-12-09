@@ -44,3 +44,4 @@ TransactionNoop
 CompileSimpleSelect
 LengthAwareJSON
 Scan10kTracked
+EagerLoad
