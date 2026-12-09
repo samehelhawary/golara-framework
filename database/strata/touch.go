@@ -96,7 +96,9 @@ func (r *Relation[P, R]) touchRelated(ctx context.Context, p *P, seen map[touchK
 	}
 	switch r.Kind {
 	case BelongsTo:
-	case BelongsToMany:
+	case MorphTo:
+		return r.touchMorphTo(ctx, p, seen)
+	case BelongsToMany, MorphToMany, MorphedByMany:
 		return r.touchBelongsToManyRelated(ctx, p, seen)
 	default:
 		return nil

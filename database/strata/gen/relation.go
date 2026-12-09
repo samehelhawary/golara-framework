@@ -3,6 +3,7 @@ package gen
 import (
 	"fmt"
 	"go/ast"
+	"go/parser"
 	"slices"
 	"strings"
 	"unicode"
@@ -13,7 +14,7 @@ type relation struct {
 	field   string // Go field name
 	path    string // selector from the receiver
 	name    string // relation name: the field name, lower camel case
-	kind    string // belongsTo, hasOne, hasMany, belongsToMany
+	kind    string // a key of relKinds
 	related string // related type as written in the generated file
 	// options in the order the Relation struct declares them
 	foreignKey, localKey, ownerKey          string
@@ -21,23 +22,59 @@ type relation struct {
 	parentKey, relatedKey, pivotAccessor    string
 	pivotColumns                            []string
 	pivotTimestamps, touch, withDefault     bool
+	// through is the intermediate model type as written in the generated
+	// file (from through=Type).
+	through                             string
+	throughExpr                         string
+	firstKey, secondKey, secondLocalKey string
+	morphName, morphType, morphID       string
+	ofMany, ofManyColumn                string
 }
 
 // relKinds maps the tag kinds to the strata constants.
 var relKinds = map[string]string{
-	"belongsTo":     "strata.BelongsTo",
-	"hasOne":        "strata.HasOne",
-	"hasMany":       "strata.HasMany",
-	"belongsToMany": "strata.BelongsToMany",
+	"belongsTo":      "strata.BelongsTo",
+	"hasOne":         "strata.HasOne",
+	"hasMany":        "strata.HasMany",
+	"belongsToMany":  "strata.BelongsToMany",
+	"hasOneThrough":  "strata.HasOneThrough",
+	"hasManyThrough": "strata.HasManyThrough",
+	"morphOne":       "strata.MorphOne",
+	"morphMany":      "strata.MorphMany",
+	"morphTo":        "strata.MorphTo",
+	"morphToMany":    "strata.MorphToMany",
+	"morphedByMany":  "strata.MorphedByMany",
 }
+
+// oneKinds are the kinds whose field is a pointer: *Related, or
+// *strata.Morph for morphTo.
+var oneKinds = []string{"belongsTo", "hasOne", "hasOneThrough", "morphOne", "morphTo"}
+
+// ofManyOptions are the one-of-many options; a relation takes one.
+var ofManyOptions = []string{"latestOfMany", "oldestOfMany", "ofMany"}
+
+// valueOptional are the options that may have a value or not.
+var valueOptional = []string{"latestOfMany", "oldestOfMany"}
 
 // relOptions lists the options each kind accepts.
 var relOptions = map[string][]string{
-	"belongsTo":     {"foreignKey", "ownerKey", "touch", "withDefault"},
-	"hasOne":        {"foreignKey", "localKey", "withDefault"},
-	"hasMany":       {"foreignKey", "localKey"},
-	"belongsToMany": {"table", "foreignPivotKey", "relatedPivotKey", "parentKey", "relatedKey", "withPivot", "timestamps", "as", "touch"},
+	"belongsTo":      {"foreignKey", "ownerKey", "touch", "withDefault"},
+	"hasOne":         {"foreignKey", "localKey", "withDefault", "latestOfMany", "oldestOfMany", "ofMany"},
+	"hasMany":        {"foreignKey", "localKey"},
+	"belongsToMany":  {"table", "foreignPivotKey", "relatedPivotKey", "parentKey", "relatedKey", "withPivot", "timestamps", "as", "touch"},
+	"hasOneThrough":  {"through", "firstKey", "secondKey", "localKey", "secondLocalKey", "withDefault"},
+	"hasManyThrough": {"through", "firstKey", "secondKey", "localKey", "secondLocalKey"},
+	"morphOne":       {"name", "type", "id", "localKey", "withDefault", "latestOfMany", "oldestOfMany", "ofMany"},
+	"morphMany":      {"name", "type", "id", "localKey"},
+	"morphTo":        {"name", "type", "id", "ownerKey"},
+	"morphToMany":    {"name", "table", "foreignPivotKey", "relatedPivotKey", "parentKey", "relatedKey", "withPivot", "timestamps", "as", "touch"},
+	"morphedByMany":  {"name", "table", "foreignPivotKey", "relatedPivotKey", "parentKey", "relatedKey", "withPivot", "timestamps", "as", "touch"},
 }
+
+// needsName are the kinds that need the name= option (the source's
+// morphMany(Comment::class, 'commentable')); morphTo defaults it to the
+// field name.
+var needsName = []string{"morphOne", "morphMany", "morphToMany", "morphedByMany"}
 
 // relation records a relation field.
 func (w *walker) relation(d *decl, f *ast.Field, prefix, tag string) error {
@@ -53,7 +90,10 @@ func (w *walker) relation(d *decl, f *ast.Field, prefix, tag string) error {
 			return w.p.errorf(f.Pos(), "%s: %v", n.Name, err)
 		}
 		r.field, r.path, r.name = n.Name, prefix+n.Name, lowerFirst(n.Name)
-		one := r.kind == "belongsTo" || r.kind == "hasOne"
+		if r.kind == "morphTo" && r.morphName == "" {
+			r.morphName = columnName(n.Name)
+		}
+		one := slices.Contains(oneKinds, r.kind)
 		var elem ast.Expr
 		switch t := f.Type.(type) {
 		case *ast.StarExpr:
@@ -65,15 +105,32 @@ func (w *walker) relation(d *decl, f *ast.Field, prefix, tag string) error {
 				elem = t.Elt
 			}
 		}
+		if elem != nil && r.kind == "morphTo" && !w.isStrataMorph(d, elem) {
+			elem = nil
+		}
 		if elem == nil {
 			want := "[]Related"
-			if one {
+			switch {
+			case r.kind == "morphTo":
+				want = "*strata.Morph"
+			case one:
 				want = "*Related"
 			}
 			return w.p.errorf(f.Pos(), "%s: a %s relation field must be %s, not %s", n.Name, r.kind, want, exprString(f.Type))
 		}
-		if r.related, err = w.relatedType(d, f, elem); err != nil {
+		if r.kind == "morphTo" {
+			r.related = "strata.Morph"
+		} else if r.related, err = w.relatedType(d, f, elem); err != nil {
 			return err
+		}
+		if r.throughExpr != "" {
+			te, perr := parser.ParseExpr(r.throughExpr)
+			if perr != nil {
+				return w.p.errorf(f.Pos(), "%s: through=%s is not a type name", n.Name, r.throughExpr)
+			}
+			if r.through, err = w.relatedType(d, f, te); err != nil {
+				return err
+			}
 		}
 		if slices.ContainsFunc(w.relations, func(x relation) bool { return x.name == r.name }) {
 			return w.p.errorf(f.Pos(), "relation %s is declared twice", r.name)
@@ -117,6 +174,17 @@ func (w *walker) relatedType(d *decl, f *ast.Field, t ast.Expr) (string, error) 
 	return "", w.p.errorf(f.Pos(), "related type %s must be a named struct type", exprString(t))
 }
 
+// isStrataMorph reports whether t is strata.Morph (under whatever name
+// the file imports the strata package).
+func (w *walker) isStrataMorph(d *decl, t ast.Expr) bool {
+	sel, ok := t.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "Morph" {
+		return false
+	}
+	pkg, ok := sel.X.(*ast.Ident)
+	return ok && d.imports[pkg.Name] == strataPath
+}
+
 // reserved are the package names the generated file imports itself.
 var reserved = map[string]bool{"sql": true, "strconv": true, "time": true, "strata": true}
 
@@ -127,8 +195,9 @@ func parseRelTag(tag string) (relation, error) {
 	r := relation{kind: strings.TrimSpace(parts[0])}
 	allowed, ok := relOptions[r.kind]
 	if !ok {
-		return r, fmt.Errorf("unknown relation kind %q (belongsTo, hasOne, hasMany or belongsToMany)", r.kind)
+		return r, fmt.Errorf("unknown relation kind %q (belongsTo, hasOne, hasMany, belongsToMany, hasOneThrough, hasManyThrough, morphOne, morphMany, morphTo, morphToMany or morphedByMany)", r.kind)
 	}
+	ofMany := ""
 	for _, opt := range parts[1:] {
 		opt = strings.TrimSpace(opt)
 		if opt == "" {
@@ -139,11 +208,20 @@ func parseRelTag(tag string) (relation, error) {
 			return r, fmt.Errorf("option %q is not supported by %s relations", key, r.kind)
 		}
 		flag := key == "timestamps" || key == "touch" || key == "withDefault"
+		optional := slices.Contains(valueOptional, key)
 		switch {
 		case flag && hasValue:
 			return r, fmt.Errorf("option %s takes no value", key)
-		case !flag && (!hasValue || value == ""):
+		case optional && hasValue && value == "":
+			return r, fmt.Errorf("option %s needs a column after =", key)
+		case !flag && !optional && (!hasValue || value == ""):
 			return r, fmt.Errorf("option %s needs a value (%s=...)", key, key)
+		}
+		if slices.Contains(ofManyOptions, key) {
+			if ofMany != "" {
+				return r, fmt.Errorf("options %s and %s cannot be combined", ofMany, key)
+			}
+			ofMany = key
 		}
 		switch key {
 		case "foreignKey":
@@ -176,7 +254,38 @@ func parseRelTag(tag string) (relation, error) {
 			r.touch = true
 		case "withDefault":
 			r.withDefault = true
+		case "through":
+			r.throughExpr = value
+		case "firstKey":
+			r.firstKey = value
+		case "secondKey":
+			r.secondKey = value
+		case "secondLocalKey":
+			r.secondLocalKey = value
+		case "name":
+			r.morphName = value
+		case "type":
+			r.morphType = value
+		case "id":
+			r.morphID = value
+		case "latestOfMany":
+			r.ofMany, r.ofManyColumn = "max", value
+		case "oldestOfMany":
+			r.ofMany, r.ofManyColumn = "min", value
+		case "ofMany":
+			col, agg, found := strings.Cut(value, ":")
+			agg = strings.ToLower(agg)
+			if !found || col == "" || (agg != "max" && agg != "min") {
+				return r, fmt.Errorf("option ofMany needs column:max or column:min, not %q", value)
+			}
+			r.ofMany, r.ofManyColumn = agg, col
 		}
+	}
+	switch {
+	case (r.kind == "hasOneThrough" || r.kind == "hasManyThrough") && r.throughExpr == "":
+		return r, fmt.Errorf("%s relations need the through=Model option", r.kind)
+	case slices.Contains(needsName, r.kind) && r.morphName == "":
+		return r, fmt.Errorf("%s relations need the name= option (the morph name, as \"commentable\")", r.kind)
 	}
 	return r, nil
 }

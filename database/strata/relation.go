@@ -234,6 +234,10 @@ type Relation[P, R any] struct {
 	// parent key) and rCol the column of R (BelongsTo: the owner key;
 	// HasOne/HasMany: the foreign key; BelongsToMany: the related key).
 	pCol, rCol int
+	// tm is the intermediate model of a through relation, and tscan R's
+	// Meta plus the through key column (see relation_through.go).
+	tm    *throughMeta
+	tscan *Meta[R]
 }
 
 // RelationName returns the relation name.
@@ -336,7 +340,7 @@ func (r *Relation[P, R]) resolve() error {
 	if r.rCol, ok = rm.column(rName); !ok {
 		return fail("%s has no column %q", rm.Name, rName)
 	}
-	return nil
+	return r.resolveOfMany()
 }
 
 // snakeName is the Go-style snake case of the generator's column names:
@@ -423,7 +427,13 @@ func (r *Relation[P, R]) Query(ctx context.Context, p *P) *Q[R] {
 		return q.Where(r.rm.qualify(r.OwnerKey), "=", r.pm.Value(p, r.pCol))
 	}
 	fk := r.rm.qualify(r.ForeignKey)
-	return q.Where(fk, "=", r.pm.Value(p, r.pCol)).WhereNotNull(fk)
+	key := r.pm.Value(p, r.pCol)
+	if r.isOneOfMany() {
+		q = r.applyOneOfMany(ctx, conn, q, []string{r.ForeignKey}, func(sub *Q[R]) {
+			sub.Where(fk, "=", key).WhereNotNull(fk)
+		})
+	}
+	return q.Where(fk, "=", key).WhereNotNull(fk)
 }
 
 // Get runs the relation's query for p and returns the related models.

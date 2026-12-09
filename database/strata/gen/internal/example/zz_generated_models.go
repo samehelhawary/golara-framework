@@ -493,6 +493,439 @@ func init() {
 	})
 }
 
+// PhotoRel holds the relations of Photo.
+var PhotoRel = struct {
+	Reactions *strata.Relation[Photo, Reaction]
+	Cover     *strata.Relation[Photo, Cover]
+	Labels    *strata.Relation[Photo, Label]
+}{
+	Reactions: &strata.Relation[Photo, Reaction]{
+		Name:      "reactions",
+		Kind:      strata.MorphMany,
+		MorphName: "reactable",
+		Many:      func(m *Photo) *[]Reaction { return &m.Reactions },
+	},
+	Cover: &strata.Relation[Photo, Cover]{
+		Name:      "cover",
+		Kind:      strata.MorphOne,
+		MorphName: "coverable",
+		OfMany:    "max",
+		One:       func(m *Photo) **Cover { return &m.Cover },
+	},
+	Labels: &strata.Relation[Photo, Label]{
+		Name:      "labels",
+		Kind:      strata.MorphToMany,
+		MorphName: "labelable",
+		Many:      func(m *Photo) *[]Label { return &m.Labels },
+	},
+}
+
+// Column names of Photo.
+const (
+	PhotoColID        = "id"
+	PhotoColCreatedAt = "created_at"
+	PhotoColUpdatedAt = "updated_at"
+	PhotoColTitle     = "title"
+)
+
+// PhotoCols holds the column names of Photo.
+var PhotoCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+	Title     string
+}{
+	ID:        PhotoColID,
+	CreatedAt: PhotoColCreatedAt,
+	UpdatedAt: PhotoColUpdatedAt,
+	Title:     PhotoColTitle,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Photo]{
+		Name:         "Photo",
+		Table:        "photos",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{PhotoColID, PhotoColCreatedAt, PhotoColUpdatedAt, PhotoColTitle},
+		Track:        true,
+		Fillable:     []string{PhotoColTitle},
+		Guarded:      []string{"*"},
+		Relations:    []strata.Relationship[Photo]{PhotoRel.Reactions, PhotoRel.Cover, PhotoRel.Labels},
+		Ptr: func(m *Photo, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			case 3:
+				return (*strataNullString)(&m.Title)
+			}
+			return nil
+		},
+		Value: func(m *Photo, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			case 3:
+				return m.Title
+			}
+			return nil
+		},
+		State: func(m *Photo) *strata.State { return m.StrataState() },
+	})
+}
+
+// ClipRel holds the relations of Clip.
+var ClipRel = struct {
+	Reactions *strata.Relation[Clip, Reaction]
+}{
+	Reactions: &strata.Relation[Clip, Reaction]{
+		Name:      "reactions",
+		Kind:      strata.MorphMany,
+		MorphName: "reactable",
+		Many:      func(m *Clip) *[]Reaction { return &m.Reactions },
+	},
+}
+
+// Column names of Clip.
+const (
+	ClipColID        = "id"
+	ClipColCreatedAt = "created_at"
+	ClipColUpdatedAt = "updated_at"
+	ClipColTitle     = "title"
+)
+
+// ClipCols holds the column names of Clip.
+var ClipCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+	Title     string
+}{
+	ID:        ClipColID,
+	CreatedAt: ClipColCreatedAt,
+	UpdatedAt: ClipColUpdatedAt,
+	Title:     ClipColTitle,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Clip]{
+		Name:         "Clip",
+		Table:        "clips",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{ClipColID, ClipColCreatedAt, ClipColUpdatedAt, ClipColTitle},
+		Track:        true,
+		Fillable:     []string{ClipColTitle},
+		Guarded:      []string{"*"},
+		Relations:    []strata.Relationship[Clip]{ClipRel.Reactions},
+		Ptr: func(m *Clip, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			case 3:
+				return (*strataNullString)(&m.Title)
+			}
+			return nil
+		},
+		Value: func(m *Clip, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			case 3:
+				return m.Title
+			}
+			return nil
+		},
+		State: func(m *Clip) *strata.State { return m.StrataState() },
+	})
+}
+
+// ReactionRel holds the relations of Reaction.
+var ReactionRel = struct {
+	Reactable *strata.Relation[Reaction, strata.Morph]
+}{
+	Reactable: &strata.Relation[Reaction, strata.Morph]{
+		Name:      "reactable",
+		Kind:      strata.MorphTo,
+		MorphName: "reactable",
+		One:       func(m *Reaction) **strata.Morph { return &m.Reactable },
+	},
+}
+
+// Column names of Reaction.
+const (
+	ReactionColID            = "id"
+	ReactionColCreatedAt     = "created_at"
+	ReactionColUpdatedAt     = "updated_at"
+	ReactionColReactableType = "reactable_type"
+	ReactionColReactableID   = "reactable_id"
+	ReactionColBody          = "body"
+)
+
+// ReactionCols holds the column names of Reaction.
+var ReactionCols = struct {
+	ID            string
+	CreatedAt     string
+	UpdatedAt     string
+	ReactableType string
+	ReactableID   string
+	Body          string
+}{
+	ID:            ReactionColID,
+	CreatedAt:     ReactionColCreatedAt,
+	UpdatedAt:     ReactionColUpdatedAt,
+	ReactableType: ReactionColReactableType,
+	ReactableID:   ReactionColReactableID,
+	Body:          ReactionColBody,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Reaction]{
+		Name:         "Reaction",
+		Table:        "reactions",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{ReactionColID, ReactionColCreatedAt, ReactionColUpdatedAt, ReactionColReactableType, ReactionColReactableID, ReactionColBody},
+		Track:        true,
+		Fillable:     []string{ReactionColBody},
+		Guarded:      []string{"*"},
+		Relations:    []strata.Relationship[Reaction]{ReactionRel.Reactable},
+		Ptr: func(m *Reaction, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			case 3:
+				return (*strataNullString)(&m.ReactableType)
+			case 4:
+				return (*strataNullInt64)(&m.ReactableID)
+			case 5:
+				return (*strataNullString)(&m.Body)
+			}
+			return nil
+		},
+		Value: func(m *Reaction, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			case 3:
+				return m.ReactableType
+			case 4:
+				return m.ReactableID
+			case 5:
+				return m.Body
+			}
+			return nil
+		},
+		State: func(m *Reaction) *strata.State { return m.StrataState() },
+	})
+}
+
+// CoverRel holds the relations of Cover.
+var CoverRel = struct {
+	Coverable *strata.Relation[Cover, strata.Morph]
+}{
+	Coverable: &strata.Relation[Cover, strata.Morph]{
+		Name:      "coverable",
+		Kind:      strata.MorphTo,
+		MorphName: "coverable",
+		One:       func(m *Cover) **strata.Morph { return &m.Coverable },
+	},
+}
+
+// Column names of Cover.
+const (
+	CoverColID            = "id"
+	CoverColCreatedAt     = "created_at"
+	CoverColUpdatedAt     = "updated_at"
+	CoverColCoverableType = "coverable_type"
+	CoverColCoverableID   = "coverable_id"
+	CoverColURL           = "url"
+)
+
+// CoverCols holds the column names of Cover.
+var CoverCols = struct {
+	ID            string
+	CreatedAt     string
+	UpdatedAt     string
+	CoverableType string
+	CoverableID   string
+	URL           string
+}{
+	ID:            CoverColID,
+	CreatedAt:     CoverColCreatedAt,
+	UpdatedAt:     CoverColUpdatedAt,
+	CoverableType: CoverColCoverableType,
+	CoverableID:   CoverColCoverableID,
+	URL:           CoverColURL,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Cover]{
+		Name:         "Cover",
+		Table:        "covers",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{CoverColID, CoverColCreatedAt, CoverColUpdatedAt, CoverColCoverableType, CoverColCoverableID, CoverColURL},
+		Track:        true,
+		Fillable:     []string{CoverColURL},
+		Guarded:      []string{"*"},
+		Relations:    []strata.Relationship[Cover]{CoverRel.Coverable},
+		Ptr: func(m *Cover, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			case 3:
+				return (*strataNullString)(&m.CoverableType)
+			case 4:
+				return (*strataNullInt64)(&m.CoverableID)
+			case 5:
+				return (*strataNullString)(&m.URL)
+			}
+			return nil
+		},
+		Value: func(m *Cover, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			case 3:
+				return m.CoverableType
+			case 4:
+				return m.CoverableID
+			case 5:
+				return m.URL
+			}
+			return nil
+		},
+		State: func(m *Cover) *strata.State { return m.StrataState() },
+	})
+}
+
+// LabelRel holds the relations of Label.
+var LabelRel = struct {
+	Photos *strata.Relation[Label, Photo]
+}{
+	Photos: &strata.Relation[Label, Photo]{
+		Name:      "photos",
+		Kind:      strata.MorphedByMany,
+		MorphName: "labelable",
+		Many:      func(m *Label) *[]Photo { return &m.Photos },
+	},
+}
+
+// Column names of Label.
+const (
+	LabelColID        = "id"
+	LabelColCreatedAt = "created_at"
+	LabelColUpdatedAt = "updated_at"
+	LabelColName      = "name"
+)
+
+// LabelCols holds the column names of Label.
+var LabelCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+	Name      string
+}{
+	ID:        LabelColID,
+	CreatedAt: LabelColCreatedAt,
+	UpdatedAt: LabelColUpdatedAt,
+	Name:      LabelColName,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Label]{
+		Name:         "Label",
+		Table:        "labels",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{LabelColID, LabelColCreatedAt, LabelColUpdatedAt, LabelColName},
+		Track:        true,
+		Fillable:     []string{LabelColName},
+		Guarded:      []string{"*"},
+		Relations:    []strata.Relationship[Label]{LabelRel.Photos},
+		Ptr: func(m *Label, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			case 3:
+				return (*strataNullString)(&m.Name)
+			}
+			return nil
+		},
+		Value: func(m *Label, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			case 3:
+				return m.Name
+			}
+			return nil
+		},
+		State: func(m *Label) *strata.State { return m.StrataState() },
+	})
+}
+
 // TeamRel holds the relations of Team.
 var TeamRel = struct {
 	Members *strata.Relation[Team, Member]
@@ -836,6 +1269,257 @@ func init() {
 			return nil
 		},
 		State: func(m *Note) *strata.State { return m.StrataState() },
+	})
+}
+
+// RegionRel holds the relations of Region.
+var RegionRel = struct {
+	Sales     *strata.Relation[Region, Sale]
+	FirstSale *strata.Relation[Region, Sale]
+}{
+	Sales: &strata.Relation[Region, Sale]{
+		Name:    "sales",
+		Kind:    strata.HasManyThrough,
+		Through: strata.ThroughOf[Store](),
+		Many:    func(m *Region) *[]Sale { return &m.Sales },
+	},
+	FirstSale: &strata.Relation[Region, Sale]{
+		Name:        "firstSale",
+		Kind:        strata.HasOneThrough,
+		WithDefault: true,
+		Through:     strata.ThroughOf[Store](),
+		One:         func(m *Region) **Sale { return &m.FirstSale },
+	},
+}
+
+// Column names of Region.
+const (
+	RegionColID        = "id"
+	RegionColCreatedAt = "created_at"
+	RegionColUpdatedAt = "updated_at"
+	RegionColName      = "name"
+)
+
+// RegionCols holds the column names of Region.
+var RegionCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+	Name      string
+}{
+	ID:        RegionColID,
+	CreatedAt: RegionColCreatedAt,
+	UpdatedAt: RegionColUpdatedAt,
+	Name:      RegionColName,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Region]{
+		Name:         "Region",
+		Table:        "regions",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{RegionColID, RegionColCreatedAt, RegionColUpdatedAt, RegionColName},
+		Track:        true,
+		Fillable:     []string{RegionColName},
+		Guarded:      []string{"*"},
+		Relations:    []strata.Relationship[Region]{RegionRel.Sales, RegionRel.FirstSale},
+		Ptr: func(m *Region, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			case 3:
+				return (*strataNullString)(&m.Name)
+			}
+			return nil
+		},
+		Value: func(m *Region, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			case 3:
+				return m.Name
+			}
+			return nil
+		},
+		State: func(m *Region) *strata.State { return m.StrataState() },
+	})
+}
+
+// StoreRel holds the relations of Store.
+var StoreRel = struct {
+	LatestSale  *strata.Relation[Store, Sale]
+	BiggestSale *strata.Relation[Store, Sale]
+}{
+	LatestSale: &strata.Relation[Store, Sale]{
+		Name:   "latestSale",
+		Kind:   strata.HasOne,
+		OfMany: "max",
+		One:    func(m *Store) **Sale { return &m.LatestSale },
+	},
+	BiggestSale: &strata.Relation[Store, Sale]{
+		Name:         "biggestSale",
+		Kind:         strata.HasOne,
+		OfMany:       "max",
+		OfManyColumn: "amount",
+		One:          func(m *Store) **Sale { return &m.BiggestSale },
+	},
+}
+
+// Column names of Store.
+const (
+	StoreColID        = "id"
+	StoreColCreatedAt = "created_at"
+	StoreColUpdatedAt = "updated_at"
+	StoreColRegionID  = "region_id"
+	StoreColName      = "name"
+)
+
+// StoreCols holds the column names of Store.
+var StoreCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+	RegionID  string
+	Name      string
+}{
+	ID:        StoreColID,
+	CreatedAt: StoreColCreatedAt,
+	UpdatedAt: StoreColUpdatedAt,
+	RegionID:  StoreColRegionID,
+	Name:      StoreColName,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Store]{
+		Name:         "Store",
+		Table:        "stores",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{StoreColID, StoreColCreatedAt, StoreColUpdatedAt, StoreColRegionID, StoreColName},
+		Track:        true,
+		Fillable:     []string{StoreColName},
+		Guarded:      []string{"*"},
+		Relations:    []strata.Relationship[Store]{StoreRel.LatestSale, StoreRel.BiggestSale},
+		Ptr: func(m *Store, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			case 3:
+				return (*strataNullInt64)(&m.RegionID)
+			case 4:
+				return (*strataNullString)(&m.Name)
+			}
+			return nil
+		},
+		Value: func(m *Store, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			case 3:
+				return m.RegionID
+			case 4:
+				return m.Name
+			}
+			return nil
+		},
+		State: func(m *Store) *strata.State { return m.StrataState() },
+	})
+}
+
+// Column names of Sale.
+const (
+	SaleColID        = "id"
+	SaleColCreatedAt = "created_at"
+	SaleColUpdatedAt = "updated_at"
+	SaleColStoreID   = "store_id"
+	SaleColAmount    = "amount"
+)
+
+// SaleCols holds the column names of Sale.
+var SaleCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+	StoreID   string
+	Amount    string
+}{
+	ID:        SaleColID,
+	CreatedAt: SaleColCreatedAt,
+	UpdatedAt: SaleColUpdatedAt,
+	StoreID:   SaleColStoreID,
+	Amount:    SaleColAmount,
+}
+
+func init() {
+	strata.Register(&strata.Meta[Sale]{
+		Name:         "Sale",
+		Table:        "sales",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{SaleColID, SaleColCreatedAt, SaleColUpdatedAt, SaleColStoreID, SaleColAmount},
+		Track:        true,
+		Fillable:     []string{SaleColAmount},
+		Guarded:      []string{"*"},
+		Ptr: func(m *Sale, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			case 3:
+				return (*strataNullInt64)(&m.StoreID)
+			case 4:
+				return (*strataNullInt64)(&m.Amount)
+			}
+			return nil
+		},
+		Value: func(m *Sale, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			case 3:
+				return m.StoreID
+			case 4:
+				return m.Amount
+			}
+			return nil
+		},
+		State: func(m *Sale) *strata.State { return m.StrataState() },
 	})
 }
 

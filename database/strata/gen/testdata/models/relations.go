@@ -26,3 +26,22 @@ type Crest struct {
 	ClubID int64 `db:"club_id"`
 	Club   *Club `rel:"belongsTo"`
 }
+
+// League reaches crests through its clubs and has polymorphic relations.
+//
+//golara:model
+type League struct {
+	s.IDModel
+	Crests      []Crest         `rel:"hasManyThrough,through=Club"`
+	FirstCrest  *Crest          `rel:"hasOneThrough,through=Club,firstKey=league_id,secondKey=club_id,localKey=id,secondLocalKey=id,withDefault"`
+	Buyers      []shop.Customer `rel:"hasManyThrough,through=shop.Order"`
+	Logo        *Crest          `rel:"morphOne,name=imageable,latestOfMany"`
+	Badges      []Crest         `rel:"morphMany,name=badgeable,type=kind,id=ref,localKey=id"`
+	Owner       *s.Morph        `rel:"morphTo,type=owner_kind,id=owner_ref,ownerKey=id"`
+	Commentable *s.Morph        `rel:"morphTo"`
+	Tags        []Crest         `rel:"morphToMany,name=taggable,table=taggables,withPivot=weight,timestamps"`
+	Fans        []shop.Customer `rel:"morphedByMany,name=likeable,foreignPivotKey=like_id,relatedPivotKey=likeable_id"`
+	Newest      *Crest          `rel:"hasOne,oldestOfMany=created_at"`
+	Priciest    *Crest          `rel:"hasOne,ofMany=price:MAX"`
+	Newest2     *Crest          `rel:"morphOne,name=x,latestOfMany=created_at"`
+}

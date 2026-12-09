@@ -643,6 +643,174 @@ func init() {
 	})
 }
 
+// LeagueRel holds the relations of League.
+var LeagueRel = struct {
+	Crests      *strata.Relation[League, Crest]
+	FirstCrest  *strata.Relation[League, Crest]
+	Buyers      *strata.Relation[League, shop.Customer]
+	Logo        *strata.Relation[League, Crest]
+	Badges      *strata.Relation[League, Crest]
+	Owner       *strata.Relation[League, strata.Morph]
+	Commentable *strata.Relation[League, strata.Morph]
+	Tags        *strata.Relation[League, Crest]
+	Fans        *strata.Relation[League, shop.Customer]
+	Newest      *strata.Relation[League, Crest]
+	Priciest    *strata.Relation[League, Crest]
+	Newest2     *strata.Relation[League, Crest]
+}{
+	Crests: &strata.Relation[League, Crest]{
+		Name:    "crests",
+		Kind:    strata.HasManyThrough,
+		Through: strata.ThroughOf[Club](),
+		Many:    func(m *League) *[]Crest { return &m.Crests },
+	},
+	FirstCrest: &strata.Relation[League, Crest]{
+		Name:           "firstCrest",
+		Kind:           strata.HasOneThrough,
+		LocalKey:       "id",
+		WithDefault:    true,
+		Through:        strata.ThroughOf[Club](),
+		FirstKey:       "league_id",
+		SecondKey:      "club_id",
+		SecondLocalKey: "id",
+		One:            func(m *League) **Crest { return &m.FirstCrest },
+	},
+	Buyers: &strata.Relation[League, shop.Customer]{
+		Name:    "buyers",
+		Kind:    strata.HasManyThrough,
+		Through: strata.ThroughOf[shop.Order](),
+		Many:    func(m *League) *[]shop.Customer { return &m.Buyers },
+	},
+	Logo: &strata.Relation[League, Crest]{
+		Name:      "logo",
+		Kind:      strata.MorphOne,
+		MorphName: "imageable",
+		OfMany:    "max",
+		One:       func(m *League) **Crest { return &m.Logo },
+	},
+	Badges: &strata.Relation[League, Crest]{
+		Name:      "badges",
+		Kind:      strata.MorphMany,
+		LocalKey:  "id",
+		MorphName: "badgeable",
+		MorphType: "kind",
+		MorphID:   "ref",
+		Many:      func(m *League) *[]Crest { return &m.Badges },
+	},
+	Owner: &strata.Relation[League, strata.Morph]{
+		Name:      "owner",
+		Kind:      strata.MorphTo,
+		OwnerKey:  "id",
+		MorphName: "owner",
+		MorphType: "owner_kind",
+		MorphID:   "owner_ref",
+		One:       func(m *League) **strata.Morph { return &m.Owner },
+	},
+	Commentable: &strata.Relation[League, strata.Morph]{
+		Name:      "commentable",
+		Kind:      strata.MorphTo,
+		MorphName: "commentable",
+		One:       func(m *League) **strata.Morph { return &m.Commentable },
+	},
+	Tags: &strata.Relation[League, Crest]{
+		Name:            "tags",
+		Kind:            strata.MorphToMany,
+		Table:           "taggables",
+		PivotColumns:    []string{"weight"},
+		PivotTimestamps: true,
+		MorphName:       "taggable",
+		Many:            func(m *League) *[]Crest { return &m.Tags },
+	},
+	Fans: &strata.Relation[League, shop.Customer]{
+		Name:            "fans",
+		Kind:            strata.MorphedByMany,
+		ForeignPivotKey: "like_id",
+		RelatedPivotKey: "likeable_id",
+		MorphName:       "likeable",
+		Many:            func(m *League) *[]shop.Customer { return &m.Fans },
+	},
+	Newest: &strata.Relation[League, Crest]{
+		Name:         "newest",
+		Kind:         strata.HasOne,
+		OfMany:       "min",
+		OfManyColumn: "created_at",
+		One:          func(m *League) **Crest { return &m.Newest },
+	},
+	Priciest: &strata.Relation[League, Crest]{
+		Name:         "priciest",
+		Kind:         strata.HasOne,
+		OfMany:       "max",
+		OfManyColumn: "price",
+		One:          func(m *League) **Crest { return &m.Priciest },
+	},
+	Newest2: &strata.Relation[League, Crest]{
+		Name:         "newest2",
+		Kind:         strata.MorphOne,
+		MorphName:    "x",
+		OfMany:       "max",
+		OfManyColumn: "created_at",
+		One:          func(m *League) **Crest { return &m.Newest2 },
+	},
+}
+
+// Column names of League.
+const (
+	LeagueColID        = "id"
+	LeagueColCreatedAt = "created_at"
+	LeagueColUpdatedAt = "updated_at"
+)
+
+// LeagueCols holds the column names of League.
+var LeagueCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+}{
+	ID:        LeagueColID,
+	CreatedAt: LeagueColCreatedAt,
+	UpdatedAt: LeagueColUpdatedAt,
+}
+
+func init() {
+	strata.Register(&strata.Meta[League]{
+		Name:         "League",
+		Table:        "leagues",
+		PrimaryKey:   "id",
+		KeyType:      "int",
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{LeagueColID, LeagueColCreatedAt, LeagueColUpdatedAt},
+		Track:        true,
+		Guarded:      []string{"*"},
+		Relations:    []strata.Relationship[League]{LeagueRel.Crests, LeagueRel.FirstCrest, LeagueRel.Buyers, LeagueRel.Logo, LeagueRel.Badges, LeagueRel.Owner, LeagueRel.Commentable, LeagueRel.Tags, LeagueRel.Fans, LeagueRel.Newest, LeagueRel.Priciest, LeagueRel.Newest2},
+		Ptr: func(m *League, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			}
+			return nil
+		},
+		Value: func(m *League, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			}
+			return nil
+		},
+		State: func(m *League) *strata.State { return m.StrataState() },
+	})
+}
+
 // strataNullBool scans a bool column, storing the zero value for NULL.
 type strataNullBool bool
 

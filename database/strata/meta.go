@@ -125,6 +125,10 @@ type stateExtra struct {
 	// pivot holds the pivot row of a model loaded through a
 	// belongsToMany relation (the source's $model->pivot), by column.
 	pivot map[string]any
+	// throughKey is the intermediate model's key of a model loaded
+	// through a HasOneThrough or HasManyThrough relation (the source's
+	// laravel_through_key attribute).
+	throughKey any
 }
 
 // more returns the extra state, allocating it on first use.

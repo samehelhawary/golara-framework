@@ -351,7 +351,18 @@ func writeRelations(w *bytes.Buffer, m *model) {
 		if r.withDefault {
 			w.WriteString("\t\tWithDefault: true,\n")
 		}
-		if r.kind == "belongsTo" || r.kind == "hasOne" {
+		if r.through != "" {
+			fmt.Fprintf(w, "\t\tThrough: strata.ThroughOf[%s](),\n", r.through)
+		}
+		str("FirstKey", r.firstKey)
+		str("SecondKey", r.secondKey)
+		str("SecondLocalKey", r.secondLocalKey)
+		str("MorphName", r.morphName)
+		str("MorphType", r.morphType)
+		str("MorphID", r.morphID)
+		str("OfMany", r.ofMany)
+		str("OfManyColumn", r.ofManyColumn)
+		if slices.Contains(oneKinds, r.kind) {
 			fmt.Fprintf(w, "\t\tOne: func(m *%s) **%s { return &m.%s },\n", m.name, r.related, r.path)
 		} else {
 			fmt.Fprintf(w, "\t\tMany: func(m *%s) *[]%s { return &m.%s },\n", m.name, r.related, r.path)

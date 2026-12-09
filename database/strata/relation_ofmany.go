@@ -1,0 +1,163 @@
+package strata
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/samehelhawary/golara-framework/database"
+	"github.com/samehelhawary/golara-framework/database/query"
+)
+
+// This file implements one-of-many relations (the source framework's
+// CanBeOneOfMany): a HasOne (or MorphOne) whose related row is the one
+// with the greatest or least value of a column per parent.
+//
+//	//golara:model
+//	type User struct {
+//		strata.IDModel
+//		LatestLogin *Login `rel:"hasOne,latestOfMany"`
+//		TopPrice    *Price `rel:"hasOne,ofMany=price:max"`
+//	}
+//
+// The related query is joined to an aggregate subquery grouped by the
+// foreign key:
+//
+//	select "logins".* from "logins" inner join (select max("logins"."id")
+//	as "id_aggregate", "logins"."user_id" from "logins" where
+//	"logins"."user_id" = ? and "logins"."user_id" is not null group by
+//	"logins"."user_id") as "latestLogin" on "latestLogin"."id_aggregate" =
+//	"logins"."id" and "latestLogin"."user_id" = "logins"."user_id" ...
+//
+// When the column is not R's key a second level breaks ties on the key
+// with the same aggregate, as the source framework does, so every parent
+// gets exactly one row.
+
+// resolveOfMany checks and defaults the one-of-many options of a resolved
+// relation: OfMany must be "max" or "min" (any case) and OfManyColumn,
+// R's key by default, a column of R. Only HasOne and MorphOne relations
+// may be one of many.
+func (r *Relation[P, R]) resolveOfMany() error {
+	if r.OfMany == "" {
+		if r.OfManyColumn != "" {
+			return fmt.Errorf("strata: relation %s.%s: OfManyColumn is set without OfMany", r.pm.Name, r.Name)
+		}
+		return nil
+	}
+	if r.Kind != HasOne && r.Kind != MorphOne {
+		return fmt.Errorf("strata: relation %s.%s: a %s relation cannot be one of many", r.pm.Name, r.Name, r.Kind)
+	}
+	agg := strings.ToLower(r.OfMany)
+	if agg != "max" && agg != "min" {
+		return fmt.Errorf("strata: relation %s.%s: invalid aggregate [%s] used within ofMany relation. Available aggregates: MIN, MAX", r.pm.Name, r.Name, r.OfMany)
+	}
+	r.OfMany = agg
+	if r.OfManyColumn == "" {
+		r.OfManyColumn = r.rm.PrimaryKey
+	}
+	if _, ok := r.rm.column(r.OfManyColumn); !ok {
+		return fmt.Errorf("strata: relation %s.%s: %s has no column %q", r.pm.Name, r.Name, r.rm.Name, r.OfManyColumn)
+	}
+	return nil
+}
+
+// isOneOfMany reports whether the relation is one of many.
+func (r *Relation[P, R]) isOneOfMany() bool { return r.OfMany != "" }
+
+// ofManyAlias is the alias of the aggregate subquery: the relation name,
+// or name + "_of_many" when it equals R's table (the source framework's
+// getDefaultOneOfManyJoinAlias).
+func (r *Relation[P, R]) ofManyAlias() string {
+	if r.Name == r.rm.Table {
+		return r.Name + "_of_many"
+	}
+	return r.Name
+}
+
+// aggregateColumn is "agg(column) as alias", wrapped by the grammar that
+// compiles it.
+type aggregateColumn struct {
+	fn, column, alias, prefix string
+}
+
+// Value implements query.GrammarExpression.
+func (a aggregateColumn) Value(g query.Grammar) string {
+	c := query.NewCompiler(g, a.prefix)
+	return a.fn + "(" + c.Wrap(a.column) + ") as " + c.Wrap(a.alias)
+}
+
+// applyOneOfMany joins q, a query for R on conn, to the one-of-many
+// aggregate subqueries and returns it. group are R's columns the
+// aggregate groups by and the join matches on (HasOne: the foreign key;
+// MorphOne: the morph id and type columns); constrain adds the parent
+// constraint (a where on one parent's key, or the eager whereIn) to the
+// innermost subquery, as the source framework's getRelationQuery. The
+// subqueries keep R's global scopes, except those removed from q. q
+// selects R's columns when it selects nothing.
+func (r *Relation[P, R]) applyOneOfMany(ctx context.Context, conn *database.Connection, q *Q[R], group []string, constrain func(sub *Q[R])) *Q[R] {
+	if q.err != nil {
+		return q
+	}
+	type level struct {
+		column string
+		sub    *Q[R]
+		cols   []string // the aggregated columns of the level, newest first
+	}
+	columns := []string{r.OfManyColumn}
+	if r.OfManyColumn != r.rm.PrimaryKey {
+		columns = append(columns, r.rm.PrimaryKey)
+	}
+	alias := r.ofManyAlias()
+	prefix := conn.TablePrefix()
+	on := func(cols []string) func(*query.JoinClause) {
+		return func(j *query.JoinClause) {
+			for _, c := range cols {
+				j.On(alias+"."+c+"_aggregate", "=", r.rm.qualify(c))
+			}
+			for _, g := range group {
+				j.On(alias+"."+g, "=", r.rm.qualify(g))
+			}
+		}
+	}
+	var prev *level
+	for i, column := range columns {
+		sub := r.relatedQ(ctx, conn)
+		sub.removed, sub.removeAll = slices.Clone(q.removed), q.removeAll
+		cols := []string{column}
+		if prev != nil {
+			cols = append(cols, prev.cols...)
+		}
+		for k, c := range cols {
+			fn := r.OfMany
+			if k > 0 {
+				fn = "min"
+			}
+			sub.b.AddSelect(aggregateColumn{fn: fn, column: r.rm.qualify(c), alias: c + "_aggregate", prefix: prefix})
+		}
+		for _, g := range group {
+			sub.b.AddSelect(r.rm.qualify(g))
+			sub.b.GroupBy(r.rm.qualify(g))
+		}
+		if prev != nil {
+			if err := prev.sub.Err(); err != nil {
+				q.err = err
+				return q
+			}
+			sub.b.JoinSub(prev.sub.ToBase(), alias, on(prev.cols))
+		}
+		if i == 0 && constrain != nil {
+			constrain(sub)
+		}
+		prev = &level{column: column, sub: sub, cols: cols}
+	}
+	if err := prev.sub.Err(); err != nil {
+		q.err = err
+		return q
+	}
+	q.b.JoinSub(prev.sub.ToBase(), alias, on(prev.cols))
+	if q.b.Clauses().Columns == nil {
+		q.b.Select(r.rm.qualify("*"))
+	}
+	return q
+}

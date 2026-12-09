@@ -1,16 +1,34 @@
 package strata
 
 import (
+	"bytes"
 	"context"
-	"errors"
+	"fmt"
+	"slices"
 
 	"github.com/samehelhawary/golara-framework/database"
 )
 
+// This file implements HasOneThrough and HasManyThrough (the source
+// framework's HasOneOrManyThrough): R reached through an intermediate
+// model M, R joined to M's table and constrained on M's first key.
+//
+//	//golara:model
+//	type Country struct {
+//		strata.IDModel
+//		Posts []Post `rel:"hasManyThrough,through=User"`
+//	}
+//
+// selects "posts".*, "users"."country_id" as "laravel_through_key" from
+// "posts" inner join "users" on "users"."id" = "posts"."user_id" where
+// "users"."country_id" = ?. The related models are scanned through a copy
+// of R's Meta with the extra through key column, so the plain scan path
+// pays nothing for it; the key lives in the model's State.
+
 // ThroughModel describes the intermediate model of a HasOneThrough or
 // HasManyThrough relation. The generator emits ThroughOf[M]() for the
-// through=M option; the related Meta is looked up on first use, so M may
-// live in another package.
+// through=M option; M's Meta is looked up on first use, so M may live in
+// another package.
 type ThroughModel struct {
 	meta func() (*throughMeta, error)
 }
@@ -19,6 +37,7 @@ type ThroughModel struct {
 // relation needs.
 type throughMeta struct {
 	Name, Table, PrimaryKey, SoftDelete string
+	Columns                             []string
 }
 
 // ThroughOf returns the ThroughModel of model type M.
@@ -28,24 +47,280 @@ func ThroughOf[M any]() *ThroughModel {
 		if err != nil {
 			return nil, err
 		}
-		return &throughMeta{Name: m.Name, Table: m.Table, PrimaryKey: m.PrimaryKey, SoftDelete: m.SoftDelete}, nil
+		return &throughMeta{Name: m.Name, Table: m.Table, PrimaryKey: m.PrimaryKey, SoftDelete: m.SoftDelete, Columns: m.Columns}, nil
 	}}
 }
 
-// errThroughTODO is returned by the through stubs until they are built.
-var errThroughTODO = errors.New("strata: through relations are not implemented yet")
+// qualify returns "table.column".
+func (tm *throughMeta) qualify(column string) string { return tm.Table + "." + column }
 
-// resolveThrough resolves a HasOneThrough or HasManyThrough relation.
-// Stub: implemented by the through work.
-func (r *Relation[P, R]) resolveThrough() error { return errThroughTODO }
+// throughKeyAlias is the alias of the selected through key, as the
+// source framework's laravel_through_key.
+const throughKeyAlias = "laravel_through_key"
 
-// throughQuery returns R joined to the intermediate table, constrained
-// to p. Stub.
-func (r *Relation[P, R]) throughQuery(ctx context.Context, p *P) *Q[R] {
-	return errQ[R](errThroughTODO)
+// throughSoftDeleteScope names the scope that leaves out rows whose
+// intermediate model is trashed (the source's SoftDeletableHasManyThrough).
+const throughSoftDeleteScope = "SoftDeletableHasManyThrough"
+
+// resolveThrough resolves a HasOneThrough or HasManyThrough relation with
+// the source framework's defaults: FirstKey = snake(P) + "_" + P's key
+// on M, SecondKey = snake(M) + "_" + M's key on R, LocalKey = P's key,
+// SecondLocalKey = M's key.
+func (r *Relation[P, R]) resolveThrough() error {
+	pm, err := MetaOf[P]()
+	if err != nil {
+		return err
+	}
+	rm, err := MetaOf[R]()
+	if err != nil {
+		return err
+	}
+	r.pm, r.rm, r.index = pm, rm, relationIndex(pm, r)
+	fail := func(format string, args ...any) error {
+		return fmt.Errorf("strata: relation %s.%s (%s): %s", pm.Name, r.Name, r.Kind, fmt.Sprintf(format, args...))
+	}
+	switch {
+	case r.Through == nil || r.Through.meta == nil:
+		return fail("Through is not set")
+	case r.Kind.one() && r.One == nil:
+		return fail("One is not set")
+	case !r.Kind.one() && r.Many == nil:
+		return fail("Many is not set")
+	}
+	tm, err := r.Through.meta()
+	if err != nil {
+		return err
+	}
+	if r.LocalKey == "" {
+		r.LocalKey = pm.PrimaryKey
+	}
+	if r.SecondLocalKey == "" {
+		r.SecondLocalKey = tm.PrimaryKey
+	}
+	if r.FirstKey == "" {
+		r.FirstKey = snakeName(pm.Name) + "_" + pm.PrimaryKey
+	}
+	if r.SecondKey == "" {
+		r.SecondKey = snakeName(tm.Name) + "_" + tm.PrimaryKey
+	}
+	for _, c := range []string{r.FirstKey, r.SecondLocalKey} {
+		if !slices.Contains(tm.Columns, c) {
+			return fail("%s has no column %q", tm.Name, c)
+		}
+	}
+	var ok bool
+	if r.pCol, ok = pm.column(r.LocalKey); !ok {
+		return fail("%s has no column %q", pm.Name, r.LocalKey)
+	}
+	if r.rCol, ok = rm.column(r.SecondKey); !ok {
+		return fail("%s has no column %q", rm.Name, r.SecondKey)
+	}
+	r.tm = tm
+	r.tscan = throughScanMeta(rm)
+	return nil
 }
 
-// throughEager loads the relation for all parents with one query. Stub.
+// relationIndex returns the position of r in pm.Relations, or -1.
+func relationIndex[P any](pm *Meta[P], r Relationship[P]) int {
+	for i, rel := range pm.Relations {
+		if rel == r {
+			return i
+		}
+	}
+	return -1
+}
+
+// throughScanMeta returns a copy of related with one more column,
+// laravel_through_key, whose value lives in the model's State.
+func throughScanMeta[R any](related *Meta[R]) *Meta[R] {
+	n := len(related.Columns)
+	cols := make([]string, n, n+1)
+	copy(cols, related.Columns)
+	cols = append(cols, throughKeyAlias)
+	state := related.State
+	return &Meta[R]{
+		Name: related.Name, Table: related.Table, Connection: related.Connection,
+		PrimaryKey: related.PrimaryKey, KeyType: related.KeyType, Incrementing: related.Incrementing,
+		Timestamps: related.Timestamps, CreatedAt: related.CreatedAt, UpdatedAt: related.UpdatedAt,
+		Columns: cols, Track: related.Track,
+		SoftDelete: related.SoftDelete, UniqueIDs: related.UniqueIDs, UniqueIDColumns: related.UniqueIDColumns,
+		Relations: related.Relations, Fillable: related.Fillable, Guarded: related.Guarded,
+		State: state,
+		Ptr: func(m *R, i int) any {
+			if i < n {
+				return related.Ptr(m, i)
+			}
+			return &throughKeyDest{st: state(m)}
+		},
+		Value: func(m *R, i int) any {
+			if i < n {
+				return related.Value(m, i)
+			}
+			return state(m).throughKeyValue()
+		},
+	}
+}
+
+// throughKeyDest scans the through key into the model's State.
+type throughKeyDest struct{ st *State }
+
+func (d *throughKeyDest) Scan(src any) error {
+	if b, ok := src.([]byte); ok {
+		// The driver may reuse the buffer.
+		src = string(bytes.Clone(b))
+	}
+	d.st.more().throughKey = src
+	return nil
+}
+
+// throughKeyValue returns the through key, or nil.
+func (s *State) throughKeyValue() any {
+	if s.extra == nil {
+		return nil
+	}
+	return s.extra.throughKey
+}
+
+// throughSelect returns the through key select expression.
+func (r *Relation[P, R]) throughSelect() string {
+	return r.tm.qualify(r.FirstKey) + " as " + throughKeyAlias
+}
+
+// throughBase returns R's query on the through scan Meta, joined to the
+// intermediate table, leaving out trashed intermediate rows, selecting
+// R's columns and the through key.
+func (r *Relation[P, R]) throughBase(ctx context.Context, conn *database.Connection) *Q[R] {
+	return r.throughJoin(r.relatedQ(ctx, conn))
+}
+
+// throughJoin turns q (a query for R) into the through query; the select
+// list is set when q has none.
+func (r *Relation[P, R]) throughJoin(q *Q[R]) *Q[R] {
+	if q.err != nil {
+		return q
+	}
+	nq := *q
+	nq.meta = r.tscan
+	nq.b.Join(r.tm.Table, r.tm.qualify(r.SecondLocalKey), "=", r.rm.qualify(r.SecondKey))
+	if r.tm.SoftDelete != "" {
+		col := r.tm.qualify(r.tm.SoftDelete)
+		nq.WithGlobalScope(throughSoftDeleteScope, func(q *Q[R]) { q.WhereNull(col) })
+	}
+	return r.throughColumns(&nq)
+}
+
+// throughColumns selects R's columns and the through key when q selects
+// nothing, and adds the through key when a select list lacks it (the
+// source framework's shouldSelect).
+func (r *Relation[P, R]) throughColumns(q *Q[R]) *Q[R] {
+	sel := r.throughSelect()
+	cols := q.b.Clauses().Columns
+	if cols == nil {
+		q.b.Select(r.rm.qualify("*"), sel)
+		return q
+	}
+	for _, c := range cols {
+		if s, ok := c.(string); ok && s == sel {
+			return q
+		}
+	}
+	q.b.AddSelect(sel)
+	return q
+}
+
+// WithTrashedParents includes the rows whose intermediate model of a
+// through relation is soft deleted (the source framework's
+// withTrashedParents).
+func (q *Q[T]) WithTrashedParents() *Q[T] { return q.WithoutGlobalScope(throughSoftDeleteScope) }
+
+// throughQuery returns R joined to the intermediate table, constrained
+// to p (the source framework's HasOneOrManyThrough::addConstraints).
+func (r *Relation[P, R]) throughQuery(ctx context.Context, p *P) *Q[R] {
+	conn, err := r.parentConn(ctx)
+	if err != nil {
+		return errQ[R](err)
+	}
+	return r.throughBase(ctx, conn).Where(r.tm.qualify(r.FirstKey), "=", r.pm.Value(p, r.pCol))
+}
+
+// throughEager loads the relation for all parents with one query,
+// matching the related models by their through key.
 func (r *Relation[P, R]) throughEager(ctx context.Context, conn *database.Connection, parents []*P, n *eagerNode[P]) error {
-	return errThroughTODO
+	rq := r.throughJoin(r.eagerQuery(ctx, conn, n))
+	r.initRelation(parents)
+	keys := keysOf(r.pm, parents, r.pCol)
+	if len(keys) == 0 {
+		r.matchDefaults(parents)
+		r.markAll(parents)
+		return nil
+	}
+	rq.WhereIn(r.tm.qualify(r.FirstKey), keys)
+	if err := r.constrainEager(rq, n); err != nil {
+		return err
+	}
+	results, err := r.throughColumns(rq).Get(ctx)
+	if err != nil {
+		return err
+	}
+	r.matchThrough(parents, results)
+	r.markAll(parents)
+	return nil
+}
+
+// matchThrough assigns the results to their parents by through key: the
+// first result of a key for HasOneThrough, all of them in order for
+// HasManyThrough.
+func (r *Relation[P, R]) matchThrough(parents []*P, results []R) {
+	intKeys := r.intParentKeys(parents)
+	key := func(m *R) (any, bool) {
+		v := r.rm.State(m).throughKeyValue()
+		if intKeys {
+			if s, isStr := v.(string); isStr {
+				n, err := asInt(s)
+				if err != nil {
+					return nil, false
+				}
+				v = n
+			}
+		}
+		k, _, ok := matchKey(v)
+		return k, ok
+	}
+	if r.Kind == HasOneThrough {
+		dict := make(map[any]int, len(results))
+		for i := range results {
+			if k, ok := key(&results[i]); ok {
+				if _, seen := dict[k]; !seen {
+					dict[k] = i
+				}
+			}
+		}
+		r.assignOne(parents, results, dict)
+		return
+	}
+	groups := make(map[any][]R, len(parents))
+	for i := range results {
+		if k, ok := key(&results[i]); ok {
+			groups[k] = append(groups[k], results[i])
+		}
+	}
+	for _, p := range parents {
+		if k, _, ok := matchKey(r.pm.Value(p, r.pCol)); ok {
+			if g, found := groups[k]; found {
+				*r.Many(p) = g
+			}
+		}
+	}
+}
+
+// intParentKeys reports whether the parents' keys are integers, so a
+// through key a driver returned as text is matched as an integer.
+func (r *Relation[P, R]) intParentKeys(parents []*P) bool {
+	for _, p := range parents {
+		if k, _, ok := matchKey(r.pm.Value(p, r.pCol)); ok {
+			_, isInt := k.(int64)
+			return isInt
+		}
+	}
+	return false
 }

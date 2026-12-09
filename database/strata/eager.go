@@ -315,7 +315,7 @@ func (r *Relation[P, R]) eagerQuery(ctx context.Context, conn *database.Connecti
 func (r *Relation[P, R]) constrainEager(rq *Q[R], n *eagerNode[P]) error {
 	if len(n.columns) > 0 {
 		cols := n.columns
-		if r.Kind.pivoted() || r.Kind.through() {
+		if r.Kind.pivoted() || r.Kind.through() || r.isOneOfMany() {
 			cols = make([]any, len(n.columns))
 			for i, c := range n.columns {
 				if s, ok := c.(string); ok {
@@ -374,7 +374,14 @@ func (r *Relation[P, R]) eagerLoad(ctx context.Context, conn *database.Connectio
 		r.markAll(parents)
 		return nil
 	}
-	rq.WhereIn(r.rm.qualify(r.rm.Columns[r.rCol]), keys)
+	col := r.rm.qualify(r.rm.Columns[r.rCol])
+	if r.isOneOfMany() {
+		// The parent constraint goes into the aggregate subquery, as the
+		// source framework's getRelationQuery.
+		rq = r.applyOneOfMany(ctx, conn, rq, []string{r.rm.Columns[r.rCol]}, func(sub *Q[R]) { sub.WhereIn(col, keys) })
+	} else {
+		rq.WhereIn(col, keys)
+	}
 	if err := r.constrainEager(rq, n); err != nil {
 		return err
 	}

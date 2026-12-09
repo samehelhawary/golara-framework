@@ -33,6 +33,11 @@ type pivotKeys struct {
 	relatedKey      string
 	createdAt       string
 	updatedAt       string
+	// morphType is the pivot's type column of MorphToMany and
+	// MorphedByMany relations ("" for BelongsToMany) and morphClass the
+	// alias every pivot row of the relation carries in it.
+	morphType  string
+	morphClass string
 	// columns are the pivot columns selected with the related models:
 	// the two pivot keys, PivotColumns and the timestamps when on.
 	columns []string
@@ -72,13 +77,20 @@ func (r *Relation[P, R]) pivot() (*pivotRelation[P, R], error) {
 	if v, ok := pivotRelations.Load(r); ok {
 		return v.(*pivotRelation[P, R]), nil
 	}
-	if r.Kind != BelongsToMany {
+	if !r.Kind.pivoted() {
 		return nil, fmt.Errorf("strata: relation %q is a %s relation, not belongsToMany", r.Name, r.Kind)
 	}
 	if err := r.Resolve(); err != nil {
 		return nil, err
 	}
-	pr := &pivotRelation[P, R]{keys: r.pivotKeys(r.pm), parent: r.pm, related: r.rm, pCol: r.pCol, rCol: r.rCol, conn: r.relatedConn}
+	var class string
+	if r.Kind.morph() {
+		var err error
+		if class, err = r.morphClass(); err != nil {
+			return nil, err
+		}
+	}
+	pr := &pivotRelation[P, R]{keys: r.pivotKeys(r.pm, class), parent: r.pm, related: r.rm, pCol: r.pCol, rCol: r.rCol, conn: r.relatedConn}
 	pr.scan = pivotScanMeta(r.rm, &pr.keys)
 	actual, _ := pivotRelations.LoadOrStore(r, pr)
 	pr = actual.(*pivotRelation[P, R])
@@ -89,10 +101,17 @@ func (r *Relation[P, R]) pivot() (*pivotRelation[P, R], error) {
 // pivotKeys returns the pivot table, keys and selected pivot columns of
 // the resolved relation. The pivot timestamps are the parent's timestamp
 // column names, as the source's pivotCreatedAt/pivotUpdatedAt default.
-func (r *Relation[P, R]) pivotKeys(parent *Meta[P]) pivotKeys {
+//
+// class is the morph alias of a MorphToMany or MorphedByMany relation,
+// whose type column is selected with the keys (the source's
+// MorphToMany::aliasedPivotColumns).
+func (r *Relation[P, R]) pivotKeys(parent *Meta[P], class string) pivotKeys {
 	k := pivotKeys{
 		table: r.Table, foreignPivotKey: r.ForeignPivotKey, relatedPivotKey: r.RelatedPivotKey,
 		relatedKey: r.RelatedKey, createdAt: parent.CreatedAt, updatedAt: parent.UpdatedAt,
+	}
+	if r.Kind.morph() {
+		k.morphType, k.morphClass = r.MorphType, class
 	}
 	if k.createdAt == "" {
 		k.createdAt = "created_at"
@@ -101,6 +120,9 @@ func (r *Relation[P, R]) pivotKeys(parent *Meta[P]) pivotKeys {
 		k.updatedAt = "updated_at"
 	}
 	k.columns = []string{k.foreignPivotKey, k.relatedPivotKey}
+	if k.morphType != "" {
+		k.columns = append(k.columns, k.morphType)
+	}
 	extra := r.PivotColumns
 	if r.PivotTimestamps {
 		extra = append(slices.Clip(extra), k.createdAt, k.updatedAt)
@@ -194,6 +216,11 @@ func (pr *pivotRelation[P, R]) pivotQuery(q *Q[R]) *Q[R] {
 		nq := *q
 		nq.meta = pr.scan
 		nq.b.Join(k.table, pr.related.qualify(k.relatedKey), "=", k.qualify(k.relatedPivotKey))
+		if k.morphType != "" {
+			// The source's MorphToMany::addWhereConstraints and
+			// addEagerConstraints.
+			nq.b.Where(k.qualify(k.morphType), "=", k.morphClass)
+		}
 		q = &nq
 	}
 	cols := q.b.Clauses().Columns
@@ -595,7 +622,12 @@ func (pr *pivotRelation[P, R]) newPivotQuery(ctx context.Context, p *P) (*query.
 	if err != nil {
 		return nil, err
 	}
-	return b.Where(pr.keys.foreignPivotKey, "=", pr.parentKey(p)), nil
+	b.Where(pr.keys.foreignPivotKey, "=", pr.parentKey(p))
+	if pr.keys.morphType != "" {
+		// The source's MorphToMany::newPivotQuery.
+		b.Where(pr.keys.morphType, "=", pr.keys.morphClass)
+	}
+	return b, nil
 }
 
 // attachRecord returns the pivot row inserted for one record (the
@@ -605,6 +637,10 @@ func (pr *pivotRelation[P, R]) attachRecord(ctx context.Context, parentKey any, 
 	row := make(map[string]any, 4+len(rec.Attrs))
 	row[pr.keys.foreignPivotKey] = parentKey
 	row[pr.keys.relatedPivotKey] = rec.ID
+	if pr.keys.morphType != "" {
+		// The source's MorphToMany::baseAttachRecord.
+		row[pr.keys.morphType] = pr.keys.morphClass
+	}
 	if timed {
 		pr.addTimestamps(ctx, row, false)
 	}

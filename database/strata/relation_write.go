@@ -29,7 +29,7 @@ func (r *Relation[P, R]) saveRelated(ctx context.Context, m *R) error {
 // $user->posts()->save($post)). For BelongsToMany it saves m and attaches
 // it to p.
 func (r *Relation[P, R]) Save(ctx context.Context, p *P, m *R) error {
-	if err := r.need("Save", HasOne, HasMany, BelongsToMany); err != nil {
+	if err := r.need("Save", HasOne, HasMany, BelongsToMany, MorphOne, MorphMany, MorphToMany, MorphedByMany); err != nil {
 		return err
 	}
 	if r.Kind.pivoted() {
@@ -56,7 +56,7 @@ func (r *Relation[P, R]) SaveMany(ctx context.Context, p *P, ms []R) error {
 // framework's make).
 func (r *Relation[P, R]) Make(ctx context.Context, p *P, attrs map[string]any) (R, error) {
 	var m R
-	if err := r.need("Make", HasOne, HasMany); err != nil {
+	if err := r.need("Make", HasOne, HasMany, MorphOne, MorphMany); err != nil {
 		return m, err
 	}
 	if err := r.rm.fillGuarded(ctx, &m, attrs); err != nil {
@@ -69,7 +69,7 @@ func (r *Relation[P, R]) Make(ctx context.Context, p *P, attrs map[string]any) (
 // rules, and saves it through Save (the source framework's create).
 func (r *Relation[P, R]) Create(ctx context.Context, p *P, attrs map[string]any) (R, error) {
 	var m R
-	if err := r.need("Create", HasOne, HasMany, BelongsToMany); err != nil {
+	if err := r.need("Create", HasOne, HasMany, BelongsToMany, MorphOne, MorphMany, MorphToMany, MorphedByMany); err != nil {
 		return m, err
 	}
 	if err := r.rm.fillGuarded(ctx, &m, attrs); err != nil {
@@ -81,7 +81,7 @@ func (r *Relation[P, R]) Create(ctx context.Context, p *P, attrs map[string]any)
 // ForceCreate is Create without the mass-assignment rules.
 func (r *Relation[P, R]) ForceCreate(ctx context.Context, p *P, attrs map[string]any) (R, error) {
 	var m R
-	if err := r.need("ForceCreate", HasOne, HasMany, BelongsToMany); err != nil {
+	if err := r.need("ForceCreate", HasOne, HasMany, BelongsToMany, MorphOne, MorphMany, MorphToMany, MorphedByMany); err != nil {
 		return m, err
 	}
 	if err := r.rm.fill(&m, attrs); err != nil {
@@ -117,7 +117,7 @@ func merged(attrs, values map[string]any) map[string]any {
 // new one made from attrs and values (the source framework's
 // HasOneOrMany::firstOrNew).
 func (r *Relation[P, R]) FirstOrNew(ctx context.Context, p *P, attrs, values map[string]any) (R, error) {
-	if err := r.need("FirstOrNew", HasOne, HasMany); err != nil {
+	if err := r.need("FirstOrNew", HasOne, HasMany, MorphOne, MorphMany); err != nil {
 		var zero R
 		return zero, err
 	}
@@ -131,7 +131,7 @@ func (r *Relation[P, R]) FirstOrNew(ctx context.Context, p *P, attrs, values map
 // FirstOrCreate returns the first related model of p matching attrs, or
 // creates one from attrs and values through CreateOrFirst.
 func (r *Relation[P, R]) FirstOrCreate(ctx context.Context, p *P, attrs, values map[string]any) (R, error) {
-	if err := r.need("FirstOrCreate", HasOne, HasMany); err != nil {
+	if err := r.need("FirstOrCreate", HasOne, HasMany, MorphOne, MorphMany); err != nil {
 		var zero R
 		return zero, err
 	}
@@ -148,7 +148,7 @@ func (r *Relation[P, R]) FirstOrCreate(ctx context.Context, p *P, attrs, values 
 // transaction the insert runs in a savepoint.
 func (r *Relation[P, R]) CreateOrFirst(ctx context.Context, p *P, attrs, values map[string]any) (R, error) {
 	var m R
-	if err := r.need("CreateOrFirst", HasOne, HasMany); err != nil {
+	if err := r.need("CreateOrFirst", HasOne, HasMany, MorphOne, MorphMany); err != nil {
 		return m, err
 	}
 	conn, err := r.relatedConn(ctx)
@@ -242,7 +242,7 @@ func (r *Relation[P, R]) Dissociate(p *P) error {
 // relation, comparing keys without a query (the source framework's
 // $post->author()->is($user)).
 func (r *Relation[P, R]) Is(p *P, m *R) bool {
-	if m == nil || r.Resolve() != nil || !r.Kind.one() {
+	if m == nil || r.Resolve() != nil || !r.Kind.one() || r.Kind == MorphTo {
 		return false
 	}
 	a, _, ok := matchKey(r.pm.Value(p, r.pCol))

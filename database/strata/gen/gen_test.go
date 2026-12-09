@@ -34,7 +34,7 @@ func TestRenderGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	golden(t, "models", src)
-	if got := strings.Join(models, ","); got != "Account,Tag,Doc,Secret,Open,Club,Crest" {
+	if got := strings.Join(models, ","); got != "Account,Tag,Doc,Secret,Open,Club,Crest,League" {
 		t.Errorf("models = %s", got)
 	}
 	again, _, _ := Render(filepath.Join("testdata", "models"), DefaultOutput)
