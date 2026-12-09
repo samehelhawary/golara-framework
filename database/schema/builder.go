@@ -276,16 +276,20 @@ func (b *Builder) DisableForeignKeyConstraints(ctx context.Context) error {
 
 // WithoutForeignKeyConstraints runs fn with foreign key checks disabled,
 // enabling them again afterwards.
-func (b *Builder) WithoutForeignKeyConstraints(ctx context.Context, fn func(ctx context.Context) error) (err error) {
-	if err := b.DisableForeignKeyConstraints(ctx); err != nil {
-		return err
-	}
-	defer func() {
-		if e := b.EnableForeignKeyConstraints(ctx); err == nil {
-			err = e
+func (b *Builder) WithoutForeignKeyConstraints(ctx context.Context, fn func(ctx context.Context) error) error {
+	// The toggle is session state, so pin one pooled session for the
+	// disable, fn and the enable.
+	return b.conn.WithPinnedConnection(ctx, func(ctx context.Context) (err error) {
+		if err := b.DisableForeignKeyConstraints(ctx); err != nil {
+			return err
 		}
-	}()
-	return fn(ctx)
+		defer func() {
+			if e := b.EnableForeignKeyConstraints(ctx); err == nil {
+				err = e
+			}
+		}()
+		return fn(ctx)
+	})
 }
 
 // EnsureExtensionExists creates a Postgres extension if it does not exist,

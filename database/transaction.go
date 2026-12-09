@@ -122,6 +122,13 @@ func (c *Connection) Begin(ctx context.Context) (context.Context, error) {
 }
 
 func (c *Connection) beginTx(ctx context.Context) (*sql.Tx, error) {
+	if p := c.pinned(ctx); p != nil {
+		tx, err := p.BeginTx(ctx, nil)
+		if err != nil {
+			return nil, newQueryError(c, "begin", nil, err)
+		}
+		return tx, nil
+	}
 	w, err := c.Writer()
 	if err != nil {
 		return nil, err

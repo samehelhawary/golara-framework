@@ -184,6 +184,9 @@ func (c *Connection) executor(ctx context.Context, write bool) (executor, string
 	if tx := c.currentTx(ctx); tx != nil {
 		return tx, "write", nil
 	}
+	if p := c.pinned(ctx); p != nil {
+		return p, "write", nil
+	}
 	w, r, err := c.pools()
 	if err != nil {
 		return nil, "", err
