@@ -1,4 +1,16 @@
-// Package view provides the app-facing view layer: template registry, render by name, composers and shared data.
+// Package view is the app-facing side of Katana templates: the registry
+// of compiled views (filled by the init functions golara gen views
+// generates), rendering by name, view composers and creators, and data
+// shared with every view (the source framework's View factory).
 //
-// It is built in Phase 5 of the port.
+// Generated views register themselves:
+//
+//	func init() {
+//		view.Register(view.Typed(view.Binding[PostsShowData]{
+//			Name: "posts.show", Func: PostsShow, New: NewPostsShowData, FromMap: PostsShowDataFromMap,
+//		}))
+//	}
+//
+// and call [Compose] first thing, so composers run however a view is
+// reached: by name, by calling its function, or as an include or layout.
 package view

@@ -22,6 +22,7 @@ type Writer struct {
 	ctx   context.Context
 	err   error
 	loops loopStack
+	state *renderState // sections, stacks, once ids and fragments; allocated on first use
 }
 
 var pool = sync.Pool{New: func() any { return &Writer{buf: make([]byte, 0, 4096)} }}
@@ -60,6 +61,7 @@ func (w *Writer) Reset(ctx context.Context) {
 	w.ctx = ctx
 	w.err = nil
 	w.loops.reset()
+	w.state = nil
 }
 
 // Context returns the render's context.
