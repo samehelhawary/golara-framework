@@ -1,0 +1,264 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/samehelhawary/golara-framework/katana/compiler"
+)
+
+// serveConfig configures golara serve.
+type serveConfig struct {
+	pkg      string        // the main package to build ("." by default)
+	root     string        // the directory watched for changes
+	views    string        // the Katana views directory, regenerated first
+	lines    bool          // line directives in generated views
+	watch    bool          // rebuild and restart on changes
+	interval time.Duration // how often the tree is polled
+	args     []string      // arguments for the application
+	out      io.Writer
+}
+
+func newServeCmd() *cobra.Command {
+	cfg := serveConfig{pkg: ".", root: ".", views: defaultViewsDir, lines: true, interval: 300 * time.Millisecond}
+	cmd := &cobra.Command{
+		Use:   "serve [package] [-- app arguments]",
+		Short: "Build and run the application, rebuilding it on changes with --watch",
+		Long: "serve compiles the Katana views (" + defaultViewsDir + "), builds the main package " +
+			"(the current directory by default) and runs it with the arguments after --. " +
+			"With --watch it polls the project for changed Go files, templates and go.mod, " +
+			"then regenerates the views, rebuilds and restarts the application; a failed " +
+			"build leaves the running one in place.",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if at := cmd.ArgsLenAtDash(); at >= 0 {
+				cfg.args = args[at:]
+				args = args[:at]
+			}
+			if len(args) > 1 {
+				return errors.New("serve takes at most one package")
+			}
+			if len(args) == 1 {
+				cfg.pkg = args[0]
+			}
+			cfg.out = cmd.OutOrStdout()
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
+			defer stop()
+			return serve(ctx, cfg)
+		},
+	}
+	cmd.Flags().BoolVar(&cfg.watch, "watch", false, "rebuild and restart when Go files, templates or go.mod change")
+	cmd.Flags().StringVar(&cfg.views, "views", cfg.views, "the Katana views directory (skipped when missing)")
+	cmd.Flags().StringVar(&cfg.root, "root", cfg.root, "the directory watched for changes")
+	cmd.Flags().BoolVar(&cfg.lines, "lines", true, "add /*line*/ directives to the generated views")
+	cmd.Flags().DurationVar(&cfg.interval, "interval", cfg.interval, "how often --watch polls for changes")
+	return cmd
+}
+
+// serve runs the build-and-run loop until ctx ends or, without watch,
+// the application exits.
+func serve(ctx context.Context, cfg serveConfig) error {
+	tmp, err := os.MkdirTemp("", "golara-serve-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	bin := filepath.Join(tmp, "app")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	out := &lockedWriter{w: cfg.out}
+	var app *appProcess
+	defer func() { app.stop() }()
+	build := func() bool {
+		if err := genViews(cfg); err != nil {
+			fmt.Fprintf(out, "golara serve: views: %v\n", err)
+			return false
+		}
+		cmd := exec.CommandContext(ctx, "go", "build", "-o", bin, cfg.pkg)
+		cmd.Stdout, cmd.Stderr = out, out
+		if err := cmd.Run(); err != nil {
+			if ctx.Err() == nil {
+				fmt.Fprintf(out, "golara serve: build failed: %v\n", err)
+			}
+			return false
+		}
+		return true
+	}
+	if !build() {
+		if !cfg.watch {
+			return errors.New("serve: build failed")
+		}
+	} else {
+		app = startApp(bin, cfg.args, out)
+	}
+	if !cfg.watch {
+		if app == nil {
+			return nil
+		}
+		select {
+		case <-app.done:
+			return app.err
+		case <-ctx.Done():
+			return nil
+		}
+	}
+	fmt.Fprintf(out, "golara serve: watching %s\n", cfg.root)
+	last := snapshot(cfg.root, cfg.views)
+	tick := time.NewTicker(cfg.interval)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-tick.C:
+		}
+		now := snapshot(cfg.root, cfg.views)
+		if sameSnapshot(last, now) {
+			continue
+		}
+		if !build() {
+			last = snapshot(cfg.root, cfg.views)
+			continue
+		}
+		// Generating views changed files: take the snapshot after.
+		last = snapshot(cfg.root, cfg.views)
+		fmt.Fprintln(out, "golara serve: restarting")
+		app.stop()
+		app = startApp(bin, cfg.args, out)
+	}
+}
+
+func genViews(cfg serveConfig) error {
+	if st, err := os.Stat(cfg.views); err != nil || !st.IsDir() {
+		return nil
+	}
+	files, err := compiler.Generate(compiler.Options{Dir: cfg.views, LineDirectives: cfg.lines})
+	if err != nil {
+		return err
+	}
+	_, _, err = compiler.WriteFiles(cfg.views, files)
+	return err
+}
+
+// appProcess is the running application; done is closed when it has
+// exited, with err set.
+type appProcess struct {
+	cmd  *exec.Cmd
+	done chan struct{}
+	err  error
+}
+
+func startApp(bin string, args []string, out io.Writer) *appProcess {
+	cmd := exec.Command(bin, args...)
+	cmd.Stdout, cmd.Stderr, cmd.Stdin = out, out, os.Stdin
+	p := &appProcess{cmd: cmd, done: make(chan struct{})}
+	if err := cmd.Start(); err != nil {
+		fmt.Fprintf(out, "golara serve: start: %v\n", err)
+		p.err = err
+		close(p.done)
+		return p
+	}
+	go func() {
+		p.err = cmd.Wait()
+		close(p.done)
+	}()
+	return p
+}
+
+// stop ends the application: an interrupt first where the platform
+// supports it, then a kill after a grace period.
+func (p *appProcess) stop() {
+	if p == nil || p.cmd.Process == nil {
+		return
+	}
+	select {
+	case <-p.done:
+		return
+	default:
+	}
+	if runtime.GOOS == "windows" || p.cmd.Process.Signal(os.Interrupt) != nil {
+		_ = p.cmd.Process.Kill()
+	}
+	select {
+	case <-p.done:
+	case <-time.After(5 * time.Second):
+		_ = p.cmd.Process.Kill()
+		select {
+		case <-p.done:
+		case <-time.After(5 * time.Second): // the process is gone; its output pipe may linger
+		}
+	}
+}
+
+// fileStamp identifies a version of a watched file.
+type fileStamp struct {
+	mod  time.Time
+	size int64
+}
+
+// snapshot records the Go files, templates and module files under root,
+// skipping hidden directories, vendor, node_modules and generated views.
+func snapshot(roots ...string) map[string]fileStamp {
+	out := map[string]fileStamp{}
+	for _, root := range roots {
+		_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			name := d.Name()
+			if d.IsDir() {
+				if path != root && (strings.HasPrefix(name, ".") || name == "vendor" || name == "node_modules") {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			watched := strings.HasSuffix(name, compiler.Suffix) || name == "go.mod" || name == "go.sum" ||
+				strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, ".katana.go")
+			if !watched {
+				return nil
+			}
+			if info, err := d.Info(); err == nil {
+				out[path] = fileStamp{info.ModTime(), info.Size()}
+			}
+			return nil
+		})
+	}
+	return out
+}
+
+func sameSnapshot(a, b map[string]fileStamp) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, v := range a {
+		if b[k] != v {
+			return false
+		}
+	}
+	return true
+}
+
+// lockedWriter serializes the output of the builds and the application.
+type lockedWriter struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (l *lockedWriter) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.w.Write(p)
+}
