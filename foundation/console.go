@@ -151,5 +151,6 @@ func frameworkCommands(a *App) []console.Command {
 	cmds = append(cmds, migrateCommands(a)...)
 	cmds = append(cmds, modelCommands(a)...)
 	cmds = append(cmds, resourceCommands(a)...)
+	cmds = append(cmds, factoryCommands(a)...)
 	return append(cmds, seedCommands(a)...)
 }

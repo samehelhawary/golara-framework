@@ -3,6 +3,7 @@ module github.com/samehelhawary/golara-framework
 go 1.27
 
 require (
+	github.com/brianvoe/gofakeit/v7 v7.18.12
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0

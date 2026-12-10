@@ -57,6 +57,7 @@ linters:
             - github.com/shopspring/decimal
             - github.com/maypok86/otter
             - github.com/joho/godotenv
+            - github.com/brianvoe/gofakeit/v7 # fakerphp/faker, for model factories
         cli:
           list-mode: strict
           files:

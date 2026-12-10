@@ -152,7 +152,9 @@ type registry[T any] struct {
 	// hooks has bit e set when *T declares the hook method of event e.
 	hooks     uint32
 	listeners atomic.Pointer[[numEvents][]Listener[T]]
-	scopes    atomic.Pointer[[]globalScope[T]]
+	// broadcasts is true when *T implements BroadcastsEvents.
+	broadcasts bool
+	scopes     atomic.Pointer[[]globalScope[T]]
 }
 
 var registries sync.Map // metaKey → *registry[T]
@@ -163,7 +165,7 @@ func registryOf[T any]() *registry[T] {
 	if r, ok := registries.Load(key); ok {
 		return r.(*registry[T])
 	}
-	r := &registry[T]{}
+	r := &registry[T]{broadcasts: isBroadcaster[T]()}
 	for e := range numEvents {
 		if hasHook[T](e) {
 			r.hooks |= 1 << e
@@ -283,6 +285,9 @@ func (r *registry[T]) fire(ctx context.Context, e Event, m *T) error {
 				return err
 			}
 		}
+	}
+	if r.broadcasts {
+		return broadcastModel(ctx, e, m)
 	}
 	return nil
 }
