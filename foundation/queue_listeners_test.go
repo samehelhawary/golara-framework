@@ -39,6 +39,9 @@ func init() {
 // application: ShouldQueue listeners go to the app's queue, and the
 // dispatching context travels with them.
 func TestQueuedListenersWiring(t *testing.T) {
+	appListenedMu.Lock()
+	appListened = nil
+	appListenedMu.Unlock()
 	b := newBuilder(t).WithEnvLookup(lookupOf(map[string]string{"DB_DATABASE": ":memory:"}))
 	withMemoryQueue(b)
 	app := mustCreate(t, b)
