@@ -11,7 +11,12 @@
 //
 // Echoed values are converted the Go way: strings as they are, numbers
 // with strconv (floats without an exponent below 1e21), bools as
-// "true"/"false", errors by Error(), fmt.Stringers by String(), nil as
-// nothing. [HTML], [Htmlable] and [Renderer] values are written without
+// "true"/"false", errors by Error(), fmt.Stringers by String(). Where
+// Go's defaults would be wrong in a page, echoes differ from fmt: nil
+// (including a nil pointer, map, slice or interface) prints nothing;
+// pointers to strings, numbers, bools and times print what they point
+// to; driver.Valuer values such as sql.Null[T] print their value, or
+// nothing when null; time.Time prints as 2006-01-02 15:04:05
+// ([DateTimeLayout]). [HTML], [Htmlable] and [Renderer] values are written without
 // escaping, as the source framework's e() leaves Htmlable values alone.
 package katana

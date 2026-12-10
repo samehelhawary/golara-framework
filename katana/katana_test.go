@@ -3,6 +3,8 @@ package katana
 import (
 	"bytes"
 	"context"
+	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"strings"
 	"testing"
@@ -18,6 +20,69 @@ type lener int
 func (l lener) Len() int { return int(l) }
 
 type ctxKey struct{}
+
+type ptrStringer struct{ s string }
+
+func (p *ptrStringer) String() string { return p.s }
+
+type badValuer struct{}
+
+func (badValuer) Value() (driver.Value, error) { return nil, errors.New("bad value") }
+
+type loopValuer struct{}
+
+func (loopValuer) Value() (driver.Value, error) { return loopValuer{}, nil }
+
+func ptr[T any](v T) *T { return &v }
+
+// Echo values where Go's defaults would be wrong in a page: nil
+// pointers, pointers to simple values, nullable SQL values and times.
+func TestEscapeNullableAndPointers(t *testing.T) {
+	at := time.Date(2026, 12, 10, 9, 30, 5, 0, time.FixedZone("X", 3600))
+	var nilStringer *ptrStringer
+	var nilErr error
+	var nilMap map[string]int
+	tests := []struct {
+		name string
+		in   any
+		want string
+	}{
+		{"time", at, "2026-12-10 09:30:05"},
+		{"*time", &at, "2026-12-10 09:30:05"},
+		{"nil *time", (*time.Time)(nil), ""},
+		{"*string", ptr("<a>"), "&lt;a&gt;"},
+		{"nil *string", (*string)(nil), ""},
+		{"*int", ptr(1), "1"}, {"*int32", ptr(int32(2)), "2"}, {"*int64", ptr(int64(3)), "3"}, {"*uint64", ptr(uint64(4)), "4"},
+		{"*float64", ptr(1.5), "1.5"}, {"*bool", ptr(false), "false"}, {"*HTML", ptr(HTML("<b>")), "<b>"},
+		{"nil *int", (*int)(nil), ""}, {"nil *int32", (*int32)(nil), ""}, {"nil *int64", (*int64)(nil), ""}, {"nil *uint64", (*uint64)(nil), ""},
+		{"nil *float64", (*float64)(nil), ""}, {"nil *bool", (*bool)(nil), ""}, {"nil *HTML", (*HTML)(nil), ""},
+		{"nil stringer ptr", nilStringer, ""},
+		{"stringer ptr", &ptrStringer{"<p>"}, "&lt;p&gt;"},
+		{"nil error", nilErr, ""},
+		{"nil map", nilMap, ""},
+		{"null string valid", sql.NullString{String: "<n>", Valid: true}, "&lt;n&gt;"},
+		{"null string null", sql.NullString{}, ""},
+		{"null generic", sql.Null[int64]{V: 7, Valid: true}, "7"},
+		{"null generic null", sql.Null[int64]{}, ""},
+		{"null time", sql.NullTime{Time: at, Valid: true}, "2026-12-10 09:30:05"},
+		{"valuer loop", loopValuer{}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := render(func(w *Writer) { Escape(w, tt.in) }); got != tt.want {
+				t.Errorf("Escape(%#v) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+	if got := render(func(w *Writer) { Unescaped(w, ptr("<u>")) }); got != "<u>" {
+		t.Errorf("unescaped *string = %q", got)
+	}
+	w := NewWriter(context.Background())
+	Escape(w, badValuer{})
+	if w.Err() == nil || w.Len() != 0 {
+		t.Errorf("valuer error = %v, %q", w.Err(), w.String())
+	}
+}
 
 func render(f func(w *Writer)) string {
 	w := NewWriter(context.Background())
@@ -42,7 +107,7 @@ func TestEscape(t *testing.T) {
 		{"renderer", RendererFunc(func(w *Writer) error { w.Raw("<r>"); return nil }), "<r>"},
 		{"bytes", []byte("<"), "&lt;"},
 		{"nil", nil, ""},
-		{"nil ptr", nilPtr, "&lt;nil&gt;"},
+		{"nil ptr", nilPtr, ""},
 		{"int", -42, "-42"},
 		{"int8", int8(1), "1"}, {"int16", int16(2), "2"}, {"int32", int32(3), "3"}, {"int64", int64(4), "4"},
 		{"uint", uint(5), "5"}, {"uint8", uint8(6), "6"}, {"uint16", uint16(7), "7"}, {"uint32", uint32(8), "8"}, {"uint64", uint64(9), "9"},

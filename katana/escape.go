@@ -1,10 +1,14 @@
 package katana
 
 import (
+	"database/sql/driver"
 	"fmt"
 	"math"
 	"strconv"
+	"time"
 	"unicode/utf8"
+
+	"github.com/samehelhawary/golara-framework/internal/reflectx"
 )
 
 // HTML is trusted markup, written without escaping (the source
@@ -92,6 +96,10 @@ func (w *Writer) fast(v any) bool {
 // keeps generated code explicit about its context.
 func EscapeAttr[T any](w *Writer, v T) { Escape(w, v) }
 
+// DateTimeLayout is how echoed time.Time values are formatted, as the
+// source framework prints dates. Use t.Format in the template for others.
+const DateTimeLayout = "2006-01-02 15:04:05"
+
 func (w *Writer) value(v any, escape bool) {
 	text := func(s string) {
 		if escape {
@@ -102,34 +110,111 @@ func (w *Writer) value(v any, escape bool) {
 	}
 	switch x := v.(type) {
 	case nil:
+		return
 	case string:
 		text(x)
-	case Renderer:
-		w.Fail(x.RenderKatana(w))
-	case Htmlable:
-		w.buf = append(w.buf, x.ToHTML()...)
+		return
 	case []byte:
 		if escape {
 			w.buf = AppendEscaped(w.buf, string(x))
 		} else {
 			w.buf = append(w.buf, x...)
 		}
+		return
 	case int8:
 		w.buf = strconv.AppendInt(w.buf, int64(x), 10)
+		return
 	case int16:
 		w.buf = strconv.AppendInt(w.buf, int64(x), 10)
+		return
 	case uint8:
 		w.buf = strconv.AppendUint(w.buf, uint64(x), 10)
+		return
 	case uint16:
 		w.buf = strconv.AppendUint(w.buf, uint64(x), 10)
+		return
 	case uint32:
 		w.buf = strconv.AppendUint(w.buf, uint64(x), 10)
+		return
 	case float32:
 		w.buf = appendFloat(w.buf, float64(x), 32)
+		return
+	case time.Time:
+		w.buf = x.AppendFormat(w.buf, DateTimeLayout)
+		return
+	// Pointers to simple values (nullable columns) print their value,
+	// or nothing when nil.
+	case *string:
+		if x != nil {
+			text(*x)
+		}
+		return
+	case *int:
+		if x != nil {
+			w.buf = strconv.AppendInt(w.buf, int64(*x), 10)
+		}
+		return
+	case *int32:
+		if x != nil {
+			w.buf = strconv.AppendInt(w.buf, int64(*x), 10)
+		}
+		return
+	case *int64:
+		if x != nil {
+			w.buf = strconv.AppendInt(w.buf, *x, 10)
+		}
+		return
+	case *uint64:
+		if x != nil {
+			w.buf = strconv.AppendUint(w.buf, *x, 10)
+		}
+		return
+	case *float64:
+		if x != nil {
+			w.buf = appendFloat(w.buf, *x, 64)
+		}
+		return
+	case *bool:
+		if x != nil {
+			w.buf = strconv.AppendBool(w.buf, *x)
+		}
+		return
+	case *time.Time:
+		if x != nil {
+			w.buf = x.AppendFormat(w.buf, DateTimeLayout)
+		}
+		return
+	case *HTML:
+		if x != nil {
+			w.buf = append(w.buf, *x...)
+		}
+		return
+	}
+	// Any other nil pointer, map, slice or interface prints nothing (and
+	// is never asked for its String or Error).
+	if reflectx.IsNil(v) {
+		return
+	}
+	switch x := v.(type) {
+	case Renderer:
+		w.Fail(x.RenderKatana(w))
+	case Htmlable:
+		w.buf = append(w.buf, x.ToHTML()...)
 	case error:
 		text(x.Error())
 	case fmt.Stringer:
 		text(x.String())
+	case driver.Valuer:
+		// sql.Null[T], sql.NullString and similar: the value, or nothing
+		// when null.
+		dv, err := x.Value()
+		if err != nil {
+			w.Fail(err)
+			return
+		}
+		if _, again := dv.(driver.Valuer); !again {
+			w.value(dv, escape)
+		}
 	default:
 		text(fmt.Sprint(x))
 	}
