@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/katana"
 	"github.com/samehelhawary/golara-framework/routing"
 )
 
@@ -80,5 +81,56 @@ func TestParseErrorBags(t *testing.T) {
 	}
 	if got := b["default"].All(); !slices.Equal(got, []string{"x", "y", "z"}) {
 		t.Errorf("All: %v", got)
+	}
+}
+
+// formView is a hand-written view using the helpers @csrf, @error,
+// @session and old() compile to.
+func formView(w *katana.Writer, _ struct{}) error {
+	katana.CSRFField(w)
+	if msg, ok := katana.ErrorMessage(w, "email"); ok {
+		w.Raw("|")
+		katana.Escape(w, msg)
+	}
+	if msg, ok := katana.ErrorMessage(w, "name", "login"); ok {
+		w.Raw("|")
+		katana.Escape(w, msg)
+	}
+	if v, ok := katana.Session(w, "status"); ok {
+		w.Raw("|")
+		katana.Escape(w, v)
+	}
+	w.Raw("|")
+	katana.Escape(w, katana.Old(w, "email", "none"))
+	return nil
+}
+
+func TestViewsReadRequestState(t *testing.T) {
+	r := webRouter(sharedManager(), CSRFConfig{Skip: func(*http.Ctx) bool { return true }}, func(r *routing.Router) {
+		r.Post("/save", func(c *http.Ctx) error {
+			c.Session().Flash("status", "Saved")
+			c.Session().FlashInput(map[string]any{"email": "a@b"})
+			return routing.Redirect(c).To("/form").
+				WithErrors(map[string][]string{"email": {"Bad email."}}).
+				WithErrors(map[string][]string{"name": {"Taken."}}, "login").
+				Send()
+		})
+		r.Get("/form", func(c *http.Ctx) error { return http.RenderView(c, 200, formView, struct{}{}) })
+	})
+	b := newBrowser()
+	if res := b.do(r, "POST", "/save", ""); res.Code != 302 {
+		t.Fatalf("save: %d %s", res.Code, res.Body)
+	}
+	body := b.do(r, "GET", "/form", "").Body.String()
+	token := strings.TrimSuffix(strings.TrimPrefix(body, `<input type="hidden" name="_token" value="`), `" autocomplete="off">|Bad email.|Taken.|Saved|a@b`)
+	if len(token) != 40 || strings.Contains(token, `"`) {
+		t.Fatalf("body %q", body)
+	}
+	// The next request has no flashed state.
+	if got := b.do(r, "GET", "/form", "").Body.String(); !strings.HasSuffix(got, `autocomplete="off">|none`) {
+		t.Errorf("got %q", got)
+	}
+	if (ErrorBags{}).MessageBag("x") != nil {
+		t.Error("a missing bag")
 	}
 }

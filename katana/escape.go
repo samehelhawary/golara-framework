@@ -202,8 +202,20 @@ func (w *Writer) value(v any, escape bool) {
 	switch x := v.(type) {
 	case Renderer:
 		w.Fail(x.RenderKatana(w))
+		return
 	case Htmlable:
 		w.buf = append(w.buf, x.ToHTML()...)
+		return
+	}
+	if hs := echoHandlers.Load(); hs != nil {
+		for _, h := range *hs {
+			if s, ok := h(v); ok {
+				text(s)
+				return
+			}
+		}
+	}
+	switch x := v.(type) {
 	case error:
 		text(x.Error())
 	case fmt.Stringer:

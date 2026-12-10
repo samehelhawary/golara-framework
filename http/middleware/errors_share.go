@@ -4,6 +4,7 @@ import (
 	"sort"
 
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/katana"
 	"github.com/samehelhawary/golara-framework/routing"
 )
 
@@ -65,6 +66,15 @@ type ErrorBags map[string]ErrorBag
 // Bag returns the named bag; it is empty when the bag does not exist.
 func (e ErrorBags) Bag(name string) ErrorBag { return e[name] }
 
+// MessageBag returns the named bag for views (@error), nil when it does
+// not exist; it implements http.ViewErrors.
+func (e ErrorBags) MessageBag(name string) katana.MessageBag {
+	if b, ok := e[name]; ok {
+		return b
+	}
+	return nil
+}
+
 // HasBag reports whether the named bag exists.
 func (e ErrorBags) HasBag(name string) bool {
 	_, ok := e[name]
@@ -86,13 +96,11 @@ func (e ErrorBags) Any() bool { return e["default"].Any() }
 // Count returns the number of messages in the default bag.
 func (e ErrorBags) Count() int { return e["default"].Count() }
 
-type errorsKey struct{}
-
 // ShareErrorsFromSession makes the error bags flashed to the session (under
 // routing.SessionErrorsKey) available to the request through Errors. It is
-// the source framework's ShareErrorsFromSession middleware; once the
-// template engine exists, views read the same value. Without a session the
-// bags are empty.
+// the source framework's ShareErrorsFromSession middleware. Views read
+// the same bags with @error (under http.ViewErrorsKey). Without a session
+// the bags are empty.
 func ShareErrorsFromSession() http.Middleware {
 	return func(next http.Handler) http.Handler {
 		return func(c *http.Ctx) error {
@@ -105,7 +113,7 @@ func ShareErrorsFromSession() http.Middleware {
 			if bags == nil {
 				bags = ErrorBags{}
 			}
-			c.Set(errorsKey{}, bags)
+			c.Set(http.ViewErrorsKey{}, bags)
 			return next(c)
 		}
 	}
@@ -113,7 +121,7 @@ func ShareErrorsFromSession() http.Middleware {
 
 // Errors returns the request's shared error bags. It is never nil.
 func Errors(c *http.Ctx) ErrorBags {
-	if v, ok := c.Get(errorsKey{}); ok {
+	if v, ok := c.Get(http.ViewErrorsKey{}); ok {
 		if b, ok := v.(ErrorBags); ok {
 			return b
 		}

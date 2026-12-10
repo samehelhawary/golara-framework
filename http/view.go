@@ -43,7 +43,7 @@ func fragmentNames(names []string) []string {
 }
 
 func (c *Ctx) sendView(status int, fragments []string, fn func(*katana.Writer) error) error {
-	w := katana.Acquire(c.Context())
+	w := katana.Acquire(katana.WithRequest(c.Context(), c))
 	defer katana.Release(w)
 	if fragments != nil {
 		if len(fragments) == 0 {
