@@ -1576,8 +1576,10 @@ func (m Note) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // RegionRel holds the relations of Region.
 var RegionRel = struct {
-	Sales     *strata.Relation[Region, Sale]
-	FirstSale *strata.Relation[Region, Sale]
+	Sales       *strata.Relation[Region, Sale]
+	FirstSale   *strata.Relation[Region, Sale]
+	LatestSale  *strata.Relation[Region, Sale]
+	BiggestSale *strata.Relation[Region, Sale]
 }{
 	Sales: &strata.Relation[Region, Sale]{
 		Name:    "sales",
@@ -1591,6 +1593,21 @@ var RegionRel = struct {
 		WithDefault: true,
 		Through:     strata.ThroughOf[Store](),
 		One:         func(m *Region) **Sale { return &m.FirstSale },
+	},
+	LatestSale: &strata.Relation[Region, Sale]{
+		Name:    "latestSale",
+		Kind:    strata.HasOneThrough,
+		Through: strata.ThroughOf[Store](),
+		OfMany:  "max",
+		One:     func(m *Region) **Sale { return &m.LatestSale },
+	},
+	BiggestSale: &strata.Relation[Region, Sale]{
+		Name:         "biggestSale",
+		Kind:         strata.HasOneThrough,
+		Through:      strata.ThroughOf[Store](),
+		OfMany:       "max",
+		OfManyColumn: "amount|id",
+		One:          func(m *Region) **Sale { return &m.BiggestSale },
 	},
 }
 
@@ -1629,7 +1646,7 @@ func init() {
 		Track:        true,
 		Fillable:     []string{RegionColName},
 		Guarded:      []string{"*"},
-		Relations:    []strata.Relationship[Region]{RegionRel.Sales, RegionRel.FirstSale},
+		Relations:    []strata.Relationship[Region]{RegionRel.Sales, RegionRel.FirstSale, RegionRel.LatestSale, RegionRel.BiggestSale},
 		Ptr: func(m *Region, i int) any {
 			switch i {
 			case 0:

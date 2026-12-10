@@ -89,4 +89,26 @@ func TestGeneratedThroughAndOfMany(t *testing.T) {
 	if err != nil || !ok || latest.ID != 6 {
 		t.Errorf("latest sale = %+v %v %v", latest, ok, err)
 	}
+
+	// One of many through the stores: the region's latest sale is the
+	// last one created, its biggest the newer 50 (ties broken on the
+	// key).
+	queries = 0
+	regions, err = strata.Query[Region](ctx).With(RegionRel.LatestSale, RegionRel.BiggestSale).OrderBy(RegionColID).Get(ctx)
+	must(err)
+	if queries != 3 {
+		t.Errorf("%d queries, want 3", queries)
+	}
+	if regions[0].LatestSale == nil || regions[0].LatestSale.ID != 6 || regions[0].BiggestSale == nil || regions[0].BiggestSale.ID != 5 ||
+		regions[1].LatestSale != nil || regions[1].BiggestSale != nil {
+		t.Errorf("region latest %+v biggest %+v / %+v %+v", regions[0].LatestSale, regions[0].BiggestSale, regions[1].LatestSale, regions[1].BiggestSale)
+	}
+	biggest, ok, err := RegionRel.BiggestSale.First(ctx, &north)
+	if err != nil || !ok || biggest.ID != 5 {
+		t.Errorf("biggest sale = %+v %v %v", biggest, ok, err)
+	}
+	withLatest, err := strata.Query[Region](ctx).Has(RegionRel.LatestSale).Count(ctx)
+	if err != nil || withLatest != 1 {
+		t.Errorf("regions with a latest sale = %d, %v", withLatest, err)
+	}
 }

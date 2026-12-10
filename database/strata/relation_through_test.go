@@ -463,3 +463,24 @@ func TestAggregateColumn(t *testing.T) {
 		t.Errorf("sub error lost")
 	}
 }
+
+// Is on a HasOneThrough compares the far parent's key with the row's
+// through key: a row loaded through the relation answers, one loaded on
+// its own (no through key) does not.
+func TestHasOneThroughIs(t *testing.T) {
+	ctx, _ := thSetup(t)
+	countries, err := Query[thCountry](ctx).With(thCountryRel.FirstPost).OrderBy("id").Get(ctx)
+	must(t, err)
+	egypt, france := &countries[0], &countries[1]
+	if !thCountryRel.FirstPost.Is(egypt, egypt.FirstPost) || thCountryRel.FirstPost.Is(france, egypt.FirstPost) {
+		t.Errorf("Is on a loaded through row is wrong")
+	}
+	plain, err := FindOrFail[thPost](ctx, egypt.FirstPost.ID)
+	must(t, err)
+	if thCountryRel.FirstPost.Is(egypt, &plain) {
+		t.Errorf("Is on a row without a through key = true")
+	}
+	if ok, err := thCountryRel.FirstPost.IsCurrent(ctx, egypt, &plain); err != nil || !ok {
+		t.Errorf("IsCurrent = %v, %v", ok, err)
+	}
+}

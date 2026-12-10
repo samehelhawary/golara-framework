@@ -45,6 +45,7 @@ func TestRelationErrors(t *testing.T) {
 		"of many no col":  {"X *Team `rel:\"hasOne,ofMany=max\"`", "option ofMany needs column:max or column:min"},
 		"empty latest":    {"X *Team `rel:\"hasOne,latestOfMany=\"`", "option latestOfMany needs a column after ="},
 		"of many on many": {"X []Team `rel:\"hasMany,latestOfMany\"`", `option "latestOfMany" is not supported by hasMany relations`},
+		"of many through": {"X []Team `rel:\"hasManyThrough,through=Member,ofMany=id:max\"`", `option "ofMany" is not supported by hasManyThrough relations`},
 		"pending alone":   {"X []Team `rel:\"hasMany,pendingAttributes\"`", "option pendingAttributes needs withAttributes"},
 		"bad attributes":  {"X []Team `rel:\"hasMany,withAttributes=type\"`", "option withAttributes needs column:value pairs"},
 		"chaperone value": {"X []Team `rel:\"hasMany,chaperone=x\"`", "option chaperone takes no value"},

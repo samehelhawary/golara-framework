@@ -117,7 +117,7 @@ func (r *Relation[P, R]) resolveThrough() error {
 	}
 	r.tm = tm
 	r.tscan = throughScanMeta(rm)
-	return nil
+	return r.resolveOfMany()
 }
 
 // relationIndex returns the position of r in pm.Relations, or -1.
@@ -209,6 +209,17 @@ func (r *Relation[P, R]) throughJoin(q *Q[R]) *Q[R] {
 	return r.throughColumns(&nq)
 }
 
+// throughSubJoin joins the intermediate table to sub, a one-of-many
+// aggregate subquery, leaving out trashed intermediate rows (the source
+// framework's performJoin on the one-of-many subqueries).
+func (r *Relation[P, R]) throughSubJoin(sub *Q[R]) {
+	sub.b.Join(r.tm.Table, r.tm.qualify(r.SecondLocalKey), "=", r.rm.qualify(r.SecondKey))
+	if r.tm.SoftDelete != "" {
+		col := r.tm.qualify(r.tm.SoftDelete)
+		sub.WithGlobalScope(throughSoftDeleteScope, func(q *Q[R]) { q.WhereNull(col) })
+	}
+}
+
 // throughColumns selects R's columns and the through key when q selects
 // nothing, and adds the through key when a select list lacks it (the
 // source framework's shouldSelect).
@@ -240,7 +251,12 @@ func (r *Relation[P, R]) throughQuery(ctx context.Context, p *P) *Q[R] {
 	if err != nil {
 		return errQ[R](err)
 	}
-	return r.throughBase(ctx, conn).Where(r.tm.qualify(r.FirstKey), "=", r.pm.Value(p, r.pCol))
+	fk, key := r.tm.qualify(r.FirstKey), r.pm.Value(p, r.pCol)
+	q := r.throughBase(ctx, conn)
+	if r.isOneOfMany() {
+		q = r.throughOneOfMany(ctx, conn, q, fk, "", func(sub *Q[R]) { sub.Where(fk, "=", key) })
+	}
+	return q.Where(fk, "=", key)
 }
 
 // throughEager loads the relation for all parents with one query,
@@ -254,7 +270,13 @@ func (r *Relation[P, R]) throughEager(ctx context.Context, conn *database.Connec
 		r.markAll(parents)
 		return nil
 	}
-	rq.WhereIn(r.tm.qualify(r.FirstKey), keys)
+	fk := r.tm.qualify(r.FirstKey)
+	if r.isOneOfMany() {
+		// The parent constraint goes into the aggregate subquery.
+		rq = r.throughOneOfMany(ctx, conn, rq, fk, "", func(sub *Q[R]) { sub.WhereIn(fk, keys) })
+	} else {
+		rq.WhereIn(fk, keys)
+	}
 	if err := r.constrainEager(rq, n); err != nil {
 		return err
 	}

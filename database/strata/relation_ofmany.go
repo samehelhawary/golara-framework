@@ -11,8 +11,8 @@ import (
 )
 
 // This file implements one-of-many relations (the source framework's
-// CanBeOneOfMany): a HasOne (or MorphOne) whose related row is the one
-// with the greatest or least value of a column per parent.
+// CanBeOneOfMany): a HasOne, MorphOne or HasOneThrough whose related row
+// is the one with the greatest or least value of a column per parent.
 //
 //	//golara:model
 //	type User struct {
@@ -32,12 +32,28 @@ import (
 //
 // When the column is not R's key a second level breaks ties on the key
 // with the same aggregate, as the source framework does, so every parent
-// gets exactly one row.
+// gets exactly one row. OfManyColumn may list several columns separated
+// by "|" (the source's ofMany(['updated_at' => 'max', 'created_at' =>
+// 'max'])): one level per column, innermost first, then the key.
+//
+// A HasOneThrough relation groups by the intermediate model's first key
+// instead, and every subquery joins the intermediate table, as the
+// source framework's HasOneThrough::addOneOfManySubQueryConstraints:
+//
+//	select "logins".*, "intermediates"."user_id" as "laravel_through_key"
+//	from "logins" inner join "intermediates" on "intermediates"."id" =
+//	"logins"."intermediate_id" inner join (select max("logins"."id") as
+//	"id_aggregate", "intermediates"."user_id" from "logins" inner join
+//	"intermediates" on ... where "intermediates"."user_id" = ? group by
+//	"intermediates"."user_id") as "latestLogin" on
+//	"latestLogin"."id_aggregate" = "logins"."id" and
+//	"latestLogin"."user_id" = "intermediates"."user_id" where
+//	"intermediates"."user_id" = ?
 
 // resolveOfMany checks and defaults the one-of-many options of a resolved
 // relation: OfMany must be "max" or "min" (any case) and OfManyColumn,
-// R's key by default, a column of R. Only HasOne and MorphOne relations
-// may be one of many.
+// R's key by default, columns of R separated by "|". Only HasOne,
+// MorphOne and HasOneThrough relations may be one of many.
 func (r *Relation[P, R]) resolveOfMany() error {
 	if r.OfMany == "" {
 		if r.OfManyColumn != "" {
@@ -45,7 +61,7 @@ func (r *Relation[P, R]) resolveOfMany() error {
 		}
 		return nil
 	}
-	if r.Kind != HasOne && r.Kind != MorphOne {
+	if r.Kind != HasOne && r.Kind != MorphOne && r.Kind != HasOneThrough {
 		return fmt.Errorf("strata: relation %s.%s: a %s relation cannot be one of many", r.pm.Name, r.Name, r.Kind)
 	}
 	agg := strings.ToLower(r.OfMany)
@@ -56,10 +72,22 @@ func (r *Relation[P, R]) resolveOfMany() error {
 	if r.OfManyColumn == "" {
 		r.OfManyColumn = r.rm.PrimaryKey
 	}
-	if _, ok := r.rm.column(r.OfManyColumn); !ok {
-		return fmt.Errorf("strata: relation %s.%s: %s has no column %q", r.pm.Name, r.Name, r.rm.Name, r.OfManyColumn)
+	for c := range strings.SplitSeq(r.OfManyColumn, "|") {
+		if _, ok := r.rm.column(c); !ok {
+			return fmt.Errorf("strata: relation %s.%s: %s has no column %q", r.pm.Name, r.Name, r.rm.Name, c)
+		}
 	}
 	return nil
+}
+
+// ofManyColumns returns the aggregated columns, innermost level first:
+// OfManyColumn's columns, then R's key unless listed.
+func (r *Relation[P, R]) ofManyColumns() []string {
+	columns := strings.Split(r.OfManyColumn, "|")
+	if !slices.Contains(columns, r.rm.PrimaryKey) {
+		columns = append(columns, r.rm.PrimaryKey)
+	}
+	return columns
 }
 
 // isOneOfMany reports whether the relation is one of many.
@@ -87,6 +115,22 @@ func (a aggregateColumn) Value(g query.Grammar) string {
 	return a.fn + "(" + c.Wrap(a.column) + ") as " + c.Wrap(a.alias)
 }
 
+// ofManyGroup is a column the aggregate subqueries group by and the
+// joins match on: sel is the qualified column a subquery selects and
+// groups by, name its name in the subquery's result, and outer the
+// qualified column of the outer query it matches.
+type ofManyGroup struct{ sel, name, outer string }
+
+// ofManySpec shapes the one-of-many subqueries of a relation kind.
+type ofManySpec[R any] struct {
+	group []ofManyGroup
+	// related is the table or alias R is selected as in the outer
+	// query ("" is R's table).
+	related string
+	// prep, when set, adds the relation's joins to every subquery.
+	prep func(sub *Q[R])
+}
+
 // applyOneOfMany joins q, a query for R on conn, to the one-of-many
 // aggregate subqueries and returns it. group are R's columns the
 // aggregate groups by and the join matches on (HasOne: the foreign key;
@@ -96,6 +140,26 @@ func (a aggregateColumn) Value(g query.Grammar) string {
 // subqueries keep R's global scopes, except those removed from q. q
 // selects R's columns when it selects nothing.
 func (r *Relation[P, R]) applyOneOfMany(ctx context.Context, conn *database.Connection, q *Q[R], group []string, constrain func(sub *Q[R])) *Q[R] {
+	gs := make([]ofManyGroup, len(group))
+	for i, g := range group {
+		gs[i] = ofManyGroup{sel: r.rm.qualify(g), name: g, outer: r.rm.qualify(g)}
+	}
+	return r.oneOfMany(ctx, conn, q, ofManySpec[R]{group: gs}, constrain)
+}
+
+// throughOneOfMany is applyOneOfMany for a HasOneThrough relation: the
+// subqueries join the intermediate table and group by its first key,
+// matched to outerFirstKey; related is the table or alias of R in q.
+func (r *Relation[P, R]) throughOneOfMany(ctx context.Context, conn *database.Connection, q *Q[R], outerFirstKey, related string, constrain func(sub *Q[R])) *Q[R] {
+	return r.oneOfMany(ctx, conn, q, ofManySpec[R]{
+		group:   []ofManyGroup{{sel: r.tm.qualify(r.FirstKey), name: r.FirstKey, outer: outerFirstKey}},
+		related: related,
+		prep:    r.throughSubJoin,
+	}, constrain)
+}
+
+// oneOfMany implements applyOneOfMany for any spec.
+func (r *Relation[P, R]) oneOfMany(ctx context.Context, conn *database.Connection, q *Q[R], spec ofManySpec[R], constrain func(sub *Q[R])) *Q[R] {
 	if q.err != nil {
 		return q
 	}
@@ -104,19 +168,28 @@ func (r *Relation[P, R]) applyOneOfMany(ctx context.Context, conn *database.Conn
 		sub    *Q[R]
 		cols   []string // the aggregated columns of the level, newest first
 	}
-	columns := []string{r.OfManyColumn}
-	if r.OfManyColumn != r.rm.PrimaryKey {
-		columns = append(columns, r.rm.PrimaryKey)
-	}
+	columns := r.ofManyColumns()
 	alias := r.ofManyAlias()
 	prefix := conn.TablePrefix()
-	on := func(cols []string) func(*query.JoinClause) {
+	related := spec.related
+	if related == "" {
+		related = r.rm.Table
+	}
+	on := func(cols []string, outer bool) func(*query.JoinClause) {
 		return func(j *query.JoinClause) {
 			for _, c := range cols {
-				j.On(alias+"."+c+"_aggregate", "=", r.rm.qualify(c))
+				rc := r.rm.qualify(c)
+				if outer {
+					rc = related + "." + c
+				}
+				j.On(alias+"."+c+"_aggregate", "=", rc)
 			}
-			for _, g := range group {
-				j.On(alias+"."+g, "=", r.rm.qualify(g))
+			for _, g := range spec.group {
+				gc := g.sel
+				if outer {
+					gc = g.outer
+				}
+				j.On(alias+"."+g.name, "=", gc)
 			}
 		}
 	}
@@ -135,16 +208,19 @@ func (r *Relation[P, R]) applyOneOfMany(ctx context.Context, conn *database.Conn
 			}
 			sub.b.AddSelect(aggregateColumn{fn: fn, column: r.rm.qualify(c), alias: c + "_aggregate", prefix: prefix})
 		}
-		for _, g := range group {
-			sub.b.AddSelect(r.rm.qualify(g))
-			sub.b.GroupBy(r.rm.qualify(g))
+		for _, g := range spec.group {
+			sub.b.AddSelect(g.sel)
+			sub.b.GroupBy(g.sel)
+		}
+		if spec.prep != nil {
+			spec.prep(sub)
 		}
 		if prev != nil {
 			if err := prev.sub.Err(); err != nil {
 				q.err = err
 				return q
 			}
-			sub.b.JoinSub(prev.sub.ToBase(), alias, on(prev.cols))
+			sub.b.JoinSub(prev.sub.ToBase(), alias, on(prev.cols, false))
 		}
 		if i == 0 && constrain != nil {
 			constrain(sub)
@@ -155,9 +231,33 @@ func (r *Relation[P, R]) applyOneOfMany(ctx context.Context, conn *database.Conn
 		q.err = err
 		return q
 	}
-	q.b.JoinSub(prev.sub.ToBase(), alias, on(prev.cols))
+	q.b.JoinSub(prev.sub.ToBase(), alias, on(prev.cols, true))
 	if q.b.Clauses().Columns == nil {
 		q.b.Select(r.rm.qualify("*"))
 	}
 	return q
+}
+
+// IsCurrent reports whether m is the model the one relation returns for
+// p, with a query where Is compares keys alone (the source framework's
+// is() on a one-of-many or a HasOneThrough relation): for a one-of-many
+// HasOne or MorphOne, the keys must match and m must be the row the
+// aggregate picks; for a HasOneThrough, p's key must be set and m must
+// be among the relation's rows. Other relations answer as Is.
+func (r *Relation[P, R]) IsCurrent(ctx context.Context, p *P, m *R) (bool, error) {
+	if m == nil {
+		return false, nil
+	}
+	if err := r.Resolve(); err != nil {
+		return false, err
+	}
+	switch {
+	case r.Kind == HasOneThrough:
+		if _, _, ok := matchKey(r.pm.Value(p, r.pCol)); !ok {
+			return false, nil
+		}
+	case !r.isOneOfMany() || !r.Is(p, m):
+		return r.Is(p, m), nil
+	}
+	return r.Query(ctx, p).WhereKey(r.rm.key(m)).Exists(ctx)
 }

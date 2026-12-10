@@ -108,7 +108,7 @@ var relOptions = map[string][]string{
 	"hasOne":         {"foreignKey", "localKey", "withDefault", "latestOfMany", "oldestOfMany", "ofMany", "chaperone", "inverse", "withAttributes", "pendingAttributes"},
 	"hasMany":        {"foreignKey", "localKey", "chaperone", "inverse", "withAttributes", "pendingAttributes"},
 	"belongsToMany":  {"table", "foreignPivotKey", "relatedPivotKey", "parentKey", "relatedKey", "withPivot", "timestamps", "as", "touch", "withAttributes", "pendingAttributes", "withPivotValue"},
-	"hasOneThrough":  {"through", "firstKey", "secondKey", "localKey", "secondLocalKey", "withDefault"},
+	"hasOneThrough":  {"through", "firstKey", "secondKey", "localKey", "secondLocalKey", "withDefault", "latestOfMany", "oldestOfMany", "ofMany", "withAttributes"},
 	"hasManyThrough": {"through", "firstKey", "secondKey", "localKey", "secondLocalKey"},
 	"morphOne":       {"name", "type", "id", "localKey", "withDefault", "latestOfMany", "oldestOfMany", "ofMany", "chaperone", "inverse", "withAttributes", "pendingAttributes"},
 	"morphMany":      {"name", "type", "id", "localKey", "chaperone", "inverse", "withAttributes", "pendingAttributes"},

@@ -245,6 +245,9 @@ func (r *Relation[P, R]) existenceBase(conn *database.Connection, p parentRef) (
 		return q, rt, nil
 	case r.Kind.through():
 		q, rt := r.throughExistence(conn, p)
+		if err := q.Err(); err != nil {
+			return nil, "", err
+		}
 		return q, rt, nil
 	case r.Kind.pivoted():
 		return r.pivotExistence(conn, p)
@@ -321,7 +324,20 @@ func (r *Relation[P, R]) pivotExistence(conn *database.Connection, p parentRef) 
 // key is the parent's local key. A parent query on R's table aliases R,
 // one on M's table aliases M (the source's
 // getRelationExistenceQueryForSelfRelation and ForThroughSelfRelation).
+// A one-of-many HasOneThrough also joins its aggregate subquery, matched
+// to the (possibly aliased) intermediate table's first key, as the
+// source's qualifyOneOfManyJoinWithThroughParentAlias.
 func (r *Relation[P, R]) throughExistence(conn *database.Connection, p parentRef) (*Q[R], string) {
+	q, rt, firstKey := r.throughExistenceBase(conn, p)
+	if r.isOneOfMany() {
+		q = r.throughOneOfMany(context.Background(), conn, q, firstKey, rt, nil)
+	}
+	return q, rt
+}
+
+// throughExistenceBase is throughExistence without the one-of-many join;
+// it also returns the qualified first key of the intermediate table.
+func (r *Relation[P, R]) throughExistenceBase(conn *database.Connection, p parentRef) (*Q[R], string, string) {
 	tm := r.tm
 	from := p.from
 	switch from {
@@ -333,7 +349,7 @@ func (r *Relation[P, R]) throughExistence(conn *database.Connection, p parentRef
 			q.b.WhereNull(tm.qualify(tm.SoftDelete))
 		}
 		q.b.WhereColumn(from+"."+r.LocalKey, "=", tm.qualify(r.FirstKey))
-		return q, hash
+		return q, hash, tm.qualify(r.FirstKey)
 	case tm.Table:
 		hash := relationCountHash(true)
 		q := existsQ(r.rm, conn, "")
@@ -342,7 +358,7 @@ func (r *Relation[P, R]) throughExistence(conn *database.Connection, p parentRef
 			q.b.WhereNull(hash + "." + tm.SoftDelete)
 		}
 		q.b.WhereColumn(from+"."+r.LocalKey, "=", hash+"."+r.FirstKey)
-		return q, r.rm.Table
+		return q, r.rm.Table, hash + "." + r.FirstKey
 	}
 	q := existsQ(r.rm, conn, "")
 	q.b.Join(tm.Table, tm.qualify(r.SecondLocalKey), "=", r.rm.qualify(r.SecondKey))
@@ -351,7 +367,7 @@ func (r *Relation[P, R]) throughExistence(conn *database.Connection, p parentRef
 		q.WithGlobalScope(throughSoftDeleteScope, func(q *Q[R]) { q.b.WhereNull(col) })
 	}
 	q.b.WhereColumn(p.qualify(r.LocalKey), "=", tm.qualify(r.FirstKey))
-	return q, r.rm.Table
+	return q, r.rm.Table, tm.qualify(r.FirstKey)
 }
 
 // hasQuery returns the subquery of a has check of the relation for the

@@ -220,10 +220,12 @@ type Relation[P, R any] struct {
 	// is always enforced.
 	MorphType, MorphID string
 
-	// OfMany turns a HasOne or MorphOne into the source's one-of-many
-	// relation: "max" or "min" of OfManyColumn per parent. The generator
-	// sets "max" for latestOfMany, "min" for oldestOfMany and both fields
-	// for ofMany=column:aggregate. OfManyColumn defaults to R's key.
+	// OfMany turns a HasOne, MorphOne or HasOneThrough into the source's
+	// one-of-many relation: "max" or "min" of OfManyColumn per parent.
+	// The generator sets "max" for latestOfMany, "min" for oldestOfMany
+	// and both fields for ofMany=column:aggregate. OfManyColumn defaults
+	// to R's key; several columns separated by "|" aggregate in turn,
+	// then R's key breaks ties.
 	OfMany, OfManyColumn string
 
 	// Chaperone links the models of a HasOne, HasMany, MorphOne or

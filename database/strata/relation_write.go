@@ -291,6 +291,21 @@ func (r *Relation[P, R]) Is(p *P, m *R) bool {
 	if !ok {
 		return false
 	}
+	if r.Kind.through() {
+		// R holds no key of the far parent: only a row loaded through
+		// this relation carries it (as its through key). Otherwise use
+		// IsCurrent, which asks the database.
+		v := r.rm.State(m).throughKeyValue()
+		if s, isStr := v.(string); isStr {
+			if _, isStrKey := a.(string); !isStrKey {
+				if n, err := asInt(s); err == nil {
+					v = n
+				}
+			}
+		}
+		b, _, ok := matchKey(v)
+		return ok && equivalent(a, b)
+	}
 	b, _, ok := matchKey(r.rm.Value(m, r.rCol))
 	return ok && equivalent(a, b)
 }
