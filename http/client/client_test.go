@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/support"
 )
 
@@ -767,9 +768,11 @@ func TestRetries(t *testing.T) {
 	}
 
 	// Connection errors are retried, then returned.
-	f = NewFactory().Fake(FakeMap{"*": Sequence().PushFailedConnection().Push("ok")})
+	d := events.New()
+	f = NewFactory(WithEvents(d)).Fake(FakeMap{"*": Sequence().PushFailedConnection().Push("ok")})
 	var sending, received int
-	f.OnRequestSending(func(*Request) { sending++ }).OnResponseReceived(func(*Request, *Response) { received++ })
+	events.Listen(d, func(context.Context, RequestSending) error { sending++; return nil })
+	events.Listen(d, func(context.Context, ResponseReceived) error { received++; return nil })
 	r, err = f.New().Retry(2, 0).Get(ctx, "http://foo.com/get")
 	if err != nil || r.Body() != "ok" {
 		t.Errorf("retried connection error: %v", err)
@@ -777,9 +780,10 @@ func TestRetries(t *testing.T) {
 	if sending != 2 || received != 1 {
 		t.Errorf("events: sending %d received %d", sending, received)
 	}
-	f = NewFactory().Fake(FakeMap{"*": FailedConnection()})
+	d = events.New()
+	f = NewFactory(WithEvents(d)).Fake(FakeMap{"*": FailedConnection()})
 	failed := 0
-	f.OnConnectionFailed(func(*Request, *ConnectionError) { failed++ })
+	events.Listen(d, func(context.Context, ConnectionFailed) error { failed++; return nil })
 	var cerr *ConnectionError
 	if _, err := f.New().Retry(3, 0).Get(ctx, "http://foo.com/get"); !errors.As(err, &cerr) || failed != 3 {
 		t.Errorf("connection retries: %v, failed events %d", err, failed)

@@ -8,6 +8,7 @@ import (
 
 	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/console"
+	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/foundation/maintenance"
 )
 
@@ -36,6 +37,9 @@ func (c *downCommand) Handle(ctx context.Context, io *console.IO) error {
 	wasDown, err := mode.Active(ctx)
 	if err == nil {
 		err = mode.Activate(ctx, payload)
+	}
+	if err == nil {
+		err = events.DispatchTo(ctx, c.app.Events(), maintenance.Enabled{})
 	}
 	if err != nil {
 		c.app.Report(ctx, err)
@@ -125,6 +129,9 @@ func (c *upCommand) Handle(ctx context.Context, io *console.IO) error {
 	}
 	if err == nil {
 		err = mode.Deactivate(ctx)
+	}
+	if err == nil {
+		err = events.DispatchTo(ctx, c.app.Events(), maintenance.Disabled{})
 	}
 	if err != nil {
 		c.app.Report(ctx, err)

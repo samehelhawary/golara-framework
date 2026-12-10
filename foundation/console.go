@@ -10,6 +10,7 @@ import (
 
 	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/console"
+	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/foundation/maintenance"
 )
 
@@ -89,6 +90,12 @@ func (a *App) Console() *console.Application {
 			panic(err) // the framework signatures are constant
 		}
 		a.consoleErr = c.Register(a.commands...)
+		if a.events != nil {
+			c.SetEvents(a.events)
+			if err := events.DispatchTo(context.Background(), a.events, console.ArtisanStarting{Artisan: c}); err != nil && a.consoleErr == nil {
+				a.consoleErr = err
+			}
+		}
 		a.consoleApp = c
 	})
 	return a.consoleApp

@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/samehelhawary/golara-framework/events"
 )
 
 // Application is a console application: a registry of commands plus the
@@ -28,6 +30,7 @@ type Application struct {
 	mutex    Mutex
 	prompter Prompter
 	basePath string
+	events   *events.Dispatcher
 }
 
 type registered struct {
@@ -262,17 +265,17 @@ func splitCommand(args []string) (string, []string) {
 func (a *Application) Call(ctx context.Context, name string, args ...string) (string, int, error) {
 	var buf bytes.Buffer
 	out := NewOutput(&buf, false, VerbosityNormal)
-	code, err := a.call(ctx, out, out, name, args, a.prompter, a.prompter != nil)
+	code, err := a.call(ctx, out, out, name, args, a.prompter, a.prompter != nil, false)
 	return buf.String(), code, err
 }
 
 // CallSilently runs a command and discards its output.
 func (a *Application) CallSilently(ctx context.Context, name string, args ...string) (int, error) {
 	out := NewOutput(discard{}, false, VerbosityQuiet)
-	return a.call(ctx, out, out, name, args, a.prompter, a.prompter != nil)
+	return a.call(ctx, out, out, name, args, a.prompter, a.prompter != nil, false)
 }
 
-func (a *Application) call(ctx context.Context, out, errOut *Output, name string, args []string, p Prompter, interactive bool) (int, error) {
+func (a *Application) call(ctx context.Context, out, errOut *Output, name string, args []string, p Prompter, interactive, nested bool) (int, error) {
 	if len(args) == 0 && strings.ContainsAny(name, " \t") {
 		fields := SplitCommandLine(name)
 		name, args = fields[0], fields[1:]
@@ -282,7 +285,7 @@ func (a *Application) call(ctx context.Context, out, errOut *Output, name string
 		renderError(errOut, err)
 		return 1, err
 	}
-	return a.execute(ctx, r, args, runEnv{out: out, errOut: errOut, stdin: strings.NewReader(""), prompter: p, interactive: interactive})
+	return a.execute(ctx, r, args, runEnv{out: out, errOut: errOut, stdin: strings.NewReader(""), prompter: p, interactive: interactive, nested: nested})
 }
 
 type runEnv struct {
@@ -290,6 +293,7 @@ type runEnv struct {
 	stdin       io.Reader
 	prompter    Prompter
 	interactive bool
+	nested      bool // run by another command: no command events
 }
 
 func (a *Application) execute(ctx context.Context, r *registered, argv []string, env runEnv) (int, error) {
@@ -325,6 +329,31 @@ func (a *Application) execute(ctx context.Context, r *registered, argv []string,
 		}
 	}
 
+	if env.nested {
+		return a.run(ctx, r, in, cio)
+	}
+	d := a.dispatcher(ctx)
+	var code int
+	if err = events.DispatchTo(ctx, d, CommandStarting{Command: r.def.Name, Input: in, Output: env.out}); err != nil {
+		renderError(env.errOut, err)
+		code = 1
+	} else {
+		code, err = a.run(ctx, r, in, cio)
+	}
+	if ferr := events.DispatchTo(ctx, d, CommandFinished{Command: r.def.Name, Input: in, Output: env.out, ExitCode: code}); ferr != nil {
+		renderError(env.errOut, ferr)
+		if code == 0 {
+			code = 1
+		}
+		if err == nil {
+			err = ferr
+		}
+	}
+	return code, err
+}
+
+// run runs the command, with its isolation lock when it has one.
+func (a *Application) run(ctx context.Context, r *registered, in *Input, cio *IO) (int, error) {
 	if iso, ok := r.cmd.(Isolatable); ok {
 		cfg := iso.Isolation()
 		if cfg.Always || in.OptionGiven("isolated") {
@@ -338,7 +367,7 @@ func (a *Application) execute(ctx context.Context, r *registered, argv []string,
 			}
 			release, ok, err := a.mutex.Acquire(ctx, key, ttl)
 			if err != nil {
-				renderError(env.errOut, err)
+				renderError(cio.errOut, err)
 				return 1, err
 			}
 			if !ok {
@@ -354,7 +383,7 @@ func (a *Application) execute(ctx context.Context, r *registered, argv []string,
 		}
 	}
 
-	err = r.cmd.Handle(ctx, cio)
+	err := r.cmd.Handle(ctx, cio)
 	cio.untrapAll()
 	return a.result(cio, err)
 }

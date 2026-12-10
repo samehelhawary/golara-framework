@@ -228,7 +228,7 @@ func (io *IO) Call(ctx context.Context, name string, args ...string) (int, error
 	if io.app == nil {
 		return 1, inputErrorf("Command %q is not defined.", name)
 	}
-	return io.app.call(ctx, io.out, io.errOut, name, args, io.prompter, io.interactive)
+	return io.app.call(ctx, io.out, io.errOut, name, args, io.prompter, io.interactive, true)
 }
 
 // CallSilently runs another command and discards its output.
@@ -237,7 +237,7 @@ func (io *IO) CallSilently(ctx context.Context, name string, args ...string) (in
 		return 1, inputErrorf("Command %q is not defined.", name)
 	}
 	quiet := NewOutput(discard{}, false, VerbosityQuiet)
-	return io.app.call(ctx, quiet, quiet, name, args, io.prompter, false)
+	return io.app.call(ctx, quiet, quiet, name, args, io.prompter, false, true)
 }
 
 // Trap runs fn when one of signals arrives while the command runs. The trap

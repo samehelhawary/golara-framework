@@ -14,6 +14,7 @@ import (
 	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/console"
 	"github.com/samehelhawary/golara-framework/container"
+	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/foundation/maintenance"
 )
 
@@ -224,6 +225,51 @@ func TestMaintenanceCommands(t *testing.T) {
 	p, _ = a.MaintenanceMode().Data(context.Background())
 	if p.Redirect == nil || *p.Redirect != "/" || p.Template == nil || *p.Template != "errors::503" {
 		t.Errorf("payload = %+v", p)
+	}
+}
+
+func TestMaintenanceEvents(t *testing.T) {
+	// Source: MaintenanceModeTest::testDispatchEventWhenMaintenanceModeIsEnabled,
+	// testDispatchEventWhenMaintenanceModeIsDisabled.
+	a := consoleApp(t)
+	f := events.Fake(t, a.Events())
+	events.AssertNotDispatched[maintenance.Enabled](t, f)
+	if out, code := call(t, a, "down"); code != 0 {
+		t.Fatalf("down: %s", out)
+	}
+	events.AssertDispatchedOnce[maintenance.Enabled](t, f)
+	events.AssertNotDispatched[maintenance.Disabled](t, f)
+	if out, code := call(t, a, "up"); code != 0 {
+		t.Fatalf("up: %s", out)
+	}
+	events.AssertDispatchedOnce[maintenance.Disabled](t, f)
+	// Already up: nothing changes, nothing is dispatched.
+	call(t, a, "up")
+	events.AssertDispatchedOnce[maintenance.Disabled](t, f)
+}
+
+// The console dispatches ArtisanStarting once when it is built, and its
+// command events through the application's dispatcher.
+func TestConsoleEvents(t *testing.T) {
+	a := consoleApp(t)
+	f := events.Fake(t, a.Events())
+	events.AssertNotDispatched[console.ArtisanStarting](t, f)
+	if _, code := call(t, a, "env"); code != 0 {
+		t.Fatal("env failed")
+	}
+	call(t, a, "env")
+	events.AssertDispatchedOnce[console.ArtisanStarting](t, f)
+	events.AssertDispatched(t, f, func(e console.ArtisanStarting) bool { return e.Artisan == a.Console() })
+	events.AssertDispatchedTimes(t, f, 2, func(e console.CommandFinished) bool { return e.Command == "env" && e.ExitCode == 0 })
+}
+
+// A listener error fails the command, as an exception does in the source.
+func TestMaintenanceEventListenerError(t *testing.T) {
+	a := consoleApp(t)
+	events.Listen(a.Events(), func(context.Context, maintenance.Enabled) error { return stderrors.New("boom") })
+	out, code := call(t, a, "down")
+	if code == 0 || !strings.Contains(out, "Failed to enter maintenance mode: boom.") {
+		t.Errorf("code %d: %s", code, out)
 	}
 }
 

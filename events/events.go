@@ -387,6 +387,33 @@ func HasListeners[E any](d *Dispatcher) bool {
 	return false
 }
 
+// Listening reports whether dispatching an E to d can reach anything: E's
+// own or interface listeners, named or wildcard listeners, a fake or a
+// deferral. Code that dispatches framework events checks it before
+// building an event that allocates, so nobody pays when nobody listens.
+func Listening[E any](d *Dispatcher) bool {
+	if d == nil {
+		return false
+	}
+	t := d.tab.Load()
+	if g := t.typed[typeKey[E]()]; g != nil && len(g.entries) > 0 {
+		return true
+	}
+	return t.dynamic() || d.fake.Load() != nil || d.deferring.Load() > 0
+}
+
+// HasNamedListeners reports whether d has any named or wildcard listener,
+// a fake or a deferral: whether dispatching some name can reach anything.
+// Code that dispatches named framework events (such as Strata's
+// "eloquent.created: models.User") checks it before building the name.
+func (d *Dispatcher) HasNamedListeners() bool {
+	if d == nil {
+		return false
+	}
+	t := d.tab.Load()
+	return len(t.named) > 0 || len(t.wildcards) > 0 || d.fake.Load() != nil || d.deferring.Load() > 0
+}
+
 // HasListenersName reports whether name has listeners, its own or
 // wildcard ones.
 func (d *Dispatcher) HasListenersName(name string) bool {

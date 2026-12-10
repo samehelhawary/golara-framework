@@ -35,6 +35,11 @@ func (h *ctxHandler) Enabled(ctx context.Context, l slog.Level) bool {
 }
 
 func (h *ctxHandler) Handle(ctx context.Context, r slog.Record) error {
+	var event *slog.Record
+	if wantsLogged(ctx) {
+		c := r.Clone()
+		event = &c
+	}
 	shared := h.shared.load()
 	if len(shared) > 0 {
 		r.AddAttrs(shared...)
@@ -42,7 +47,13 @@ func (h *ctxHandler) Handle(ctx context.Context, r slog.Record) error {
 	if ctx != nil && ctxdata.Len(ctx) > 0 {
 		ctxdata.Each(ctx, func(k string, v any) { r.AddAttrs(slog.Any(k, v)) })
 	}
-	return h.inner.Handle(ctx, r)
+	err := h.inner.Handle(ctx, r)
+	if event != nil {
+		if evErr := dispatchLogged(ctx, *event, shared); evErr != nil {
+			return errors.Join(err, evErr)
+		}
+	}
+	return err
 }
 
 func (h *ctxHandler) WithAttrs(attrs []slog.Attr) slog.Handler {

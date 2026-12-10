@@ -81,7 +81,7 @@ func bcSetup(t *testing.T) (context.Context, *[]ModelBroadcast) {
 	return ctx, &got
 }
 
-func events(bs []ModelBroadcast) []string {
+func broadcastNames(bs []ModelBroadcast) []string {
 	out := make([]string, len(bs))
 	for i, b := range bs {
 		out[i] = b.Name
@@ -99,8 +99,8 @@ func TestModelBroadcasting(t *testing.T) {
 	must(t, Restore(ctx, &p)) // restoring saves: updated, then restored, as in the source
 	must(t, ForceDelete(ctx, &p))
 	want := []string{"BcPostCreated", "BcPostUpdated", "BcPostTrashed", "BcPostDeleted", "BcPostUpdated", "BcPostRestored", "BcPostDeleted"}
-	if !slices.Equal(events(*got), want) {
-		t.Fatalf("broadcasts %v, want %v", events(*got), want)
+	if !slices.Equal(broadcastNames(*got), want) {
+		t.Fatalf("broadcasts %v, want %v", broadcastNames(*got), want)
 	}
 	b := (*got)[0]
 	if b.Event != "created" || !slices.Equal(b.Channels, []string{"BcPost.1", "posts"}) ||
@@ -117,12 +117,12 @@ func TestModelBroadcastingSkips(t *testing.T) {
 	must(t, Save(WithoutEvents(ctx), &bcPost{Title: "quiet"}))
 	must(t, Save(ctx, &bcPlain{Title: "plain"}))
 	if len(*got) != 0 {
-		t.Fatalf("broadcast %v", events(*got))
+		t.Fatalf("broadcast %v", broadcastNames(*got))
 	}
 	n := bcPost{Title: "named"}
 	must(t, Save(ctx, &n))
-	if !slices.Equal(events(*got), []string{"post.created"}) {
-		t.Fatalf("named %v", events(*got))
+	if !slices.Equal(broadcastNames(*got), []string{"post.created"}) {
+		t.Fatalf("named %v", broadcastNames(*got))
 	}
 
 	// The broadcaster's error fails the operation, like a listener's.

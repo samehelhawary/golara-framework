@@ -11,6 +11,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/samehelhawary/golara-framework/events"
 )
 
 // Factory creates requests and holds what they share: the transport,
@@ -24,9 +26,7 @@ type Factory struct {
 	mu         sync.RWMutex
 	globalOpts []func(*PendingRequest)
 	middleware []Middleware
-	onSending  []func(*Request)
-	onReceived []func(*Request, *Response)
-	onFailed   []func(*Request, *ConnectionError)
+	events     *events.Dispatcher
 
 	fake fakeState
 }
@@ -44,6 +44,13 @@ type FactoryOption func(f *Factory)
 // an *http.Transport the factory can clone.
 func WithBaseTransport(rt stdhttp.RoundTripper) FactoryOption {
 	return func(f *Factory) { f.base = rt }
+}
+
+// WithEvents dispatches the factory's events (RequestSending,
+// ResponseReceived, ConnectionFailed) to d instead of the dispatcher in
+// the request's ctx or the default one.
+func WithEvents(d *events.Dispatcher) FactoryOption {
+	return func(f *Factory) { f.events = d }
 }
 
 // NewFactory returns a factory. By default it uses one shared
@@ -97,50 +104,31 @@ func (f *Factory) GlobalResponseMiddleware(fn func(r *stdhttp.Response) *stdhttp
 	return f.GlobalMiddleware(responseMiddleware(fn))
 }
 
-// OnRequestSending registers a callback run before each request is sent,
-// the source framework's RequestSending event. The event dispatcher
-// arrives in a later phase.
-func (f *Factory) OnRequestSending(fn func(r *Request)) *Factory {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.onSending = append(f.onSending, fn)
-	return f
-}
-
-// OnResponseReceived registers a callback run for each response (each
-// retry attempt included), the source framework's ResponseReceived event.
-func (f *Factory) OnResponseReceived(fn func(r *Request, resp *Response)) *Factory {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.onReceived = append(f.onReceived, fn)
-	return f
-}
-
-// OnConnectionFailed registers a callback run when no response was
-// received, the source framework's ConnectionFailed event.
-func (f *Factory) OnConnectionFailed(fn func(r *Request, err *ConnectionError)) *Factory {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.onFailed = append(f.onFailed, fn)
-	return f
-}
-
-func (f *Factory) responseReceived(r *Request, resp *Response) {
-	f.mu.RLock()
-	fns := f.onReceived
-	f.mu.RUnlock()
-	for _, fn := range fns {
-		fn(r, resp)
+// dispatcher returns the dispatcher for the factory's events, or nil when
+// nothing listens to E.
+func dispatcherFor[E any](ctx context.Context, f *Factory) *events.Dispatcher {
+	d := f.events
+	if d == nil {
+		d = events.From(ctx)
 	}
+	if !events.Listening[E](d) {
+		return nil
+	}
+	return d
 }
 
-func (f *Factory) connectionFailed(r *Request, err *ConnectionError) {
-	f.mu.RLock()
-	fns := f.onFailed
-	f.mu.RUnlock()
-	for _, fn := range fns {
-		fn(r, err)
+func (f *Factory) responseReceived(ctx context.Context, r *Request, resp *Response) error {
+	if d := dispatcherFor[ResponseReceived](ctx, f); d != nil {
+		return events.DispatchTo(ctx, d, ResponseReceived{Request: r, Response: resp})
 	}
+	return nil
+}
+
+func (f *Factory) connectionFailed(ctx context.Context, r *Request, err *ConnectionError) error {
+	if d := dispatcherFor[ConnectionFailed](ctx, f); d != nil {
+		return events.DispatchTo(ctx, d, ConnectionFailed{Request: r, Err: err})
+	}
+	return nil
 }
 
 // transport returns the shared transport for the TLS and connect-timeout
@@ -171,7 +159,7 @@ var errTooManyRedirects = errors.New("client: too many redirects")
 
 // httpClient builds the client for p: middleware, before-sending
 // callbacks, recording, digest auth and fakes around the transport.
-func (f *Factory) httpClient(p *PendingRequest) *stdhttp.Client {
+func (f *Factory) httpClient(ctx context.Context, p *PendingRequest) *stdhttp.Client {
 	rt := p.transport
 	if rt == nil {
 		rt = f.transport(p.insecure, p.connTimeout)
@@ -185,11 +173,8 @@ func (f *Factory) httpClient(p *PendingRequest) *stdhttp.Client {
 	if f.fake.isRecording() {
 		rt = &recorder{f: f, next: rt}
 	}
-	f.mu.RLock()
-	sending := f.onSending
-	f.mu.RUnlock()
-	if len(p.before) > 0 || len(sending) > 0 {
-		rt = &beforeSending{fns: append(slices.Clone(p.before), sending...), next: rt}
+	if d := dispatcherFor[RequestSending](ctx, f); len(p.before) > 0 || d != nil {
+		rt = &beforeSending{d: d, fns: p.before, next: rt}
 	}
 	for i := len(p.middleware) - 1; i >= 0; i-- {
 		rt = p.middleware[i](rt)
@@ -210,7 +195,10 @@ func (f *Factory) httpClient(p *PendingRequest) *stdhttp.Client {
 	}
 }
 
+// beforeSending runs the request's before-sending callbacks, then
+// dispatches RequestSending.
 type beforeSending struct {
+	d    *events.Dispatcher // nil when nothing listens to RequestSending
 	fns  []func(*Request)
 	next stdhttp.RoundTripper
 }
@@ -219,6 +207,11 @@ func (b *beforeSending) RoundTrip(r *stdhttp.Request) (*stdhttp.Response, error)
 	view := newRequest(r)
 	for _, fn := range b.fns {
 		fn(view)
+	}
+	if b.d != nil {
+		if err := events.DispatchTo(r.Context(), b.d, RequestSending{Request: view}); err != nil {
+			return nil, &listenerError{err}
+		}
 	}
 	return b.next.RoundTrip(view.raw)
 }

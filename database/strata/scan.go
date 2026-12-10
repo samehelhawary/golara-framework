@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/samehelhawary/golara-framework/database"
+	"github.com/samehelhawary/golara-framework/events"
 )
 
 // discard receives the columns of a row that the model does not have
@@ -82,7 +83,7 @@ func (meta *Meta[T]) newScanner(ctx context.Context, rows *sql.Rows, aggs []stri
 // firesRetrieved reports whether reads in ctx fire the retrieved event:
 // checked once per query, so models without one pay nothing per row.
 func (meta *Meta[T]) firesRetrieved(ctx context.Context) bool {
-	return !eventsDisabled(ctx) && registryOf[T]().has(Retrieved)
+	return !eventsDisabled(ctx) && (registryOf[T]().has(Retrieved) || events.From(ctx).HasNamedListeners())
 }
 
 // scan reads the current row into m and marks it as existing.

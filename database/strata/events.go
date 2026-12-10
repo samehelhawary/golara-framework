@@ -3,8 +3,11 @@ package strata
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
+
+	"github.com/samehelhawary/golara-framework/events"
 )
 
 // Event is a model lifecycle event, the source framework's model events.
@@ -155,6 +158,9 @@ type registry[T any] struct {
 	// broadcasts is true when *T implements BroadcastsEvents.
 	broadcasts bool
 	scopes     atomic.Pointer[[]globalScope[T]]
+	// names are the dispatcher names of the events, the source
+	// framework's "eloquent.created: App\Models\User".
+	names [numEvents]string
 }
 
 var registries sync.Map // metaKey → *registry[T]
@@ -166,10 +172,12 @@ func registryOf[T any]() *registry[T] {
 		return r.(*registry[T])
 	}
 	r := &registry[T]{broadcasts: isBroadcaster[T]()}
+	model := strings.TrimPrefix(fmt.Sprintf("%T", (*T)(nil)), "*")
 	for e := range numEvents {
 		if hasHook[T](e) {
 			r.hooks |= 1 << e
 		}
+		r.names[e] = "eloquent." + e.String() + ": " + model
 	}
 	actual, _ := registries.LoadOrStore(key, r)
 	return actual.(*registry[T])
@@ -284,6 +292,11 @@ func (r *registry[T]) fire(ctx context.Context, e Event, m *T) error {
 			if err := fn(ctx, m); err != nil {
 				return err
 			}
+		}
+	}
+	if d := events.From(ctx); d.HasNamedListeners() {
+		if err := d.DispatchName(ctx, r.names[e], m); err != nil {
+			return err
 		}
 	}
 	if r.broadcasts {
