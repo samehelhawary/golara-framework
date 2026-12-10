@@ -27,6 +27,13 @@
 // of the views package a template's data (class-based components);
 // <x-dynamic-component> finds its component at run time.
 //
+// Helper directives read the request and the application through the
+// katana runtime: @csrf, @method, @error, @auth/@guest, @can, @env,
+// @session, @context, @lang/@choice, @json/@js, @inject and @vite. A
+// function of the views package marked //katana:directive name or
+// //katana:if name becomes a custom directive (the source framework's
+// Blade::directive and Blade::if).
+//
 // Directives live in a table ([Spec]); each slice of the port adds
 // entries.
 package compiler
