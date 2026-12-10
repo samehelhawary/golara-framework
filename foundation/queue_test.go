@@ -116,7 +116,7 @@ func TestQueueConfigDefaults(t *testing.T) {
 		"queue.connections.database.table":        "jobs",
 		"queue.connections.redis.retry_after":     90,
 		"queue.connections.background.driver":     "background",
-		"queue.failed.driver":                     "database-uuids",
+		"queue.failed.driver":                     "file",
 		"queue.batching.table":                    "job_batches",
 		"queue.connections.database.after_commit": false,
 	} {

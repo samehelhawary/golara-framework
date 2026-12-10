@@ -57,7 +57,7 @@ func defaultQueueConfig(e *env.Env) map[string]any {
 			"table":    "job_batches",
 		},
 		"failed": map[string]any{
-			"driver":   e.String("QUEUE_FAILED_DRIVER", "database-uuids"),
+			"driver":   e.String("QUEUE_FAILED_DRIVER", "file"),
 			"database": e.String("DB_CONNECTION", "sqlite"),
 			"table":    "failed_jobs",
 		},
@@ -87,6 +87,7 @@ func (a *App) registerQueue() {
 		queue.WithClock(a.clock.Now),
 		queue.WithCache(a.queueCache),
 		queue.WithEncrypter(a.Encrypter),
+		queue.WithFailer(a.failedJobProvider()),
 	)
 	a.bus = bus.New(a.queue)
 	a.bus.ReportTo(a.handler.Report)

@@ -85,6 +85,7 @@ func init() {
 	Register[untilProcessingJob]("Tests.UntilProcessingJob")
 	Register[viaJob]("Tests.ViaJob")
 	Register[secretJob]("Tests.SecretJob")
+	Register[secretRetryJob]("Tests.SecretRetryJob")
 	Register[flakyJob]("Tests.FlakyJob")
 	register(keyOf[missingModelJob](), &jobType{
 		name:   "Tests.MissingModelJob",
@@ -356,6 +357,39 @@ func TestEncryptedJobs(t *testing.T) {
 	workOnce(t, m, "memory")
 	if got := secretsSeen.Load(); got == nil || *got != "s3cr3t" {
 		t.Errorf("handled %v", got)
+	}
+}
+
+// secretRetryJob is an encrypted job with a retryUntil.
+type secretRetryJob struct{}
+
+func (secretRetryJob) ShouldBeEncrypted()           {}
+func (secretRetryJob) Handle(context.Context) error { return nil }
+func (secretRetryJob) Options() Options {
+	return Options{RetryUntil: time.Unix(1_900_000_000, 0)}
+}
+
+// queue:retry reads the options of an encrypted job through the manager.
+func TestRetryPayloadEncrypted(t *testing.T) {
+	enc := testEncrypter(t)
+	m, _ := newTestManager(t, WithEncrypter(func() (*crypt.Encrypter, error) { return enc, nil }))
+	c, _ := m.Connection("memory")
+	raw, err := c.CreatePayload(context.Background(), secretRetryJob{}, "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var p Payload
+	if err := json.Unmarshal(raw, &p); err != nil {
+		t.Fatal(err)
+	}
+	p.RetryUntil = nil
+	stale, _ := p.MarshalJSON()
+	if out, _ := RetryPayload(stale); strings.Contains(string(out), "1900000000") {
+		t.Errorf("package RetryPayload read the encrypted job: %s", out)
+	}
+	out, err := m.RetryPayload(stale)
+	if err != nil || !strings.Contains(string(out), `"retryUntil":1900000000`) {
+		t.Errorf("RetryPayload = %s, %v", out, err)
 	}
 }
 
