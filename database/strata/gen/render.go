@@ -496,6 +496,15 @@ func writeRelations(w *bytes.Buffer, m *model) {
 		str("MorphID", r.morphID)
 		str("OfMany", r.ofMany)
 		str("OfManyColumn", r.ofManyColumn)
+		if r.chaperone {
+			w.WriteString("\t\tChaperone: true,\n")
+		}
+		str("Inverse", r.inverse)
+		attrMap(w, "Attributes", r.attributes)
+		if r.pendingAttributes {
+			w.WriteString("\t\tPendingAttributes: true,\n")
+		}
+		attrMap(w, "PivotValues", r.pivotValues)
 		if slices.Contains(oneKinds, r.kind) {
 			fmt.Fprintf(w, "\t\tOne: func(m *%s) **%s { return &m.%s },\n", m.name, r.related, r.path)
 		} else {
@@ -504,4 +513,16 @@ func writeRelations(w *bytes.Buffer, m *model) {
 		w.WriteString("\t},\n")
 	}
 	w.WriteString("}\n\n")
+}
+
+// attrMap writes a map[string]any field of column:value pairs.
+func attrMap(w *bytes.Buffer, field string, vals []attrValue) {
+	if len(vals) == 0 {
+		return
+	}
+	parts := make([]string, len(vals))
+	for i, v := range vals {
+		parts[i] = strconv.Quote(v.column) + ": " + v.lit
+	}
+	fmt.Fprintf(w, "\t\t%s: map[string]any{%s},\n", field, strings.Join(parts, ", "))
 }

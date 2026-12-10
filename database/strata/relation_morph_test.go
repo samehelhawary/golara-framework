@@ -192,6 +192,7 @@ func TestMorphSetForeignAndSave(t *testing.T) {
 	ctx, _, _ := mpSetup(t)
 	w := mpSeed(ctx, t)
 	c := mpComment{Body: "new"}
+	must(t, mpVideoComments.Resolve())
 	must(t, mpVideoComments.setForeign(&w.video2, &c))
 	if c.CommentableID != w.video2.ID || c.CommentableType != "video" {
 		t.Fatalf("comment = %+v", c)

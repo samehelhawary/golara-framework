@@ -226,6 +226,29 @@ type Relation[P, R any] struct {
 	// for ofMany=column:aggregate. OfManyColumn defaults to R's key.
 	OfMany, OfManyColumn string
 
+	// Chaperone links the models of a HasOne, HasMany, MorphOne or
+	// MorphMany relation back to their parent through their inverse
+	// BelongsTo or MorphTo relation whenever the relation is loaded,
+	// queried for one parent or written through (the source's
+	// chaperone() / inverse()). Inverse names that relation on R; when it
+	// is "" the runtime guesses it as the source does (from the foreign
+	// key, the parent's name, "owner", or "parent" for a self relation).
+	// Setting Inverse implies Chaperone.
+	Chaperone bool
+	Inverse   string
+
+	// Attributes are the relation's pending attributes (the source's
+	// withAttributes): set on models made or created through the
+	// relation, and, unless PendingAttributes is true, also where
+	// conditions on its queries.
+	Attributes        map[string]any
+	PendingAttributes bool
+
+	// PivotValues are pivot columns with a fixed value for a pivot
+	// relation (the source's withPivotValue): where conditions on its
+	// queries and pivot statements, and written on attach.
+	PivotValues map[string]any
+
 	// One returns the field of a one relation (BelongsTo, HasOne,
 	// HasOneThrough, MorphOne; for MorphTo R is Morph).
 	One func(p *P) **R
@@ -400,10 +423,13 @@ func (r *Relation[P, R]) parentConn(ctx context.Context) (*database.Connection, 
 // else on the parent's connection conn (the source framework gives a
 // related model without a connection its parent's connection).
 func (r *Relation[P, R]) relatedQ(ctx context.Context, conn *database.Connection) *Q[R] {
+	var q *Q[R]
 	if r.rm.Connection != "" {
-		return Query[R](ctx)
+		q = Query[R](ctx)
+	} else {
+		q = newQ(r.rm, conn)
 	}
-	return newQ(r.rm, conn)
+	return r.attributeConditions(q, r.rm.Table)
 }
 
 // relatedConn returns the connection writes of R use, as relatedQ.
@@ -446,7 +472,7 @@ func (r *Relation[P, R]) Query(ctx context.Context, p *P) *Q[R] {
 			sub.Where(fk, "=", key).WhereNotNull(fk)
 		})
 	}
-	return q.Where(fk, "=", key).WhereNotNull(fk)
+	return r.inverseAfterQuery(q.Where(fk, "=", key).WhereNotNull(fk), p)
 }
 
 // Get runs the relation's query for p and returns the related models.

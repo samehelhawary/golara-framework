@@ -390,6 +390,14 @@ func (r *Relation[P, R]) groupLimitColumn(rq *Q[R]) (string, bool) {
 // source framework's eagerLoadRelation: addEagerConstraints, the
 // constraint, getEager and match).
 func (r *Relation[P, R]) eagerLoad(ctx context.Context, conn *database.Connection, parents []*P, n *eagerNode[P]) error {
+	if err := r.eagerLoadRelation(ctx, conn, parents, n); err != nil {
+		return err
+	}
+	return r.applyInverse(parents)
+}
+
+// eagerLoadRelation is eagerLoad before the inverse relation is applied.
+func (r *Relation[P, R]) eagerLoadRelation(ctx context.Context, conn *database.Connection, parents []*P, n *eagerNode[P]) error {
 	if err := r.Resolve(); err != nil {
 		return err
 	}

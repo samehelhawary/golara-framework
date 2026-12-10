@@ -224,6 +224,16 @@ func finishHas[R any](q *Q[R], s hasSpec) (*query.Builder, error) {
 // query selecting from from (the source's getRelationExistenceQuery),
 // selecting "*", and the table or alias R is selected as.
 func (r *Relation[P, R]) existenceQuery(conn *database.Connection, p parentRef) (*Q[R], string, error) {
+	q, rt, err := r.existenceBase(conn, p)
+	if err != nil {
+		return nil, "", err
+	}
+	return r.attributeConditions(q, rt), rt, nil
+}
+
+// existenceBase is existenceQuery without the relation's pending
+// attribute conditions.
+func (r *Relation[P, R]) existenceBase(conn *database.Connection, p parentRef) (*Q[R], string, error) {
 	if err := r.Resolve(); err != nil {
 		return nil, "", err
 	}
@@ -302,6 +312,7 @@ func (r *Relation[P, R]) pivotExistence(conn *database.Connection, p parentRef) 
 	if k.morphType != "" {
 		q.b.Where(k.qualify(k.morphType), "=", k.morphClass)
 	}
+	k.whereValues(func(c, op string, v any) { q.b.Where(c, op, v) }, true)
 	return q, rt, nil
 }
 

@@ -49,6 +49,21 @@ type pivotKeys struct {
 	// created_at/updated_at.
 	accessor   string
 	timestamps bool
+	// values are the relation's PivotValues (withPivotValue): where
+	// conditions on the pivot and written on attach.
+	values map[string]any
+}
+
+// whereValues adds the pivot values as where conditions, qualified with
+// the pivot table when qualify is set.
+func (k *pivotKeys) whereValues(where func(column string, op string, value any), qualify bool) {
+	for _, c := range sortedKeys(k.values) {
+		col := c
+		if qualify {
+			col = k.qualify(c)
+		}
+		where(col, "=", k.values[c])
+	}
 }
 
 // pivotRelation is the per-relation runtime state of a BelongsToMany
@@ -119,6 +134,7 @@ func (r *Relation[P, R]) pivotKeys(parent *Meta[P], class string) pivotKeys {
 		k.morphType, k.morphClass = r.MorphType, class
 	}
 	k.accessor, k.timestamps = r.PivotAccessor, r.PivotTimestamps
+	k.values = r.PivotValues
 	if k.accessor == "" {
 		k.accessor = "pivot"
 	}
@@ -234,6 +250,7 @@ func (pr *pivotRelation[P, R]) pivotQuery(q *Q[R]) *Q[R] {
 			// addEagerConstraints.
 			nq.b.Where(k.qualify(k.morphType), "=", k.morphClass)
 		}
+		k.whereValues(func(c, op string, v any) { nq.b.Where(c, op, v) }, true)
 		q = &nq
 	}
 	cols := q.b.Clauses().Columns
@@ -640,6 +657,7 @@ func (pr *pivotRelation[P, R]) newPivotQuery(ctx context.Context, p *P) (*query.
 		// The source's MorphToMany::newPivotQuery.
 		b.Where(pr.keys.morphType, "=", pr.keys.morphClass)
 	}
+	pr.keys.whereValues(func(c, op string, v any) { b.Where(c, op, v) }, false)
 	return b, nil
 }
 
@@ -656,6 +674,9 @@ func (pr *pivotRelation[P, R]) attachRecord(ctx context.Context, parentKey any, 
 	}
 	if timed {
 		pr.addTimestamps(ctx, row, false)
+	}
+	for c, v := range pr.keys.values {
+		row[c] = v
 	}
 	for c, v := range rec.Attrs {
 		row[c] = v

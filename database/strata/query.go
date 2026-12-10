@@ -32,6 +32,12 @@ type Q[T any] struct {
 	// (WithCount...), which the scan keeps with the models that have no
 	// field for them.
 	aggs []string
+
+	// pending holds the pending attributes of WithAttributes, set on the
+	// models the query makes or creates.
+	pending map[string]any
+	// after holds the AfterQuery callbacks, run on the result of Get.
+	after []func(context.Context, []T) ([]T, error)
 }
 
 // Query starts a query for models of type T on the model's connection

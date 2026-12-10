@@ -91,6 +91,16 @@
 //	                   belongsToMany
 //	touch              belongsTo, belongsToMany: saving touches the related models
 //	withDefault        belongsTo, hasOne: a new model instead of nil
+//	chaperone, inverse=name
+//	                   hasOne, hasMany, morphOne, morphMany: link the
+//	                   related models back to the parent (chaperone guesses
+//	                   the inverse relation's name)
+//	withAttributes=col:value|col:value, pendingAttributes
+//	                   has and pivot kinds: attributes set on models made
+//	                   through the relation, and where conditions unless
+//	                   pendingAttributes is set
+//	withPivotValue=col:value|...
+//	                   pivot kinds: pivot conditions written on attach
 //
 // Non-pointer fields of the basic types (strings, booleans, integers,
 // floats and time.Time) scan through NULL-tolerant destinations that store

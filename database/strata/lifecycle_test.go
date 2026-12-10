@@ -254,15 +254,6 @@ func TestListenersAndObservers(t *testing.T) {
 	MustObserve[testPost](1)
 }
 
-func sortedKeys(m map[string]any) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	slices.Sort(out)
-	return out
-}
-
 func TestEventString(t *testing.T) {
 	if Creating.String() != "creating" || ForceDeleted.String() != "forceDeleted" || Event(99).String() != "Event(99)" {
 		t.Error(Creating.String(), ForceDeleted.String(), Event(99).String())

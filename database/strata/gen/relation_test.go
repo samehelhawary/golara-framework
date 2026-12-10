@@ -45,6 +45,10 @@ func TestRelationErrors(t *testing.T) {
 		"of many no col":  {"X *Team `rel:\"hasOne,ofMany=max\"`", "option ofMany needs column:max or column:min"},
 		"empty latest":    {"X *Team `rel:\"hasOne,latestOfMany=\"`", "option latestOfMany needs a column after ="},
 		"of many on many": {"X []Team `rel:\"hasMany,latestOfMany\"`", `option "latestOfMany" is not supported by hasMany relations`},
+		"pending alone":   {"X []Team `rel:\"hasMany,pendingAttributes\"`", "option pendingAttributes needs withAttributes"},
+		"bad attributes":  {"X []Team `rel:\"hasMany,withAttributes=type\"`", "option withAttributes needs column:value pairs"},
+		"chaperone value": {"X []Team `rel:\"hasMany,chaperone=x\"`", "option chaperone takes no value"},
+		"inverse on bt":   {"X *Team `rel:\"belongsTo,inverse=x\"`", `option "inverse" is not supported by belongsTo relations`},
 		"morph one many":  {"X []Team `rel:\"morphOne,name=x\"`", "a morphOne relation field must be *Related"},
 		"twice":           {"X *Team `rel:\"belongsTo\"`\n\tx2 int\n\tX2 *Team `rel:\"belongsTo\"`\n\tX3 []Team `rel:\"hasMany\"`\n\tXx []Team `rel:\"hasMany\"`\n\tXX []Team `rel:\"hasMany\"`", "relation xx is declared twice"},
 	} {
@@ -158,6 +162,46 @@ func TestLowerFirst(t *testing.T) {
 	} {
 		if got := lowerFirst(in); got != want {
 			t.Errorf("lowerFirst(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestAttrLiteral(t *testing.T) {
+	for in, want := range map[string]string{
+		"true": "true", "null": "nil", "12": "int64(12)", "1.5": "float64(1.5)",
+		"featured": `"featured"`, "'12'": `"12"`, "": `""`,
+	} {
+		if got := attrLiteral(in); got != want {
+			t.Errorf("attrLiteral(%q) = %s, want %s", in, got, want)
+		}
+	}
+	r, err := parseRelTag("belongsToMany,withPivotValue=pinned:1|role:admin,withAttributes=x:y")
+	if err != nil || len(r.pivotValues) != 2 || r.pivotValues[1].lit != `"admin"` || len(r.attributes) != 1 {
+		t.Errorf("parse = %+v, %v", r, err)
+	}
+}
+
+// Source: DatabaseEloquentBelongsToManyWithAttributesTest (withPivotValue),
+// DatabaseEloquentInverseRelationTest (chaperone/inverse options).
+func TestRenderRelationAttributes(t *testing.T) {
+	src, err := renderSrc(t, `//golara:model
+type M struct {
+	strata.IDModel
+	Kids  []M `+"`rel:\"hasMany,chaperone,withAttributes=type:kid|age:3\"`"+`
+	Tags  []M `+"`rel:\"belongsToMany,withPivotValue=pinned:true\"`"+`
+	First *M  `+"`rel:\"hasOne,inverse=parent,withAttributes=x:null,pendingAttributes\"`"+`
+}
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`Chaperone:  true,`, `Attributes: map[string]any{"type": "kid", "age": int64(3)},`,
+		`PivotValues: map[string]any{"pinned": true},`, `Inverse:           "parent",`,
+		`PendingAttributes: true,`, `map[string]any{"x": nil}`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("missing %s in:\n%s", want, src)
 		}
 	}
 }

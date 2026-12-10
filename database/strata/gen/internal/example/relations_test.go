@@ -103,3 +103,55 @@ func TestGeneratedRelations(t *testing.T) {
 		t.Errorf("load = %+v", member)
 	}
 }
+
+// TestGeneratedChaperoneAndAttributes drives the chaperone, inverse and
+// withAttributes options through the runtime.
+func TestGeneratedChaperoneAndAttributes(t *testing.T) {
+	cfg, err := database.ParseConnectionConfig("sqlite", map[string]any{"driver": "sqlite", "database": ":memory:"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := database.NewManager(database.Config{Default: "sqlite", Connections: map[string]database.ConnectionConfig{"sqlite": cfg}})
+	prev := database.SetDefault(m)
+	t.Cleanup(func() { database.SetDefault(prev); _ = m.Close() })
+	ctx := context.Background()
+	conn := database.Conn()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, s := range []string{
+		`create table teams (id integer primary key autoincrement, name text, created_at datetime, updated_at datetime)`,
+		`create table members (id integer primary key autoincrement, team_id integer, name text, created_at datetime, updated_at datetime)`,
+		`create table notes (id integer primary key autoincrement, member_id integer, body text, created_at datetime, updated_at datetime)`,
+	} {
+		must(conn.Statement(ctx, s))
+	}
+	team := Team{Name: "red"}
+	must(strata.Create(ctx, &team))
+	member, err := TeamRel.Roster.Create(ctx, &team, map[string]any{MemberColName: "ann"})
+	must(err)
+	if member.Team != &team {
+		t.Error("created member not linked to the team")
+	}
+	teams, err := strata.Query[Team](ctx).With(TeamRel.Roster).Get(ctx)
+	must(err)
+	if teams[0].Roster[0].Team != &teams[0] {
+		t.Error("eager roster not linked")
+	}
+	draft, err := MemberRel.Drafts.Create(ctx, &member, nil)
+	must(err)
+	if draft.Body != "new" || draft.Member != &member {
+		t.Errorf("draft = %+v", draft)
+	}
+	_, err = MemberRel.Notes.Create(ctx, &member, map[string]any{NoteColBody: "old"})
+	must(err)
+	// Pending attributes are not conditions: both notes are drafts.
+	drafts, err := MemberRel.Drafts.Get(ctx, &member)
+	must(err)
+	if len(drafts) != 2 || drafts[1].Member != &member {
+		t.Errorf("drafts = %d", len(drafts))
+	}
+}

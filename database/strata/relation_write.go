@@ -10,10 +10,16 @@ import (
 // setForeign sets the foreign key of the HasOne/HasMany model m to p's
 // local key (the source framework's setForeignAttributesForCreate).
 func (r *Relation[P, R]) setForeign(p *P, m *R) error {
+	var err error
 	if r.Kind == MorphOne || r.Kind == MorphMany {
-		return r.setMorphForeign(p, m)
+		err = r.setMorphForeign(p, m)
+	} else {
+		err = r.rm.set(m, r.rCol, r.pm.Value(p, r.pCol))
 	}
-	return r.rm.set(m, r.rCol, r.pm.Value(p, r.pCol))
+	if err != nil {
+		return err
+	}
+	return r.inverseModel(m, p)
 }
 
 // saveRelated saves m on the relation's connection.
@@ -30,6 +36,15 @@ func (r *Relation[P, R]) saveRelated(ctx context.Context, m *R) error {
 // it to p.
 func (r *Relation[P, R]) Save(ctx context.Context, p *P, m *R) error {
 	if err := r.need("Save", HasOne, HasMany, BelongsToMany, MorphOne, MorphMany, MorphToMany, MorphedByMany); err != nil {
+		return err
+	}
+	return r.save(ctx, p, m, nil)
+}
+
+// save is Save with the attributes the model was made from (nil for a
+// model built elsewhere), which the pending attributes do not override.
+func (r *Relation[P, R]) save(ctx context.Context, p *P, m *R, provided map[string]any) error {
+	if err := r.applyPending(m, provided); err != nil {
 		return err
 	}
 	if r.Kind.pivoted() {
@@ -62,7 +77,18 @@ func (r *Relation[P, R]) Make(ctx context.Context, p *P, attrs map[string]any) (
 	if err := r.rm.fillGuarded(ctx, &m, attrs); err != nil {
 		return m, err
 	}
+	if err := r.applyPending(&m, nonNil(attrs)); err != nil {
+		return m, err
+	}
 	return m, r.setForeign(p, &m)
+}
+
+// nonNil returns m, or an empty map when it is nil.
+func nonNil(m map[string]any) map[string]any {
+	if m == nil {
+		return map[string]any{}
+	}
+	return m
 }
 
 // Create makes a related model from attrs, obeying the mass-assignment
@@ -75,7 +101,7 @@ func (r *Relation[P, R]) Create(ctx context.Context, p *P, attrs map[string]any)
 	if err := r.rm.fillGuarded(ctx, &m, attrs); err != nil {
 		return m, err
 	}
-	return m, r.Save(ctx, p, &m)
+	return m, r.save(ctx, p, &m, nonNil(attrs))
 }
 
 // ForceCreate is Create without the mass-assignment rules.
@@ -87,7 +113,7 @@ func (r *Relation[P, R]) ForceCreate(ctx context.Context, p *P, attrs map[string
 	if err := r.rm.fill(&m, attrs); err != nil {
 		return m, err
 	}
-	return m, r.Save(ctx, p, &m)
+	return m, r.save(ctx, p, &m, nonNil(attrs))
 }
 
 // CreateMany creates a related model from each attribute map.
@@ -117,9 +143,12 @@ func merged(attrs, values map[string]any) map[string]any {
 // new one made from attrs and values (the source framework's
 // HasOneOrMany::firstOrNew).
 func (r *Relation[P, R]) FirstOrNew(ctx context.Context, p *P, attrs, values map[string]any) (R, error) {
-	if err := r.need("FirstOrNew", HasOne, HasMany, MorphOne, MorphMany); err != nil {
+	if err := r.need("FirstOrNew", HasOne, HasMany, MorphOne, MorphMany, BelongsToMany, MorphToMany, MorphedByMany); err != nil {
 		var zero R
 		return zero, err
+	}
+	if r.Kind.pivoted() {
+		return r.pivotFirstOrNew(ctx, attrs, values)
 	}
 	m, ok, err := r.Query(ctx, p).Where(attrs).First(ctx)
 	if err != nil || ok {
@@ -129,11 +158,16 @@ func (r *Relation[P, R]) FirstOrNew(ctx context.Context, p *P, attrs, values map
 }
 
 // FirstOrCreate returns the first related model of p matching attrs, or
-// creates one from attrs and values through CreateOrFirst.
-func (r *Relation[P, R]) FirstOrCreate(ctx context.Context, p *P, attrs, values map[string]any) (R, error) {
-	if err := r.need("FirstOrCreate", HasOne, HasMany, MorphOne, MorphMany); err != nil {
+// creates one from attrs and values through CreateOrFirst. For a pivot
+// relation an existing R matching attrs is attached first, with the
+// optional joining pivot attributes.
+func (r *Relation[P, R]) FirstOrCreate(ctx context.Context, p *P, attrs, values map[string]any, joining ...map[string]any) (R, error) {
+	if err := r.need("FirstOrCreate", HasOne, HasMany, MorphOne, MorphMany, BelongsToMany, MorphToMany, MorphedByMany); err != nil {
 		var zero R
 		return zero, err
+	}
+	if r.Kind.pivoted() {
+		return r.pivotFirstOrCreate(ctx, p, attrs, values, mergeAttrs(joining))
 	}
 	m, ok, err := r.Query(ctx, p).Where(attrs).First(ctx)
 	if err != nil || ok {
@@ -145,11 +179,16 @@ func (r *Relation[P, R]) FirstOrCreate(ctx context.Context, p *P, attrs, values 
 // CreateOrFirst tries to create a related model of p from attrs and
 // values; when a unique constraint rejects it, it returns the related
 // model matching attrs, read from the write connection. Inside a
-// transaction the insert runs in a savepoint.
-func (r *Relation[P, R]) CreateOrFirst(ctx context.Context, p *P, attrs, values map[string]any) (R, error) {
+// transaction the insert runs in a savepoint. For a pivot relation a
+// rejected R is looked up among all R and attached, with the optional
+// joining pivot attributes.
+func (r *Relation[P, R]) CreateOrFirst(ctx context.Context, p *P, attrs, values map[string]any, joining ...map[string]any) (R, error) {
 	var m R
-	if err := r.need("CreateOrFirst", HasOne, HasMany, MorphOne, MorphMany); err != nil {
+	if err := r.need("CreateOrFirst", HasOne, HasMany, MorphOne, MorphMany, BelongsToMany, MorphToMany, MorphedByMany); err != nil {
 		return m, err
+	}
+	if r.Kind.pivoted() {
+		return r.pivotCreateOrFirst(ctx, p, attrs, values, mergeAttrs(joining))
 	}
 	conn, err := r.relatedConn(ctx)
 	if err != nil {
@@ -180,8 +219,8 @@ func (r *Relation[P, R]) CreateOrFirst(ctx context.Context, p *P, attrs, values 
 
 // UpdateOrCreate updates the first related model of p matching attrs
 // with values, or creates one from attrs and values.
-func (r *Relation[P, R]) UpdateOrCreate(ctx context.Context, p *P, attrs, values map[string]any) (R, error) {
-	m, err := r.FirstOrCreate(ctx, p, attrs, values)
+func (r *Relation[P, R]) UpdateOrCreate(ctx context.Context, p *P, attrs, values map[string]any, joining ...map[string]any) (R, error) {
+	m, err := r.FirstOrCreate(ctx, p, attrs, values, joining...)
 	if err != nil || r.rm.State(&m).WasRecentlyCreated {
 		return m, err
 	}
@@ -242,8 +281,11 @@ func (r *Relation[P, R]) Dissociate(p *P) error {
 // relation, comparing keys without a query (the source framework's
 // $post->author()->is($user)).
 func (r *Relation[P, R]) Is(p *P, m *R) bool {
-	if m == nil || r.Resolve() != nil || !r.Kind.one() || r.Kind == MorphTo {
+	if m == nil || r.Resolve() != nil || !r.Kind.one() {
 		return false
+	}
+	if r.Kind == MorphTo {
+		return r.isMorph(p, any(m).(*Morph))
 	}
 	a, _, ok := matchKey(r.pm.Value(p, r.pCol))
 	if !ok {

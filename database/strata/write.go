@@ -364,7 +364,10 @@ func All[T any](ctx context.Context) ([]T, error) { return Query[T](ctx).Get(ctx
 // obeying the mass-assignment rules.
 func (q *Q[T]) newModel(ctx context.Context, sets ...map[string]any) (T, error) {
 	var m T
-	merged := map[string]any{}
+	merged := maps.Clone(q.pending)
+	if merged == nil {
+		merged = map[string]any{}
+	}
 	for _, attrs := range sets {
 		maps.Copy(merged, attrs)
 	}

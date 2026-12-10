@@ -1138,11 +1138,18 @@ func (m Label) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 // TeamRel holds the relations of Team.
 var TeamRel = struct {
 	Members *strata.Relation[Team, Member]
+	Roster  *strata.Relation[Team, Member]
 }{
 	Members: &strata.Relation[Team, Member]{
 		Name: "members",
 		Kind: strata.HasMany,
 		Many: func(m *Team) *[]Member { return &m.Members },
+	},
+	Roster: &strata.Relation[Team, Member]{
+		Name:      "roster",
+		Kind:      strata.HasMany,
+		Chaperone: true,
+		Many:      func(m *Team) *[]Member { return &m.Roster },
 	},
 }
 
@@ -1188,7 +1195,7 @@ func init() {
 		Appends: []strata.Append[Team]{
 			{Name: "display_name", Value: func(m *Team) any { return m.DisplayName() }},
 		},
-		Relations: []strata.Relationship[Team]{TeamRel.Members},
+		Relations: []strata.Relationship[Team]{TeamRel.Members, TeamRel.Roster},
 		Ptr: func(m *Team, i int) any {
 			switch i {
 			case 0:
@@ -1241,9 +1248,10 @@ func (m Team) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // MemberRel holds the relations of Member.
 var MemberRel = struct {
-	Team  *strata.Relation[Member, Team]
-	Badge *strata.Relation[Member, Badge]
-	Notes *strata.Relation[Member, Note]
+	Team   *strata.Relation[Member, Team]
+	Badge  *strata.Relation[Member, Badge]
+	Notes  *strata.Relation[Member, Note]
+	Drafts *strata.Relation[Member, Note]
 }{
 	Team: &strata.Relation[Member, Team]{
 		Name:  "team",
@@ -1262,6 +1270,14 @@ var MemberRel = struct {
 		Name: "notes",
 		Kind: strata.HasMany,
 		Many: func(m *Member) *[]Note { return &m.Notes },
+	},
+	Drafts: &strata.Relation[Member, Note]{
+		Name:              "drafts",
+		Kind:              strata.HasMany,
+		Inverse:           "member",
+		Attributes:        map[string]any{"body": "new"},
+		PendingAttributes: true,
+		Many:              func(m *Member) *[]Note { return &m.Drafts },
 	},
 }
 
@@ -1304,7 +1320,7 @@ func init() {
 		Fillable:     []string{MemberColName},
 		Guarded:      []string{"*"},
 		Hidden:       []string{MemberColCreatedAt, MemberColUpdatedAt},
-		Relations:    []strata.Relationship[Member]{MemberRel.Team, MemberRel.Badge, MemberRel.Notes},
+		Relations:    []strata.Relationship[Member]{MemberRel.Team, MemberRel.Badge, MemberRel.Notes, MemberRel.Drafts},
 		Ptr: func(m *Member, i int) any {
 			switch i {
 			case 0:

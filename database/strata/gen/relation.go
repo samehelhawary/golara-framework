@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -29,6 +30,51 @@ type relation struct {
 	firstKey, secondKey, secondLocalKey string
 	morphName, morphType, morphID       string
 	ofMany, ofManyColumn                string
+	chaperone                           bool
+	inverse                             string
+	attributes                          []attrValue
+	pendingAttributes                   bool
+	pivotValues                         []attrValue
+}
+
+// attrValue is one column:value pair of withAttributes or
+// withPivotValue; lit is the value as a Go literal.
+type attrValue struct{ column, lit string }
+
+// parseAttrValues parses "col:value|col:value". A value that is an
+// integer, a float, true, false or null is that; anything else is a
+// string ("'1'" quotes a string that looks like a number).
+func parseAttrValues(key, s string) ([]attrValue, error) {
+	var out []attrValue
+	for pair := range strings.SplitSeq(s, "|") {
+		col, v, ok := strings.Cut(strings.TrimSpace(pair), ":")
+		col = strings.TrimSpace(col)
+		if !ok || col == "" {
+			return nil, fmt.Errorf("option %s needs column:value pairs separated by |, not %q", key, pair)
+		}
+		out = append(out, attrValue{column: col, lit: attrLiteral(strings.TrimSpace(v))})
+	}
+	return out, nil
+}
+
+// attrLiteral returns the Go literal of an option value.
+func attrLiteral(v string) string {
+	switch v {
+	case "true", "false":
+		return v
+	case "null":
+		return "nil"
+	}
+	if _, err := strconv.ParseInt(v, 10, 64); err == nil {
+		return "int64(" + v + ")"
+	}
+	if _, err := strconv.ParseFloat(v, 64); err == nil {
+		return "float64(" + v + ")"
+	}
+	if len(v) >= 2 && v[0] == '\'' && v[len(v)-1] == '\'' {
+		v = v[1 : len(v)-1]
+	}
+	return strconv.Quote(v)
 }
 
 // relKinds maps the tag kinds to the strata constants.
@@ -59,16 +105,16 @@ var valueOptional = []string{"latestOfMany", "oldestOfMany"}
 // relOptions lists the options each kind accepts.
 var relOptions = map[string][]string{
 	"belongsTo":      {"foreignKey", "ownerKey", "touch", "withDefault"},
-	"hasOne":         {"foreignKey", "localKey", "withDefault", "latestOfMany", "oldestOfMany", "ofMany"},
-	"hasMany":        {"foreignKey", "localKey"},
-	"belongsToMany":  {"table", "foreignPivotKey", "relatedPivotKey", "parentKey", "relatedKey", "withPivot", "timestamps", "as", "touch"},
+	"hasOne":         {"foreignKey", "localKey", "withDefault", "latestOfMany", "oldestOfMany", "ofMany", "chaperone", "inverse", "withAttributes", "pendingAttributes"},
+	"hasMany":        {"foreignKey", "localKey", "chaperone", "inverse", "withAttributes", "pendingAttributes"},
+	"belongsToMany":  {"table", "foreignPivotKey", "relatedPivotKey", "parentKey", "relatedKey", "withPivot", "timestamps", "as", "touch", "withAttributes", "pendingAttributes", "withPivotValue"},
 	"hasOneThrough":  {"through", "firstKey", "secondKey", "localKey", "secondLocalKey", "withDefault"},
 	"hasManyThrough": {"through", "firstKey", "secondKey", "localKey", "secondLocalKey"},
-	"morphOne":       {"name", "type", "id", "localKey", "withDefault", "latestOfMany", "oldestOfMany", "ofMany"},
-	"morphMany":      {"name", "type", "id", "localKey"},
+	"morphOne":       {"name", "type", "id", "localKey", "withDefault", "latestOfMany", "oldestOfMany", "ofMany", "chaperone", "inverse", "withAttributes", "pendingAttributes"},
+	"morphMany":      {"name", "type", "id", "localKey", "chaperone", "inverse", "withAttributes", "pendingAttributes"},
 	"morphTo":        {"name", "type", "id", "ownerKey"},
-	"morphToMany":    {"name", "table", "foreignPivotKey", "relatedPivotKey", "parentKey", "relatedKey", "withPivot", "timestamps", "as", "touch"},
-	"morphedByMany":  {"name", "table", "foreignPivotKey", "relatedPivotKey", "parentKey", "relatedKey", "withPivot", "timestamps", "as", "touch"},
+	"morphToMany":    {"name", "table", "foreignPivotKey", "relatedPivotKey", "parentKey", "relatedKey", "withPivot", "timestamps", "as", "touch", "withAttributes", "pendingAttributes", "withPivotValue"},
+	"morphedByMany":  {"name", "table", "foreignPivotKey", "relatedPivotKey", "parentKey", "relatedKey", "withPivot", "timestamps", "as", "touch", "withAttributes", "pendingAttributes", "withPivotValue"},
 }
 
 // needsName are the kinds that need the name= option (the source's
@@ -207,7 +253,7 @@ func parseRelTag(tag string) (relation, error) {
 		if !slices.Contains(allowed, key) {
 			return r, fmt.Errorf("option %q is not supported by %s relations", key, r.kind)
 		}
-		flag := key == "timestamps" || key == "touch" || key == "withDefault"
+		flag := key == "timestamps" || key == "touch" || key == "withDefault" || key == "chaperone" || key == "pendingAttributes"
 		optional := slices.Contains(valueOptional, key)
 		switch {
 		case flag && hasValue:
@@ -254,6 +300,22 @@ func parseRelTag(tag string) (relation, error) {
 			r.touch = true
 		case "withDefault":
 			r.withDefault = true
+		case "chaperone":
+			r.chaperone = true
+		case "inverse":
+			r.inverse = value
+		case "pendingAttributes":
+			r.pendingAttributes = true
+		case "withAttributes", "withPivotValue":
+			vals, err := parseAttrValues(key, value)
+			if err != nil {
+				return r, err
+			}
+			if key == "withAttributes" {
+				r.attributes = append(r.attributes, vals...)
+			} else {
+				r.pivotValues = append(r.pivotValues, vals...)
+			}
 		case "through":
 			r.throughExpr = value
 		case "firstKey":
@@ -286,6 +348,8 @@ func parseRelTag(tag string) (relation, error) {
 		return r, fmt.Errorf("%s relations need the through=Model option", r.kind)
 	case slices.Contains(needsName, r.kind) && r.morphName == "":
 		return r, fmt.Errorf("%s relations need the name= option (the morph name, as \"commentable\")", r.kind)
+	case r.pendingAttributes && len(r.attributes) == 0:
+		return r, fmt.Errorf("option pendingAttributes needs withAttributes")
 	}
 	return r, nil
 }

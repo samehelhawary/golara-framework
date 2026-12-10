@@ -813,6 +813,7 @@ func TestToMapErrors(t *testing.T) {
 	}
 	// A failing nested many relation fails ToMap: an unknown morph type.
 	c := mpComment{Commentable: &Morph{Type: "nope", Model: &mpUser{}}}
+	must(t, mpCommentable.Resolve())
 	mpCommentable.markLoaded(&c)
 	if _, err := ToMaps([]mpComment{c}); err == nil {
 		t.Error("ToMaps nested error")

@@ -195,7 +195,7 @@ func (q *Q[T]) Get(ctx context.Context) ([]T, error) {
 			return nil, err
 		}
 	}
-	return out, nil
+	return q.afterQuery(ctx, out)
 }
 
 // Cursor runs the query once and yields the models one by one as the rows

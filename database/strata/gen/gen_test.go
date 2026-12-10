@@ -83,6 +83,8 @@ func renderSrc(t *testing.T, body string) (string, error) {
 func TestTableNames(t *testing.T) {
 	for typ, table := range map[string]string{
 		"User": "users", "PostComment": "post_comments", "Person": "people", "Category": "categories",
+		// Source: DatabaseEloquentIrregularPluralTest::testItPluralizesTheTableName.
+		"IrregularPluralHuman": "irregular_plural_humans", "IrregularPluralMotto": "irregular_plural_mottoes",
 		"UserHTTPLog": "user_h_t_t_p_logs", "Sheep": "sheep",
 	} {
 		src, err := renderSrc(t, "//golara:model\ntype "+typ+" struct {\n\tstrata.IDModel\n}\n")

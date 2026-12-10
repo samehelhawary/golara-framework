@@ -15,6 +15,8 @@ type Team struct {
 	Name         string   `db:"name" fillable:""`
 	MembersCount int64    `db:"members_count" readonly:""`
 	Members      []Member `rel:"hasMany"`
+	// Roster is Members chaperoned: each member links back to the team.
+	Roster []Member `rel:"hasMany,chaperone"`
 }
 
 // DisplayName is the display_name append of Team.
@@ -33,6 +35,9 @@ type Member struct {
 	Team   *Team  `rel:"belongsTo,touch"`
 	Badge  *Badge `rel:"hasOne,foreignKey=owner_id,withDefault"`
 	Notes  []Note `rel:"hasMany"`
+	// Drafts are notes made with the body "new", linked back to the
+	// member.
+	Drafts []Note `rel:"hasMany,inverse=member,withAttributes=body:new,pendingAttributes"`
 }
 
 // Badge belongs to a member through a custom foreign key.

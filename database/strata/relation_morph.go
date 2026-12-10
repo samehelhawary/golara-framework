@@ -306,7 +306,7 @@ func (r *Relation[P, R]) morphQuery(ctx context.Context, p *P) *Q[R] {
 			sub.Where(fk, "=", key).WhereNotNull(fk).Where(typ, "=", alias)
 		})
 	}
-	return q.Where(fk, "=", key).WhereNotNull(fk).Where(typ, "=", alias)
+	return r.inverseAfterQuery(q.Where(fk, "=", key).WhereNotNull(fk).Where(typ, "=", alias), p)
 }
 
 // MorphQuery returns the query for the model p's MorphTo relation r
