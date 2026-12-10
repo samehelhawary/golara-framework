@@ -1,0 +1,2 @@
+@props(kind string = "info", message string, title katana.Slot)
+<div {{ attributes.Merge("class", "alert alert-" + kind, "role", "alert") }}>@if(title.IsNotEmpty())<strong {{ title.Attributes }}>{{ title }}</strong> @endif{{ message }}@if(slot.IsNotEmpty()) {{ slot }}@endif</div>

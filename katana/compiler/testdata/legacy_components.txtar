@@ -1,0 +1,163 @@
+Source: BladeComponentsTest::testComponentsAreCompiled
+Source: BladeComponentsTest::testClassComponentsAreCompiled
+Source: BladeComponentsTest::testEndComponentsAreCompiled
+Source: BladeComponentsTest::testEndComponentClassesAreCompiled
+Source: BladeComponentsTest::testSlotsAreCompiled
+Source: BladeComponentsTest::testEndSlotsAreCompiled
+Source: BladeComponentFirstTest::testComponentFirstsAreCompiled
+The older @component(view, data) … @endcomponent block names its view
+in full; @slot(name) … @endslot (or @slot(name, value)) fills a named
+slot, the rest of the block the default slot.
+-- components/alert.katana --
+@props(title katana.Slot, kind string)
+{{ title }} {{ slot }}
+-- pages/plain.katana --
+<p></p>
+-- legacy.katana --
+@component('components.alert', {kind: "error"})
+@slot('title')
+Whoops
+@endslot
+Something went wrong
+@endcomponent
+-- legacy.go --
+{
+	__c1 := ComponentsAlertData{}
+	__c1.Kind = "error"
+	__m2 := w.Mark()
+	{
+		__m3 := w.Mark()
+		w.Raw("Whoops\n")
+		__c1.Title = w.TakeSlot(__m3, katana.Attributes{})
+	}
+	w.Raw("Something went wrong\n")
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsAlert(w, __c1); err != nil {
+		return err
+	}
+}
+-- inline_slot.katana --
+@component("components.alert")
+@slot('title', "Hi " + name)
+@slot("aside", x)
+@endcomponent
+-- inline_slot.go --
+{
+	__c1 := ComponentsAlertData{}
+	__m2 := w.Mark()
+	{
+		__c1.Title = katana.SlotOf("Hi " + name)
+	}
+	{
+		if __c1.Slots == nil {
+			__c1.Slots = map[string]katana.Slot{}
+		}
+		__c1.Slots["aside"] = katana.SlotOf(x)
+	}
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsAlert(w, __c1); err != nil {
+		return err
+	}
+}
+-- typed_data.katana --
+@component("components.alert", ComponentsAlertData{Kind: "a"})
+@endcomponent
+-- typed_data.go --
+{
+	__c1 := ComponentsAlertData{Kind: "a"}
+	if err := ComponentsAlert(w, __c1); err != nil {
+		return err
+	}
+}
+-- dynamic.katana --
+@component(name, {foo: 1})
+Body
+@slot('title') T @endslot
+@endcomponent
+-- dynamic.go --
+{
+	var __c1 katana.Component
+	__m2 := w.Mark()
+	w.Raw("Body\n")
+	{
+		__m3 := w.Mark()
+		w.Raw(" T ")
+		if __c1.Slots == nil {
+			__c1.Slots = map[string]katana.Slot{}
+		}
+		__c1.Slots["title"] = w.TakeSlot(__m3, katana.Attributes{})
+	}
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := view.Include(w, name, map[string]any{"foo": 1, "slot": __c1.Slot, "slots": __c1.Slots}); err != nil {
+		return err
+	}
+}
+-- dynamic_typed.katana --
+@component(name, data)
+@endcomponent
+-- dynamic_typed.go --
+{
+	if err := view.Include(w, name, data); err != nil {
+		return err
+	}
+}
+-- first.katana --
+@componentFirst(['missing', 'components.alert'], {kind: "x"})
+Body
+@endComponentFirst
+-- first.go --
+{
+	__c1 := ComponentsAlertData{}
+	__c1.Kind = "x"
+	__m2 := w.Mark()
+	w.Raw("Body\n")
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsAlert(w, __c1); err != nil {
+		return err
+	}
+}
+-- first_dynamic.katana --
+@componentFirst(['a', 'b'])
+Body
+@endcomponentfirst
+-- first_dynamic.go --
+{
+	var __c1 katana.Component
+	__m2 := w.Mark()
+	w.Raw("Body\n")
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := view.IncludeFirst(w, []string{"a", "b"}, map[string]any{"slot": __c1.Slot, "slots": __c1.Slots}); err != nil {
+		return err
+	}
+}
+-- first_expr.katana --
+@componentFirst(names)
+@endcomponentFirst
+-- first_expr.go --
+{
+	var __c1 katana.Component
+	if err := view.IncludeFirst(w, names, map[string]any{"slot": __c1.Slot, "slots": __c1.Slots}); err != nil {
+		return err
+	}
+}
+-- not_component.katana --
+@component('pages.plain')
+Body
+@endcomponent
+-- not_component.err --
+not_component.katana.html:1:1: @component: view pages.plain is not a component (it takes no slots)
+-- unknown_prop.katana --
+@component('components.alert', {nope: 1})
+@endcomponent
+-- unknown_prop.err --
+unknown_prop.katana.html:1:33: view components.alert has no prop nope
+-- slot_outside.katana --
+@slot('a') x @endslot
+-- slot_outside.err --
+slot_outside.katana.html:1:1: @slot outside a component
+-- dynamic_typed_slots.katana --
+@component(name, data)
+x
+@endcomponent
+-- dynamic_typed_slots.err --
+dynamic_typed_slots.katana.html:1:1: @component: slots need data in braces ({prop: value}) when the view is found at run time

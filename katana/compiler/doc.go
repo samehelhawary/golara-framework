@@ -17,6 +17,16 @@
 // rendered output, a newline right after a directive is dropped (PHP
 // swallowed it after ?>), while echoes and @verbatim keep theirs.
 //
+// Component tags call the views under components/: <x-alert> renders
+// components/alert.katana.html (or components/alert/index, or
+// components/alert/alert). Attributes named like the component's @props
+// (user-id sets userId) set them; the others go into its attribute bag.
+// Static values are template text, bound ones (:title="post.Title",
+// :$title) Go; the tag's body is the default slot and <x-slot:name> a
+// named one, filling the prop of that name. @data(T) makes a struct type
+// of the views package a template's data (class-based components);
+// <x-dynamic-component> finds its component at run time.
+//
 // Directives live in a table ([Spec]); each slice of the port adds
-// entries: control flow and loops here, layouts and components later.
+// entries.
 package compiler

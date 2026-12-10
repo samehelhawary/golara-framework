@@ -107,20 +107,31 @@ var reservedNames = map[string]bool{"w": true, "d": true, "loop": true, "katana"
 
 // checkProps parses @props(name Type, other Type = default, a, b Type).
 func checkProps(d *Directive) error {
-	bad := func(msg string) error { return &Error{Pos: d.Pos, Msg: "@props: " + msg} }
+	props, err := parseParams(d)
+	if err != nil {
+		return err
+	}
+	d.data = props
+	return nil
+}
+
+// parseParams parses the parameters of @props and @aware: name Type,
+// other Type = default, a, b Type.
+func parseParams(d *Directive) ([]prop, error) {
+	bad := func(msg string) error { return &Error{Pos: d.Pos, Msg: "@" + d.Name + ": " + msg} }
 	var props []prop
 	var pending []string
 	seen := map[string]bool{}
 	for _, part := range splitTop(d.Args) {
 		part = strings.TrimSpace(part)
 		if part == "" {
-			return bad("empty parameter")
+			return nil, bad("empty parameter")
 		}
 		decl, def := part, ""
 		if i := topAssign(part); i >= 0 {
 			decl, def = strings.TrimSpace(part[:i]), strings.TrimSpace(part[i+1:])
 			if def == "" {
-				return bad("empty default in " + strconv.Quote(part))
+				return nil, bad("empty default in " + strconv.Quote(part))
 			}
 		}
 		name := decl
@@ -129,34 +140,34 @@ func checkProps(d *Directive) error {
 			name, typ = decl[:i], strings.TrimSpace(decl[i:])
 		}
 		if !isIdent(name) || name == "_" {
-			return bad(strconv.Quote(name) + " is not a Go identifier")
+			return nil, bad(strconv.Quote(name) + " is not a Go identifier")
 		}
 		if reservedNames[name] || strings.HasPrefix(name, "__") {
-			return bad(strconv.Quote(name) + " is reserved in templates")
+			return nil, bad(strconv.Quote(name) + " is reserved in templates")
 		}
 		field := exported(name)
 		if r, _ := utf8.DecodeRuneInString(field); !unicode.IsUpper(r) {
-			return bad(strconv.Quote(name) + " must start with a letter")
+			return nil, bad(strconv.Quote(name) + " must start with a letter")
 		}
 		if seen[field] {
-			return bad("two parameters named " + field)
+			return nil, bad("two parameters named " + field)
 		}
 		seen[field] = true
 		if typ == "" {
 			if def != "" {
-				return bad(strconv.Quote(name) + " has a default but no type")
+				return nil, bad(strconv.Quote(name) + " has a default but no type")
 			}
 			pending = append(pending, name)
 			continue
 		}
 		t, err := typeExpr(typ)
 		if err != nil {
-			return bad("invalid type " + strconv.Quote(typ) + " for " + name)
+			return nil, bad("invalid type " + strconv.Quote(typ) + " for " + name)
 		}
 		if def != "" {
 			x, err := parser.ParseExpr(def)
 			if err != nil {
-				return bad("invalid default " + strconv.Quote(def) + " for " + name)
+				return nil, bad("invalid default " + strconv.Quote(def) + " for " + name)
 			}
 			def = printNode(x)
 		}
@@ -167,10 +178,9 @@ func checkProps(d *Directive) error {
 		props = append(props, prop{Name: name, Field: field, Type: t, Default: def})
 	}
 	if len(pending) > 0 {
-		return bad(strconv.Quote(pending[len(pending)-1]) + " has no type")
+		return nil, bad(strconv.Quote(pending[len(pending)-1]) + " has no type")
 	}
-	d.data = props
-	return nil
+	return props, nil
 }
 
 // topAssign returns the offset of the first top-level "=" that is not
@@ -208,9 +218,20 @@ func topAssign(s string) int {
 }
 
 func (e *emitter) addProps(d *Directive) error {
+	if e.self.dataType != "" {
+		return &Error{Pos: d.Pos, Msg: "@props: the template's data is " + e.self.dataType + " (@data); declare its props as fields"}
+	}
 	if e.props != nil {
 		return &Error{Pos: d.Pos, Msg: "@props declared twice"}
 	}
-	e.props = d.data.([]prop)
+	props := d.data.([]prop)
+	if e.self.component {
+		for _, p := range props {
+			if componentNames[p.Name] {
+				return &Error{Pos: d.Pos, Msg: "@props: " + strconv.Quote(p.Name) + " is reserved in components"}
+			}
+		}
+	}
+	e.props = props
 	return nil
 }

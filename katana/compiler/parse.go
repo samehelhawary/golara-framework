@@ -61,7 +61,7 @@ func (p *tplParser) flush() {
 func (p *tplParser) run() error {
 	src := p.src
 	for p.i < len(src) {
-		k := strings.IndexAny(src[p.i:], "{@")
+		k := strings.IndexAny(src[p.i:], "{@<")
 		if k < 0 {
 			p.addText(p.i, src[p.i:])
 			break
@@ -71,9 +71,17 @@ func (p *tplParser) run() error {
 			p.i += k
 		}
 		var err error
-		if src[p.i] == '@' {
+		switch src[p.i] {
+		case '@':
 			err = p.at()
-		} else {
+		case '<':
+			if nameAt, closing, ok := tagStart(src, p.i); ok {
+				err = p.tagDirective(nameAt, closing)
+			} else {
+				p.addText(p.i, "<")
+				p.i++
+			}
+		default:
 			err = p.brace()
 		}
 		if err != nil {
@@ -83,6 +91,9 @@ func (p *tplParser) run() error {
 	p.flush()
 	if n := len(p.stack); n > 0 {
 		d := p.stack[n-1].d
+		if isTag(d) {
+			return &Error{Pos: d.Pos, Msg: tagLabel(d) + " is not closed (missing " + tagCloser(d) + ")"}
+		}
 		return &Error{Pos: d.Pos, Msg: "@" + d.Name + " is not closed (missing @" + d.spec.End + ")"}
 	}
 	return nil
@@ -332,7 +343,11 @@ func (p *tplParser) place(d *Directive, opens bool) error {
 		if top == nil || !top.d.spec.closes(d.Name) {
 			msg := "unexpected @" + d.Name
 			if top != nil {
-				msg += " (@" + top.d.Name + " is closed by @" + top.d.spec.End + ")"
+				if isTag(top.d) {
+					msg += " (" + tagLabel(top.d) + " is closed by " + tagCloser(top.d) + ")"
+				} else {
+					msg += " (@" + top.d.Name + " is closed by @" + top.d.spec.End + ")"
+				}
 			}
 			return &Error{Pos: d.Pos, Msg: msg}
 		}
@@ -355,7 +370,11 @@ func (p *tplParser) place(d *Directive, opens bool) error {
 		return &Error{Pos: d.Pos, Msg: "unexpected @" + d.Name + " outside " + branchParents(d.Name)}
 	}
 	if spec.TopLevel && top != nil {
-		return &Error{Pos: d.Pos, Msg: "@" + d.Name + " must not be inside @" + top.d.Name}
+		inside := "@" + top.d.Name
+		if isTag(top.d) {
+			inside = tagLabel(top.d)
+		}
+		return &Error{Pos: d.Pos, Msg: "@" + d.Name + " must not be inside " + inside}
 	}
 	if err := p.check(d); err != nil {
 		return err

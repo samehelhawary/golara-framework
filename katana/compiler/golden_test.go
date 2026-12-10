@@ -3,6 +3,9 @@ package compiler
 import (
 	"bytes"
 	"flag"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"sort"
@@ -59,22 +62,28 @@ func (a archive) format() string {
 	return b.String()
 }
 
-// renderBody returns the statements of the generated render function,
-// dedented, or the full file when full is set.
+// renderBody returns the statements of the generated render function
+// of the view t (or components.t), dedented, or the full file when full
+// is set.
 func renderBody(src []byte, full bool) string {
 	s := string(src)
 	if full {
 		return s
 	}
-	start := strings.Index(s, "func T(w *katana.Writer, d TData) error {\n")
+	fn, view := "T", "t"
+	if strings.Contains(s, "func ComponentsT(") {
+		fn, view = "ComponentsT", "components.t"
+	}
+	head := "func " + fn + "(w *katana.Writer, d " + fn + "Data) error {\n"
+	start := strings.Index(s, head)
 	end := strings.LastIndex(s, "\treturn w.Err()\n}")
 	if start < 0 || end < 0 {
 		return s
 	}
-	body := s[start+len("func T(w *katana.Writer, d TData) error {\n") : end]
+	body := s[start+len(head) : end]
 	// Every view starts by running its composers; the goldens leave the
 	// line out.
-	body = strings.TrimPrefix(body, "\td = view.Compose(w, \"t\", d)\n")
+	body = strings.TrimPrefix(body, "\td = view.Compose(w, \""+view+"\", d)\n")
 	var b strings.Builder
 	for _, l := range strings.SplitAfter(body, "\n") {
 		b.WriteString(strings.TrimPrefix(l, "\t"))
@@ -82,10 +91,60 @@ func renderBody(src []byte, full bool) string {
 	return b.String()
 }
 
+// packageIndex indexes an archive's package sections: templates under a
+// directory (components/alert.katana is the view components.alert) and
+// Go files under one (pkg/types.go, for @data). It returns nil when the
+// archive has none, so its templates compile alone.
+func packageIndex(t *testing.T, a archive) (map[string]*viewInfo, map[string]*goStruct, bool) {
+	t.Helper()
+	var files []*ast.File
+	var tpls []section
+	for _, f := range a.files {
+		switch {
+		case !strings.Contains(f.name, "/"):
+		case strings.HasSuffix(f.name, ".go"):
+			af, err := parser.ParseFile(token.NewFileSet(), f.name, f.data, parser.SkipObjectResolution)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files = append(files, af)
+		case strings.HasSuffix(f.name, ".katana"):
+			tpls = append(tpls, f)
+		}
+	}
+	if len(files) == 0 && len(tpls) == 0 {
+		return nil, nil, false
+	}
+	types := goTypes(files)
+	views := map[string]*viewInfo{}
+	aware := false
+	for _, f := range tpls {
+		rel := strings.TrimSuffix(f.name, ".katana") + Suffix
+		tpl, err := Parse(rel, []byte(f.data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		view := ViewName(rel)
+		fn, err := FuncName(view)
+		if err != nil {
+			t.Fatal(err)
+		}
+		info, err := infoOf(tpl, view, fn, types)
+		if err != nil {
+			t.Fatal(err)
+		}
+		views[view] = info
+		aware = aware || info.aware
+	}
+	return views, types, aware
+}
+
 // TestGolden compiles each template section of testdata/*.txtar and
 // compares the generated render body (name.go), the whole file
 // (name.file) or the error (name.err). Each archive's comment names the
-// source framework tests it ports.
+// source framework tests it ports. Sections under a directory are the
+// package the templates compile against (see packageIndex); a template
+// named component_* compiles as the component components.t.
 func TestGolden(t *testing.T) {
 	paths, err := filepath.Glob("testdata/*.txtar")
 	if err != nil || len(paths) == 0 {
@@ -98,16 +157,21 @@ func TestGolden(t *testing.T) {
 			t.Fatal(err)
 		}
 		a := parseArchive(strings.ReplaceAll(string(raw), "\r\n", "\n"))
+		views, types, aware := packageIndex(t, a)
 		changed := false
 		for i := 0; i < len(a.files); i++ {
 			tpl := a.files[i]
-			if !strings.HasSuffix(tpl.name, ".katana") {
+			if !strings.HasSuffix(tpl.name, ".katana") || strings.Contains(tpl.name, "/") {
 				continue
 			}
 			name := strings.TrimSuffix(tpl.name, ".katana")
 			src := strings.TrimSuffix(tpl.data, "\n")
 			t.Run(filepath.Base(path)+"/"+name, func(t *testing.T) {
-				out, cerr := CompileSource(name+Suffix, []byte(src), CompileOptions{View: "t", Package: "views"})
+				opts := CompileOptions{View: "t", Package: "views", views: views, types: types, aware: aware}
+				if strings.HasPrefix(name, "component_") {
+					opts.View = "components.t"
+				}
+				out, cerr := CompileSource(name+Suffix, []byte(src), opts)
 				want := -1
 				if i+1 < len(a.files) && strings.HasPrefix(a.files[i+1].name, name+".") {
 					want = i + 1

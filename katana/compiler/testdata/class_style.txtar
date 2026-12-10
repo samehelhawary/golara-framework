@@ -1,0 +1,44 @@
+Source: BladeClassTest::testClassesAreConditionallyCompiledFromArray
+Source: BladeStyleTest::testStylesAreConditionallyCompiledFromArray
+@class and @style write a class or style attribute from a list: the
+source framework's array (['p-4', 'font-bold' => active], quotes ' or
+") or Go arguments for katana.Classes / katana.Styles.
+-- class.katana --
+<span @class(['font-bold', 'mt-4', 'ml-2' => true, 'mr-2' => false])></span>
+-- class.go --
+w.Raw("<span class=\"")
+katana.EscapeAttr(w, katana.Classes("font-bold", "mt-4", katana.When(true, "ml-2"), katana.When(false, "mr-2")))
+w.Raw("\"></span>")
+-- style.katana --
+<span @style(["font-weight: bold", 'text-decoration: underline', 'color: red' => isRed])></span>
+-- style.go --
+w.Raw("<span style=\"")
+katana.EscapeAttr(w, katana.Styles("font-weight: bold", "text-decoration: underline", katana.When(isRed, "color: red")))
+w.Raw("\"></span>")
+-- go_args.katana --
+<span @class("a", katana.When(on, "b"), extra)></span>
+-- go_args.go --
+w.Raw("<span class=\"")
+katana.EscapeAttr(w, katana.Classes("a", katana.When(on, "b"), extra))
+w.Raw("\"></span>")
+-- expr_item.katana --
+<span @class([base, theme + "-dark" => dark])></span>
+-- expr_item.go --
+w.Raw("<span class=\"")
+katana.EscapeAttr(w, katana.Classes(base, katana.When(dark, theme+"-dark")))
+w.Raw("\"></span>")
+-- newline.katana --
+<div @class(['a'])>
+x</div>
+-- newline.go --
+w.Raw("<div class=\"")
+katana.EscapeAttr(w, katana.Classes("a"))
+w.Raw("\">\nx</div>")
+-- bad_cond.katana --
+<span @class(['a' => ])></span>
+-- bad_cond.err --
+bad_cond.katana.html:1:21: invalid Go Classes condition: expected operand, found 'EOF'
+-- bad_args.katana --
+<span @class(a b)></span>
+-- bad_args.err --
+bad_args.katana.html:1:16: invalid Go Classes list: missing ',' in argument list

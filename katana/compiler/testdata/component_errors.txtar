@@ -1,0 +1,544 @@
+Source: BladeComponentTagCompilerTest::testItThrowsAnExceptionForNonExistingAliases
+Source: BladeComponentTagCompilerTest::testItThrowsAnExceptionForNonExistingClass
+Edge cases and errors of component tags, slots, @aware, @data and
+the class and style lists, each reported at the template position.
+-- pkg/types.go --
+package views
+
+type Page struct{ Title string }
+-- components/box.katana --
+@props(title katana.Slot, body string, on bool, n int, label katana.HTML, extra any)
+{{ slot }}
+-- components/outer.katana --
+@aware(theme string)
+{{ slot }}
+-- data_bad.katana --
+@data(a b)
+-- data_bad.err --
+data_bad.katana.html:1:1: @data takes the name of a struct type of the views package: @data(Alert)
+-- data_twice.katana --
+@data(Page)
+@data(Page)
+-- data_twice.err --
+data_twice.katana.html:2:1: @data: the template already declares @props or @data
+-- aware_reserved.katana --
+@aware(attributes string)
+-- aware_reserved.go --
+attributes := katana.Aware[string](w, "attributes", *new(string))
+_ = attributes
+-- component_aware_reserved.katana --
+@aware(attributes string)
+-- component_aware_reserved.err --
+component_aware_reserved.katana.html:1:1: @aware: "attributes" is reserved in components
+-- bound_bad.katana --
+<x-box :n="1 +" />
+-- bound_bad.err --
+bound_bad.katana.html:1:15: invalid Go attribute :n: expected operand, found 'EOF'
+-- echo_empty.katana --
+<x-box body="a {{ }}" />
+-- echo_empty.err --
+echo_empty.katana.html:1:16: empty echo {{ }}
+-- echo_bad.katana --
+<x-box body="a {{ 1 + }}" />
+-- echo_bad.err --
+echo_bad.katana.html:1:22: invalid Go expression: expected operand, found 'EOF'
+-- echo_kinds.katana --
+<x-box body="@{{ x }} {!! raw !!} {{ open" class="{!! r !!} {{ e }}" />
+-- echo_kinds.go --
+{
+	__m2 := w.Mark()
+	w.Raw("{{ x }} ")
+	katana.Unescaped(w, raw)
+	w.Raw(" {{ open")
+	__v2 := w.TakeHTML(__m2)
+	__m3 := w.Mark()
+	katana.Unescaped(w, r)
+	w.Raw(" ")
+	katana.Escape(w, e)
+	__v3 := w.TakeHTML(__m3)
+	__c1 := ComponentsBoxData{}
+	__c1.Body = string(__v2)
+	__c1.Attributes = katana.NewAttributes(katana.Attr{Key: "class", Value: __v3})
+	w.PushComponent(__c1.Attributes, katana.Attr{Key: "body", Value: __c1.Body})
+	if err := ComponentsBox(w, __c1); err != nil {
+		return err
+	}
+	w.PopComponent()
+}
+-- static_slot_prop.katana --
+<x-box title="Hi {{ name }}" extra="x" on />
+-- static_slot_prop.go --
+{
+	__m2 := w.Mark()
+	w.Raw("Hi ")
+	katana.Escape(w, name)
+	__v2 := w.TakeHTML(__m2)
+	__c1 := ComponentsBoxData{}
+	__c1.Title = katana.NewSlot(__v2, katana.Attributes{})
+	__c1.Extra = katana.HTML("x")
+	__c1.On = true
+	w.PushComponent(__c1.Attributes, katana.Attr{Key: "title", Value: __c1.Title}, katana.Attr{Key: "extra", Value: __c1.Extra}, katana.Attr{Key: "on", Value: __c1.On})
+	if err := ComponentsBox(w, __c1); err != nil {
+		return err
+	}
+	w.PopComponent()
+}
+-- flag_any.katana --
+<x-box extra />
+-- flag_any.go --
+{
+	__c1 := ComponentsBoxData{}
+	__c1.Extra = true
+	w.PushComponent(__c1.Attributes, katana.Attr{Key: "extra", Value: __c1.Extra})
+	if err := ComponentsBox(w, __c1); err != nil {
+		return err
+	}
+	w.PopComponent()
+}
+-- slot_bad_name.katana --
+<x-box><x-slot :name="a +">x</x-slot></x-box>
+-- slot_bad_name.err --
+slot_bad_name.katana.html:1:26: invalid Go slot name: expected operand, found 'EOF'
+-- slot_bad_attr.katana --
+<x-box><x-slot:title :id="a +">x</x-slot></x-box>
+-- slot_bad_attr.err --
+slot_bad_attr.katana.html:1:30: invalid Go attribute :id: expected operand, found 'EOF'
+-- slot_forward.katana --
+<x-box><x-slot:title {{ attributes.Only("x") }} id="i-{{ n }}">x</x-slot></x-box>
+-- slot_forward.go --
+{
+	__c1 := ComponentsBoxData{}
+	w.PushComponent(__c1.Attributes)
+	__m2 := w.Mark()
+	{
+		__m3 := w.Mark()
+		w.Raw("i-")
+		katana.Escape(w, n)
+		__v3 := w.TakeHTML(__m3)
+		__m4 := w.Mark()
+		w.Raw("x")
+		__c1.Title = w.TakeSlot(__m4, (attributes.Only("x")).Merge(katana.Attr{Key: "id", Value: __v3}))
+	}
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsBox(w, __c1); err != nil {
+		return err
+	}
+	w.PopComponent()
+}
+-- slot_forward_bad.katana --
+<x-box><x-slot:title {{ attributes.Only( }}>x</x-slot></x-box>
+-- slot_forward_bad.err --
+slot_forward_bad.katana.html:1:41: invalid Go attribute bag: expected ')', found 'EOF'
+-- slot_any.katana --
+<x-box><x-slot:extra>x</x-slot></x-box>
+-- slot_any.go --
+{
+	__c1 := ComponentsBoxData{}
+	w.PushComponent(__c1.Attributes)
+	__m2 := w.Mark()
+	{
+		__m3 := w.Mark()
+		w.Raw("x")
+		__c1.Extra = w.TakeSlot(__m3, katana.Attributes{})
+	}
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsBox(w, __c1); err != nil {
+		return err
+	}
+	w.PopComponent()
+}
+-- slot_name_attr_bound.katana --
+<x-box><x-slot :name="n" class="c">x</x-slot></x-box>
+-- slot_name_attr_bound.go --
+{
+	__c1 := ComponentsBoxData{}
+	w.PushComponent(__c1.Attributes)
+	__m2 := w.Mark()
+	{
+		__m3 := w.Mark()
+		w.Raw("x")
+		if __c1.Slots == nil {
+			__c1.Slots = map[string]katana.Slot{}
+		}
+		__c1.Slots[n] = w.TakeSlot(__m3, katana.NewAttributes(katana.Attr{Key: "class", Value: katana.HTML("c")}))
+	}
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsBox(w, __c1); err != nil {
+		return err
+	}
+	w.PopComponent()
+}
+-- dynamic_bad_name.katana --
+<x-dynamic-component :component="a +" />
+-- dynamic_bad_name.err --
+dynamic_bad_name.katana.html:1:37: invalid Go component name: expected operand, found 'EOF'
+-- dynamic_bound_literal.katana --
+<x-dynamic-component :component="'box'" :n="1" />
+-- dynamic_bound_literal.go --
+{
+	__c1 := ComponentsBoxData{}
+	__c1.N = 1
+	w.PushComponent(__c1.Attributes, katana.Attr{Key: "n", Value: __c1.N})
+	if err := ComponentsBox(w, __c1); err != nil {
+		return err
+	}
+	w.PopComponent()
+}
+-- dynamic_bad_attr.katana --
+<x-dynamic-component :component="c" :x="a +" />
+-- dynamic_bad_attr.err --
+dynamic_bad_attr.katana.html:1:44: invalid Go attribute :x: expected operand, found 'EOF'
+-- dynamic_bad_bag.katana --
+<x-dynamic-component :component="c" {{ attributes.Only( }} />
+-- dynamic_bad_bag.err --
+dynamic_bad_bag.katana.html:1:56: invalid Go attribute bag: expected ')', found 'EOF'
+-- dynamic_unknown.katana --
+<x-dynamic-component component="nope" />
+-- dynamic_unknown.err --
+dynamic_unknown.katana.html:1:33: unknown component <x-nope> (no components/nope.katana.html)
+-- tag_bad_bag.katana --
+<x-box {{ attributes.Only( }} />
+-- tag_bad_bag.err --
+tag_bad_bag.katana.html:1:27: invalid Go attribute bag: expected ')', found 'EOF'
+-- bound_attributes.katana --
+<x-box :attributes="attributes.Except(`x`)" data-a="1" />
+-- bound_attributes.go --
+{
+	__c1 := ComponentsBoxData{}
+	__c1.Attributes = (attributes.Except(`x`)).Merge(katana.Attr{Key: "data-a", Value: katana.HTML("1")})
+	if err := takeComponentsBoxProps(&__c1, 0); err != nil {
+		return err
+	}
+	w.PushComponent(__c1.Attributes)
+	if err := ComponentsBox(w, __c1); err != nil {
+		return err
+	}
+	w.PopComponent()
+}
+-- legacy_slot_bad.katana --
+@component("components.box")
+@slot('title', a +)
+@endcomponent
+-- legacy_slot_bad.err --
+legacy_slot_bad.katana.html:2:19: invalid Go @slot content: expected operand, found 'EOF'
+-- legacy_slot_args.katana --
+@component("components.box")
+@slot()
+@endcomponent
+-- legacy_slot_args.err --
+legacy_slot_args.katana.html:3:1: unexpected @endcomponent (@slot is closed by @endslot)
+-- legacy_slot_name_expr.katana --
+@component("components.box")
+@slot(name) x @endslot
+@slot(a +) x @endslot
+@endcomponent
+-- legacy_slot_name_expr.err --
+legacy_slot_name_expr.katana.html:3:10: invalid Go slot name: expected operand, found 'EOF'
+-- legacy_args.katana --
+@component()
+@endcomponent
+-- legacy_args.err --
+legacy_args.katana.html:1:1: @component takes a view name and optional data
+-- legacy_bad_data.katana --
+@component("components.box", {a b})
+@endcomponent
+-- legacy_bad_data.err --
+legacy_bad_data.katana.html:1:33: invalid Go data: missing ',' in composite literal
+-- legacy_unknown.katana --
+@component("nope")
+@endcomponent
+-- legacy_unknown.err --
+legacy_unknown.katana.html:1:12: unknown view "nope"
+-- legacy_dynamic_bad_name.katana --
+@component(a +)
+@endcomponent
+-- legacy_dynamic_bad_name.err --
+legacy_dynamic_bad_name.katana.html:1:15: invalid Go view name: expected operand, found 'EOF'
+-- legacy_first_bad.katana --
+@componentFirst([a +])
+@endcomponentFirst
+-- legacy_first_bad.err --
+legacy_first_bad.katana.html:1:21: invalid Go view name: expected operand, found 'EOF'
+-- legacy_first_typed.katana --
+@componentFirst(['components.box'], ComponentsBoxData{})
+@endcomponentFirst
+-- legacy_first_typed.go --
+{
+	__c1 := ComponentsBoxData{}
+	if err := ComponentsBox(w, __c1); err != nil {
+		return err
+	}
+}
+-- legacy_first_mixed.katana --
+@componentFirst([name, 'components.box'])
+x
+@endcomponentFirst
+-- legacy_first_mixed.go --
+{
+	var __c1 katana.Component
+	__m2 := w.Mark()
+	w.Raw("x\n")
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := view.IncludeFirst(w, []string{name, "components.box"}, map[string]any{"slot": __c1.Slot, "slots": __c1.Slots}); err != nil {
+		return err
+	}
+}
+-- css_empty.katana --
+<a @class([])></a>
+-- css_empty.go --
+w.Raw("<a class=\"")
+katana.EscapeAttr(w, katana.Classes())
+w.Raw("\"></a>")
+-- css_items.katana --
+<a @class(['a', , "b(" => x[0], f(1, 2) => g("=>"), T{1, 2}.On => y])></a>
+-- css_items.go --
+w.Raw("<a class=\"")
+katana.EscapeAttr(w, katana.Classes("a", katana.When(x[0], "b("), katana.When(g("=>"), f(1, 2)), katana.When(y, T{1, 2}.On)))
+w.Raw("\"></a>")
+-- css_bad_item.katana --
+<a @class([a +])></a>
+-- css_bad_item.err --
+css_bad_item.katana.html:1:15: invalid Go Classes item: expected operand, found 'EOF'
+-- css_bad_value.katana --
+<a @class([a + => b])></a>
+-- css_bad_value.err --
+css_bad_value.katana.html:1:15: invalid Go Classes item: expected operand, found 'EOF'
+-- css_bad_cond.katana --
+<a @class(['a' => b +])></a>
+-- css_bad_cond.err --
+css_bad_cond.katana.html:1:22: invalid Go Classes condition: expected operand, found 'EOF'
+-- css_bad_value.err --
+css_bad_value.katana.html:1:15: invalid Go Classes item: expected operand, found 'EOF'
+-- default_slot_nested.katana --
+<x-box>
+@if(a)
+@else
+<x-slot>d</x-slot>
+@endif
+<x-box><x-slot>inner</x-slot></x-box>
+@component("components.box")
+<x-slot>legacy</x-slot>
+@endcomponent
+</x-box>
+-- default_slot_nested.go --
+{
+	__c1 := ComponentsBoxData{}
+	w.PushComponent(__c1.Attributes)
+	__set2 := false
+	__m2 := w.Mark()
+	if a {
+	} else {
+		{
+			__m3 := w.Mark()
+			w.Raw("d")
+			__c1.Slot = w.TakeSlot(__m3, katana.Attributes{})
+			__set2 = true
+		}
+	}
+	{
+		__c4 := ComponentsBoxData{}
+		w.PushComponent(__c4.Attributes)
+		__set5 := false
+		__m5 := w.Mark()
+		{
+			__m6 := w.Mark()
+			w.Raw("inner")
+			__c4.Slot = w.TakeSlot(__m6, katana.Attributes{})
+			__set5 = true
+		}
+		if s := w.TakeSlot(__m5, katana.Attributes{}); !__set5 {
+			__c4.Slot = s
+		}
+		if err := ComponentsBox(w, __c4); err != nil {
+			return err
+		}
+		w.PopComponent()
+	}
+	{
+		__c7 := ComponentsBoxData{}
+		__set8 := false
+		__m8 := w.Mark()
+		{
+			__m9 := w.Mark()
+			w.Raw("legacy")
+			__c7.Slot = w.TakeSlot(__m9, katana.Attributes{})
+			__set8 = true
+		}
+		if s := w.TakeSlot(__m8, katana.Attributes{}); !__set8 {
+			__c7.Slot = s
+		}
+		if err := ComponentsBox(w, __c7); err != nil {
+			return err
+		}
+	}
+	if s := w.TakeSlot(__m2, katana.Attributes{}); !__set2 {
+		__c1.Slot = s
+	}
+	if err := ComponentsBox(w, __c1); err != nil {
+		return err
+	}
+	w.PopComponent()
+}
+-- default_slot_none.katana --
+<x-box>
+@foreach(xs as x)
+@if(x)
+<x-slot:title>t</x-slot>
+@endif
+@endforeach
+<x-box/>
+</x-box>
+-- default_slot_none.go --
+{
+	__c2 := ComponentsBoxData{}
+	w.PushComponent(__c2.Attributes)
+	__m3 := w.Mark()
+	for _, x := range xs {
+		if x {
+			{
+				__m4 := w.Mark()
+				w.Raw("t")
+				__c2.Title = w.TakeSlot(__m4, katana.Attributes{})
+			}
+		}
+	}
+	{
+		__c5 := ComponentsBoxData{}
+		w.PushComponent(__c5.Attributes)
+		if err := ComponentsBox(w, __c5); err != nil {
+			return err
+		}
+		w.PopComponent()
+	}
+	__c2.Slot = w.TakeSlot(__m3, katana.Attributes{})
+	if err := ComponentsBox(w, __c2); err != nil {
+		return err
+	}
+	w.PopComponent()
+}
+-- aware_dynamic.katana --
+<x-dynamic-component :component="c" class="x">b</x-dynamic-component>
+-- aware_dynamic.go --
+{
+	var __c1 katana.Component
+	__c1.Attributes = katana.NewAttributes(katana.Attr{Key: "class", Value: katana.HTML("x")})
+	w.PushComponent(__c1.Attributes)
+	__m2 := w.Mark()
+	w.Raw("b")
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := view.Component(w, c, __c1.Attributes, __c1.Slot, __c1.Slots); err != nil {
+		return err
+	}
+	w.PopComponent()
+}
+-- tag_text.katana --
+a < b <x <xy <x-> </x-> <x- x
+-- tag_text.go --
+w.Raw("a < b <x <xy <x-> </x-> <x- x")
+-- tag_noise.katana --
+<x-box !>
+-- tag_noise.err --
+tag_noise.katana.html:1:8: unexpected "!" in the tag <x-box>
+-- tag_no_space.katana --
+<x-box n="1"on />
+-- tag_no_space.err --
+tag_no_space.katana.html:1:13: expected a space before the attribute
+-- tag_unclosed.katana --
+<x-box n="1"
+-- tag_unclosed.err --
+tag_unclosed.katana.html:1:1: the tag <x-box is not closed (missing >)
+-- tag_empty_value.katana --
+<x-box n= />
+-- tag_empty_value.err --
+tag_empty_value.katana.html:1:10: expected a value after n=
+-- tag_value_end.katana --
+<x-box n=
+-- tag_value_end.err --
+tag_value_end.katana.html:1:9: expected a value after =
+-- tag_unquoted.katana --
+<x-box n=hello/>
+-- tag_unquoted.err --
+tag_unquoted.katana.html:1:8: prop n of component components.box is int: bind a Go value with :n="…"
+-- tag_bound_empty.katana --
+<x-box :n=" " />
+-- tag_bound_empty.err --
+tag_bound_empty.katana.html:1:12: the bound attribute :n needs a Go expression
+-- tag_short_empty.katana --
+<x-box :$ />
+-- tag_short_empty.err --
+tag_short_empty.katana.html:1:8: expected a variable name after :$
+-- tag_class_unclosed.katana --
+<x-box @class(['a' />
+-- tag_class_unclosed.err --
+tag_class_unclosed.katana.html:1:14: the arguments of @class are not closed (missing ))
+-- tag_class_text.katana --
+<x-box @classy="1" />
+-- tag_class_text.go --
+{
+	__c1 := ComponentsBoxData{}
+	__c1.Attributes = katana.NewAttributes(katana.Attr{Key: "@classy", Value: katana.HTML("1")})
+	w.PushComponent(__c1.Attributes)
+	if err := ComponentsBox(w, __c1); err != nil {
+		return err
+	}
+	w.PopComponent()
+}
+-- tag_echo_unclosed.katana --
+<x-box {{ attributes />
+-- tag_echo_unclosed.err --
+tag_echo_unclosed.katana.html:1:8: echo is not closed (missing }})
+-- tag_close_noise.katana --
+<x-box></x-box x>
+-- tag_close_noise.err --
+tag_close_noise.katana.html:1:16: unexpected text in the closing tag </x-box>
+-- tag_close_unclosed.katana --
+<x-box></x-box
+-- tag_close_unclosed.err --
+tag_close_unclosed.katana.html:1:8: the closing tag </x-box> is not closed (missing >)
+-- tag_slot_close_attrs.katana --
+<x-box><x-slot:title>t</x-slot:title foo></x-box>
+-- tag_slot_close_attrs.go --
+{
+	__c1 := ComponentsBoxData{}
+	w.PushComponent(__c1.Attributes)
+	__m2 := w.Mark()
+	{
+		__m3 := w.Mark()
+		w.Raw("t")
+		__c1.Title = w.TakeSlot(__m3, katana.Attributes{})
+	}
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsBox(w, __c1); err != nil {
+		return err
+	}
+	w.PopComponent()
+}
+-- slot_bad_inline.katana --
+<x-box><x-slot:-a>t</x-slot></x-box>
+-- slot_bad_inline.err --
+slot_bad_inline.katana.html:1:11: invalid slot name "-a"
+-- slot_close_mismatch.katana --
+<x-box><x-slot:title>t</x-box>
+-- slot_close_mismatch.err --
+slot_close_mismatch.katana.html:1:23: unexpected </x-box> (<x-slot:title> is closed by </x-slot>)
+-- unclosed_slot.katana --
+<x-box><x-slot:title>t
+-- unclosed_slot.err --
+unclosed_slot.katana.html:1:8: <x-slot:title> is not closed (missing </x-slot>)
+-- toplevel_in_tag.katana --
+<x-box>@props(a string)</x-box>
+-- toplevel_in_tag.err --
+toplevel_in_tag.katana.html:1:8: @props must not be inside <x-box>
+-- newline_after.katana --
+<x-box/>
+after
+-- newline_after.go --
+{
+	__c1 := ComponentsBoxData{}
+	w.PushComponent(__c1.Attributes)
+	if err := ComponentsBox(w, __c1); err != nil {
+		return err
+	}
+	w.PopComponent()
+}
+w.Raw("after")

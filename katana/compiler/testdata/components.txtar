@@ -1,0 +1,364 @@
+Source: BladeComponentTagCompilerTest::testBasicComponentParsing
+Source: BladeComponentTagCompilerTest::testBasicComponentWithEmptyAttributesParsing
+Source: BladeComponentTagCompilerTest::testDataCamelCasing
+Source: BladeComponentTagCompilerTest::testColonData
+Source: BladeComponentTagCompilerTest::testColonDataShortSyntax
+Source: BladeComponentTagCompilerTest::testColonDataWithStaticClassProperty
+Source: BladeComponentTagCompilerTest::testColonDataWithStaticClassPropertyAndMultipleAttributes
+Source: BladeComponentTagCompilerTest::testSelfClosingComponentWithColonDataShortSyntax
+Source: BladeComponentTagCompilerTest::testSelfClosingComponentWithColonDataAndStaticClassPropertyShortSyntax
+Source: BladeComponentTagCompilerTest::testSelfClosingComponentWithColonDataMultipleAttributesAndStaticClassPropertyShortSyntax
+Source: BladeComponentTagCompilerTest::testEscapedColonAttribute
+Source: BladeComponentTagCompilerTest::testColonAttributesIsEscapedIfStrings
+Source: BladeComponentTagCompilerTest::testClassDirective
+Source: BladeComponentTagCompilerTest::testStyleDirective
+Source: BladeComponentTagCompilerTest::testColonNestedComponentParsing
+Source: BladeComponentTagCompilerTest::testColonStartingNestedComponentParsing
+Source: BladeComponentTagCompilerTest::testSelfClosingComponentsCanBeCompiled
+Source: BladeComponentTagCompilerTest::testComponentsCanBeCompiledWithHyphenAttributes
+Source: BladeComponentTagCompilerTest::testSelfClosingComponentsCanBeCompiledWithDataAndAttributes
+Source: BladeComponentTagCompilerTest::testComponentCanReceiveAttributeBag
+Source: BladeComponentTagCompilerTest::testSelfClosingComponentCanReceiveAttributeBag
+Source: BladeComponentTagCompilerTest::testComponentsCanHaveAttachedWord
+Source: BladeComponentTagCompilerTest::testSelfClosingComponentsCanHaveAttachedWord
+Source: BladeComponentTagCompilerTest::testSelfClosingComponentsCanBeCompiledWithBoundData
+Source: BladeComponentTagCompilerTest::testPairedComponentTags
+Source: BladeComponentTagCompilerTest::testClasslessComponents
+Source: BladeComponentTagCompilerTest::testClasslessComponentsWithIndexView
+Source: BladeComponentTagCompilerTest::testClasslessComponentsWithComponentView
+Source: BladeComponentTagCompilerTest::testAttributeSanitization
+Source: BladeComponentTagCompilerTest::testAttributesTreatedAsPropsAreRemovedFromFinalAttributes
+Source: BladeComponentTagCompilerTest::testNestedDefaultComponentParsing
+Attributes that name a prop (camel-cased: user-id sets userId) set it;
+the others go into the component's attribute bag. Static values are
+template text (HTML); bound values (:name="expr") are Go. A prop of
+type string takes a static value as text.
+-- components/alert.katana --
+@props(kind string = "info", message string)
+<div {{ attributes.Merge("class", "alert alert-" + kind) }}>{{ message }} {{ slot }}</div>
+-- components/forms/input.katana --
+@props(name string, userId int, disabled bool, label katana.HTML)
+<input name="{{ name }}" {{ attributes }}>
+-- components/button/index.katana --
+<button {{ attributes }}>{{ slot }}</button>
+-- components/panel/panel.katana --
+<section>{{ slot }}</section>
+-- components/profile.katana --
+@props(user any)
+{{ user }}
+-- basic.katana --
+<div><x-alert/></div>
+-- basic.go --
+w.Raw("<div>")
+{
+	__c1 := NewComponentsAlertData()
+	if err := ComponentsAlert(w, __c1); err != nil {
+		return err
+	}
+}
+w.Raw("</div>")
+-- empty_attributes.katana --
+<div><x-alert kind="" message="" /></div>
+-- empty_attributes.go --
+w.Raw("<div>")
+{
+	__c1 := NewComponentsAlertData()
+	__c1.Kind = ""
+	__c1.Message = ""
+	if err := ComponentsAlert(w, __c1); err != nil {
+		return err
+	}
+}
+w.Raw("</div>")
+-- props_and_attributes.katana --
+<x-alert kind="error" :message="post.Title" class="mb-4" id="a-{{ post.ID }}" />
+-- props_and_attributes.go --
+{
+	__m2 := w.Mark()
+	w.Raw("a-")
+	katana.Escape(w, post.ID)
+	__v2 := w.TakeHTML(__m2)
+	__c1 := NewComponentsAlertData()
+	__c1.Kind = "error"
+	__c1.Message = post.Title
+	__c1.Attributes = katana.NewAttributes(katana.Attr{Key: "class", Value: katana.HTML("mb-4")}, katana.Attr{Key: "id", Value: __v2})
+	if err := ComponentsAlert(w, __c1); err != nil {
+		return err
+	}
+}
+-- camel.katana --
+<x-forms.input name="email" :user-id="user.ID" data-user-id="x" disabled />
+-- camel.go --
+{
+	__c1 := ComponentsFormsInputData{}
+	__c1.Name = "email"
+	__c1.UserId = user.ID
+	__c1.Disabled = true
+	__c1.Attributes = katana.NewAttributes(katana.Attr{Key: "data-user-id", Value: katana.HTML("x")})
+	if err := ComponentsFormsInput(w, __c1); err != nil {
+		return err
+	}
+}
+-- short_syntax.katana --
+<x-forms.input :$name class="bar" :$userId wire:model="name" />
+-- short_syntax.go --
+{
+	__c1 := ComponentsFormsInputData{}
+	__c1.Name = name
+	__c1.UserId = userId
+	__c1.Attributes = katana.NewAttributes(katana.Attr{Key: "class", Value: katana.HTML("bar")}, katana.Attr{Key: "wire:model", Value: katana.HTML("name")})
+	if err := ComponentsFormsInput(w, __c1); err != nil {
+		return err
+	}
+}
+-- escaped_colon.katana --
+<x-panel ::class="{ 'active': open }" :message="'x'" />
+-- escaped_colon.go --
+{
+	__c1 := ComponentsPanelPanelData{}
+	__c1.Attributes = katana.NewAttributes(katana.Attr{Key: ":class", Value: katana.HTML("{ 'active': open }")}, katana.Attr{Key: "message", Value: "x"})
+	if err := ComponentsPanelPanel(w, __c1); err != nil {
+		return err
+	}
+}
+-- class_style.katana --
+<x-button @class(['bg-red', 'font-bold' => active]) @style(['color: red', 'margin: 0' => tight]) />
+-- class_style.go --
+{
+	__c1 := ComponentsButtonIndexData{}
+	__c1.Attributes = katana.NewAttributes(katana.Attr{Key: "class", Value: katana.Classes("bg-red", katana.When(active, "font-bold"))}, katana.Attr{Key: "style", Value: katana.Styles("color: red", katana.When(tight, "margin: 0"))})
+	if err := ComponentsButtonIndex(w, __c1); err != nil {
+		return err
+	}
+}
+-- forward_bag.katana --
+<x-button {{ attributes.Except("type") }} type="submit">Save</x-button>
+-- forward_bag.go --
+{
+	__c1 := ComponentsButtonIndexData{}
+	__c1.Attributes = (attributes.Except("type")).Merge(katana.Attr{Key: "type", Value: katana.HTML("submit")})
+	__m2 := w.Mark()
+	w.Raw("Save")
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsButtonIndex(w, __c1); err != nil {
+		return err
+	}
+}
+-- forward_bag_props.katana --
+<x-alert kind="warn" {{ attributes }} />
+-- forward_bag_props.go --
+{
+	__c1 := NewComponentsAlertData()
+	__c1.Kind = "warn"
+	__c1.Attributes = attributes.Merge()
+	if err := takeComponentsAlertProps(&__c1, 1); err != nil {
+		return err
+	}
+	if err := ComponentsAlert(w, __c1); err != nil {
+		return err
+	}
+}
+-- colon_tags.katana --
+<x:alert/><x:forms.input name="a" :user-id="1"/>
+-- colon_tags.go --
+{
+	__c1 := NewComponentsAlertData()
+	if err := ComponentsAlert(w, __c1); err != nil {
+		return err
+	}
+}
+{
+	__c2 := ComponentsFormsInputData{}
+	__c2.Name = "a"
+	__c2.UserId = 1
+	if err := ComponentsFormsInput(w, __c2); err != nil {
+		return err
+	}
+}
+-- attached_word.katana --
+<x-button>Hi</x-button>s
+<x-alert/>s
+-- attached_word.go --
+{
+	__c1 := ComponentsButtonIndexData{}
+	__m2 := w.Mark()
+	w.Raw("Hi")
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsButtonIndex(w, __c1); err != nil {
+		return err
+	}
+}
+w.Raw("s\n")
+{
+	__c3 := NewComponentsAlertData()
+	if err := ComponentsAlert(w, __c3); err != nil {
+		return err
+	}
+}
+w.Raw("s")
+-- paired.katana --
+<x-alert :message="msg" class="x">
+    Hello {{ name }}
+</x-alert>
+after
+-- paired.go --
+{
+	__c1 := NewComponentsAlertData()
+	__c1.Message = msg
+	__c1.Attributes = katana.NewAttributes(katana.Attr{Key: "class", Value: katana.HTML("x")})
+	__m2 := w.Mark()
+	w.Raw("    Hello ")
+	katana.Escape(w, name)
+	w.Raw("\n")
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsAlert(w, __c1); err != nil {
+		return err
+	}
+}
+w.Raw("after")
+-- index_and_last_segment.katana --
+<x-button type="button" disabled>Go</x-button>
+<x-panel>Content</x-panel>
+-- index_and_last_segment.go --
+{
+	__c1 := ComponentsButtonIndexData{}
+	__c1.Attributes = katana.NewAttributes(katana.Attr{Key: "type", Value: katana.HTML("button")}, katana.Attr{Key: "disabled", Value: true})
+	__m2 := w.Mark()
+	w.Raw("Go")
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsButtonIndex(w, __c1); err != nil {
+		return err
+	}
+}
+{
+	__c3 := ComponentsPanelPanelData{}
+	__m4 := w.Mark()
+	w.Raw("Content")
+	__c3.Slot = w.TakeSlot(__m4, katana.Attributes{})
+	if err := ComponentsPanelPanel(w, __c3); err != nil {
+		return err
+	}
+}
+-- nested.katana --
+<x-panel>
+<x-button>Inner {{ x }}</x-button>
+</x-panel>
+-- nested.go --
+{
+	__c1 := ComponentsPanelPanelData{}
+	__m2 := w.Mark()
+	{
+		__c3 := ComponentsButtonIndexData{}
+		__m4 := w.Mark()
+		w.Raw("Inner ")
+		katana.Escape(w, x)
+		__c3.Slot = w.TakeSlot(__m4, katana.Attributes{})
+		if err := ComponentsButtonIndex(w, __c3); err != nil {
+			return err
+		}
+	}
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsPanelPanel(w, __c1); err != nil {
+		return err
+	}
+}
+-- html_prop.katana --
+<x-forms.input name="n" label="<b>{{ title }}</b>" :user-id="1" />
+-- html_prop.go --
+{
+	__m2 := w.Mark()
+	w.Raw("<b>")
+	katana.Escape(w, title)
+	w.Raw("</b>")
+	__v2 := w.TakeHTML(__m2)
+	__c1 := ComponentsFormsInputData{}
+	__c1.Name = "n"
+	__c1.Label = __v2
+	__c1.UserId = 1
+	if err := ComponentsFormsInput(w, __c1); err != nil {
+		return err
+	}
+}
+-- prop_twice.katana --
+<x-profile user="{{ u }}" :user="u" />
+-- prop_twice.err --
+prop_twice.katana.html:1:27: component components.profile: prop user is set twice
+-- any_prop.katana --
+<x-profile user="{{ u }}" />
+<x-profile :user="u" data-x />
+-- any_prop.go --
+{
+	__m2 := w.Mark()
+	katana.Escape(w, u)
+	__v2 := w.TakeHTML(__m2)
+	__c1 := ComponentsProfileData{}
+	__c1.User = __v2
+	if err := ComponentsProfile(w, __c1); err != nil {
+		return err
+	}
+}
+{
+	__c3 := ComponentsProfileData{}
+	__c3.User = u
+	__c3.Attributes = katana.NewAttributes(katana.Attr{Key: "data-x", Value: true})
+	if err := ComponentsProfile(w, __c3); err != nil {
+		return err
+	}
+}
+-- unknown.katana --
+<x-missing/>
+-- unknown.err --
+unknown.katana.html:1:1: unknown component <x-missing> (no components/missing.katana.html)
+-- static_int.katana --
+<x-forms.input name="a" user-id="5" />
+-- static_int.err --
+static_int.katana.html:1:25: prop userId of component components.forms.input is int: bind a Go value with :user-id="…"
+-- flag_string.katana --
+<x-forms.input name />
+-- flag_string.err --
+flag_string.katana.html:1:16: prop name of component components.forms.input is string: give it a value
+-- namespace.katana --
+<x-mail::button/>
+-- namespace.err --
+namespace.katana.html:1:1: component namespaces (<x-mail::button>) are not supported
+-- unclosed.katana --
+<x-alert>
+-- unclosed.err --
+unclosed.katana.html:1:1: <x-alert> is not closed (missing </x-alert>)
+-- mismatch.katana --
+<x-alert></x-button>
+-- mismatch.err --
+mismatch.katana.html:1:10: unexpected </x-button> (<x-alert> is closed by </x-alert>)
+-- mismatch_directive.katana --
+@if(a)<x-alert>@endif</x-alert>
+-- mismatch_directive.err --
+mismatch_directive.katana.html:1:16: unexpected @endif (<x-alert> is closed by </x-alert>)
+-- stray_close.katana --
+</x-alert>
+-- stray_close.err --
+stray_close.katana.html:1:1: unexpected </x-alert>
+-- bad_echo.katana --
+<x-alert {{ name }} />
+-- bad_echo.err --
+bad_echo.katana.html:1:10: a component tag can only echo its attributes: {{ attributes }} or {{ attributes.Except(…) }}
+-- two_bags.katana --
+<x-alert {{ attributes }} {{ attributes }} />
+-- two_bags.err --
+two_bags.katana.html:1:1: a component tag forwards one attribute bag
+-- unclosed_value.katana --
+<x-alert class="a />
+-- unclosed_value.err --
+unclosed_value.katana.html:1:16: the value of class is not closed (missing ")
+-- quoted_echo.katana --
+<x-button title="{{ trans("a") }}" :href='route("home")' />
+-- quoted_echo.go --
+{
+	__m2 := w.Mark()
+	katana.Escape(w, trans("a"))
+	__v2 := w.TakeHTML(__m2)
+	__c1 := ComponentsButtonIndexData{}
+	__c1.Attributes = katana.NewAttributes(katana.Attr{Key: "title", Value: __v2}, katana.Attr{Key: "href", Value: route("home")})
+	if err := ComponentsButtonIndex(w, __c1); err != nil {
+		return err
+	}
+}

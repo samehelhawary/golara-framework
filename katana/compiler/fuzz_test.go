@@ -24,7 +24,8 @@ func seedTemplates(f *testing.F) {
 			}
 		}
 	}
-	for _, s := range []string{"@", "{{", "@{{", "{!!", "@@", "@if(", "@verbatim", "{{--", "@go", "@foreach(a as b)@break(9)@endforeach"} {
+	for _, s := range []string{"@", "{{", "@{{", "{!!", "@@", "@if(", "@verbatim", "{{--", "@go", "@foreach(a as b)@break(9)@endforeach",
+		"<x-", "<x-a", "</x-", "<x-slot:", "<x-a {{", "<x-a b=\"{{", "<x-a @class(", "<x-a :$", "<x-dynamic-component :component=\"n\">"} {
 		f.Add(s)
 	}
 }

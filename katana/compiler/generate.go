@@ -73,6 +73,10 @@ func Generate(opts Options) ([]File, error) {
 		return nil, err
 	}
 	sort.Strings(rels)
+	types, err := readGoTypes(opts.Dir)
+	if err != nil {
+		return nil, err
+	}
 	files := make([]File, 0, len(rels))
 	owner := map[string]string{} // generated identifier or file → template
 	parsed := make([]*Template, 0, len(rels))
@@ -98,15 +102,22 @@ func Generate(opts Options) ([]File, error) {
 		if err != nil {
 			return nil, err
 		}
-		views[view] = infoOf(t, view, fn)
+		if views[view], err = infoOf(t, view, fn, types); err != nil {
+			return nil, err
+		}
 		parsed = append(parsed, t)
 		files = append(files, f)
+	}
+	aware := false
+	for _, v := range views {
+		aware = aware || v.aware
 	}
 	// Compile once every view is known, so templates can call each other.
 	for i := range files {
 		f := &files[i]
 		var err error
-		f.Source, err = Compile(parsed[i], CompileOptions{View: f.View, Func: f.Func, Package: pkg, LineDirectives: opts.LineDirectives, views: views})
+		f.Source, err = Compile(parsed[i], CompileOptions{View: f.View, Func: f.Func, Package: pkg, LineDirectives: opts.LineDirectives,
+			views: views, types: types, aware: aware})
 		if err != nil {
 			return nil, err
 		}

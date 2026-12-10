@@ -1,0 +1,2 @@
+@props(header katana.Slot, footer katana.HTML)
+<section class="card"><header {{ header.Attributes.Class("card-header") }}>{{ header }}</header>{{ slot }}@if(footer != "")<footer>{{ footer }}</footer>@endif{{ slots["aside"] }}</section>

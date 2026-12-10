@@ -1,0 +1,255 @@
+Source: BladeComponentTagCompilerTest::testSlotsCanBeCompiled
+Source: BladeComponentTagCompilerTest::testInlineSlotsCanBeCompiled
+Source: BladeComponentTagCompilerTest::testDynamicSlotsCanBeCompiled
+Source: BladeComponentTagCompilerTest::testDynamicSlotsCanBeCompiledWithKeyOfObjects
+Source: BladeComponentTagCompilerTest::testSlotsWithAttributesCanBeCompiled
+Source: BladeComponentTagCompilerTest::testInlineSlotsWithAttributesCanBeCompiled
+Source: BladeComponentTagCompilerTest::testSlotsWithDynamicAttributesCanBeCompiled
+Source: BladeComponentTagCompilerTest::testSlotsWithClassDirectiveCanBeCompiled
+Source: BladeComponentTagCompilerTest::testSlotsWithStyleDirectiveCanBeCompiled
+Source: DynamicComponentTest::testCompileSlotsExcludesDefaultSlot
+Source: DynamicComponentTest::testCompileSlotsReturnsEmptyStringWhenOnlyDefaultSlotIsPresent
+A named slot fills the prop of its name (katana.Slot, or katana.HTML);
+other names, and names known at run time, go to the component's Slots.
+<x-slot> without a name sets the default slot. Slots are captured
+where the tag is, before the component renders.
+-- components/card.katana --
+@props(title katana.Slot, footer katana.HTML, cardFooter katana.Slot, count int)
+<div>{{ title }} {{ slot }} {{ footer }}</div>
+-- named.katana --
+<x-card>
+    <x-slot name="title">Hi {{ user }}</x-slot>
+    Body
+    <x-slot:footer>Bye</x-slot:footer>
+</x-card>
+-- named.go --
+{
+	__c1 := ComponentsCardData{}
+	__m2 := w.Mark()
+	w.Raw("    ")
+	{
+		__m3 := w.Mark()
+		w.Raw("Hi ")
+		katana.Escape(w, user)
+		__c1.Title = w.TakeSlot(__m3, katana.Attributes{})
+	}
+	w.Raw("    Body\n    ")
+	{
+		__m4 := w.Mark()
+		w.Raw("Bye")
+		__c1.Footer = w.TakeSlot(__m4, katana.Attributes{}).ToHTML()
+	}
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsCard(w, __c1); err != nil {
+		return err
+	}
+}
+-- inline_kebab.katana --
+<x-card><x-slot:card-footer class="f">x</x-slot></x-card>
+-- inline_kebab.go --
+{
+	__c1 := ComponentsCardData{}
+	__m2 := w.Mark()
+	{
+		__m3 := w.Mark()
+		w.Raw("x")
+		__c1.CardFooter = w.TakeSlot(__m3, katana.NewAttributes(katana.Attr{Key: "class", Value: katana.HTML("f")}))
+	}
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsCard(w, __c1); err != nil {
+		return err
+	}
+}
+-- slot_attributes.katana --
+<x-card>
+<x-slot:title class="font-bold" :id="id" @class(['a', 'b' => on]) @style(['color: red'])>T</x-slot>
+</x-card>
+-- slot_attributes.go --
+{
+	__c1 := ComponentsCardData{}
+	__m2 := w.Mark()
+	{
+		__m3 := w.Mark()
+		w.Raw("T")
+		__c1.Title = w.TakeSlot(__m3, katana.NewAttributes(katana.Attr{Key: "class", Value: katana.HTML("font-bold")}, katana.Attr{Key: "id", Value: id}, katana.Attr{Key: "class", Value: katana.Classes("a", katana.When(on, "b"))}, katana.Attr{Key: "style", Value: katana.Styles("color: red")}))
+	}
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsCard(w, __c1); err != nil {
+		return err
+	}
+}
+-- dynamic_name.katana --
+<x-card><x-slot :name="name">x</x-slot></x-card>
+-- dynamic_name.go --
+{
+	__c1 := ComponentsCardData{}
+	__m2 := w.Mark()
+	{
+		__m3 := w.Mark()
+		w.Raw("x")
+		if __c1.Slots == nil {
+			__c1.Slots = map[string]katana.Slot{}
+		}
+		__c1.Slots[name] = w.TakeSlot(__m3, katana.Attributes{})
+	}
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsCard(w, __c1); err != nil {
+		return err
+	}
+}
+-- undeclared.katana --
+<x-card><x-slot:aside>side</x-slot></x-card>
+-- undeclared.go --
+{
+	__c1 := ComponentsCardData{}
+	__m2 := w.Mark()
+	{
+		__m3 := w.Mark()
+		w.Raw("side")
+		if __c1.Slots == nil {
+			__c1.Slots = map[string]katana.Slot{}
+		}
+		__c1.Slots["aside"] = w.TakeSlot(__m3, katana.Attributes{})
+	}
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsCard(w, __c1); err != nil {
+		return err
+	}
+}
+-- inline_name_attribute.katana --
+<x-card><x-slot:title name="n">T</x-slot></x-card>
+-- inline_name_attribute.go --
+{
+	__c1 := ComponentsCardData{}
+	__m2 := w.Mark()
+	{
+		__m3 := w.Mark()
+		w.Raw("T")
+		__c1.Title = w.TakeSlot(__m3, katana.NewAttributes(katana.Attr{Key: "name", Value: katana.HTML("n")}))
+	}
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsCard(w, __c1); err != nil {
+		return err
+	}
+}
+-- default_slot.katana --
+<x-card>
+    ignored
+    <x-slot>Default</x-slot>
+</x-card>
+-- default_slot.go --
+{
+	__c1 := ComponentsCardData{}
+	__set2 := false
+	__m2 := w.Mark()
+	w.Raw("    ignored\n    ")
+	{
+		__m3 := w.Mark()
+		w.Raw("Default")
+		__c1.Slot = w.TakeSlot(__m3, katana.Attributes{})
+		__set2 = true
+	}
+	if s := w.TakeSlot(__m2, katana.Attributes{}); !__set2 {
+		__c1.Slot = s
+	}
+	if err := ComponentsCard(w, __c1); err != nil {
+		return err
+	}
+}
+-- conditional.katana --
+<x-card>
+@if(ok)
+<x-slot:title>Yes</x-slot>
+@endif
+</x-card>
+-- conditional.go --
+{
+	__c1 := ComponentsCardData{}
+	__m2 := w.Mark()
+	if ok {
+		{
+			__m3 := w.Mark()
+			w.Raw("Yes")
+			__c1.Title = w.TakeSlot(__m3, katana.Attributes{})
+		}
+	}
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsCard(w, __c1); err != nil {
+		return err
+	}
+}
+-- wrong_type.katana --
+<x-card><x-slot:count>1</x-slot></x-card>
+-- wrong_type.err --
+wrong_type.katana.html:1:9: slot count: prop count of components.card is int; a slot fills a katana.Slot or katana.HTML prop
+-- outside.katana --
+<x-slot:title>T</x-slot>
+-- outside.err --
+outside.katana.html:1:1: <x-slot:title> outside a component tag
+-- bad_name.katana --
+<x-card><x-slot name="{{ n }}">x</x-slot></x-card>
+-- bad_name.err --
+bad_name.katana.html:1:9: a slot's name attribute must be a name; bind an expression with :name="…"
+-- self_closing.katana --
+<x-card><x-slot:title/></x-card>
+-- self_closing.go --
+{
+	__c1 := ComponentsCardData{}
+	__m2 := w.Mark()
+	{
+		__m3 := w.Mark()
+		__c1.Title = w.TakeSlot(__m3, katana.Attributes{})
+	}
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsCard(w, __c1); err != nil {
+		return err
+	}
+}
+-- dynamic.katana --
+<x-dynamic-component :component="name" class="mt-4" :user="u">
+    Body
+    <x-slot:title>T</x-slot>
+</x-dynamic-component>
+-- dynamic.go --
+{
+	var __c1 katana.Component
+	__c1.Attributes = katana.NewAttributes(katana.Attr{Key: "class", Value: katana.HTML("mt-4")}, katana.Attr{Key: "user", Value: u})
+	__m2 := w.Mark()
+	w.Raw("    Body\n    ")
+	{
+		__m3 := w.Mark()
+		w.Raw("T")
+		if __c1.Slots == nil {
+			__c1.Slots = map[string]katana.Slot{}
+		}
+		__c1.Slots["title"] = w.TakeSlot(__m3, katana.Attributes{})
+	}
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := view.Component(w, name, __c1.Attributes, __c1.Slot, __c1.Slots); err != nil {
+		return err
+	}
+}
+-- dynamic_literal.katana --
+<x-dynamic-component component="card" :count="1" />
+-- dynamic_literal.go --
+{
+	__c1 := ComponentsCardData{}
+	__c1.Count = 1
+	if err := ComponentsCard(w, __c1); err != nil {
+		return err
+	}
+}
+-- dynamic_missing.katana --
+<x-dynamic-component class="x" />
+-- dynamic_missing.err --
+dynamic_missing.katana.html:1:1: <x-dynamic-component> needs the component's name: component="alert" or :component="name"
+-- dynamic_forward.katana --
+<x-dynamic-component :component="name" {{ attributes }} />
+-- dynamic_forward.go --
+{
+	var __c1 katana.Component
+	__c1.Attributes = attributes.Merge()
+	if err := view.Component(w, name, __c1.Attributes, __c1.Slot, __c1.Slots); err != nil {
+		return err
+	}
+}

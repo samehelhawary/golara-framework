@@ -1,0 +1,10 @@
+@props(title string, posts []Post)
+@extends("layouts.app", {title: title})
+@section("content")
+<x-card>
+<x-slot:header>{{ title }}</x-slot>
+@foreach(posts as post)
+<x-menu.item><x-button class="link" :data-id="post.ID">{{ post.Title }}</x-button> <x-badge :count="post.ID" /></x-menu.item>
+@endforeach
+</x-card>
+@endsection

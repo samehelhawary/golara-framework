@@ -34,10 +34,15 @@ type CompileOptions struct {
 	LineDirectives bool
 
 	// views indexes the package's views by name, for @extends,
-	// @include and @each to call them directly; Generate fills it. When
-	// nil (a template compiled on its own), static names are resolved
-	// by naming convention, without checks.
+	// @include, @each and component tags to call them directly;
+	// Generate fills it. When nil (a template compiled on its own),
+	// static names are resolved by naming convention, without checks.
 	views map[string]*viewInfo
+	// types holds the package's hand-written struct types, for @data.
+	types map[string]*goStruct
+	// aware: a view of the package uses @aware, so component tags
+	// record the data they pass.
+	aware bool
 }
 
 // Compile turns a parsed template into the Go source of its view: a
@@ -59,6 +64,11 @@ func Compile(t *Template, opts CompileOptions) ([]byte, error) {
 		opts.Package = "views"
 	}
 	e := &emitter{t: t, opts: opts, imports: map[string]string{KatanaImport: "", ViewImport: ""}}
+	self, err := infoOf(t, opts.View, opts.Func, opts.types)
+	if err != nil {
+		return nil, err
+	}
+	e.self = self
 	if err := e.prepare(t.Nodes, nil); err != nil {
 		return nil, err
 	}
@@ -84,6 +94,9 @@ func CompileSource(file string, src []byte, opts CompileOptions) ([]byte, error)
 
 type prop struct {
 	Name, Field, Type, Default string
+	// imports maps the package names Type uses to import paths (props
+	// of @data types, declared in Go files).
+	imports map[string]string
 }
 
 type emitter struct {
@@ -93,6 +106,9 @@ type emitter struct {
 	imports map[string]string // path → alias ("" for none)
 	aliases map[string]string // alias → path
 	props   []prop
+	aware   []prop // @aware variables
+	self    *viewInfo
+	comps   []*compCtx // the component tags being emitted, innermost last
 	ids     int
 	text    strings.Builder // pending static text
 	textPos Pos
@@ -211,6 +227,14 @@ func (e *emitter) prepare(ns []Node, stack []*Directive) error {
 			if err := e.addProps(d); err != nil {
 				return err
 			}
+		case "data":
+			if err := e.addData(d); err != nil {
+				return err
+			}
+		case "aware":
+			if err := e.addAware(d); err != nil {
+				return err
+			}
 		}
 		inner := stack
 		if d.spec.Breakable {
@@ -260,7 +284,7 @@ func subtreeMentions(ns []Node, name string) bool {
 
 // file assembles the generated file.
 func (e *emitter) file() []byte {
-	if _, ok := e.imports["fmt"]; !ok && len(e.props) > 0 {
+	if _, ok := e.imports["fmt"]; !ok && (len(e.props) > 0 || e.self.component) {
 		e.imports["fmt"] = "" // for <Data>FromMap
 	}
 	var f strings.Builder
@@ -287,18 +311,13 @@ func (e *emitter) file() []byte {
 		f.WriteString(strconv.Quote(p) + "\n")
 	}
 	f.WriteString(")\n\n")
-	fn, data := e.opts.Func, e.opts.Func+"Data"
-	fmt.Fprintf(&f, "// %s is the data of the %s view (its @props).\ntype %s struct", data, e.opts.View, data)
+	fn, data := e.opts.Func, e.self.data()
 	defaults := false
-	if len(e.props) == 0 {
-		f.WriteString("{}\n\n")
-	} else {
-		f.WriteString(" {\n")
-		for _, p := range e.props {
-			fmt.Fprintf(&f, "%s %s\n", p.Field, p.Type)
-			defaults = defaults || p.Default != ""
-		}
-		f.WriteString("}\n\n")
+	for _, p := range e.props {
+		defaults = defaults || p.Default != ""
+	}
+	if e.self.dataType == "" {
+		e.dataStruct(&f)
 	}
 	if defaults {
 		fmt.Fprintf(&f, "// New%s returns %s holding the @props defaults.\nfunc New%s() %s {\nreturn %s{\n", data, data, data, data, data)
@@ -310,11 +329,37 @@ func (e *emitter) file() []byte {
 		f.WriteString("}\n}\n\n")
 	}
 	e.fromMap(&f, defaults)
+	if e.self.component && len(e.props) > 0 {
+		e.takeProps(&f)
+	}
 	fmt.Fprintf(&f, "// %s renders the %s view.\nfunc %s(w *katana.Writer, d %s) error {\n", fn, e.opts.View, fn, data)
 	fmt.Fprintf(&f, "d = view.Compose(w, %s, d)\n", strconv.Quote(e.opts.View))
+	if e.self.shouldRender {
+		f.WriteString("if !d.ShouldRender() {\nreturn nil\n}\n")
+	}
 	shared := false
+	locals := map[string]bool{}
 	for _, p := range e.props {
+		if !isIdent(p.Name) || reservedNames[p.Name] || (e.self.component && componentNames[p.Name]) {
+			continue // a @data field without a variable: d.Field
+		}
+		locals[p.Name] = true
 		fmt.Fprintf(&f, "%s := d.%s\n_ = %s\n", p.Name, p.Field, p.Name)
+		shared = shared || p.Name == "shared"
+	}
+	if e.self.component {
+		for _, l := range []struct{ name, field string }{{"attributes", "Attributes"}, {"slot", "Slot"}, {"slots", "Slots"}} {
+			if !locals[l.name] && subtreeMentions(e.t.Nodes, l.name) {
+				fmt.Fprintf(&f, "%s := d.%s\n_ = %s\n", l.name, l.field, l.name)
+			}
+		}
+	}
+	for _, p := range e.aware {
+		def := p.Default
+		if def == "" {
+			def = "*new(" + p.Type + ")"
+		}
+		fmt.Fprintf(&f, "%s := katana.Aware[%s](w, %s, %s)\n_ = %s\n", p.Name, p.Type, strconv.Quote(p.Name), def, p.Name)
 		shared = shared || p.Name == "shared"
 	}
 	if !shared && subtreeMentions(e.t.Nodes, "shared") {
@@ -324,10 +369,13 @@ func (e *emitter) file() []byte {
 	f.WriteString(e.footer.String())
 	f.WriteString("return w.Err()\n}\n\n")
 	fmt.Fprintf(&f, "func init() {\nview.Register(view.Typed(view.Binding[%s]{\nName: %s,\nFunc: %s,\n", data, strconv.Quote(e.opts.View), fn)
-	if defaults {
+	switch {
+	case e.self.dataType != "" && e.self.newFunc != "":
+		fmt.Fprintf(&f, "New: %s,\n", e.self.newFunc)
+	case e.self.dataType == "" && defaults:
 		fmt.Fprintf(&f, "New: New%s,\n", data)
 	}
-	fmt.Fprintf(&f, "FromMap: %sFromMap,\n}))\n}\n", data)
+	fmt.Fprintf(&f, "FromMap: %sDataFromMap,\n}))\n}\n", fn)
 	return []byte(f.String())
 }
 
@@ -337,24 +385,106 @@ func (e *emitter) file() []byte {
 // not use; a nil value leaves the default; a value of another type is
 // an error wrapping view.ErrDataType.
 func (e *emitter) fromMap(f *strings.Builder, defaults bool) {
-	data := e.opts.Func + "Data"
-	fmt.Fprintf(f, "// %sFromMap builds %s from a map keyed by prop name.\nfunc %sFromMap(m map[string]any) (%s, error) {\n", data, data, data, data)
-	if defaults {
-		fmt.Fprintf(f, "d := New%s()\n", data)
-	} else {
+	name, data := e.opts.Func+"Data", e.self.data()
+	fmt.Fprintf(f, "// %sFromMap builds %s from a map keyed by prop name.\nfunc %sFromMap(m map[string]any) (%s, error) {\n", name, data, name, data)
+	if e.self.dataType == "" && !e.self.Defaults {
 		fmt.Fprintf(f, "var d %s\n", data)
+	} else {
+		fmt.Fprintf(f, "d := %s\n", e.self.newData())
 	}
-	if len(e.props) == 0 {
+	component := e.self.component
+	if len(e.props) == 0 && !component {
 		f.WriteString("_ = m\nreturn d, nil\n}\n\n")
 		return
 	}
-	f.WriteString("for k, v := range m {\nif v == nil {\ncontinue\n}\nswitch k {\n")
-	for _, p := range e.props {
-		msg := strconv.Quote("%w: prop " + p.Name + " of view " + strings.ReplaceAll(e.opts.View, "%", "%%") + " is %T, want " + strings.ReplaceAll(p.Type, "%", "%%"))
-		fmt.Fprintf(f, "case %s:\nx, ok := v.(%s)\nif !ok {\nreturn d, fmt.Errorf(%s, view.ErrDataType, v)\n}\nd.%s = x\n",
-			strconv.Quote(p.Name), p.Type, msg, p.Field)
+	take := component && len(e.props) > 0
+	if take {
+		f.WriteString("var given uint64\n")
 	}
-	f.WriteString("}\n}\nreturn d, nil\n}\n\n")
+	f.WriteString("for k, v := range m {\nif v == nil {\ncontinue\n}\nswitch k {\n")
+	bad := func(what, typ string) string {
+		return strconv.Quote("%w: " + what + " of view " + strings.ReplaceAll(e.opts.View, "%", "%%") + " is %T, want " + strings.ReplaceAll(typ, "%", "%%"))
+	}
+	for i, p := range e.props {
+		fmt.Fprintf(f, "case %s:\nx, ok := v.(%s)\nif !ok {\nreturn d, fmt.Errorf(%s, view.ErrDataType, v)\n}\nd.%s = x\n",
+			strconv.Quote(p.Name), p.Type, bad("prop "+p.Name, p.Type), p.Field)
+		if take && i < 64 {
+			fmt.Fprintf(f, "given |= 1 << %d\n", i)
+		}
+	}
+	if component {
+		for _, c := range []struct{ key, conv, typ, field string }{
+			{"attributes", "v.(katana.Attributes)", "katana.Attributes", "Attributes"},
+			{"slot", "katana.As[katana.Slot](v)", "katana.Slot", "Slot"},
+			{"slots", "v.(map[string]katana.Slot)", "map[string]katana.Slot", "Slots"},
+		} {
+			fmt.Fprintf(f, "case %s:\nx, ok := %s\nif !ok {\nreturn d, fmt.Errorf(%s, view.ErrDataType, v)\n}\nd.%s = x\n",
+				strconv.Quote(c.key), c.conv, bad(c.key, c.typ), c.field)
+		}
+	}
+	f.WriteString("}\n}\n")
+	if take {
+		fmt.Fprintf(f, "return d, %s(&d, given)\n}\n\n", e.takeFunc())
+		return
+	}
+	f.WriteString("return d, nil\n}\n\n")
+}
+
+// componentNames are the variables a component's template has besides
+// its props.
+var componentNames = map[string]bool{"attributes": true, "slot": true, "slots": true}
+
+// dataStruct writes the generated data type: the @props, after an
+// embedded katana.Component for components.
+func (e *emitter) dataStruct(f *strings.Builder) {
+	data := e.self.data()
+	fmt.Fprintf(f, "// %s is the data of the %s view (its @props).\ntype %s struct", data, e.opts.View, data)
+	if len(e.props) == 0 && !e.self.component {
+		f.WriteString("{}\n\n")
+		return
+	}
+	f.WriteString(" {\n")
+	if e.self.component {
+		f.WriteString("katana.Component\n")
+	}
+	for _, p := range e.props {
+		fmt.Fprintf(f, "%s %s\n", p.Field, p.Type)
+	}
+	f.WriteString("}\n\n")
+}
+
+// takeFunc names the generated function that moves a component's props
+// out of its attributes.
+func (e *emitter) takeFunc() string { return "take" + e.opts.Func + "Props" }
+
+// takeProps writes take<Func>Props, which moves the props a component
+// received as attributes (rendered by name, or with a forwarded
+// attribute bag) and the named slots of slot props into its fields.
+// Props whose bit is set in given were set otherwise and are only
+// dropped from the attributes.
+func (e *emitter) takeProps(f *strings.Builder) {
+	data := e.self.data()
+	fmt.Fprintf(f, "// %s moves the props found in d.Attributes (by name or in kebab-case)\n// and the named slots of d.Slots into d, except those whose bit is set in\n// given, and drops the props from d.Attributes.\n", e.takeFunc())
+	fmt.Fprintf(f, "func %s(d *%s, given uint64) error {\n", e.takeFunc(), data)
+	for i, p := range e.props {
+		isGiven := "false"
+		if i < 64 {
+			isGiven = fmt.Sprintf("given&(1<<%d) != 0", i)
+		}
+		names := strconv.Quote(p.Name)
+		if k := kebab(p.Name); k != p.Name {
+			names += ", " + strconv.Quote(k)
+		}
+		msg := strconv.Quote("%w: attribute " + p.Name + " of component " + strings.ReplaceAll(e.opts.View, "%", "%%") + " is %T, want " + strings.ReplaceAll(p.Type, "%", "%%"))
+		fmt.Fprintf(f, "if v, ok := katana.TakeProp(&d.Attributes, &d.%s, %s, %s); !ok {\nreturn fmt.Errorf(%s, view.ErrDataType, v)\n}\n", p.Field, isGiven, names, msg)
+		switch p.Type {
+		case "katana.Slot":
+			fmt.Fprintf(f, "if s, ok := d.Slots[%s]; ok && !(%s) {\nd.%s = s\n}\n", strconv.Quote(p.Name), isGiven, p.Field)
+		case "katana.HTML":
+			fmt.Fprintf(f, "if s, ok := d.Slots[%s]; ok && !(%s) {\nd.%s = s.ToHTML()\n}\n", strconv.Quote(p.Name), isGiven, p.Field)
+		}
+	}
+	f.WriteString("return nil\n}\n\n")
 }
 
 // exported returns name with its first letter upper-cased.

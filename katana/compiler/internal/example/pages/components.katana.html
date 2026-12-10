@@ -1,0 +1,25 @@
+@props(user string, count int, active bool, dynamic string)
+<x-alert kind="error" message="Hi {{ user }}" class="mb-4" />
+<x-alert :message="user" id="a2">
+    <x-slot:title class="t">Heads up</x-slot>
+    Details for {{ user }}
+</x-alert>
+<x-button @class(['primary', 'active' => active]) disabled>Save</x-button>
+<x-menu color="purple" data-x="1">
+<x-menu.item>One</x-menu.item>
+<x-menu.item>Two</x-menu.item>
+</x-menu>
+<x-menu.item>Alone</x-menu.item>
+<x-badge :count="count" class="b" />
+<x-badge label="" />
+<x-card>
+<x-slot:header class="h">Title</x-slot>
+Body
+<x-slot:footer>Foot {{ user }}</x-slot>
+<x-slot:aside><i>aside</i></x-slot>
+</x-card>
+<x-primary message="forwarded" class="p" />
+<x-dynamic-component :component="dynamic" kind="warn" message="dyn" class="d">Dynamic body</x-dynamic-component>
+@component("components.button.index", {})
+Legacy
+@endcomponent

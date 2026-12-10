@@ -1,0 +1,34 @@
+Compiled alone (no package to resolve against), <x-name> calls the
+view components.name by naming convention, and every attribute goes
+into its bag.
+-- alone.katana --
+<x-alert type="error" :message="m">Hi<x-slot:title>T</x-slot></x-alert>
+-- alone.go --
+{
+	__c1 := ComponentsAlertData{}
+	__c1.Attributes = katana.NewAttributes(katana.Attr{Key: "type", Value: katana.HTML("error")}, katana.Attr{Key: "message", Value: m})
+	__m2 := w.Mark()
+	w.Raw("Hi")
+	{
+		__m3 := w.Mark()
+		w.Raw("T")
+		if __c1.Slots == nil {
+			__c1.Slots = map[string]katana.Slot{}
+		}
+		__c1.Slots["title"] = w.TakeSlot(__m3, katana.Attributes{})
+	}
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := ComponentsAlert(w, __c1); err != nil {
+		return err
+	}
+}
+-- forward.katana --
+<x-alert {{ attributes }} />
+-- forward.go --
+{
+	__c1 := ComponentsAlertData{}
+	__c1.Attributes = attributes.Merge()
+	if err := ComponentsAlert(w, __c1); err != nil {
+		return err
+	}
+}
