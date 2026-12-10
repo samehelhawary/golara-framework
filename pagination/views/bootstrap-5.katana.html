@@ -1,0 +1,87 @@
+@data(Links)
+@if (hasPages)
+    <nav class="d-flex justify-items-center justify-content-between">
+        <div class="d-flex justify-content-between flex-fill d-sm-none">
+            <ul class="pagination">
+                {{-- Previous Page Link --}}
+                @if (onFirstPage)
+                    <li class="page-item disabled" aria-disabled="true">
+                        <span class="page-link">@lang('pagination.previous')</span>
+                    </li>
+                @else
+                    <li class="page-item">
+                        <a class="page-link" href="{{ previousPageURL }}" rel="prev">@lang('pagination.previous')</a>
+                    </li>
+                @endif
+
+                {{-- Next Page Link --}}
+                @if (hasMorePages)
+                    <li class="page-item">
+                        <a class="page-link" href="{{ nextPageURL }}" rel="next">@lang('pagination.next')</a>
+                    </li>
+                @else
+                    <li class="page-item disabled" aria-disabled="true">
+                        <span class="page-link">@lang('pagination.next')</span>
+                    </li>
+                @endif
+            </ul>
+        </div>
+
+        <div class="d-none flex-sm-fill d-sm-flex align-items-sm-center justify-content-sm-between">
+            <div class="small text-muted">
+                {!! trans(w, "Showing") !!}
+                <span class="fw-semibold">{{ firstItem }}</span>
+                {!! trans(w, "to") !!}
+                <span class="fw-semibold">{{ lastItem }}</span>
+                {!! trans(w, "of") !!}
+                <span class="fw-semibold">{{ total }}</span>
+                {!! trans(w, "results") !!}
+            </div>
+
+            <div>
+                <ul class="pagination">
+                    {{-- Previous Page Link --}}
+                    @if (onFirstPage)
+                        <li class="page-item disabled" aria-disabled="true" aria-label="@lang('pagination.previous')">
+                            <span class="page-link" aria-hidden="true">&lsaquo;</span>
+                        </li>
+                    @else
+                        <li class="page-item">
+                            <a class="page-link" href="{{ previousPageURL }}" rel="prev" aria-label="@lang('pagination.previous')">&lsaquo;</a>
+                        </li>
+                    @endif
+
+                    {{-- Pagination Elements --}}
+                    @foreach (elements as element)
+                        {{-- "Three Dots" Separator --}}
+                        @if (element.Dots)
+                            <li class="page-item disabled" aria-disabled="true"><span class="page-link">...</span></li>
+                        @endif
+
+                        {{-- Array Of Links --}}
+                        @if (!element.Dots)
+                            @foreach (element.Pages as p)
+                                @if (p.Page == currentPage)
+                                    <li class="page-item active" aria-current="page"><span class="page-link">{{ p.Page }}</span></li>
+                                @else
+                                    <li class="page-item"><a class="page-link" href="{{ p.URL }}">{{ p.Page }}</a></li>
+                                @endif
+                            @endforeach
+                        @endif
+                    @endforeach
+
+                    {{-- Next Page Link --}}
+                    @if (hasMorePages)
+                        <li class="page-item">
+                            <a class="page-link" href="{{ nextPageURL }}" rel="next" aria-label="@lang('pagination.next')">&rsaquo;</a>
+                        </li>
+                    @else
+                        <li class="page-item disabled" aria-disabled="true" aria-label="@lang('pagination.next')">
+                            <span class="page-link" aria-hidden="true">&rsaquo;</span>
+                        </li>
+                    @endif
+                </ul>
+            </div>
+        </div>
+    </nav>
+@endif

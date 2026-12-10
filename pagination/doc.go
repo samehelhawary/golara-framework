@@ -8,7 +8,7 @@
 //	p := pagination.NewLengthAware(users, total, 15, page, pagination.Options{Path: "/users"})
 //	p.NextPageURL()   // "/users?page=3"
 //	json.Marshal(p)   // {"current_page":2,"data":[...],"first_page_url":...}
-//	p.Links()         // the default (Tailwind) HTML links
+//	p.Links()         // the default (Tailwind) HTML links, as katana.HTML
 //
 // The query builder's Paginate, SimplePaginate and CursorPaginate methods
 // (package database/query) build them from a query.
@@ -33,5 +33,13 @@
 //     json.Marshal escapes "&" in the link labels as "\u0026" (an encoder
 //     with SetEscapeHTML(false) keeps it). Both decode to the same values.
 //     Cursors are encoded exactly like the source, so they interoperate.
-//   - Views are html/template ports of the source's Blade views.
+//
+// # Views
+//
+// The link views are Katana ports of the source's Blade views, in package
+// pagination/views and registered as pagination::tailwind,
+// pagination::bootstrap-5 and so on. Links returns katana.HTML, which a
+// Katana template echoes unescaped ({{ users.Links() }}). UseBootstrap and
+// the other Use functions pick the default views; RegisterView adds a
+// custom View (any Render(io.Writer, *ViewData)).
 package pagination

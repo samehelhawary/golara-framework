@@ -5,20 +5,16 @@ import (
 	"context"
 	"encoding/json"
 	"strconv"
+
+	"github.com/samehelhawary/golara-framework/pagination/views"
 )
 
 // PageURL is a page number and its URL.
-type PageURL struct {
-	Page int
-	URL  string
-}
+type PageURL = views.PageURL
 
 // Element is one element of the page links: either the "..." separator
 // (Dots) or a run of pages.
-type Element struct {
-	Dots  bool
-	Pages []PageURL
-}
+type Element = views.Element
 
 // Link is one entry of the JSON "links" list.
 type Link struct {

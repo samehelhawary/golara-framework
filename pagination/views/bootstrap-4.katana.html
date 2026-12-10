@@ -1,0 +1,47 @@
+@data(Links)
+@if (hasPages)
+    <nav>
+        <ul class="pagination">
+            {{-- Previous Page Link --}}
+            @if (onFirstPage)
+                <li class="page-item disabled" aria-disabled="true" aria-label="@lang('pagination.previous')">
+                    <span class="page-link" aria-hidden="true">&lsaquo;</span>
+                </li>
+            @else
+                <li class="page-item">
+                    <a class="page-link" href="{{ previousPageURL }}" rel="prev" aria-label="@lang('pagination.previous')">&lsaquo;</a>
+                </li>
+            @endif
+
+            {{-- Pagination Elements --}}
+            @foreach (elements as element)
+                {{-- "Three Dots" Separator --}}
+                @if (element.Dots)
+                    <li class="page-item disabled" aria-disabled="true"><span class="page-link">...</span></li>
+                @endif
+
+                {{-- Array Of Links --}}
+                @if (!element.Dots)
+                    @foreach (element.Pages as p)
+                        @if (p.Page == currentPage)
+                            <li class="page-item active" aria-current="page"><span class="page-link">{{ p.Page }}</span></li>
+                        @else
+                            <li class="page-item"><a class="page-link" href="{{ p.URL }}">{{ p.Page }}</a></li>
+                        @endif
+                    @endforeach
+                @endif
+            @endforeach
+
+            {{-- Next Page Link --}}
+            @if (hasMorePages)
+                <li class="page-item">
+                    <a class="page-link" href="{{ nextPageURL }}" rel="next" aria-label="@lang('pagination.next')">&rsaquo;</a>
+                </li>
+            @else
+                <li class="page-item disabled" aria-disabled="true" aria-label="@lang('pagination.next')">
+                    <span class="page-link" aria-hidden="true">&rsaquo;</span>
+                </li>
+            @endif
+        </ul>
+    </nav>
+@endif

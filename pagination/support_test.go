@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/samehelhawary/golara-framework/katana"
 )
 
 // --- resolvers --------------------------------------------------------------
@@ -283,5 +285,15 @@ func BenchmarkLengthAwareJSON(b *testing.B) {
 		if _, err := p.MarshalJSON(); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+// Links is trusted HTML: echoed in a Katana view it is not escaped.
+func TestLinksInKatanaView(t *testing.T) {
+	p := NewLengthAware(items(1), 20, 1, 2, Options{Path: "/u"})
+	w := katana.NewWriter(context.Background())
+	katana.Escape(w, p.Links())
+	if got := w.String(); got != string(p.Links()) || !strings.Contains(got, `href="/u?page=3" rel="next"`) {
+		t.Errorf("echoed links = %s", got)
 	}
 }

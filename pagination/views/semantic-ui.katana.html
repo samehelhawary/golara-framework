@@ -1,0 +1,37 @@
+@data(Links)
+@if (hasPages)
+    <div class="ui pagination menu" role="navigation">
+        {{-- Previous Page Link --}}
+        @if (onFirstPage)
+            <a class="icon item disabled" aria-disabled="true" aria-label="@lang('pagination.previous')"> <i class="left chevron icon"></i> </a>
+        @else
+            <a class="icon item" href="{{ previousPageURL }}" rel="prev" aria-label="@lang('pagination.previous')"> <i class="left chevron icon"></i> </a>
+        @endif
+
+        {{-- Pagination Elements --}}
+        @foreach (elements as element)
+            {{-- "Three Dots" Separator --}}
+            @if (element.Dots)
+                <a class="icon item disabled" aria-disabled="true">...</a>
+            @endif
+
+            {{-- Array Of Links --}}
+            @if (!element.Dots)
+                @foreach (element.Pages as p)
+                    @if (p.Page == currentPage)
+                        <a class="item active" href="{{ p.URL }}" aria-current="page">{{ p.Page }}</a>
+                    @else
+                        <a class="item" href="{{ p.URL }}">{{ p.Page }}</a>
+                    @endif
+                @endforeach
+            @endif
+        @endforeach
+
+        {{-- Next Page Link --}}
+        @if (hasMorePages)
+            <a class="icon item" href="{{ nextPageURL }}" rel="next" aria-label="@lang('pagination.next')"> <i class="right chevron icon"></i> </a>
+        @else
+            <a class="icon item disabled" aria-disabled="true" aria-label="@lang('pagination.next')"> <i class="right chevron icon"></i> </a>
+        @endif
+    </div>
+@endif
