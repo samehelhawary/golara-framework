@@ -53,3 +53,5 @@ RenderList1000
 RenderLayoutComponents
 EscapeAttributes
 AttributesMerge
+PaginationLinks
+ViteTags
