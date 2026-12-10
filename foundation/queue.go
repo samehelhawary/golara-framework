@@ -53,6 +53,7 @@ func defaultQueueConfig(e *env.Env) map[string]any {
 			},
 		},
 		"batching": map[string]any{
+			"driver":   e.String("QUEUE_BATCHING_DRIVER", "memory"),
 			"database": e.String("DB_CONNECTION", "sqlite"),
 			"table":    "job_batches",
 		},
@@ -92,6 +93,7 @@ func (a *App) registerQueue() {
 	a.registerQueueDrivers()
 	a.bus = bus.New(a.queue)
 	a.bus.ReportTo(a.handler.Report)
+	a.bus.UseBatchRepository(a.batchRepository())
 	container.Instance(a.container, a.queue)
 	container.Instance(a.container, a.bus)
 	bus.Use(a.bus)

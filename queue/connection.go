@@ -282,6 +282,7 @@ func (c *Connection) payload(ctx context.Context, job Handler, t *jobType, queue
 	if pp, ok := c.driver.(payloadPreparer); ok {
 		pp.preparePayload(p)
 	}
+	applyPayloadEdit(ctx, p)
 	takeUniqueLock(ctx, p)
 	c.m.hooksMu.RLock()
 	hooks := c.m.hooks

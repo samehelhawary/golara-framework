@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/samehelhawary/golara-framework/container"
@@ -78,6 +79,8 @@ type Manager struct {
 	hooks   []PayloadHook
 	// signals: the cache and encrypter (signals.go).
 	sig signalState
+	// jobHooks: chains and batches (hooks.go).
+	jobHooks atomic.Pointer[JobHooks]
 }
 
 // PayloadHook adds fields to every payload the manager creates, the

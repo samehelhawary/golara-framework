@@ -21,10 +21,15 @@ type Dispatcher struct {
 	pipes         atomic.Pointer[[]Pipe]
 	noAfterResult atomic.Bool
 	reportF       func(ctx context.Context, err error)
+	chains        chainSupport // chains and batches (chain.go)
 }
 
 // New returns a dispatcher pushing jobs through m.
-func New(m *queue.Manager) *Dispatcher { return &Dispatcher{queues: m} }
+func New(m *queue.Manager) *Dispatcher {
+	d := &Dispatcher{queues: m}
+	d.installHooks()
+	return d
+}
 
 // Queues returns the queue manager.
 func (d *Dispatcher) Queues() *queue.Manager { return d.queues }

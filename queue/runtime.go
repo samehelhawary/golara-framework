@@ -223,6 +223,7 @@ func (j *Job) Fail(ctx context.Context, cause error) error {
 	}
 	defer emit(ctx, j.conn.m, JobFailed{Connection: j.connection, Job: j, Err: cause})
 	err := j.Delete(ctx)
+	j.conn.m.jobFailed(ctx, j, cause)
 	h, derr := j.handler()
 	if derr != nil {
 		j.releaseUniqueFromPayload(ctx)
@@ -307,6 +308,7 @@ func (j *Job) fire(ctx context.Context) error {
 	if errors.Is(err, ErrModelMissing) {
 		j.releaseUniqueFromPayload(ctx)
 		if j.p().DeleteWhenMissingModels {
+			j.conn.m.jobMissingModel(ctx, j)
 			return j.Delete(ctx)
 		}
 		return j.Fail(ctx, err)
@@ -331,6 +333,9 @@ func (j *Job) fire(ctx context.Context) error {
 	}
 	if !j.IsReleased() && !untilProcessing {
 		j.releaseUnique(ctx, h, false)
+	}
+	if !j.HasFailed() && !j.IsReleased() {
+		j.conn.m.jobSucceeded(ctx, j)
 	}
 	if !j.IsDeletedOrReleased() {
 		return j.Delete(ctx)
