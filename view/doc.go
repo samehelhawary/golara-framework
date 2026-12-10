@@ -12,5 +12,7 @@
 //	}
 //
 // and call [Compose] first thing, so composers run however a view is
-// reached: by name, by calling its function, or as an include or layout.
+// reached: by name, by calling its function, or as an include, layout or
+// component. [Component] renders a component found by name at run time
+// (<x-dynamic-component>).
 package view
