@@ -71,6 +71,10 @@ func (w *Writer) fast(v any) bool {
 	switch x := v.(type) {
 	case HTML:
 		w.buf = append(w.buf, x...)
+	case Slot:
+		w.buf = append(w.buf, x.html...)
+	case Attributes:
+		w.buf = x.AppendTo(w.buf)
 	case int:
 		w.buf = strconv.AppendInt(w.buf, int64(x), 10)
 	case int64:

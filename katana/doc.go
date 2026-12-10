@@ -7,7 +7,9 @@
 //
 // that write to a [Writer]. This package holds what that generated code
 // calls: the writer and its escaping ([Escape], [Unescaped]), the trusted
-// [HTML] type, the $loop variable ([Loop]) and the @empty/@isset helpers.
+// [HTML] type, the $loop variable ([Loop]), the @empty/@isset helpers and
+// what components receive: the attribute bag ([Attributes]), slots
+// ([Slot]) and [Component], which every component's data embeds.
 //
 // Echoed values are converted the Go way: strings as they are, numbers
 // with strconv (floats without an exponent below 1e21), bools as

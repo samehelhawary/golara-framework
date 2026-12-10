@@ -18,11 +18,13 @@ const maxRetained = 64 << 10
 // the first error a write or a nested render reported ([Writer.Fail]):
 // generated code keeps writing and returns [Writer.Err] at the end.
 type Writer struct {
-	buf   []byte
-	ctx   context.Context
-	err   error
-	loops loopStack
-	state *renderState // sections, stacks, once ids and fragments; allocated on first use
+	buf       []byte
+	ctx       context.Context
+	err       error
+	loops     loopStack
+	state     *renderState // sections, stacks, once ids and fragments; allocated on first use
+	comps     []compFrame  // the data of the enclosing component tags, for @aware
+	compProps []Attr       // their props
 }
 
 var pool = sync.Pool{New: func() any { return &Writer{buf: make([]byte, 0, 4096)} }}
@@ -62,6 +64,10 @@ func (w *Writer) Reset(ctx context.Context) {
 	w.err = nil
 	w.loops.reset()
 	w.state = nil
+	clear(w.comps)
+	w.comps = w.comps[:0]
+	clear(w.compProps)
+	w.compProps = w.compProps[:0]
 }
 
 // Context returns the render's context.
