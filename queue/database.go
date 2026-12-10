@@ -120,7 +120,18 @@ func (d *DatabaseDriver) insert(ctx context.Context, queue string, payload []byt
 	if err != nil {
 		return "", err
 	}
-	id, err := q.InsertGetID(ctx, d.record(queue, payload, delay, attempts))
+	// A busy or locked database did not insert the row: the insert is
+	// tried again, as pops, deletes and releases are. SQLite in WAL mode
+	// reports a write that lost the race to another writer as busy at
+	// once, without waiting for busy_timeout.
+	var id int64
+	for attempt := 1; ; attempt++ {
+		id, err = q.Clone().InsertGetID(ctx, d.record(queue, payload, delay, attempts))
+		if err == nil || attempt >= txAttempts || !database.IsConcurrencyError(err) || ctx.Err() != nil {
+			break
+		}
+		time.Sleep(time.Duration(attempt) * 10 * time.Millisecond)
+	}
 	if err != nil {
 		return "", fmt.Errorf("queue: database push: %w", err)
 	}

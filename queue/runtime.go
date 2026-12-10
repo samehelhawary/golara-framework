@@ -338,6 +338,11 @@ func (j *Job) fire(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// The job is done: what follows (the unique lock, the chain or batch,
+	// the delete that acknowledges the job) must not be cut short by the
+	// job's timeout, which may expire right after the job returned. A
+	// failed delete leaves the job reserved until retry_after.
+	ctx = context.WithoutCancel(ctx)
 	if !j.IsReleased() && !untilProcessing {
 		j.releaseUnique(ctx, h, false)
 	}
