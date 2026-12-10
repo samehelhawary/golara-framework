@@ -24,6 +24,7 @@ import (
 	"github.com/samehelhawary/golara-framework/container"
 	"github.com/samehelhawary/golara-framework/crypt"
 	"github.com/samehelhawary/golara-framework/errors"
+	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/foundation/maintenance"
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/session"
@@ -70,6 +71,7 @@ type App struct {
 	shutErr   error
 
 	maintenance maintenance.Mode
+	events      *events.Dispatcher
 
 	encrypter    *crypt.Encrypter
 	encrypterErr error

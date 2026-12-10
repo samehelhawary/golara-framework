@@ -416,6 +416,7 @@ func (b *Builder) registerProviders(_ context.Context, a *App) error {
 	if err := a.registerDatabase(); err != nil {
 		return err
 	}
+	a.registerEvents()
 
 	for _, fn := range b.bindings {
 		fn(c)

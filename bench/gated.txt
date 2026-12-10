@@ -55,3 +55,4 @@ EscapeAttributes
 AttributesMerge
 PaginationLinks
 ViteTags
+EventDispatch
