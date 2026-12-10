@@ -129,7 +129,7 @@ type Plain struct{ Title string }
 	if _, err := Generate(Options{Dir: dir}); err == nil {
 		t.Error("a Go file that does not parse is an error")
 	}
-	if _, err := readGoTypes(filepath.Join(dir, "missing")); err == nil {
+	if _, _, err := readGoTypes(filepath.Join(dir, "missing")); err == nil {
 		t.Error("readGoTypes of a missing directory")
 	}
 }

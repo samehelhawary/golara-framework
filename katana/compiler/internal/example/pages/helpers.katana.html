@@ -1,0 +1,25 @@
+@props(user string, terms bool, items []string)
+@inject(greeter, *Greeter)
+<form method="POST">@csrf @method('PUT')
+<input name="email" value="{{ katana.Old(w, "email", user) }}">
+@error('email')<p class="error">{{ message }}</p>@enderror
+@error('name', 'login')<p>{{ message }}</p>@else<p>no login error</p>@enderror
+<input type="checkbox" @checked(terms)> <option @selected(!terms)>x</option>
+</form>
+@auth
+<p>{{ greeter.Greeting }}, {{ user }}</p>
+@elseauth('admin')
+<p>admin</p>
+@else
+<p>guest</p>
+@endauth
+@can('edit', items)<a>edit</a>@endcan
+@cannot('delete')<span>read-only</span>@endcannot
+@canany(['publish', 'edit'])<b>any</b>@endcanany
+@env('local', 'testing')<i>dev</i>@endenv
+@production<i>prod</i>@endproduction
+@session('status')<div class="status">{{ value }}</div>@endsession
+@context('trace')<!-- {{ value }} -->@endcontext
+<script>var items = @json(items); var user = @js(user);</script>
+<p>@lang('greeting', ['name' => user]) / @choice('apples', len(items))</p>
+@money(1250) @beta('search')<b>beta</b>@elsebeta('chat')<b>chat</b>@endbeta

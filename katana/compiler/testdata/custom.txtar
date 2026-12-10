@@ -1,0 +1,101 @@
+Source: BladeCustomTest::testCustomExtensionsAreCompiled
+Source: BladeCustomTest::testCustomStatements
+Source: BladeCustomTest::testCustomShortStatements
+Source: BladeCustomTest::testValidCustomNames
+Source: BladeCustomTest::testCustomExtensionOverwritesCore
+Source: BladeCustomTest::testCustomConditions
+Source: BladeCustomTest::testCustomIfElseConditions
+Source: BladeCustomTest::testCustomUnlessConditions
+Source: BladeCustomTest::testCustomConditionsAccepts0AsArgument
+Custom directives are functions of the views package marked
+//katana:directive name (called with the writer and the arguments) or
+//katana:if name (a condition, with @elsename, @unlessname, @endname).
+-- pkg/directives.go --
+package views
+
+import "github.com/samehelhawary/golara-framework/katana"
+
+//katana:directive money
+func money(w *katana.Writer, cents int64, currency string) {}
+
+//katana:directive datetime
+func datetime(w *katana.Writer) error { return nil }
+
+//katana:directive custom::custom
+func customNS(w *katana.Writer) {}
+
+//katana:directive custom_custom
+func customUnder(w *katana.Writer) {}
+
+//katana:if admin
+func admin(role string) bool { return true }
+
+//katana:if env
+func appEnv(w *katana.Writer, name string) bool { return true }
+
+//katana:if zero
+func zero(n int) bool { return n == 0 }
+-- money.katana --
+<p>@money(1000, 'USD')</p>
+-- money.go --
+w.Raw("<p>")
+money(w, 1000, "USD")
+w.Raw("</p>")
+-- short.katana --
+@datetime
+@datetime()
+@custom::custom @custom_custom
+-- short.go --
+if err := datetime(w); err != nil {
+	return err
+}
+if err := datetime(w); err != nil {
+	return err
+}
+customNS(w)
+w.Raw(" ")
+customUnder(w)
+-- condition.katana --
+@admin('editor')
+breeze
+@elseadmin('author')
+wheeze
+@else
+neeze
+@endadmin
+-- condition.go --
+if admin("editor") {
+	w.Raw("breeze\n")
+} else if admin("author") {
+	w.Raw("wheeze\n")
+} else {
+	w.Raw("neeze\n")
+}
+-- unless.katana --
+@unlessadmin('x')
+breeze
+@endadmin
+-- unless.go --
+if !admin("x") {
+	w.Raw("breeze\n")
+}
+-- override.katana --
+@env('local')
+x
+@elseenv('staging')
+y
+@endenv
+-- override.go --
+if appEnv(w, "local") {
+	w.Raw("x\n")
+} else if appEnv(w, "staging") {
+	w.Raw("y\n")
+}
+-- zero.katana --
+@zero(0)
+z
+@endzero
+-- zero.go --
+if zero(0) {
+	w.Raw("z\n")
+}

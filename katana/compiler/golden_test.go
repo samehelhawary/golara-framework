@@ -95,15 +95,16 @@ func renderBody(src []byte, full bool) string {
 // directory (components/alert.katana is the view components.alert) and
 // Go files under one (pkg/types.go, for @data). It returns nil when the
 // archive has none, so its templates compile alone.
-func packageIndex(t *testing.T, a archive) (map[string]*viewInfo, map[string]*goStruct, bool) {
+func packageIndex(t *testing.T, a archive) (map[string]*viewInfo, map[string]*goStruct, map[string]*Spec, bool) {
 	t.Helper()
+	fset := token.NewFileSet()
 	var files []*ast.File
 	var tpls []section
 	for _, f := range a.files {
 		switch {
 		case !strings.Contains(f.name, "/"):
 		case strings.HasSuffix(f.name, ".go"):
-			af, err := parser.ParseFile(token.NewFileSet(), f.name, f.data, parser.SkipObjectResolution)
+			af, err := parser.ParseFile(fset, f.name, f.data, parser.SkipObjectResolution|parser.ParseComments)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -113,14 +114,19 @@ func packageIndex(t *testing.T, a archive) (map[string]*viewInfo, map[string]*go
 		}
 	}
 	if len(files) == 0 && len(tpls) == 0 {
-		return nil, nil, false
+		return nil, nil, nil, false
 	}
 	types := goTypes(files)
+	dirs, err := goDirectives(fset, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	custom := customSpecs(dirs)
 	views := map[string]*viewInfo{}
 	aware := false
 	for _, f := range tpls {
 		rel := strings.TrimSuffix(f.name, ".katana") + Suffix
-		tpl, err := Parse(rel, []byte(f.data))
+		tpl, err := parse(rel, []byte(f.data), custom)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -136,7 +142,7 @@ func packageIndex(t *testing.T, a archive) (map[string]*viewInfo, map[string]*go
 		views[view] = info
 		aware = aware || info.aware
 	}
-	return views, types, aware
+	return views, types, custom, aware
 }
 
 // TestGolden compiles each template section of testdata/*.txtar and
@@ -157,7 +163,7 @@ func TestGolden(t *testing.T) {
 			t.Fatal(err)
 		}
 		a := parseArchive(strings.ReplaceAll(string(raw), "\r\n", "\n"))
-		views, types, aware := packageIndex(t, a)
+		views, types, custom, aware := packageIndex(t, a)
 		changed := false
 		for i := 0; i < len(a.files); i++ {
 			tpl := a.files[i]
@@ -167,7 +173,7 @@ func TestGolden(t *testing.T) {
 			name := strings.TrimSuffix(tpl.name, ".katana")
 			src := strings.TrimSuffix(tpl.data, "\n")
 			t.Run(filepath.Base(path)+"/"+name, func(t *testing.T) {
-				opts := CompileOptions{View: "t", Package: "views", views: views, types: types, aware: aware}
+				opts := CompileOptions{View: "t", Package: "views", views: views, types: types, aware: aware, custom: custom}
 				if strings.HasPrefix(name, "component_") {
 					opts.View = "components.t"
 				}

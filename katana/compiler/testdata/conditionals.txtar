@@ -158,7 +158,7 @@ wrong_end.katana.html:1:8: unexpected @endforeach (@if is closed by @endif)
 -- stray_else.katana --
 @else
 -- stray_else.err --
-stray_else.katana.html:1:1: unexpected @else outside @empty, @hasSection, @hasStack, @if, @isset, @sectionMissing, @unless
+stray_else.katana.html:1:1: unexpected @else outside @auth, @can, @canany, @cannot, @context, @empty, @env, @error, @guest, @hasSection, @hasStack, @if, @isset, @production, @sectionMissing, @session, @unless
 -- no_condition.katana --
 @if x @endif
 -- no_condition.err --

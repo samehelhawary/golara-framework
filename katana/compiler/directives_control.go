@@ -54,9 +54,17 @@ func (e *emitter) calls(fn string, d *Directive) (string, error) {
 	return strings.Join(xs, " && "), nil
 }
 
+// branchCond gives the condition of a Branch directive that continues a
+// conditional with "else if" (@elseauth, @elsecan…).
+type branchCond struct {
+	name string
+	cond func(e *emitter, br *Directive) (string, error)
+}
+
 // emitConditional emits an if statement with its @elseif and @else
-// branches; cond gives the condition of the opening directive.
-func emitConditional(cond func(e *emitter, d *Directive) (string, error)) func(e *emitter, d *Directive) error {
+// branches, and the branches of more; cond gives the condition of the
+// opening directive.
+func emitConditional(cond func(e *emitter, d *Directive) (string, error), more ...branchCond) func(e *emitter, d *Directive) error {
 	return func(e *emitter, d *Directive) error {
 		c, err := cond(e, d)
 		if err != nil {
@@ -67,37 +75,51 @@ func emitConditional(cond func(e *emitter, d *Directive) (string, error)) func(e
 		}
 		e.at(d.Pos)
 		e.printf("if %s {\n", c)
-		if err := e.nodes(d.Body); err != nil {
-			return err
+		return e.conditionalRest(d, more)
+	}
+}
+
+// conditionalRest emits the body and branches of a conditional whose
+// "if … {" line is written.
+func (e *emitter) conditionalRest(d *Directive, more []branchCond) error {
+	if err := e.nodes(d.Body); err != nil {
+		return err
+	}
+	seenElse := false
+	for _, br := range d.Branches {
+		if seenElse {
+			return &Error{Pos: br.Pos, Msg: "@" + br.Name + " after @else"}
 		}
-		seenElse := false
-		for _, br := range d.Branches {
-			if seenElse {
-				return &Error{Pos: br.Pos, Msg: "@" + br.Name + " after @else"}
+		bc := branchCond{name: "elseif", cond: func(e *emitter, br *Directive) (string, error) {
+			return e.expr(br.Args, br.ArgsPos, "@elseif condition")
+		}}
+		for _, m := range more {
+			if m.name == br.Name {
+				bc = m
 			}
-			switch br.Name {
-			case "elseif":
-				c, err := e.expr(br.Args, br.ArgsPos, "@elseif condition")
-				if err != nil {
-					return err
-				}
-				if c, err = header(c, br.ArgsPos, "@elseif condition"); err != nil {
-					return err
-				}
-				e.at(br.Pos)
-				e.printf("} else if %s {\n", c)
-			default:
-				seenElse = true
-				e.at(br.Pos)
-				e.printf("} else {\n")
-			}
-			if err := e.nodes(br.Body); err != nil {
+		}
+		switch br.Name {
+		case bc.name:
+			c, err := bc.cond(e, br)
+			if err != nil {
 				return err
 			}
+			if c, err = header(c, br.ArgsPos, "@"+br.Name+" condition"); err != nil {
+				return err
+			}
+			e.at(br.Pos)
+			e.printf("} else if %s {\n", c)
+		default:
+			seenElse = true
+			e.at(br.Pos)
+			e.printf("} else {\n")
 		}
-		e.printf("}\n")
-		return nil
+		if err := e.nodes(br.Body); err != nil {
+			return err
+		}
 	}
+	e.printf("}\n")
+	return nil
 }
 
 func (e *emitter) label(d *Directive) {

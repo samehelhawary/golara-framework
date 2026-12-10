@@ -14,9 +14,10 @@ const defaultViewsDir = "resources/views"
 
 func newGenViewsCmd() *cobra.Command {
 	var (
-		pkg   string
-		check bool
-		lines bool
+		pkg       string
+		check     bool
+		lines     bool
+		namespace string
 	)
 	cmd := &cobra.Command{
 		Use:   "views [dir]",
@@ -31,7 +32,7 @@ func newGenViewsCmd() *cobra.Command {
 			if len(args) == 1 {
 				dir = args[0]
 			}
-			files, err := compiler.Generate(compiler.Options{Dir: dir, Package: pkg, LineDirectives: lines})
+			files, err := compiler.Generate(compiler.Options{Dir: dir, Package: pkg, LineDirectives: lines, Namespace: namespace})
 			if err != nil {
 				return err
 			}
@@ -62,5 +63,6 @@ func newGenViewsCmd() *cobra.Command {
 	cmd.Flags().StringVar(&pkg, "pkg", "", "package name of the generated code (default: the directory's package)")
 	cmd.Flags().BoolVar(&check, "check", false, "fail when the generated files are out of date instead of writing them")
 	cmd.Flags().BoolVar(&lines, "lines", false, "add /*line*/ directives so build errors point at the templates")
+	cmd.Flags().StringVar(&namespace, "namespace", "", "register the views as namespace::name (as pagination::tailwind)")
 	return cmd
 }

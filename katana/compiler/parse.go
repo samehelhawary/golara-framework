@@ -6,9 +6,13 @@ import (
 )
 
 // Parse reads a template; file is used in positions and errors.
-func Parse(file string, src []byte) (*Template, error) {
+func Parse(file string, src []byte) (*Template, error) { return parse(file, src, nil) }
+
+// parse is Parse with the custom directives of the views package, which
+// replace built-in ones of the same name.
+func parse(file string, src []byte, custom map[string]*Spec) (*Template, error) {
 	s := strings.TrimPrefix(string(src), "\uFEFF")
-	p := &tplParser{src: s, li: newLineIndex(file, s), textStart: -1}
+	p := &tplParser{src: s, li: newLineIndex(file, s), textStart: -1, custom: custom}
 	if err := p.run(); err != nil {
 		return nil, err
 	}
@@ -28,6 +32,14 @@ type tplParser struct {
 	textStart int
 	root      []Node
 	stack     []frame
+	custom    map[string]*Spec
+}
+
+func (p *tplParser) lookup(name string) *Spec {
+	if s := p.custom[strings.ToLower(name)]; s != nil {
+		return s
+	}
+	return lookup(name)
 }
 
 func (p *tplParser) errorf(off int, msg string) error {
@@ -271,7 +283,7 @@ func (p *tplParser) at() error {
 		}
 	}
 	name := directiveName(src, i+1)
-	spec := lookup(name)
+	spec := p.lookup(name)
 	if spec == nil {
 		p.addText(i, "@"+name)
 		p.i = i + 1 + len(name)

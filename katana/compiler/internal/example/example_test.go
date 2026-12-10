@@ -18,7 +18,7 @@ func TestGeneratedIsCurrent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 15 {
+	if len(files) != 16 {
 		t.Fatalf("%d views", len(files))
 	}
 	for _, f := range files {

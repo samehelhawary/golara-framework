@@ -1,0 +1,178 @@
+Errors and edge cases of the helper directives, reported at the
+template position.
+-- pkg/d.go --
+package views
+
+import "github.com/samehelhawary/golara-framework/katana"
+
+//katana:directive fail
+func fail(w *katana.Writer, x int) error { return nil }
+
+//katana:if flag
+func flag() bool { return true }
+-- checked_bad.katana --
+<input @checked(a +)>
+-- checked_bad.err --
+checked_bad.katana.html:1:20: invalid Go @checked condition: expected operand, found 'EOF'
+-- checked_type.katana --
+<input @checked(int)>
+-- checked_type.go --
+w.Raw("<input ")
+if int {
+	w.Raw("checked")
+}
+w.Raw(">")
+-- dump_bad.katana --
+@dump(a +)
+-- dump_bad.err --
+dump_bad.katana.html:1:10: invalid Go @dump argument: expected operand, found 'EOF'
+-- dd_bad.katana --
+@dd(a +)
+-- dd_bad.err --
+dd_bad.katana.html:1:8: invalid Go @dd argument: expected operand, found 'EOF'
+-- json_bad.katana --
+@json(a +)
+-- json_bad.err --
+json_bad.katana.html:1:10: invalid Go @json argument: expected operand, found 'EOF'
+-- method_value_bad.katana --
+@method(a +)
+-- method_value_bad.err --
+method_value_bad.katana.html:1:12: invalid Go @method value: expected operand, found 'EOF'
+-- vite_bad.katana --
+@vite(['a', b +])
+-- vite_bad.err --
+vite_bad.katana.html:1:16: invalid Go @vite entry point: expected operand, found 'EOF'
+-- vite_dir_bad.katana --
+@vite('a', b +)
+-- vite_dir_bad.err --
+vite_dir_bad.katana.html:1:15: invalid Go @vite build directory: expected operand, found 'EOF'
+-- vite_expr_bad.katana --
+@vite(a +)
+-- vite_expr_bad.err --
+vite_expr_bad.katana.html:1:10: invalid Go @vite entry point: expected operand, found 'EOF'
+-- fonts_args.katana --
+@fonts('a', 'b')
+-- fonts_args.err --
+fonts_args.katana.html:1:1: @fonts takes font aliases: @fonts(['Inter'])
+-- fonts_bad.katana --
+@fonts(xs +...)
+-- fonts_bad.err --
+fonts_bad.katana.html:1:12: invalid Go @fonts alias: expected operand, found 'EOF'
+-- env_item_bad.katana --
+@env(a +)
+@endenv
+-- env_item_bad.err --
+env_item_bad.katana.html:1:9: invalid Go @env environment: expected operand, found 'EOF'
+-- auth_bad.katana --
+@auth(a +)
+@endauth
+-- auth_bad.err --
+auth_bad.katana.html:1:10: invalid Go @auth guard: expected operand, found 'EOF'
+-- can_ability_bad.katana --
+@can(a +)
+@endcan
+-- can_ability_bad.err --
+can_ability_bad.katana.html:1:9: invalid Go @can ability: expected operand, found 'EOF'
+-- can_arg_bad.katana --
+@can('a', b +)
+@endcan
+-- can_arg_bad.err --
+can_arg_bad.katana.html:1:14: invalid Go @can argument: expected operand, found 'EOF'
+-- canany_bad.katana --
+@canany([a +])
+@endcanany
+-- canany_bad.err --
+canany_bad.katana.html:1:13: invalid Go @canany abilities: expected operand, found 'EOF'
+-- elsecan_bad.katana --
+@can('a')
+@elsecan(b +)
+@endcan
+-- elsecan_bad.err --
+elsecan_bad.katana.html:2:13: invalid Go @elsecan ability: expected operand, found 'EOF'
+-- else_after_else.katana --
+@auth
+@else
+@elseauth
+@endauth
+-- else_after_else.err --
+else_after_else.katana.html:3:1: @elseauth after @else
+-- error_arg_bad.katana --
+@error(a +)
+@enderror
+-- error_arg_bad.err --
+error_arg_bad.katana.html:1:11: invalid Go @error argument: expected operand, found 'EOF'
+-- error_uses_in_else.katana --
+@error('a')
+@elseif(message != "")
+{{ message }}
+@enderror
+-- error_uses_in_else.go --
+if message, ok := katana.ErrorMessage(w, "a"); ok {
+} else if message != "" {
+	katana.Escape(w, message)
+	w.Raw("\n")
+}
+-- session_key_bad.katana --
+@session(a +)
+@endsession
+-- session_key_bad.err --
+session_key_bad.katana.html:1:13: invalid Go @session key: expected operand, found 'EOF'
+-- context_bad.katana --
+@context()
+@endcontext
+-- context_bad.err --
+context_bad.katana.html:1:1: @context takes a context key: @context('trace')
+-- context_key_bad.katana --
+@context(a +)
+@endcontext
+-- context_key_bad.err --
+context_key_bad.katana.html:1:13: invalid Go @context key: expected operand, found 'EOF'
+-- lang_key_bad.katana --
+@lang(a +)
+-- lang_key_bad.err --
+lang_key_bad.katana.html:1:10: invalid Go @lang key: expected operand, found 'EOF'
+-- lang_map_key_bad.katana --
+@lang('a', [b + => 1])
+-- lang_map_key_bad.err --
+lang_map_key_bad.katana.html:1:16: invalid Go @lang replacements: expected operand, found 'EOF'
+-- lang_map_value_bad.katana --
+@lang('a', ['b' => 1 +])
+-- lang_map_value_bad.err --
+lang_map_value_bad.katana.html:1:23: invalid Go @lang replacements: expected operand, found 'EOF'
+-- lang_map_expr_bad.katana --
+@lang('a', b +)
+-- lang_map_expr_bad.err --
+lang_map_expr_bad.katana.html:1:15: invalid Go @lang replacements: expected operand, found 'EOF'
+-- lang_map_spaces.katana --
+@lang('a', ['b' => 1, ])
+-- lang_map_spaces.go --
+katana.Unescaped(w, translation.T(w.Context(), "a", translation.Args{"b": 1}))
+-- lang_locale_bad.katana --
+@lang('a', [], b +)
+-- lang_locale_bad.err --
+lang_locale_bad.katana.html:1:19: invalid Go @lang locale: expected operand, found 'EOF'
+-- choice_number_bad.katana --
+@choice('a', b +)
+-- choice_number_bad.err --
+choice_number_bad.katana.html:1:17: invalid Go @choice number: expected operand, found 'EOF'
+-- custom_bad.katana --
+@fail(a +)
+-- custom_bad.err --
+custom_bad.katana.html:1:10: invalid Go @fail argument: expected operand, found 'EOF'
+-- custom_if_bad.katana --
+@flag(a +)
+@endflag
+-- custom_if_bad.err --
+custom_if_bad.katana.html:1:10: invalid Go @flag argument: expected operand, found 'EOF'
+-- custom_err.katana --
+@fail(1)
+@flag
+@elseflag
+@endflag
+-- custom_err.go --
+if err := fail(w, 1); err != nil {
+	return err
+}
+if flag() {
+} else if flag() {
+}

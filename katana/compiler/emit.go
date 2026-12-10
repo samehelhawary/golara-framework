@@ -43,6 +43,21 @@ type CompileOptions struct {
 	// aware: a view of the package uses @aware, so component tags
 	// record the data they pass.
 	aware bool
+	// custom holds the specs of the package's custom directives, for
+	// CompileSource.
+	custom map[string]*Spec
+	// Namespace prefixes the name the view registers and composes under
+	// (pagination::tailwind); templates still refer to each other by
+	// their plain names.
+	Namespace string
+}
+
+// viewName returns the name the view registers under.
+func (e *emitter) viewName() string {
+	if e.opts.Namespace != "" {
+		return e.opts.Namespace + "::" + e.opts.View
+	}
+	return e.opts.View
 }
 
 // Compile turns a parsed template into the Go source of its view: a
@@ -85,7 +100,7 @@ func Compile(t *Template, opts CompileOptions) ([]byte, error) {
 
 // CompileSource parses and compiles one template.
 func CompileSource(file string, src []byte, opts CompileOptions) ([]byte, error) {
-	t, err := Parse(file, src)
+	t, err := parse(file, src, opts.custom)
 	if err != nil {
 		return nil, err
 	}
@@ -332,8 +347,8 @@ func (e *emitter) file() []byte {
 	if e.self.component && len(e.props) > 0 {
 		e.takeProps(&f)
 	}
-	fmt.Fprintf(&f, "// %s renders the %s view.\nfunc %s(w *katana.Writer, d %s) error {\n", fn, e.opts.View, fn, data)
-	fmt.Fprintf(&f, "d = view.Compose(w, %s, d)\n", strconv.Quote(e.opts.View))
+	fmt.Fprintf(&f, "// %s renders the %s view.\nfunc %s(w *katana.Writer, d %s) error {\n", fn, e.viewName(), fn, data)
+	fmt.Fprintf(&f, "d = view.Compose(w, %s, d)\n", strconv.Quote(e.viewName()))
 	if e.self.shouldRender {
 		f.WriteString("if !d.ShouldRender() {\nreturn nil\n}\n")
 	}
@@ -368,7 +383,7 @@ func (e *emitter) file() []byte {
 	f.WriteString(e.b.String())
 	f.WriteString(e.footer.String())
 	f.WriteString("return w.Err()\n}\n\n")
-	fmt.Fprintf(&f, "func init() {\nview.Register(view.Typed(view.Binding[%s]{\nName: %s,\nFunc: %s,\n", data, strconv.Quote(e.opts.View), fn)
+	fmt.Fprintf(&f, "func init() {\nview.Register(view.Typed(view.Binding[%s]{\nName: %s,\nFunc: %s,\n", data, strconv.Quote(e.viewName()), fn)
 	switch {
 	case e.self.dataType != "" && e.self.newFunc != "":
 		fmt.Fprintf(&f, "New: %s,\n", e.self.newFunc)
@@ -403,7 +418,7 @@ func (e *emitter) fromMap(f *strings.Builder, defaults bool) {
 	}
 	f.WriteString("for k, v := range m {\nif v == nil {\ncontinue\n}\nswitch k {\n")
 	bad := func(what, typ string) string {
-		return strconv.Quote("%w: " + what + " of view " + strings.ReplaceAll(e.opts.View, "%", "%%") + " is %T, want " + strings.ReplaceAll(typ, "%", "%%"))
+		return strconv.Quote("%w: " + what + " of view " + strings.ReplaceAll(e.viewName(), "%", "%%") + " is %T, want " + strings.ReplaceAll(typ, "%", "%%"))
 	}
 	for i, p := range e.props {
 		fmt.Fprintf(f, "case %s:\nx, ok := v.(%s)\nif !ok {\nreturn d, fmt.Errorf(%s, view.ErrDataType, v)\n}\nd.%s = x\n",
@@ -438,7 +453,7 @@ var componentNames = map[string]bool{"attributes": true, "slot": true, "slots": 
 // embedded katana.Component for components.
 func (e *emitter) dataStruct(f *strings.Builder) {
 	data := e.self.data()
-	fmt.Fprintf(f, "// %s is the data of the %s view (its @props).\ntype %s struct", data, e.opts.View, data)
+	fmt.Fprintf(f, "// %s is the data of the %s view (its @props).\ntype %s struct", data, e.viewName(), data)
 	if len(e.props) == 0 && !e.self.component {
 		f.WriteString("{}\n\n")
 		return
@@ -475,7 +490,7 @@ func (e *emitter) takeProps(f *strings.Builder) {
 		if k := kebab(p.Name); k != p.Name {
 			names += ", " + strconv.Quote(k)
 		}
-		msg := strconv.Quote("%w: attribute " + p.Name + " of component " + strings.ReplaceAll(e.opts.View, "%", "%%") + " is %T, want " + strings.ReplaceAll(p.Type, "%", "%%"))
+		msg := strconv.Quote("%w: attribute " + p.Name + " of component " + strings.ReplaceAll(e.viewName(), "%", "%%") + " is %T, want " + strings.ReplaceAll(p.Type, "%", "%%"))
 		fmt.Fprintf(f, "if v, ok := katana.TakeProp(&d.Attributes, &d.%s, %s, %s); !ok {\nreturn fmt.Errorf(%s, view.ErrDataType, v)\n}\n", p.Field, isGiven, names, msg)
 		switch p.Type {
 		case "katana.Slot":

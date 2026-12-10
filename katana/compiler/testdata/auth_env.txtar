@@ -1,0 +1,231 @@
+Source: BladeCanStatementsTest::testCanStatementsAreCompiled
+Source: BladeCananyStatementsTest::testCananyStatementsAreCompiled
+Source: BladeCannotStatementsTest::testCannotStatementsAreCompiled
+Source: BladeIfAuthStatementsTest::testIfStatementsAreCompiled
+Source: BladeIfAuthStatementsTest::testPlainIfStatementsAreCompiled
+Source: BladeElseAuthStatementsTest::testElseAuthStatementsAreCompiled
+Source: BladeElseAuthStatementsTest::testPlainElseAuthStatementsAreCompiled
+Source: BladeIfGuestStatementsTest::testIfStatementsAreCompiled
+Source: BladeElseGuestStatementsTest::testIfStatementsAreCompiled
+Source: BladeEnvironmentStatementsTest::testEnvStatementsAreCompiled
+Source: BladeEnvironmentStatementsTest::testEnvStatementsWithMultipleStringParamsAreCompiled
+Source: BladeEnvironmentStatementsTest::testEnvStatementsWithArrayParamAreCompiled
+Source: BladeEnvironmentStatementsTest::testProductionStatementsAreCompiled
+Source: BladeErrorTest::testErrorsAreCompiled
+Source: BladeErrorTest::testErrorsWithBagsAreCompiled
+Source: BladeSessionTest::testSessionsAreCompiled
+Source: BladeContextTest::testContextsAreCompiled
+Conditional helper directives: @auth/@guest, @can/@cannot/@canany with
+their @else… branches, @env/@production, and @error, @session and
+@context, whose bodies see message or value.
+-- can.katana --
+@can ('update', [post])
+breeze
+@elsecan('delete', post)
+sneeze
+@endcan
+-- can.go --
+if katana.Can(w, "update", post) {
+	w.Raw("breeze\n")
+} else if katana.Can(w, "delete", post) {
+	w.Raw("sneeze\n")
+}
+-- cannot.katana --
+@cannot ('update', post, other)
+breeze
+@elsecannot('delete', [post, other])
+sneeze
+@endcannot
+-- cannot.go --
+if !katana.Can(w, "update", post, other) {
+	w.Raw("breeze\n")
+} else if !katana.Can(w, "delete", post, other) {
+	w.Raw("sneeze\n")
+}
+-- canany.katana --
+@canany (['create', 'update'], [post])
+breeze
+@elsecanany(['delete', 'approve'], [post])
+sneeze
+@elsecan('x')
+@else
+z
+@endcanany
+-- canany.go --
+if katana.CanAny(w, []string{"create", "update"}, post) {
+	w.Raw("breeze\n")
+} else if katana.CanAny(w, []string{"delete", "approve"}, post) {
+	w.Raw("sneeze\n")
+} else if katana.Can(w, "x") {
+} else {
+	w.Raw("z\n")
+}
+-- can_bad.katana --
+@can()
+x
+@endcan
+-- can_bad.err --
+can_bad.katana.html:1:1: @can takes an ability and its arguments
+-- auth.katana --
+@auth("api")
+breeze
+@elseauth("standard")
+wheeze
+@else
+neeze
+@endauth
+-- auth.go --
+if katana.Authenticated(w, "api") {
+	w.Raw("breeze\n")
+} else if katana.Authenticated(w, "standard") {
+	w.Raw("wheeze\n")
+} else {
+	w.Raw("neeze\n")
+}
+-- auth_plain.katana --
+@auth
+breeze
+@elseauth
+wheeze
+@endauth
+-- auth_plain.go --
+if katana.Authenticated(w) {
+	w.Raw("breeze\n")
+} else if katana.Authenticated(w) {
+	w.Raw("wheeze\n")
+}
+-- auth_guards.katana --
+@auth(['web', 'api'])
+a
+@endauth
+@auth(guards...)
+b
+@endauth
+-- auth_guards.go --
+if katana.Authenticated(w, "web", "api") {
+	w.Raw("a\n")
+}
+if katana.Authenticated(w, guards...) {
+	w.Raw("b\n")
+}
+-- guest.katana --
+@guest("api")
+breeze
+@elseguest("standard")
+wheeze
+@endguest
+-- guest.go --
+if !katana.Authenticated(w, "api") {
+	w.Raw("breeze\n")
+} else if !katana.Authenticated(w, "standard") {
+	w.Raw("wheeze\n")
+}
+-- env.katana --
+@env('staging')
+breeze
+@else
+boom
+@endenv
+@env('staging', 'production')
+breeze
+@endenv
+@env(['staging', 'production'])
+breeze
+@endenv
+@env(names...)
+x
+@endenv
+@production
+breeze
+@else
+boom
+@endproduction
+-- env.go --
+if katana.Env(w, "staging") {
+	w.Raw("breeze\n")
+} else {
+	w.Raw("boom\n")
+}
+if katana.Env(w, "staging", "production") {
+	w.Raw("breeze\n")
+}
+if katana.Env(w, "staging", "production") {
+	w.Raw("breeze\n")
+}
+if katana.Env(w, names...) {
+	w.Raw("x\n")
+}
+if katana.Env(w, "production") {
+	w.Raw("breeze\n")
+} else {
+	w.Raw("boom\n")
+}
+-- env_bad.katana --
+@env('a', names...)
+@endenv
+-- env_bad.err --
+env_bad.katana.html:1:6: @env takes environment names or one list of them
+-- error.katana --
+@error('email')
+    <span>{{ message }}</span>
+@enderror
+@error('email', 'customBag')
+    <span>{{ message }}</span>
+@else
+    ok
+@enderror
+@error('name')
+    <span>bad</span>
+@enderror
+-- error.go --
+if message, ok := katana.ErrorMessage(w, "email"); ok {
+	w.Raw("    <span>")
+	katana.Escape(w, message)
+	w.Raw("</span>\n")
+}
+if message, ok := katana.ErrorMessage(w, "email", "customBag"); ok {
+	w.Raw("    <span>")
+	katana.Escape(w, message)
+	w.Raw("</span>\n")
+} else {
+	w.Raw("    ok\n")
+}
+if _, ok := katana.ErrorMessage(w, "name"); ok {
+	w.Raw("    <span>bad</span>\n")
+}
+-- error_bad.katana --
+@error('a', 'b', 'c')
+@enderror
+-- error_bad.err --
+error_bad.katana.html:1:1: @error takes a field and an optional error bag
+-- session.katana --
+@session('status')
+    <span>{{ value }}</span>
+@endsession
+@session("x")
+none
+@endsession
+-- session.go --
+if value, ok := katana.Session(w, "status"); ok {
+	w.Raw("    <span>")
+	katana.Escape(w, value)
+	w.Raw("</span>\n")
+}
+if _, ok := katana.Session(w, "x"); ok {
+	w.Raw("none\n")
+}
+-- session_bad.katana --
+@session()
+@endsession
+-- session_bad.err --
+session_bad.katana.html:1:1: @session takes a session key: @session('status')
+-- context.katana --
+@context('foo')
+    <span>{{ value }}</span>
+@endcontext
+-- context.go --
+if value, ok := ctxdata.Get(w.Context(), "foo"); ok {
+	w.Raw("    <span>")
+	katana.Escape(w, value)
+	w.Raw("</span>\n")
+}

@@ -25,6 +25,9 @@ type Options struct {
 	// LineDirectives adds /*line*/ comments mapping generated code back
 	// to the templates.
 	LineDirectives bool
+	// Namespace registers the views as namespace::name (the source
+	// framework's package view namespaces, such as pagination::tailwind).
+	Namespace string
 }
 
 // File is one generated view.
@@ -73,10 +76,11 @@ func Generate(opts Options) ([]File, error) {
 		return nil, err
 	}
 	sort.Strings(rels)
-	types, err := readGoTypes(opts.Dir)
+	types, dirs, err := readGoTypes(opts.Dir)
 	if err != nil {
 		return nil, err
 	}
+	custom := customSpecs(dirs)
 	files := make([]File, 0, len(rels))
 	owner := map[string]string{} // generated identifier or file → template
 	parsed := make([]*Template, 0, len(rels))
@@ -98,7 +102,7 @@ func Generate(opts Options) ([]File, error) {
 		if err != nil {
 			return nil, err
 		}
-		t, err := Parse(rel, src)
+		t, err := parse(rel, src, custom)
 		if err != nil {
 			return nil, err
 		}
@@ -117,7 +121,7 @@ func Generate(opts Options) ([]File, error) {
 		f := &files[i]
 		var err error
 		f.Source, err = Compile(parsed[i], CompileOptions{View: f.View, Func: f.Func, Package: pkg, LineDirectives: opts.LineDirectives,
-			views: views, types: types, aware: aware})
+			Namespace: opts.Namespace, views: views, types: types, aware: aware})
 		if err != nil {
 			return nil, err
 		}

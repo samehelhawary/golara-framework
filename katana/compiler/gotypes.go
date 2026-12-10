@@ -66,11 +66,11 @@ func lowerFirst(name string) string {
 }
 
 // readGoTypes parses the hand-written Go files of dir (not tests, not
-// generated views) for their struct types.
-func readGoTypes(dir string) (map[string]*goStruct, error) {
+// generated views) for their struct types and custom directives.
+func readGoTypes(dir string) (map[string]*goStruct, map[string]*customDirective, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	fset := token.NewFileSet()
 	var files []*ast.File
@@ -80,13 +80,17 @@ func readGoTypes(dir string) (map[string]*goStruct, error) {
 		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || isGenerated(path) {
 			continue
 		}
-		f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+		f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution|parser.ParseComments)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		files = append(files, f)
 	}
-	return goTypes(files), nil
+	dirs, err := goDirectives(fset, files)
+	if err != nil {
+		return nil, nil, err
+	}
+	return goTypes(files), dirs, nil
 }
 
 // goTypes collects the struct types of a package's files.

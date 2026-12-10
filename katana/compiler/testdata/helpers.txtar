@@ -1,0 +1,235 @@
+Source: BladeHelpersTest::testEchosAreCompiled
+Source: BladeCheckedStatementsTest::testSelectedStatementsAreCompiled
+Source: BladeCheckedStatementsTest::testCheckedStatementsAreCompiled
+Source: BladeCheckedStatementsTest::testDisabledStatementsAreCompiled
+Source: BladeCheckedStatementsTest::testRequiredStatementsAreCompiled
+Source: BladeCheckedStatementsTest::testReadonlyStatementsAreCompiled
+Source: BladeJsonTest::testStatementIsCompiledWithSafeDefaultEncodingOptions
+Source: BladeJsonTest::testEncodingOptionsCanBeOverwritten
+Source: BladeJsTest::testStatementIsCompiledWithoutAnyOptions
+Source: BladeJsTest::testJsonFlagsCanBeSet
+Source: BladeJsTest::testEncodingDepthCanBeSet
+Source: BladeInjectTest::testDependenciesInjectedAsStringsAreCompiled
+Source: BladeInjectTest::testDependenciesInjectedAsStringsAreCompiledWhenInjectedWithDoubleQuotes
+Source: BladeInjectTest::testDependenciesAreCompiled
+Source: BladeInjectTest::testDependenciesAreCompiledWithDoubleQuotes
+Source: BladeLangTest::testStatementThatContainsNonConsecutiveParenthesisAreCompiled
+Source: BladeLangTest::testLanguageAndChoicesAreCompiled
+Source: BladeExpressionTest::testExpressionsOnTheSameLine
+Source: ViewFactoryTest::testTranslation
+Helper directives that write output: @csrf, @method, @dump/@dd,
+@json/@js, the boolean attribute directives, @lang/@choice (raw, as
+in the source framework), @inject (Go types) and the Vite directives.
+-- csrf.katana --
+<form>@csrf @method('patch')</form>
+-- csrf.go --
+w.Raw("<form>")
+katana.CSRFField(w)
+w.Raw(" ")
+katana.MethodField(w, "patch")
+w.Raw("</form>")
+-- dump.katana --
+@dump(a, b)
+@dd(a)
+-- dump.go --
+katana.Dump(w, a, b)
+if katana.Dump(w, a); true {
+	return katana.ErrDumped
+}
+-- vite.katana --
+@vite
+@vite()
+@vite('resources/js/app.js')
+@vite(['resources/js/app.js', "resources/css/app.css"], 'build')
+@vite(entries)
+@viteReactRefresh
+@fonts
+@fonts()
+@fonts(['Inter'])
+@fonts(['Inter', 'JetBrains Mono'])
+@fonts(names...)
+-- vite.go --
+if err := vite.Render(w, nil); err != nil {
+	return err
+}
+if err := vite.Render(w, nil); err != nil {
+	return err
+}
+if err := vite.Render(w, []string{"resources/js/app.js"}); err != nil {
+	return err
+}
+if err := vite.Render(w, []string{"resources/js/app.js", "resources/css/app.css"}, "build"); err != nil {
+	return err
+}
+if err := vite.Render(w, entries); err != nil {
+	return err
+}
+if err := vite.ReactRefresh(w); err != nil {
+	return err
+}
+if err := vite.Fonts(w); err != nil {
+	return err
+}
+if err := vite.Fonts(w); err != nil {
+	return err
+}
+if err := vite.Fonts(w, "Inter"); err != nil {
+	return err
+}
+if err := vite.Fonts(w, "Inter", "JetBrains Mono"); err != nil {
+	return err
+}
+if err := vite.Fonts(w, names...); err != nil {
+	return err
+}
+-- checked.katana --
+<input @selected(name(foo(bar)))/>
+<input @checked(name(foo(bar)))/>
+<button @disabled(name(foo(bar)))>Foo</button>
+<input @required(name(foo(bar)))/>
+<input @readonly(name(foo(bar)))/>
+<input @checked(x == T{1}) />
+-- checked.go --
+w.Raw("<input ")
+if name(foo(bar)) {
+	w.Raw("selected")
+}
+w.Raw("/>\n<input ")
+if name(foo(bar)) {
+	w.Raw("checked")
+}
+w.Raw("/>\n<button ")
+if name(foo(bar)) {
+	w.Raw("disabled")
+}
+w.Raw(">Foo</button>\n<input ")
+if name(foo(bar)) {
+	w.Raw("required")
+}
+w.Raw("/>\n<input ")
+if name(foo(bar)) {
+	w.Raw("readonly")
+}
+w.Raw("/>\n<input ")
+if (x == T{1}) {
+	w.Raw("checked")
+}
+w.Raw(" />")
+-- json.katana --
+var foo = @json(v);
+var bar = @json(v, katana.JSONPretty);
+-- json.go --
+w.Raw("var foo = ")
+katana.JSON(w, v)
+w.Raw(";\nvar bar = ")
+katana.JSON(w, v, katana.JSONPretty)
+w.Raw(";")
+-- js.katana --
+<div x-data="@js(data)"></div>
+<div x-data="@js(data, katana.JSONForceObject)"></div>
+-- js.go --
+w.Raw("<div x-data=\"")
+katana.JS(w, data)
+w.Raw("\"></div>\n<div x-data=\"")
+katana.JS(w, data, katana.JSONForceObject)
+w.Raw("\"></div>")
+-- js_depth.katana --
+<div x-data="@js(data, katana.JSONForceObject, 256)"></div>
+-- js_depth.err --
+js_depth.katana.html:1:48: @js: Go's JSON encoder has no depth limit
+-- js_args.katana --
+@json(a, b, c, d)
+-- js_args.err --
+js_args.katana.html:1:1: @json takes a value and optional flags
+-- inject.katana --
+Foo @inject("baz", *services.Metrics) bar {{ baz.Count() }}
+-- inject.go --
+w.Raw("Foo ")
+baz, __err1 := katana.Inject[*services.Metrics](w)
+if __err1 != nil {
+	return __err1
+}
+_ = baz
+w.Raw(" bar ")
+katana.Escape(w, baz.Count())
+-- inject_ident.katana --
+@inject(baz, services.Metrics)
+-- inject_ident.go --
+baz, __err1 := katana.Inject[services.Metrics](w)
+if __err1 != nil {
+	return __err1
+}
+_ = baz
+-- inject_bad_name.katana --
+@inject('a b', T)
+-- inject_bad_name.err --
+inject_bad_name.katana.html:1:9: @inject: "'a b'" is not a variable name
+-- inject_bad_type.katana --
+@inject(a, "SomeNamespace\SomeClass")
+-- inject_bad_type.err --
+inject_bad_type.katana.html:1:12: invalid Go @inject type: expected a Go type such as *services.Metrics
+-- inject_args.katana --
+@inject(a)
+-- inject_args.err --
+inject_args.katana.html:1:1: @inject takes a variable name and a Go type: @inject(metrics, *services.Metrics)
+-- lang.katana --
+@lang('foo(bar')
+@lang('foo', ['name' => user.Name, "count" => 2])
+@lang("foo", args)
+@lang('foo', [], 'fr')
+@choice('foo', 1)
+@choice('apples', n, ['x' => 1], locale)
+-- lang.go --
+katana.Unescaped(w, translation.T(w.Context(), "foo(bar"))
+katana.Unescaped(w, translation.T(w.Context(), "foo", translation.Args{"name": user.Name, "count": 2}))
+katana.Unescaped(w, translation.T(w.Context(), "foo", args))
+katana.Unescaped(w, translation.T(translation.WithLocale(w.Context(), "fr"), "foo"))
+katana.Unescaped(w, translation.Choice(w.Context(), "foo", 1))
+katana.Unescaped(w, translation.Choice(translation.WithLocale(w.Context(), locale), "apples", n, translation.Args{"x": 1}))
+-- lang_block.katana --
+@lang
+Hello :name
+@endlang
+@lang(['name' => user.Name]) Hello :name @endlang
+-- lang_block.go --
+{
+	__m1 := w.Mark()
+	w.Raw("Hello :name\n")
+	katana.Unescaped(w, translation.T(w.Context(), strings.TrimSpace(string(w.TakeHTML(__m1)))))
+}
+{
+	__m2 := w.Mark()
+	w.Raw(" Hello :name ")
+	katana.Unescaped(w, translation.T(w.Context(), strings.TrimSpace(string(w.TakeHTML(__m2))), translation.Args{"name": user.Name}))
+}
+-- lang_same_line.katana --
+<p>@lang('auth.failed')</p>
+-- lang_same_line.go --
+w.Raw("<p>")
+katana.Unescaped(w, translation.T(w.Context(), "auth.failed"))
+w.Raw("</p>")
+-- lang_bad.katana --
+@lang()
+-- lang_bad.err --
+lang_bad.katana.html:1:1: @lang is not closed (missing @endlang)
+-- lang_bad_map.katana --
+@lang('a', ['x'])
+-- lang_bad_map.err --
+lang_bad_map.katana.html:1:13: invalid @lang replacements: expected 'key' => value
+-- choice_bad.katana --
+@choice('a')
+-- choice_bad.err --
+choice_bad.katana.html:1:1: @choice takes a key, a number, replacements and a locale: @choice('apples', n)
+-- method_bad.katana --
+@method()
+-- method_bad.err --
+method_bad.katana.html:1:1: @method takes a method: @method('PUT')
+-- vite_args.katana --
+@vite('a', 'b', 'c')
+-- vite_args.err --
+vite_args.katana.html:1:1: @vite takes entry points and an optional build directory
+-- use_alias.katana --
+@use("github.com/samehelhawary/golara-framework/translation", tr)
+@lang('a')
+-- use_alias.go --
+katana.Unescaped(w, tr.T(w.Context(), "a"))
