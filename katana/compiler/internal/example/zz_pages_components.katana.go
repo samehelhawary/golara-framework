@@ -66,174 +66,174 @@ func PagesComponents(w *katana.Writer, d PagesComponentsData) error {
 	_ = active
 	dynamic := d.Dynamic
 	_ = dynamic
-	{
+	/*line pages/components.katana.html:2*/ {
 		__m2 := w.Mark()
-		w.Raw("Hi ")
-		katana.Unescaped(w, user)
+		/*line pages/components.katana.html:2:31*/ w.Raw("Hi ")
+		/*line pages/components.katana.html:2:34*/ katana.Unescaped(w /*line pages/components.katana.html:2:36*/, user)
 		__v2 := w.TakeHTML(__m2)
 		__c1 := NewComponentsAlertData()
 		__c1.Kind = "error"
 		__c1.Message = string(__v2)
 		__c1.Attributes = katana.NewAttributes(katana.Attr{Key: "class", Value: katana.HTML("mb-4")})
 		w.PushComponent(__c1.Attributes, katana.Attr{Key: "kind", Value: __c1.Kind}, katana.Attr{Key: "message", Value: __c1.Message})
-		if err := ComponentsAlert(w, __c1); err != nil {
+		/*line pages/components.katana.html:2*/ if err := ComponentsAlert(w, __c1); err != nil {
 			return err
 		}
 		w.PopComponent()
 	}
-	{
+	/*line pages/components.katana.html:3*/ {
 		__c3 := NewComponentsAlertData()
-		__c3.Message = user
+		__c3.Message = /*line pages/components.katana.html:3:19*/ user
 		__c3.Attributes = katana.NewAttributes(katana.Attr{Key: "id", Value: katana.HTML("a2")})
 		w.PushComponent(__c3.Attributes, katana.Attr{Key: "message", Value: __c3.Message})
 		__m4 := w.Mark()
-		w.Raw("    ")
-		{
+		/*line pages/components.katana.html:4*/ w.Raw("    ")
+		/*line pages/components.katana.html:4:4*/ {
 			__m5 := w.Mark()
-			w.Raw("Heads up")
-			__c3.Title = w.TakeSlot(__m5, katana.NewAttributes(katana.Attr{Key: "class", Value: katana.HTML("t")}))
+			/*line pages/components.katana.html:4:28*/ w.Raw("Heads up")
+			/*line pages/components.katana.html:4:36*/ __c3.Title = w.TakeSlot(__m5, katana.NewAttributes(katana.Attr{Key: "class", Value: katana.HTML("t")}))
 		}
-		w.Raw("    Details for ")
-		katana.Escape(w, user)
-		w.Raw("\n")
-		__c3.Slot = w.TakeSlot(__m4, katana.Attributes{})
-		if err := ComponentsAlert(w, __c3); err != nil {
+		/*line pages/components.katana.html:5*/ w.Raw("    Details for ")
+		/*line pages/components.katana.html:5:16*/ katana.Escape(w /*line pages/components.katana.html:5:18*/, user)
+		/*line pages/components.katana.html:5:26*/ w.Raw("\n")
+		/*line pages/components.katana.html:6*/ __c3.Slot = w.TakeSlot(__m4, katana.Attributes{})
+		/*line pages/components.katana.html:3*/ if err := ComponentsAlert(w, __c3); err != nil {
 			return err
 		}
 		w.PopComponent()
 	}
-	{
+	/*line pages/components.katana.html:7*/ {
 		__c6 := ComponentsButtonIndexData{}
-		__c6.Attributes = katana.NewAttributes(katana.Attr{Key: "class", Value: katana.Classes("primary", katana.When(active, "active"))}, katana.Attr{Key: "disabled", Value: true})
+		__c6.Attributes = katana.NewAttributes(katana.Attr{Key: "class", Value: katana.Classes("primary", katana.When( /*line pages/components.katana.html:7:41*/ active, "active"))}, katana.Attr{Key: "disabled", Value: true})
 		w.PushComponent(__c6.Attributes)
 		__m7 := w.Mark()
-		w.Raw("Save")
-		__c6.Slot = w.TakeSlot(__m7, katana.Attributes{})
-		if err := ComponentsButtonIndex(w, __c6); err != nil {
+		/*line pages/components.katana.html:7:59*/ w.Raw("Save")
+		/*line pages/components.katana.html:7:63*/ __c6.Slot = w.TakeSlot(__m7, katana.Attributes{})
+		/*line pages/components.katana.html:7*/ if err := ComponentsButtonIndex(w, __c6); err != nil {
 			return err
 		}
 		w.PopComponent()
 	}
-	{
+	/*line pages/components.katana.html:8*/ {
 		__c8 := NewComponentsMenuData()
 		__c8.Color = "purple"
 		__c8.Attributes = katana.NewAttributes(katana.Attr{Key: "data-x", Value: katana.HTML("1")})
 		w.PushComponent(__c8.Attributes, katana.Attr{Key: "color", Value: __c8.Color})
 		__m9 := w.Mark()
-		{
+		/*line pages/components.katana.html:9*/ {
 			__c10 := ComponentsMenuItemData{}
 			w.PushComponent(__c10.Attributes)
 			__m11 := w.Mark()
-			w.Raw("One")
-			__c10.Slot = w.TakeSlot(__m11, katana.Attributes{})
-			if err := ComponentsMenuItem(w, __c10); err != nil {
+			/*line pages/components.katana.html:9:13*/ w.Raw("One")
+			/*line pages/components.katana.html:9:16*/ __c10.Slot = w.TakeSlot(__m11, katana.Attributes{})
+			/*line pages/components.katana.html:9*/ if err := ComponentsMenuItem(w, __c10); err != nil {
 				return err
 			}
 			w.PopComponent()
 		}
-		{
+		/*line pages/components.katana.html:10*/ {
 			__c12 := ComponentsMenuItemData{}
 			w.PushComponent(__c12.Attributes)
 			__m13 := w.Mark()
-			w.Raw("Two")
-			__c12.Slot = w.TakeSlot(__m13, katana.Attributes{})
-			if err := ComponentsMenuItem(w, __c12); err != nil {
+			/*line pages/components.katana.html:10:13*/ w.Raw("Two")
+			/*line pages/components.katana.html:10:16*/ __c12.Slot = w.TakeSlot(__m13, katana.Attributes{})
+			/*line pages/components.katana.html:10*/ if err := ComponentsMenuItem(w, __c12); err != nil {
 				return err
 			}
 			w.PopComponent()
 		}
-		__c8.Slot = w.TakeSlot(__m9, katana.Attributes{})
-		if err := ComponentsMenu(w, __c8); err != nil {
+		/*line pages/components.katana.html:11*/ __c8.Slot = w.TakeSlot(__m9, katana.Attributes{})
+		/*line pages/components.katana.html:8*/ if err := ComponentsMenu(w, __c8); err != nil {
 			return err
 		}
 		w.PopComponent()
 	}
-	{
+	/*line pages/components.katana.html:12*/ {
 		__c14 := ComponentsMenuItemData{}
 		w.PushComponent(__c14.Attributes)
 		__m15 := w.Mark()
-		w.Raw("Alone")
-		__c14.Slot = w.TakeSlot(__m15, katana.Attributes{})
-		if err := ComponentsMenuItem(w, __c14); err != nil {
+		/*line pages/components.katana.html:12:13*/ w.Raw("Alone")
+		/*line pages/components.katana.html:12:18*/ __c14.Slot = w.TakeSlot(__m15, katana.Attributes{})
+		/*line pages/components.katana.html:12*/ if err := ComponentsMenuItem(w, __c14); err != nil {
 			return err
 		}
 		w.PopComponent()
 	}
-	{
+	/*line pages/components.katana.html:13*/ {
 		__c16 := NewBadge()
-		__c16.Count = count
+		__c16.Count = /*line pages/components.katana.html:13:17*/ count
 		__c16.Attributes = katana.NewAttributes(katana.Attr{Key: "class", Value: katana.HTML("b")})
 		w.PushComponent(__c16.Attributes, katana.Attr{Key: "count", Value: __c16.Count})
-		if err := ComponentsBadge(w, __c16); err != nil {
+		/*line pages/components.katana.html:13*/ if err := ComponentsBadge(w, __c16); err != nil {
 			return err
 		}
 		w.PopComponent()
 	}
-	{
+	/*line pages/components.katana.html:14*/ {
 		__c17 := NewBadge()
 		__c17.Label = ""
 		w.PushComponent(__c17.Attributes, katana.Attr{Key: "label", Value: __c17.Label})
-		if err := ComponentsBadge(w, __c17); err != nil {
+		/*line pages/components.katana.html:14*/ if err := ComponentsBadge(w, __c17); err != nil {
 			return err
 		}
 		w.PopComponent()
 	}
-	{
+	/*line pages/components.katana.html:15*/ {
 		__c18 := ComponentsCardData{}
 		w.PushComponent(__c18.Attributes)
 		__m19 := w.Mark()
-		{
+		/*line pages/components.katana.html:16*/ {
 			__m20 := w.Mark()
-			w.Raw("Title")
-			__c18.Header = w.TakeSlot(__m20, katana.NewAttributes(katana.Attr{Key: "class", Value: katana.HTML("h")}))
+			/*line pages/components.katana.html:16:25*/ w.Raw("Title")
+			/*line pages/components.katana.html:16:30*/ __c18.Header = w.TakeSlot(__m20, katana.NewAttributes(katana.Attr{Key: "class", Value: katana.HTML("h")}))
 		}
-		w.Raw("Body\n")
-		{
+		/*line pages/components.katana.html:17*/ w.Raw("Body\n")
+		/*line pages/components.katana.html:18*/ {
 			__m21 := w.Mark()
-			w.Raw("Foot ")
-			katana.Escape(w, user)
-			__c18.Footer = w.TakeSlot(__m21, katana.Attributes{}).ToHTML()
+			/*line pages/components.katana.html:18:15*/ w.Raw("Foot ")
+			/*line pages/components.katana.html:18:20*/ katana.Escape(w /*line pages/components.katana.html:18:22*/, user)
+			/*line pages/components.katana.html:18:30*/ __c18.Footer = w.TakeSlot(__m21, katana.Attributes{}).ToHTML()
 		}
-		{
+		/*line pages/components.katana.html:19*/ {
 			__m22 := w.Mark()
-			w.Raw("<i>aside</i>")
-			if __c18.Slots == nil {
+			/*line pages/components.katana.html:19:14*/ w.Raw("<i>aside</i>")
+			/*line pages/components.katana.html:19:26*/ if __c18.Slots == nil {
 				__c18.Slots = map[string]katana.Slot{}
 			}
 			__c18.Slots["aside"] = w.TakeSlot(__m22, katana.Attributes{})
 		}
-		__c18.Slot = w.TakeSlot(__m19, katana.Attributes{})
-		if err := ComponentsCard(w, __c18); err != nil {
+		/*line pages/components.katana.html:20*/ __c18.Slot = w.TakeSlot(__m19, katana.Attributes{})
+		/*line pages/components.katana.html:15*/ if err := ComponentsCard(w, __c18); err != nil {
 			return err
 		}
 		w.PopComponent()
 	}
-	{
+	/*line pages/components.katana.html:21*/ {
 		__c23 := ComponentsPrimaryData{}
 		__c23.Attributes = katana.NewAttributes(katana.Attr{Key: "message", Value: katana.HTML("forwarded")}, katana.Attr{Key: "class", Value: katana.HTML("p")})
 		w.PushComponent(__c23.Attributes)
-		if err := ComponentsPrimary(w, __c23); err != nil {
+		/*line pages/components.katana.html:21*/ if err := ComponentsPrimary(w, __c23); err != nil {
 			return err
 		}
 		w.PopComponent()
 	}
-	{
+	/*line pages/components.katana.html:22*/ {
 		var __c24 katana.Component
 		__c24.Attributes = katana.NewAttributes(katana.Attr{Key: "kind", Value: katana.HTML("warn")}, katana.Attr{Key: "message", Value: katana.HTML("dyn")}, katana.Attr{Key: "class", Value: katana.HTML("d")})
 		w.PushComponent(__c24.Attributes)
 		__m25 := w.Mark()
-		w.Raw("Dynamic body")
-		__c24.Slot = w.TakeSlot(__m25, katana.Attributes{})
-		if err := view.Component(w, dynamic, __c24.Attributes, __c24.Slot, __c24.Slots); err != nil {
+		/*line pages/components.katana.html:22:78*/ w.Raw("Dynamic body")
+		/*line pages/components.katana.html:22:90*/ __c24.Slot = w.TakeSlot(__m25, katana.Attributes{})
+		/*line pages/components.katana.html:22*/ if err := view.Component(w /*line pages/components.katana.html:22:32*/, dynamic, __c24.Attributes, __c24.Slot, __c24.Slots); err != nil {
 			return err
 		}
 		w.PopComponent()
 	}
-	{
+	/*line pages/components.katana.html:23*/ {
 		__c26 := ComponentsButtonIndexData{}
 		__m27 := w.Mark()
-		w.Raw("Legacy\n")
-		__c26.Slot = w.TakeSlot(__m27, katana.Attributes{})
+		/*line pages/components.katana.html:24*/ w.Raw("Legacy\n")
+		/*line pages/components.katana.html:25*/ __c26.Slot = w.TakeSlot(__m27, katana.Attributes{})
 		if err := ComponentsButtonIndex(w, __c26); err != nil {
 			return err
 		}

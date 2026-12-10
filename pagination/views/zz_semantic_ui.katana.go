@@ -114,62 +114,65 @@ func SemanticUi(w *katana.Writer, d Links) error {
 	_ = total
 	elements := d.Elements
 	_ = elements
-	if hasPages {
-		w.Raw("    <div class=\"ui pagination menu\" role=\"navigation\">\n        \n        ")
-		if onFirstPage {
-			w.Raw("            <a class=\"icon item disabled\" aria-disabled=\"true\" aria-label=\"")
-			lang(w, "pagination.previous")
-			w.Raw("\"> <i class=\"left chevron icon\"></i> </a>\n        ")
+	/*line semantic-ui.katana.html:2*/ if /*line semantic-ui.katana.html:2:5*/ hasPages {
+		/*line semantic-ui.katana.html:3*/ w.Raw("    <div class=\"ui pagination menu\" role=\"navigation\">\n        \n        ")
+		/*line semantic-ui.katana.html:5:8*/ if /*line semantic-ui.katana.html:5:13*/ onFirstPage {
+			/*line semantic-ui.katana.html:6*/ w.Raw("            <a class=\"icon item disabled\" aria-disabled=\"true\" aria-label=\"")
+			/*line semantic-ui.katana.html:6:75*/ lang(w, "pagination.previous")
+			/*line semantic-ui.katana.html:6:103*/ w.Raw("\"> <i class=\"left chevron icon\"></i> </a>\n        ")
+			/*line semantic-ui.katana.html:7:9*/
 		} else {
-			w.Raw("            <a class=\"icon item\" href=\"")
-			katana.Escape(w, previousPageURL)
-			w.Raw("\" rel=\"prev\" aria-label=\"")
-			lang(w, "pagination.previous")
-			w.Raw("\"> <i class=\"left chevron icon\"></i> </a>\n        ")
+			/*line semantic-ui.katana.html:8*/ w.Raw("            <a class=\"icon item\" href=\"")
+			/*line semantic-ui.katana.html:8:39*/ katana.Escape(w /*line semantic-ui.katana.html:8:41*/, previousPageURL)
+			/*line semantic-ui.katana.html:8:60*/ w.Raw("\" rel=\"prev\" aria-label=\"")
+			/*line semantic-ui.katana.html:8:85*/ lang(w, "pagination.previous")
+			/*line semantic-ui.katana.html:8:113*/ w.Raw("\"> <i class=\"left chevron icon\"></i> </a>\n        ")
 		}
-		w.Raw("\n        \n        ")
-		for _, element := range elements {
-			w.Raw("            \n            ")
-			if element.Dots {
-				w.Raw("                <a class=\"icon item disabled\" aria-disabled=\"true\">...</a>\n            ")
+		/*line semantic-ui.katana.html:10*/ w.Raw("\n        \n        ")
+		/*line semantic-ui.katana.html:12:8*/ for _, element := range /*line semantic-ui.katana.html:12:18*/ elements {
+			/*line semantic-ui.katana.html:13*/ w.Raw("            \n            ")
+			/*line semantic-ui.katana.html:14:12*/ if /*line semantic-ui.katana.html:14:17*/ element.Dots {
+				/*line semantic-ui.katana.html:15*/ w.Raw("                <a class=\"icon item disabled\" aria-disabled=\"true\">...</a>\n            ")
 			}
-			w.Raw("\n            \n            ")
-			if !element.Dots {
-				w.Raw("                ")
-				for _, p := range element.Pages {
-					w.Raw("                    ")
-					if p.Page == currentPage {
-						w.Raw("                        <a class=\"item active\" href=\"")
-						katana.Escape(w, p.URL)
-						w.Raw("\" aria-current=\"page\">")
-						katana.Escape(w, p.Page)
-						w.Raw("</a>\n                    ")
+			/*line semantic-ui.katana.html:17*/ w.Raw("\n            \n            ")
+			/*line semantic-ui.katana.html:19:12*/ if /*line semantic-ui.katana.html:19:17*/ !element.Dots {
+				/*line semantic-ui.katana.html:20*/ w.Raw("                ")
+				/*line semantic-ui.katana.html:20:16*/ for _, p := range /*line semantic-ui.katana.html:20:26*/ element.Pages {
+					/*line semantic-ui.katana.html:21*/ w.Raw("                    ")
+					/*line semantic-ui.katana.html:21:20*/ if /*line semantic-ui.katana.html:21:25*/ p.Page == currentPage {
+						/*line semantic-ui.katana.html:22*/ w.Raw("                        <a class=\"item active\" href=\"")
+						/*line semantic-ui.katana.html:22:53*/ katana.Escape(w /*line semantic-ui.katana.html:22:55*/, p.URL)
+						/*line semantic-ui.katana.html:22:64*/ w.Raw("\" aria-current=\"page\">")
+						/*line semantic-ui.katana.html:22:86*/ katana.Escape(w /*line semantic-ui.katana.html:22:88*/, p.Page)
+						/*line semantic-ui.katana.html:22:98*/ w.Raw("</a>\n                    ")
+						/*line semantic-ui.katana.html:23:21*/
 					} else {
-						w.Raw("                        <a class=\"item\" href=\"")
-						katana.Escape(w, p.URL)
-						w.Raw("\">")
-						katana.Escape(w, p.Page)
-						w.Raw("</a>\n                    ")
+						/*line semantic-ui.katana.html:24*/ w.Raw("                        <a class=\"item\" href=\"")
+						/*line semantic-ui.katana.html:24:46*/ katana.Escape(w /*line semantic-ui.katana.html:24:48*/, p.URL)
+						/*line semantic-ui.katana.html:24:57*/ w.Raw("\">")
+						/*line semantic-ui.katana.html:24:59*/ katana.Escape(w /*line semantic-ui.katana.html:24:61*/, p.Page)
+						/*line semantic-ui.katana.html:24:71*/ w.Raw("</a>\n                    ")
 					}
-					w.Raw("                ")
+					/*line semantic-ui.katana.html:26*/ w.Raw("                ")
 				}
-				w.Raw("            ")
+				/*line semantic-ui.katana.html:27*/ w.Raw("            ")
 			}
-			w.Raw("        ")
+			/*line semantic-ui.katana.html:28*/ w.Raw("        ")
 		}
-		w.Raw("\n        \n        ")
-		if hasMorePages {
-			w.Raw("            <a class=\"icon item\" href=\"")
-			katana.Escape(w, nextPageURL)
-			w.Raw("\" rel=\"next\" aria-label=\"")
-			lang(w, "pagination.next")
-			w.Raw("\"> <i class=\"right chevron icon\"></i> </a>\n        ")
+		/*line semantic-ui.katana.html:29*/ w.Raw("\n        \n        ")
+		/*line semantic-ui.katana.html:31:8*/ if /*line semantic-ui.katana.html:31:13*/ hasMorePages {
+			/*line semantic-ui.katana.html:32*/ w.Raw("            <a class=\"icon item\" href=\"")
+			/*line semantic-ui.katana.html:32:39*/ katana.Escape(w /*line semantic-ui.katana.html:32:41*/, nextPageURL)
+			/*line semantic-ui.katana.html:32:56*/ w.Raw("\" rel=\"next\" aria-label=\"")
+			/*line semantic-ui.katana.html:32:81*/ lang(w, "pagination.next")
+			/*line semantic-ui.katana.html:32:105*/ w.Raw("\"> <i class=\"right chevron icon\"></i> </a>\n        ")
+			/*line semantic-ui.katana.html:33:9*/
 		} else {
-			w.Raw("            <a class=\"icon item disabled\" aria-disabled=\"true\" aria-label=\"")
-			lang(w, "pagination.next")
-			w.Raw("\"> <i class=\"right chevron icon\"></i> </a>\n        ")
+			/*line semantic-ui.katana.html:34*/ w.Raw("            <a class=\"icon item disabled\" aria-disabled=\"true\" aria-label=\"")
+			/*line semantic-ui.katana.html:34:75*/ lang(w, "pagination.next")
+			/*line semantic-ui.katana.html:34:99*/ w.Raw("\"> <i class=\"right chevron icon\"></i> </a>\n        ")
 		}
-		w.Raw("    </div>\n")
+		/*line semantic-ui.katana.html:36*/ w.Raw("    </div>\n")
 	}
 	return w.Err()
 }

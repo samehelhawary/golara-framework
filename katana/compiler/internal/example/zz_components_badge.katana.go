@@ -81,16 +81,16 @@ func ComponentsBadge(w *katana.Writer, d Badge) error {
 	_ = count
 	attributes := d.Attributes
 	_ = attributes
-	w.Raw("<span ")
-	katana.Escape(w, attributes.Merge("class", "badge"))
-	w.Raw(">")
-	katana.Escape(w, label)
-	if count > 0 {
-		w.Raw(" (")
-		katana.Escape(w, count)
-		w.Raw(")")
+	/*line components/badge.katana.html:2*/ w.Raw("<span ")
+	/*line components/badge.katana.html:2:6*/ katana.Escape(w /*line components/badge.katana.html:2:8*/, attributes.Merge("class", "badge"))
+	/*line components/badge.katana.html:2:46*/ w.Raw(">")
+	/*line components/badge.katana.html:2:47*/ katana.Escape(w /*line components/badge.katana.html:2:49*/, label)
+	/*line components/badge.katana.html:2:58*/ if /*line components/badge.katana.html:2:62*/ count > 0 {
+		/*line components/badge.katana.html:2:72*/ w.Raw(" (")
+		/*line components/badge.katana.html:2:74*/ katana.Escape(w /*line components/badge.katana.html:2:76*/, count)
+		/*line components/badge.katana.html:2:85*/ w.Raw(")")
 	}
-	w.Raw("</span>\n")
+	/*line components/badge.katana.html:2:92*/ w.Raw("</span>\n")
 	return w.Err()
 }
 

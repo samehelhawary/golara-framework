@@ -81,11 +81,11 @@ func ComponentsMenu(w *katana.Writer, d ComponentsMenuData) error {
 	_ = attributes
 	slot := d.Slot
 	_ = slot
-	w.Raw("<ul ")
-	katana.Escape(w, attributes.Class("menu-"+color))
-	w.Raw(">")
-	katana.Escape(w, slot)
-	w.Raw("</ul>\n")
+	/*line components/menu.katana.html:2*/ w.Raw("<ul ")
+	/*line components/menu.katana.html:2:4*/ katana.Escape(w /*line components/menu.katana.html:2:6*/, attributes.Class("menu-"+color))
+	/*line components/menu.katana.html:2:43*/ w.Raw(">")
+	/*line components/menu.katana.html:2:44*/ katana.Escape(w /*line components/menu.katana.html:2:46*/, slot)
+	/*line components/menu.katana.html:2:54*/ w.Raw("</ul>\n")
 	return w.Err()
 }
 

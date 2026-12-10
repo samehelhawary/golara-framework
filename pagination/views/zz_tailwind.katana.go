@@ -114,110 +114,116 @@ func Tailwind(w *katana.Writer, d Links) error {
 	_ = total
 	elements := d.Elements
 	_ = elements
-	if hasPages {
-		w.Raw("    <nav role=\"navigation\" aria-label=\"")
-		katana.Escape(w, trans(w, "Pagination Navigation"))
-		w.Raw("\">\n\n        <div class=\"flex gap-2 items-center justify-between sm:hidden\">\n\n            ")
-		if onFirstPage {
-			w.Raw("                <span class=\"inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-300 cursor-not-allowed leading-5 rounded-md dark:text-gray-300 dark:bg-gray-700 dark:border-gray-600\">\n                    ")
-			katana.Unescaped(w, trans(w, "pagination.previous"))
-			w.Raw("\n                </span>\n            ")
+	/*line tailwind.katana.html:2*/ if /*line tailwind.katana.html:2:5*/ hasPages {
+		/*line tailwind.katana.html:3*/ w.Raw("    <nav role=\"navigation\" aria-label=\"")
+		/*line tailwind.katana.html:3:39*/ katana.Escape(w /*line tailwind.katana.html:3:41*/, trans(w, "Pagination Navigation"))
+		/*line tailwind.katana.html:3:78*/ w.Raw("\">\n\n        <div class=\"flex gap-2 items-center justify-between sm:hidden\">\n\n            ")
+		/*line tailwind.katana.html:7:12*/ if /*line tailwind.katana.html:7:17*/ onFirstPage {
+			/*line tailwind.katana.html:8*/ w.Raw("                <span class=\"inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-300 cursor-not-allowed leading-5 rounded-md dark:text-gray-300 dark:bg-gray-700 dark:border-gray-600\">\n                    ")
+			/*line tailwind.katana.html:9:20*/ katana.Unescaped(w /*line tailwind.katana.html:9:23*/, trans(w, "pagination.previous"))
+			/*line tailwind.katana.html:9:59*/ w.Raw("\n                </span>\n            ")
+			/*line tailwind.katana.html:11:13*/
 		} else {
-			w.Raw("                <a href=\"")
-			katana.Escape(w, previousPageURL)
-			w.Raw("\" rel=\"prev\" class=\"inline-flex items-center px-4 py-2 text-sm font-medium text-gray-800 bg-white border border-gray-300 leading-5 rounded-md hover:text-gray-700 focus:outline-none focus:ring ring-gray-300 focus:border-blue-300 active:bg-gray-100 active:text-gray-800 transition ease-in-out duration-150 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-200 dark:focus:border-blue-700 dark:active:bg-gray-700 dark:active:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-900 dark:hover:text-gray-200\">\n                    ")
-			katana.Unescaped(w, trans(w, "pagination.previous"))
-			w.Raw("\n                </a>\n            ")
+			/*line tailwind.katana.html:12*/ w.Raw("                <a href=\"")
+			/*line tailwind.katana.html:12:25*/ katana.Escape(w /*line tailwind.katana.html:12:27*/, previousPageURL)
+			/*line tailwind.katana.html:12:46*/ w.Raw("\" rel=\"prev\" class=\"inline-flex items-center px-4 py-2 text-sm font-medium text-gray-800 bg-white border border-gray-300 leading-5 rounded-md hover:text-gray-700 focus:outline-none focus:ring ring-gray-300 focus:border-blue-300 active:bg-gray-100 active:text-gray-800 transition ease-in-out duration-150 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-200 dark:focus:border-blue-700 dark:active:bg-gray-700 dark:active:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-900 dark:hover:text-gray-200\">\n                    ")
+			/*line tailwind.katana.html:13:20*/ katana.Unescaped(w /*line tailwind.katana.html:13:23*/, trans(w, "pagination.previous"))
+			/*line tailwind.katana.html:13:59*/ w.Raw("\n                </a>\n            ")
 		}
-		w.Raw("\n            ")
-		if hasMorePages {
-			w.Raw("                <a href=\"")
-			katana.Escape(w, nextPageURL)
-			w.Raw("\" rel=\"next\" class=\"inline-flex items-center px-4 py-2 text-sm font-medium text-gray-800 bg-white border border-gray-300 leading-5 rounded-md hover:text-gray-700 focus:outline-none focus:ring ring-gray-300 focus:border-blue-300 active:bg-gray-100 active:text-gray-800 transition ease-in-out duration-150 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-200 dark:focus:border-blue-700 dark:active:bg-gray-700 dark:active:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-900 dark:hover:text-gray-200\">\n                    ")
-			katana.Unescaped(w, trans(w, "pagination.next"))
-			w.Raw("\n                </a>\n            ")
+		/*line tailwind.katana.html:16*/ w.Raw("\n            ")
+		/*line tailwind.katana.html:17:12*/ if /*line tailwind.katana.html:17:17*/ hasMorePages {
+			/*line tailwind.katana.html:18*/ w.Raw("                <a href=\"")
+			/*line tailwind.katana.html:18:25*/ katana.Escape(w /*line tailwind.katana.html:18:27*/, nextPageURL)
+			/*line tailwind.katana.html:18:42*/ w.Raw("\" rel=\"next\" class=\"inline-flex items-center px-4 py-2 text-sm font-medium text-gray-800 bg-white border border-gray-300 leading-5 rounded-md hover:text-gray-700 focus:outline-none focus:ring ring-gray-300 focus:border-blue-300 active:bg-gray-100 active:text-gray-800 transition ease-in-out duration-150 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-200 dark:focus:border-blue-700 dark:active:bg-gray-700 dark:active:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-900 dark:hover:text-gray-200\">\n                    ")
+			/*line tailwind.katana.html:19:20*/ katana.Unescaped(w /*line tailwind.katana.html:19:23*/, trans(w, "pagination.next"))
+			/*line tailwind.katana.html:19:55*/ w.Raw("\n                </a>\n            ")
+			/*line tailwind.katana.html:21:13*/
 		} else {
-			w.Raw("                <span class=\"inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-300 cursor-not-allowed leading-5 rounded-md dark:text-gray-300 dark:bg-gray-700 dark:border-gray-600\">\n                    ")
-			katana.Unescaped(w, trans(w, "pagination.next"))
-			w.Raw("\n                </span>\n            ")
+			/*line tailwind.katana.html:22*/ w.Raw("                <span class=\"inline-flex items-center px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-300 cursor-not-allowed leading-5 rounded-md dark:text-gray-300 dark:bg-gray-700 dark:border-gray-600\">\n                    ")
+			/*line tailwind.katana.html:23:20*/ katana.Unescaped(w /*line tailwind.katana.html:23:23*/, trans(w, "pagination.next"))
+			/*line tailwind.katana.html:23:55*/ w.Raw("\n                </span>\n            ")
 		}
-		w.Raw("\n        </div>\n\n        <div class=\"hidden sm:flex-1 sm:flex sm:gap-2 sm:items-center sm:justify-between\">\n\n            <div>\n                <p class=\"text-sm text-gray-700 leading-5 dark:text-gray-600\">\n                    ")
-		katana.Unescaped(w, trans(w, "Showing"))
-		w.Raw("\n                    ")
-		if firstItem != 0 {
-			w.Raw("                        <span class=\"font-medium\">")
-			katana.Escape(w, firstItem)
-			w.Raw("</span>\n                        ")
-			katana.Unescaped(w, trans(w, "to"))
-			w.Raw("\n                        <span class=\"font-medium\">")
-			katana.Escape(w, lastItem)
-			w.Raw("</span>\n                    ")
+		/*line tailwind.katana.html:26*/ w.Raw("\n        </div>\n\n        <div class=\"hidden sm:flex-1 sm:flex sm:gap-2 sm:items-center sm:justify-between\">\n\n            <div>\n                <p class=\"text-sm text-gray-700 leading-5 dark:text-gray-600\">\n                    ")
+		/*line tailwind.katana.html:33:20*/ katana.Unescaped(w /*line tailwind.katana.html:33:23*/, trans(w, "Showing"))
+		/*line tailwind.katana.html:33:47*/ w.Raw("\n                    ")
+		/*line tailwind.katana.html:34:20*/ if /*line tailwind.katana.html:34:25*/ firstItem != 0 {
+			/*line tailwind.katana.html:35*/ w.Raw("                        <span class=\"font-medium\">")
+			/*line tailwind.katana.html:35:50*/ katana.Escape(w /*line tailwind.katana.html:35:52*/, firstItem)
+			/*line tailwind.katana.html:35:65*/ w.Raw("</span>\n                        ")
+			/*line tailwind.katana.html:36:24*/ katana.Unescaped(w /*line tailwind.katana.html:36:27*/, trans(w, "to"))
+			/*line tailwind.katana.html:36:46*/ w.Raw("\n                        <span class=\"font-medium\">")
+			/*line tailwind.katana.html:37:50*/ katana.Escape(w /*line tailwind.katana.html:37:52*/, lastItem)
+			/*line tailwind.katana.html:37:64*/ w.Raw("</span>\n                    ")
+			/*line tailwind.katana.html:38:21*/
 		} else {
-			w.Raw("                        ")
-			katana.Escape(w, count)
-			w.Raw("\n                    ")
+			/*line tailwind.katana.html:39*/ w.Raw("                        ")
+			/*line tailwind.katana.html:39:24*/ katana.Escape(w /*line tailwind.katana.html:39:26*/, count)
+			/*line tailwind.katana.html:39:35*/ w.Raw("\n                    ")
 		}
-		w.Raw("                    ")
-		katana.Unescaped(w, trans(w, "of"))
-		w.Raw("\n                    <span class=\"font-medium\">")
-		katana.Escape(w, total)
-		w.Raw("</span>\n                    ")
-		katana.Unescaped(w, trans(w, "results"))
-		w.Raw("\n                </p>\n            </div>\n\n            <div>\n                <span class=\"inline-flex rtl:flex-row-reverse shadow-sm rounded-md\">\n\n                    \n                    ")
-		if onFirstPage {
-			w.Raw("                        <span aria-disabled=\"true\" aria-label=\"")
-			katana.Escape(w, trans(w, "pagination.previous"))
-			w.Raw("\">\n                            <span class=\"inline-flex items-center px-2 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 cursor-not-allowed rounded-l-md leading-5 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-400\" aria-hidden=\"true\">\n                                <svg class=\"w-5 h-5\" fill=\"currentColor\" viewBox=\"0 0 20 20\">\n                                    <path fill-rule=\"evenodd\" d=\"M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z\" clip-rule=\"evenodd\" />\n                                </svg>\n                            </span>\n                        </span>\n                    ")
+		/*line tailwind.katana.html:41*/ w.Raw("                    ")
+		/*line tailwind.katana.html:41:20*/ katana.Unescaped(w /*line tailwind.katana.html:41:23*/, trans(w, "of"))
+		/*line tailwind.katana.html:41:42*/ w.Raw("\n                    <span class=\"font-medium\">")
+		/*line tailwind.katana.html:42:46*/ katana.Escape(w /*line tailwind.katana.html:42:48*/, total)
+		/*line tailwind.katana.html:42:57*/ w.Raw("</span>\n                    ")
+		/*line tailwind.katana.html:43:20*/ katana.Unescaped(w /*line tailwind.katana.html:43:23*/, trans(w, "results"))
+		/*line tailwind.katana.html:43:47*/ w.Raw("\n                </p>\n            </div>\n\n            <div>\n                <span class=\"inline-flex rtl:flex-row-reverse shadow-sm rounded-md\">\n\n                    \n                    ")
+		/*line tailwind.katana.html:51:20*/ if /*line tailwind.katana.html:51:25*/ onFirstPage {
+			/*line tailwind.katana.html:52*/ w.Raw("                        <span aria-disabled=\"true\" aria-label=\"")
+			/*line tailwind.katana.html:52:63*/ katana.Escape(w /*line tailwind.katana.html:52:65*/, trans(w, "pagination.previous"))
+			/*line tailwind.katana.html:52:100*/ w.Raw("\">\n                            <span class=\"inline-flex items-center px-2 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 cursor-not-allowed rounded-l-md leading-5 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-400\" aria-hidden=\"true\">\n                                <svg class=\"w-5 h-5\" fill=\"currentColor\" viewBox=\"0 0 20 20\">\n                                    <path fill-rule=\"evenodd\" d=\"M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z\" clip-rule=\"evenodd\" />\n                                </svg>\n                            </span>\n                        </span>\n                    ")
+			/*line tailwind.katana.html:59:21*/
 		} else {
-			w.Raw("                        <a href=\"")
-			katana.Escape(w, previousPageURL)
-			w.Raw("\" rel=\"prev\" class=\"inline-flex items-center px-2 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-l-md leading-5 hover:text-gray-400 focus:outline-none focus:ring ring-gray-300 focus:border-blue-300 active:bg-gray-100 active:text-gray-500 transition ease-in-out duration-150 dark:bg-gray-800 dark:border-gray-600 dark:active:bg-gray-700 dark:focus:border-blue-800 dark:text-gray-300 dark:hover:bg-gray-900 dark:hover:text-gray-300\" aria-label=\"")
-			katana.Escape(w, trans(w, "pagination.previous"))
-			w.Raw("\">\n                            <svg class=\"w-5 h-5\" fill=\"currentColor\" viewBox=\"0 0 20 20\">\n                                <path fill-rule=\"evenodd\" d=\"M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z\" clip-rule=\"evenodd\" />\n                            </svg>\n                        </a>\n                    ")
+			/*line tailwind.katana.html:60*/ w.Raw("                        <a href=\"")
+			/*line tailwind.katana.html:60:33*/ katana.Escape(w /*line tailwind.katana.html:60:35*/, previousPageURL)
+			/*line tailwind.katana.html:60:54*/ w.Raw("\" rel=\"prev\" class=\"inline-flex items-center px-2 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-l-md leading-5 hover:text-gray-400 focus:outline-none focus:ring ring-gray-300 focus:border-blue-300 active:bg-gray-100 active:text-gray-500 transition ease-in-out duration-150 dark:bg-gray-800 dark:border-gray-600 dark:active:bg-gray-700 dark:focus:border-blue-800 dark:text-gray-300 dark:hover:bg-gray-900 dark:hover:text-gray-300\" aria-label=\"")
+			/*line tailwind.katana.html:60:529*/ katana.Escape(w /*line tailwind.katana.html:60:531*/, trans(w, "pagination.previous"))
+			/*line tailwind.katana.html:60:566*/ w.Raw("\">\n                            <svg class=\"w-5 h-5\" fill=\"currentColor\" viewBox=\"0 0 20 20\">\n                                <path fill-rule=\"evenodd\" d=\"M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z\" clip-rule=\"evenodd\" />\n                            </svg>\n                        </a>\n                    ")
 		}
-		w.Raw("\n                    \n                    ")
-		for _, element := range elements {
-			w.Raw("                        \n                        ")
-			if element.Dots {
-				w.Raw("                            <span aria-disabled=\"true\">\n                                <span class=\"inline-flex items-center px-4 py-2 -ml-px text-sm font-medium text-gray-700 bg-white border border-gray-300 cursor-default leading-5 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-300\">...</span>\n                            </span>\n                        ")
+		/*line tailwind.katana.html:66*/ w.Raw("\n                    \n                    ")
+		/*line tailwind.katana.html:68:20*/ for _, element := range /*line tailwind.katana.html:68:30*/ elements {
+			/*line tailwind.katana.html:69*/ w.Raw("                        \n                        ")
+			/*line tailwind.katana.html:70:24*/ if /*line tailwind.katana.html:70:29*/ element.Dots {
+				/*line tailwind.katana.html:71*/ w.Raw("                            <span aria-disabled=\"true\">\n                                <span class=\"inline-flex items-center px-4 py-2 -ml-px text-sm font-medium text-gray-700 bg-white border border-gray-300 cursor-default leading-5 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-300\">...</span>\n                            </span>\n                        ")
 			}
-			w.Raw("\n                        \n                        ")
-			if !element.Dots {
-				w.Raw("                            ")
-				for _, p := range element.Pages {
-					w.Raw("                                ")
-					if p.Page == currentPage {
-						w.Raw("                                    <span aria-current=\"page\">\n                                        <span class=\"inline-flex items-center px-4 py-2 -ml-px text-sm font-medium text-gray-700 bg-gray-200 border border-gray-300 cursor-default leading-5 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300\">")
-						katana.Escape(w, p.Page)
-						w.Raw("</span>\n                                    </span>\n                                ")
+			/*line tailwind.katana.html:75*/ w.Raw("\n                        \n                        ")
+			/*line tailwind.katana.html:77:24*/ if /*line tailwind.katana.html:77:29*/ !element.Dots {
+				/*line tailwind.katana.html:78*/ w.Raw("                            ")
+				/*line tailwind.katana.html:78:28*/ for _, p := range /*line tailwind.katana.html:78:38*/ element.Pages {
+					/*line tailwind.katana.html:79*/ w.Raw("                                ")
+					/*line tailwind.katana.html:79:32*/ if /*line tailwind.katana.html:79:37*/ p.Page == currentPage {
+						/*line tailwind.katana.html:80*/ w.Raw("                                    <span aria-current=\"page\">\n                                        <span class=\"inline-flex items-center px-4 py-2 -ml-px text-sm font-medium text-gray-700 bg-gray-200 border border-gray-300 cursor-default leading-5 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300\">")
+						/*line tailwind.katana.html:81:247*/ katana.Escape(w /*line tailwind.katana.html:81:249*/, p.Page)
+						/*line tailwind.katana.html:81:259*/ w.Raw("</span>\n                                    </span>\n                                ")
+						/*line tailwind.katana.html:83:33*/
 					} else {
-						w.Raw("                                    <a href=\"")
-						katana.Escape(w, p.URL)
-						w.Raw("\" class=\"inline-flex items-center px-4 py-2 -ml-px text-sm font-medium text-gray-700 bg-white border border-gray-300 leading-5 hover:text-gray-700 focus:outline-none focus:ring ring-gray-300 focus:border-blue-300 active:bg-gray-100 active:text-gray-700 transition ease-in-out duration-150 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-300 dark:hover:text-gray-300 dark:active:bg-gray-700 dark:focus:border-blue-800 hover:bg-gray-100 dark:hover:bg-gray-900\" aria-label=\"")
-						katana.Escape(w, goToPage(w, p.Page))
-						w.Raw("\">\n                                        ")
-						katana.Escape(w, p.Page)
-						w.Raw("\n                                    </a>\n                                ")
+						/*line tailwind.katana.html:84*/ w.Raw("                                    <a href=\"")
+						/*line tailwind.katana.html:84:45*/ katana.Escape(w /*line tailwind.katana.html:84:47*/, p.URL)
+						/*line tailwind.katana.html:84:56*/ w.Raw("\" class=\"inline-flex items-center px-4 py-2 -ml-px text-sm font-medium text-gray-700 bg-white border border-gray-300 leading-5 hover:text-gray-700 focus:outline-none focus:ring ring-gray-300 focus:border-blue-300 active:bg-gray-100 active:text-gray-700 transition ease-in-out duration-150 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-300 dark:hover:text-gray-300 dark:active:bg-gray-700 dark:focus:border-blue-800 hover:bg-gray-100 dark:hover:bg-gray-900\" aria-label=\"")
+						/*line tailwind.katana.html:84:532*/ katana.Escape(w /*line tailwind.katana.html:84:534*/, goToPage(w, p.Page))
+						/*line tailwind.katana.html:84:557*/ w.Raw("\">\n                                        ")
+						/*line tailwind.katana.html:85:40*/ katana.Escape(w /*line tailwind.katana.html:85:42*/, p.Page)
+						/*line tailwind.katana.html:85:52*/ w.Raw("\n                                    </a>\n                                ")
 					}
-					w.Raw("                            ")
+					/*line tailwind.katana.html:88*/ w.Raw("                            ")
 				}
-				w.Raw("                        ")
+				/*line tailwind.katana.html:89*/ w.Raw("                        ")
 			}
-			w.Raw("                    ")
+			/*line tailwind.katana.html:90*/ w.Raw("                    ")
 		}
-		w.Raw("\n                    \n                    ")
-		if hasMorePages {
-			w.Raw("                        <a href=\"")
-			katana.Escape(w, nextPageURL)
-			w.Raw("\" rel=\"next\" class=\"inline-flex items-center px-2 py-2 -ml-px text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-r-md leading-5 hover:text-gray-400 focus:outline-none focus:ring ring-gray-300 focus:border-blue-300 active:bg-gray-100 active:text-gray-500 transition ease-in-out duration-150 dark:bg-gray-800 dark:border-gray-600 dark:active:bg-gray-700 dark:focus:border-blue-800 dark:text-gray-300 dark:hover:bg-gray-900 dark:hover:text-gray-300\" aria-label=\"")
-			katana.Escape(w, trans(w, "pagination.next"))
-			w.Raw("\">\n                            <svg class=\"w-5 h-5\" fill=\"currentColor\" viewBox=\"0 0 20 20\">\n                                <path fill-rule=\"evenodd\" d=\"M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z\" clip-rule=\"evenodd\" />\n                            </svg>\n                        </a>\n                    ")
+		/*line tailwind.katana.html:91*/ w.Raw("\n                    \n                    ")
+		/*line tailwind.katana.html:93:20*/ if /*line tailwind.katana.html:93:25*/ hasMorePages {
+			/*line tailwind.katana.html:94*/ w.Raw("                        <a href=\"")
+			/*line tailwind.katana.html:94:33*/ katana.Escape(w /*line tailwind.katana.html:94:35*/, nextPageURL)
+			/*line tailwind.katana.html:94:50*/ w.Raw("\" rel=\"next\" class=\"inline-flex items-center px-2 py-2 -ml-px text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-r-md leading-5 hover:text-gray-400 focus:outline-none focus:ring ring-gray-300 focus:border-blue-300 active:bg-gray-100 active:text-gray-500 transition ease-in-out duration-150 dark:bg-gray-800 dark:border-gray-600 dark:active:bg-gray-700 dark:focus:border-blue-800 dark:text-gray-300 dark:hover:bg-gray-900 dark:hover:text-gray-300\" aria-label=\"")
+			/*line tailwind.katana.html:94:532*/ katana.Escape(w /*line tailwind.katana.html:94:534*/, trans(w, "pagination.next"))
+			/*line tailwind.katana.html:94:565*/ w.Raw("\">\n                            <svg class=\"w-5 h-5\" fill=\"currentColor\" viewBox=\"0 0 20 20\">\n                                <path fill-rule=\"evenodd\" d=\"M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z\" clip-rule=\"evenodd\" />\n                            </svg>\n                        </a>\n                    ")
+			/*line tailwind.katana.html:99:21*/
 		} else {
-			w.Raw("                        <span aria-disabled=\"true\" aria-label=\"")
-			katana.Escape(w, trans(w, "pagination.next"))
-			w.Raw("\">\n                            <span class=\"inline-flex items-center px-2 py-2 -ml-px text-sm font-medium text-gray-500 bg-white border border-gray-300 cursor-not-allowed rounded-r-md leading-5 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-400\" aria-hidden=\"true\">\n                                <svg class=\"w-5 h-5\" fill=\"currentColor\" viewBox=\"0 0 20 20\">\n                                    <path fill-rule=\"evenodd\" d=\"M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z\" clip-rule=\"evenodd\" />\n                                </svg>\n                            </span>\n                        </span>\n                    ")
+			/*line tailwind.katana.html:100*/ w.Raw("                        <span aria-disabled=\"true\" aria-label=\"")
+			/*line tailwind.katana.html:100:63*/ katana.Escape(w /*line tailwind.katana.html:100:65*/, trans(w, "pagination.next"))
+			/*line tailwind.katana.html:100:96*/ w.Raw("\">\n                            <span class=\"inline-flex items-center px-2 py-2 -ml-px text-sm font-medium text-gray-500 bg-white border border-gray-300 cursor-not-allowed rounded-r-md leading-5 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-400\" aria-hidden=\"true\">\n                                <svg class=\"w-5 h-5\" fill=\"currentColor\" viewBox=\"0 0 20 20\">\n                                    <path fill-rule=\"evenodd\" d=\"M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z\" clip-rule=\"evenodd\" />\n                                </svg>\n                            </span>\n                        </span>\n                    ")
 		}
-		w.Raw("                </span>\n            </div>\n        </div>\n    </nav>\n")
+		/*line tailwind.katana.html:108*/ w.Raw("                </span>\n            </div>\n        </div>\n    </nav>\n")
 	}
 	return w.Err()
 }

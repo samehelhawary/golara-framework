@@ -13,7 +13,7 @@ import (
 
 // The checked-in generated code is what golara gen views produces now.
 func TestGeneratedIsCurrent(t *testing.T) {
-	files, err := compiler.Generate(compiler.Options{Dir: ".", Namespace: "pagination"})
+	files, err := compiler.Generate(compiler.Options{Dir: ".", Namespace: "pagination", LineDirectives: true})
 	if err != nil {
 		t.Fatal(err)
 	}

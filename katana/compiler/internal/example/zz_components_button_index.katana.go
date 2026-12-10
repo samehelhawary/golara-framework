@@ -53,11 +53,11 @@ func ComponentsButtonIndex(w *katana.Writer, d ComponentsButtonIndexData) error 
 	_ = attributes
 	slot := d.Slot
 	_ = slot
-	w.Raw("<button ")
-	katana.Escape(w, attributes.Merge("type", "button", "class", "btn"))
-	w.Raw(">")
-	katana.Escape(w, slot)
-	w.Raw("</button>\n")
+	/*line components/button/index.katana.html:1*/ w.Raw("<button ")
+	/*line components/button/index.katana.html:1:8*/ katana.Escape(w /*line components/button/index.katana.html:1:10*/, attributes.Merge("type", "button", "class", "btn"))
+	/*line components/button/index.katana.html:1:64*/ w.Raw(">")
+	/*line components/button/index.katana.html:1:65*/ katana.Escape(w /*line components/button/index.katana.html:1:67*/, slot)
+	/*line components/button/index.katana.html:1:75*/ w.Raw("</button>\n")
 	return w.Err()
 }
 

@@ -114,98 +114,103 @@ func Bootstrap5(w *katana.Writer, d Links) error {
 	_ = total
 	elements := d.Elements
 	_ = elements
-	if hasPages {
-		w.Raw("    <nav class=\"d-flex justify-items-center justify-content-between\">\n        <div class=\"d-flex justify-content-between flex-fill d-sm-none\">\n            <ul class=\"pagination\">\n                \n                ")
-		if onFirstPage {
-			w.Raw("                    <li class=\"page-item disabled\" aria-disabled=\"true\">\n                        <span class=\"page-link\">")
-			lang(w, "pagination.previous")
-			w.Raw("</span>\n                    </li>\n                ")
+	/*line bootstrap-5.katana.html:2*/ if /*line bootstrap-5.katana.html:2:5*/ hasPages {
+		/*line bootstrap-5.katana.html:3*/ w.Raw("    <nav class=\"d-flex justify-items-center justify-content-between\">\n        <div class=\"d-flex justify-content-between flex-fill d-sm-none\">\n            <ul class=\"pagination\">\n                \n                ")
+		/*line bootstrap-5.katana.html:7:16*/ if /*line bootstrap-5.katana.html:7:21*/ onFirstPage {
+			/*line bootstrap-5.katana.html:8*/ w.Raw("                    <li class=\"page-item disabled\" aria-disabled=\"true\">\n                        <span class=\"page-link\">")
+			/*line bootstrap-5.katana.html:9:48*/ lang(w, "pagination.previous")
+			/*line bootstrap-5.katana.html:9:76*/ w.Raw("</span>\n                    </li>\n                ")
+			/*line bootstrap-5.katana.html:11:17*/
 		} else {
-			w.Raw("                    <li class=\"page-item\">\n                        <a class=\"page-link\" href=\"")
-			katana.Escape(w, previousPageURL)
-			w.Raw("\" rel=\"prev\">")
-			lang(w, "pagination.previous")
-			w.Raw("</a>\n                    </li>\n                ")
+			/*line bootstrap-5.katana.html:12*/ w.Raw("                    <li class=\"page-item\">\n                        <a class=\"page-link\" href=\"")
+			/*line bootstrap-5.katana.html:13:51*/ katana.Escape(w /*line bootstrap-5.katana.html:13:53*/, previousPageURL)
+			/*line bootstrap-5.katana.html:13:72*/ w.Raw("\" rel=\"prev\">")
+			/*line bootstrap-5.katana.html:13:85*/ lang(w, "pagination.previous")
+			/*line bootstrap-5.katana.html:13:113*/ w.Raw("</a>\n                    </li>\n                ")
 		}
-		w.Raw("\n                \n                ")
-		if hasMorePages {
-			w.Raw("                    <li class=\"page-item\">\n                        <a class=\"page-link\" href=\"")
-			katana.Escape(w, nextPageURL)
-			w.Raw("\" rel=\"next\">")
-			lang(w, "pagination.next")
-			w.Raw("</a>\n                    </li>\n                ")
+		/*line bootstrap-5.katana.html:16*/ w.Raw("\n                \n                ")
+		/*line bootstrap-5.katana.html:18:16*/ if /*line bootstrap-5.katana.html:18:21*/ hasMorePages {
+			/*line bootstrap-5.katana.html:19*/ w.Raw("                    <li class=\"page-item\">\n                        <a class=\"page-link\" href=\"")
+			/*line bootstrap-5.katana.html:20:51*/ katana.Escape(w /*line bootstrap-5.katana.html:20:53*/, nextPageURL)
+			/*line bootstrap-5.katana.html:20:68*/ w.Raw("\" rel=\"next\">")
+			/*line bootstrap-5.katana.html:20:81*/ lang(w, "pagination.next")
+			/*line bootstrap-5.katana.html:20:105*/ w.Raw("</a>\n                    </li>\n                ")
+			/*line bootstrap-5.katana.html:22:17*/
 		} else {
-			w.Raw("                    <li class=\"page-item disabled\" aria-disabled=\"true\">\n                        <span class=\"page-link\">")
-			lang(w, "pagination.next")
-			w.Raw("</span>\n                    </li>\n                ")
+			/*line bootstrap-5.katana.html:23*/ w.Raw("                    <li class=\"page-item disabled\" aria-disabled=\"true\">\n                        <span class=\"page-link\">")
+			/*line bootstrap-5.katana.html:24:48*/ lang(w, "pagination.next")
+			/*line bootstrap-5.katana.html:24:72*/ w.Raw("</span>\n                    </li>\n                ")
 		}
-		w.Raw("            </ul>\n        </div>\n\n        <div class=\"d-none flex-sm-fill d-sm-flex align-items-sm-center justify-content-sm-between\">\n            <div class=\"small text-muted\">\n                ")
-		katana.Unescaped(w, trans(w, "Showing"))
-		w.Raw("\n                <span class=\"fw-semibold\">")
-		katana.Escape(w, firstItem)
-		w.Raw("</span>\n                ")
-		katana.Unescaped(w, trans(w, "to"))
-		w.Raw("\n                <span class=\"fw-semibold\">")
-		katana.Escape(w, lastItem)
-		w.Raw("</span>\n                ")
-		katana.Unescaped(w, trans(w, "of"))
-		w.Raw("\n                <span class=\"fw-semibold\">")
-		katana.Escape(w, total)
-		w.Raw("</span>\n                ")
-		katana.Unescaped(w, trans(w, "results"))
-		w.Raw("\n            </div>\n\n            <div>\n                <ul class=\"pagination\">\n                    \n                    ")
-		if onFirstPage {
-			w.Raw("                        <li class=\"page-item disabled\" aria-disabled=\"true\" aria-label=\"")
-			lang(w, "pagination.previous")
-			w.Raw("\">\n                            <span class=\"page-link\" aria-hidden=\"true\">&lsaquo;</span>\n                        </li>\n                    ")
+		/*line bootstrap-5.katana.html:27*/ w.Raw("            </ul>\n        </div>\n\n        <div class=\"d-none flex-sm-fill d-sm-flex align-items-sm-center justify-content-sm-between\">\n            <div class=\"small text-muted\">\n                ")
+		/*line bootstrap-5.katana.html:32:16*/ katana.Unescaped(w /*line bootstrap-5.katana.html:32:19*/, trans(w, "Showing"))
+		/*line bootstrap-5.katana.html:32:43*/ w.Raw("\n                <span class=\"fw-semibold\">")
+		/*line bootstrap-5.katana.html:33:42*/ katana.Escape(w /*line bootstrap-5.katana.html:33:44*/, firstItem)
+		/*line bootstrap-5.katana.html:33:57*/ w.Raw("</span>\n                ")
+		/*line bootstrap-5.katana.html:34:16*/ katana.Unescaped(w /*line bootstrap-5.katana.html:34:19*/, trans(w, "to"))
+		/*line bootstrap-5.katana.html:34:38*/ w.Raw("\n                <span class=\"fw-semibold\">")
+		/*line bootstrap-5.katana.html:35:42*/ katana.Escape(w /*line bootstrap-5.katana.html:35:44*/, lastItem)
+		/*line bootstrap-5.katana.html:35:56*/ w.Raw("</span>\n                ")
+		/*line bootstrap-5.katana.html:36:16*/ katana.Unescaped(w /*line bootstrap-5.katana.html:36:19*/, trans(w, "of"))
+		/*line bootstrap-5.katana.html:36:38*/ w.Raw("\n                <span class=\"fw-semibold\">")
+		/*line bootstrap-5.katana.html:37:42*/ katana.Escape(w /*line bootstrap-5.katana.html:37:44*/, total)
+		/*line bootstrap-5.katana.html:37:53*/ w.Raw("</span>\n                ")
+		/*line bootstrap-5.katana.html:38:16*/ katana.Unescaped(w /*line bootstrap-5.katana.html:38:19*/, trans(w, "results"))
+		/*line bootstrap-5.katana.html:38:43*/ w.Raw("\n            </div>\n\n            <div>\n                <ul class=\"pagination\">\n                    \n                    ")
+		/*line bootstrap-5.katana.html:44:20*/ if /*line bootstrap-5.katana.html:44:25*/ onFirstPage {
+			/*line bootstrap-5.katana.html:45*/ w.Raw("                        <li class=\"page-item disabled\" aria-disabled=\"true\" aria-label=\"")
+			/*line bootstrap-5.katana.html:45:88*/ lang(w, "pagination.previous")
+			/*line bootstrap-5.katana.html:45:116*/ w.Raw("\">\n                            <span class=\"page-link\" aria-hidden=\"true\">&lsaquo;</span>\n                        </li>\n                    ")
+			/*line bootstrap-5.katana.html:48:21*/
 		} else {
-			w.Raw("                        <li class=\"page-item\">\n                            <a class=\"page-link\" href=\"")
-			katana.Escape(w, previousPageURL)
-			w.Raw("\" rel=\"prev\" aria-label=\"")
-			lang(w, "pagination.previous")
-			w.Raw("\">&lsaquo;</a>\n                        </li>\n                    ")
+			/*line bootstrap-5.katana.html:49*/ w.Raw("                        <li class=\"page-item\">\n                            <a class=\"page-link\" href=\"")
+			/*line bootstrap-5.katana.html:50:55*/ katana.Escape(w /*line bootstrap-5.katana.html:50:57*/, previousPageURL)
+			/*line bootstrap-5.katana.html:50:76*/ w.Raw("\" rel=\"prev\" aria-label=\"")
+			/*line bootstrap-5.katana.html:50:101*/ lang(w, "pagination.previous")
+			/*line bootstrap-5.katana.html:50:129*/ w.Raw("\">&lsaquo;</a>\n                        </li>\n                    ")
 		}
-		w.Raw("\n                    \n                    ")
-		for _, element := range elements {
-			w.Raw("                        \n                        ")
-			if element.Dots {
-				w.Raw("                            <li class=\"page-item disabled\" aria-disabled=\"true\"><span class=\"page-link\">...</span></li>\n                        ")
+		/*line bootstrap-5.katana.html:53*/ w.Raw("\n                    \n                    ")
+		/*line bootstrap-5.katana.html:55:20*/ for _, element := range /*line bootstrap-5.katana.html:55:30*/ elements {
+			/*line bootstrap-5.katana.html:56*/ w.Raw("                        \n                        ")
+			/*line bootstrap-5.katana.html:57:24*/ if /*line bootstrap-5.katana.html:57:29*/ element.Dots {
+				/*line bootstrap-5.katana.html:58*/ w.Raw("                            <li class=\"page-item disabled\" aria-disabled=\"true\"><span class=\"page-link\">...</span></li>\n                        ")
 			}
-			w.Raw("\n                        \n                        ")
-			if !element.Dots {
-				w.Raw("                            ")
-				for _, p := range element.Pages {
-					w.Raw("                                ")
-					if p.Page == currentPage {
-						w.Raw("                                    <li class=\"page-item active\" aria-current=\"page\"><span class=\"page-link\">")
-						katana.Escape(w, p.Page)
-						w.Raw("</span></li>\n                                ")
+			/*line bootstrap-5.katana.html:60*/ w.Raw("\n                        \n                        ")
+			/*line bootstrap-5.katana.html:62:24*/ if /*line bootstrap-5.katana.html:62:29*/ !element.Dots {
+				/*line bootstrap-5.katana.html:63*/ w.Raw("                            ")
+				/*line bootstrap-5.katana.html:63:28*/ for _, p := range /*line bootstrap-5.katana.html:63:38*/ element.Pages {
+					/*line bootstrap-5.katana.html:64*/ w.Raw("                                ")
+					/*line bootstrap-5.katana.html:64:32*/ if /*line bootstrap-5.katana.html:64:37*/ p.Page == currentPage {
+						/*line bootstrap-5.katana.html:65*/ w.Raw("                                    <li class=\"page-item active\" aria-current=\"page\"><span class=\"page-link\">")
+						/*line bootstrap-5.katana.html:65:109*/ katana.Escape(w /*line bootstrap-5.katana.html:65:111*/, p.Page)
+						/*line bootstrap-5.katana.html:65:121*/ w.Raw("</span></li>\n                                ")
+						/*line bootstrap-5.katana.html:66:33*/
 					} else {
-						w.Raw("                                    <li class=\"page-item\"><a class=\"page-link\" href=\"")
-						katana.Escape(w, p.URL)
-						w.Raw("\">")
-						katana.Escape(w, p.Page)
-						w.Raw("</a></li>\n                                ")
+						/*line bootstrap-5.katana.html:67*/ w.Raw("                                    <li class=\"page-item\"><a class=\"page-link\" href=\"")
+						/*line bootstrap-5.katana.html:67:85*/ katana.Escape(w /*line bootstrap-5.katana.html:67:87*/, p.URL)
+						/*line bootstrap-5.katana.html:67:96*/ w.Raw("\">")
+						/*line bootstrap-5.katana.html:67:98*/ katana.Escape(w /*line bootstrap-5.katana.html:67:100*/, p.Page)
+						/*line bootstrap-5.katana.html:67:110*/ w.Raw("</a></li>\n                                ")
 					}
-					w.Raw("                            ")
+					/*line bootstrap-5.katana.html:69*/ w.Raw("                            ")
 				}
-				w.Raw("                        ")
+				/*line bootstrap-5.katana.html:70*/ w.Raw("                        ")
 			}
-			w.Raw("                    ")
+			/*line bootstrap-5.katana.html:71*/ w.Raw("                    ")
 		}
-		w.Raw("\n                    \n                    ")
-		if hasMorePages {
-			w.Raw("                        <li class=\"page-item\">\n                            <a class=\"page-link\" href=\"")
-			katana.Escape(w, nextPageURL)
-			w.Raw("\" rel=\"next\" aria-label=\"")
-			lang(w, "pagination.next")
-			w.Raw("\">&rsaquo;</a>\n                        </li>\n                    ")
+		/*line bootstrap-5.katana.html:72*/ w.Raw("\n                    \n                    ")
+		/*line bootstrap-5.katana.html:74:20*/ if /*line bootstrap-5.katana.html:74:25*/ hasMorePages {
+			/*line bootstrap-5.katana.html:75*/ w.Raw("                        <li class=\"page-item\">\n                            <a class=\"page-link\" href=\"")
+			/*line bootstrap-5.katana.html:76:55*/ katana.Escape(w /*line bootstrap-5.katana.html:76:57*/, nextPageURL)
+			/*line bootstrap-5.katana.html:76:72*/ w.Raw("\" rel=\"next\" aria-label=\"")
+			/*line bootstrap-5.katana.html:76:97*/ lang(w, "pagination.next")
+			/*line bootstrap-5.katana.html:76:121*/ w.Raw("\">&rsaquo;</a>\n                        </li>\n                    ")
+			/*line bootstrap-5.katana.html:78:21*/
 		} else {
-			w.Raw("                        <li class=\"page-item disabled\" aria-disabled=\"true\" aria-label=\"")
-			lang(w, "pagination.next")
-			w.Raw("\">\n                            <span class=\"page-link\" aria-hidden=\"true\">&rsaquo;</span>\n                        </li>\n                    ")
+			/*line bootstrap-5.katana.html:79*/ w.Raw("                        <li class=\"page-item disabled\" aria-disabled=\"true\" aria-label=\"")
+			/*line bootstrap-5.katana.html:79:88*/ lang(w, "pagination.next")
+			/*line bootstrap-5.katana.html:79:112*/ w.Raw("\">\n                            <span class=\"page-link\" aria-hidden=\"true\">&rsaquo;</span>\n                        </li>\n                    ")
 		}
-		w.Raw("                </ul>\n            </div>\n        </div>\n    </nav>\n")
+		/*line bootstrap-5.katana.html:83*/ w.Raw("                </ul>\n            </div>\n        </div>\n    </nav>\n")
 	}
 	return w.Err()
 }

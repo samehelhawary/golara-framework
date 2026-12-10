@@ -46,26 +46,27 @@ func LayoutsApp(w *katana.Writer, d LayoutsAppData) error {
 	d = view.Compose(w, "layouts.app", d)
 	title := d.Title
 	_ = title
-	w.Raw("<!DOCTYPE html>\n<html>\n<head>\n<title>")
-	w.Yield("title", title)
-	w.Raw("</title>\n")
-	w.Stack("styles")
-	w.Raw("</head>\n<body>\n")
-	w.StartSection("nav")
-	w.Raw("<nav>main</nav>\n")
-	w.YieldSection()
-	w.Raw("<main>")
-	w.Yield("content")
-	w.Raw("</main>\n")
-	if w.SectionFilled("sidebar") {
-		w.Raw("<aside>")
-		w.Yield("sidebar")
-		w.Raw("</aside>\n")
+	/*line layouts/app.katana.html:2*/ w.Raw("<!DOCTYPE html>\n<html>\n<head>\n<title>")
+	/*line layouts/app.katana.html:5:7*/ w.Yield("title" /*line layouts/app.katana.html:5:22*/, title)
+	/*line layouts/app.katana.html:5:29*/ w.Raw("</title>\n")
+	/*line layouts/app.katana.html:6*/ w.Stack("styles")
+	/*line layouts/app.katana.html:7*/ w.Raw("</head>\n<body>\n")
+	/*line layouts/app.katana.html:9*/ w.StartSection("nav")
+	/*line layouts/app.katana.html:10*/ w.Raw("<nav>main</nav>\n")
+	/*line layouts/app.katana.html:11*/ w.YieldSection()
+	/*line layouts/app.katana.html:12*/ w.Raw("<main>")
+	/*line layouts/app.katana.html:12:6*/ w.Yield("content")
+	/*line layouts/app.katana.html:12:23*/ w.Raw("</main>\n")
+	/*line layouts/app.katana.html:13*/ if w.SectionFilled("sidebar") {
+		/*line layouts/app.katana.html:14*/ w.Raw("<aside>")
+		/*line layouts/app.katana.html:14:7*/ w.Yield("sidebar")
+		/*line layouts/app.katana.html:14:24*/ w.Raw("</aside>\n")
+		/*line layouts/app.katana.html:15:1*/
 	} else {
-		w.Raw("<aside>no sidebar</aside>\n")
+		/*line layouts/app.katana.html:16*/ w.Raw("<aside>no sidebar</aside>\n")
 	}
-	w.Stack("scripts", katana.HTML("<!-- no scripts -->"))
-	w.Raw("</body>\n</html>\n")
+	/*line layouts/app.katana.html:18*/ w.Stack("scripts" /*line layouts/app.katana.html:18:17*/, katana.HTML("<!-- no scripts -->"))
+	/*line layouts/app.katana.html:19*/ w.Raw("</body>\n</html>\n")
 	return w.Err()
 }
 

@@ -68,7 +68,7 @@ func TestParsePositions(t *testing.T) {
 
 func TestLineDirectives(t *testing.T) {
 	got := compileBody(t, "a\n{{ b }}@if(c)d @endif", CompileOptions{LineDirectives: true})
-	for _, want := range []string{"/*line t.katana.html:1:1*/ w.Raw(\"a\\n\")", "/*line t.katana.html:2:1*/ katana.Escape(w, b)", "/*line t.katana.html:2:8*/ if c {"} {
+	for _, want := range []string{"/*line t.katana.html:1*/ w.Raw(\"a\\n\")", "/*line t.katana.html:2*/ katana.Escape(w /*line t.katana.html:2:2*/, b)", "/*line t.katana.html:2:7*/ if /*line t.katana.html:2:11*/ c {"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in\n%s", want, got)
 		}

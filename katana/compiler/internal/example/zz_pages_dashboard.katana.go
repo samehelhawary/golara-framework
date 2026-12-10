@@ -48,58 +48,58 @@ func PagesDashboard(w *katana.Writer, d PagesDashboardData) error {
 	_ = title
 	posts := d.Posts
 	_ = posts
-	w.StartSection("content")
-	{
+	/*line pages/dashboard.katana.html:3*/ w.StartSection("content")
+	/*line pages/dashboard.katana.html:4*/ {
 		__c3 := ComponentsCardData{}
 		w.PushComponent(__c3.Attributes)
 		__m4 := w.Mark()
-		{
+		/*line pages/dashboard.katana.html:5*/ {
 			__m5 := w.Mark()
-			katana.Escape(w, title)
-			__c3.Header = w.TakeSlot(__m5, katana.Attributes{})
+			/*line pages/dashboard.katana.html:5:15*/ katana.Escape(w /*line pages/dashboard.katana.html:5:17*/, title)
+			/*line pages/dashboard.katana.html:5:26*/ __c3.Header = w.TakeSlot(__m5, katana.Attributes{})
 		}
-		for _, post := range posts {
-			{
+		/*line pages/dashboard.katana.html:6*/ for _, post := range /*line pages/dashboard.katana.html:6:9*/ posts {
+			/*line pages/dashboard.katana.html:7*/ {
 				__c6 := ComponentsMenuItemData{}
 				w.PushComponent(__c6.Attributes)
 				__m7 := w.Mark()
-				{
+				/*line pages/dashboard.katana.html:7:13*/ {
 					__c8 := ComponentsButtonIndexData{}
-					__c8.Attributes = katana.NewAttributes(katana.Attr{Key: "class", Value: katana.HTML("link")}, katana.Attr{Key: "data-id", Value: post.ID})
+					__c8.Attributes = katana.NewAttributes(katana.Attr{Key: "class", Value: katana.HTML("link")}, katana.Attr{Key: "data-id", Value: /*line pages/dashboard.katana.html:7:46*/ post.ID})
 					w.PushComponent(__c8.Attributes)
 					__m9 := w.Mark()
-					katana.Escape(w, post.Title)
-					__c8.Slot = w.TakeSlot(__m9, katana.Attributes{})
-					if err := ComponentsButtonIndex(w, __c8); err != nil {
+					/*line pages/dashboard.katana.html:7:55*/ katana.Escape(w /*line pages/dashboard.katana.html:7:57*/, post.Title)
+					/*line pages/dashboard.katana.html:7:71*/ __c8.Slot = w.TakeSlot(__m9, katana.Attributes{})
+					/*line pages/dashboard.katana.html:7:13*/ if err := ComponentsButtonIndex(w, __c8); err != nil {
 						return err
 					}
 					w.PopComponent()
 				}
-				w.Raw(" ")
-				{
+				/*line pages/dashboard.katana.html:7:82*/ w.Raw(" ")
+				/*line pages/dashboard.katana.html:7:83*/ {
 					__c10 := NewBadge()
-					__c10.Count = post.ID
+					__c10.Count = /*line pages/dashboard.katana.html:7:100*/ post.ID
 					w.PushComponent(__c10.Attributes, katana.Attr{Key: "count", Value: __c10.Count})
-					if err := ComponentsBadge(w, __c10); err != nil {
+					/*line pages/dashboard.katana.html:7:83*/ if err := ComponentsBadge(w, __c10); err != nil {
 						return err
 					}
 					w.PopComponent()
 				}
-				__c6.Slot = w.TakeSlot(__m7, katana.Attributes{})
-				if err := ComponentsMenuItem(w, __c6); err != nil {
+				/*line pages/dashboard.katana.html:7:111*/ __c6.Slot = w.TakeSlot(__m7, katana.Attributes{})
+				/*line pages/dashboard.katana.html:7*/ if err := ComponentsMenuItem(w, __c6); err != nil {
 					return err
 				}
 				w.PopComponent()
 			}
 		}
-		__c3.Slot = w.TakeSlot(__m4, katana.Attributes{})
-		if err := ComponentsCard(w, __c3); err != nil {
+		/*line pages/dashboard.katana.html:9*/ __c3.Slot = w.TakeSlot(__m4, katana.Attributes{})
+		/*line pages/dashboard.katana.html:4*/ if err := ComponentsCard(w, __c3); err != nil {
 			return err
 		}
 		w.PopComponent()
 	}
-	w.StopSection(false)
-	{
+	/*line pages/dashboard.katana.html:10*/ w.StopSection(false)
+	/*line pages/dashboard.katana.html:2*/ {
 		__d2 := NewLayoutsAppData()
 		__d2.Title = title
 		if err := LayoutsApp(w, __d2); err != nil {

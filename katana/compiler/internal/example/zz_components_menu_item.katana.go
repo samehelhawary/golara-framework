@@ -53,11 +53,11 @@ func ComponentsMenuItem(w *katana.Writer, d ComponentsMenuItemData) error {
 	_ = slot
 	color := katana.Aware[string](w, "color", "gray")
 	_ = color
-	w.Raw("<li class=\"text-")
-	katana.Escape(w, color)
-	w.Raw("\">")
-	katana.Escape(w, slot)
-	w.Raw("</li>\n")
+	/*line components/menu/item.katana.html:2*/ w.Raw("<li class=\"text-")
+	/*line components/menu/item.katana.html:2:16*/ katana.Escape(w /*line components/menu/item.katana.html:2:18*/, color)
+	/*line components/menu/item.katana.html:2:27*/ w.Raw("\">")
+	/*line components/menu/item.katana.html:2:29*/ katana.Escape(w /*line components/menu/item.katana.html:2:31*/, slot)
+	/*line components/menu/item.katana.html:2:39*/ w.Raw("</li>\n")
 	return w.Err()
 }
 

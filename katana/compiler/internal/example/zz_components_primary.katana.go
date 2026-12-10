@@ -53,18 +53,18 @@ func ComponentsPrimary(w *katana.Writer, d ComponentsPrimaryData) error {
 	_ = attributes
 	slot := d.Slot
 	_ = slot
-	{
+	/*line components/primary.katana.html:1*/ {
 		__c1 := NewComponentsAlertData()
 		__c1.Kind = "primary"
-		__c1.Attributes = attributes.Merge()
+		__c1.Attributes = ( /*line components/primary.katana.html:1:27*/ attributes).Merge()
 		if err := takeComponentsAlertProps(&__c1, 1); err != nil {
 			return err
 		}
 		w.PushComponent(__c1.Attributes, katana.Attr{Key: "kind", Value: __c1.Kind})
 		__m2 := w.Mark()
-		katana.Escape(w, slot)
-		__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
-		if err := ComponentsAlert(w, __c1); err != nil {
+		/*line components/primary.katana.html:1:41*/ katana.Escape(w /*line components/primary.katana.html:1:43*/, slot)
+		/*line components/primary.katana.html:1:51*/ __c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+		/*line components/primary.katana.html:1*/ if err := ComponentsAlert(w, __c1); err != nil {
 			return err
 		}
 		w.PopComponent()

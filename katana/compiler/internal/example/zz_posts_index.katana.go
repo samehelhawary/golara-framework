@@ -48,27 +48,27 @@ func PostsIndex(w *katana.Writer, d PostsIndexData) error {
 	_ = title
 	posts := d.Posts
 	_ = posts
-	w.StartSection("title")
-	katana.Escape(w, title)
-	w.Raw(" | Blog\n")
-	w.StopSection(false)
-	w.StartSection("nav")
-	w.Parent()
-	w.Raw("<a href=\"/admin\">admin</a>\n")
-	w.StopSection(false)
-	w.StartSection("content")
-	w.Raw("<h1>")
-	katana.Escape(w, title)
-	w.Raw("</h1>\n")
-	{
+	/*line posts/index.katana.html:3*/ w.StartSection("title")
+	/*line posts/index.katana.html:4*/ katana.Escape(w /*line posts/index.katana.html:4:2*/, title)
+	/*line posts/index.katana.html:4:11*/ w.Raw(" | Blog\n")
+	/*line posts/index.katana.html:5*/ w.StopSection(false)
+	/*line posts/index.katana.html:6*/ w.StartSection("nav")
+	/*line posts/index.katana.html:7*/ w.Parent()
+	/*line posts/index.katana.html:8*/ w.Raw("<a href=\"/admin\">admin</a>\n")
+	/*line posts/index.katana.html:9*/ w.StopSection(false)
+	/*line posts/index.katana.html:10*/ w.StartSection("content")
+	/*line posts/index.katana.html:11*/ w.Raw("<h1>")
+	/*line posts/index.katana.html:11:4*/ katana.Escape(w /*line posts/index.katana.html:11:6*/, title)
+	/*line posts/index.katana.html:11:15*/ w.Raw("</h1>\n")
+	/*line posts/index.katana.html:12*/ {
 		__d2 := NewPartialsFlashData()
 		__d2.Message = "Saved <ok>"
 		if err := PartialsFlash(w, __d2); err != nil {
 			return err
 		}
 	}
-	{
-		__items3 := posts
+	/*line posts/index.katana.html:13*/ /*line posts/index.katana.html:14*/ {
+		__items3 := /*line posts/index.katana.html:14:20*/ posts
 		if len(__items3) > 0 {
 			for __k3, __v3 := range __items3 {
 				if err := PostsItem(w, PostsItemData{Post: __v3, Key: __k3}); err != nil {
@@ -79,29 +79,29 @@ func PostsIndex(w *katana.Writer, d PostsIndexData) error {
 			w.Raw("<p>No posts</p>")
 		}
 	}
-	w.StartFragment("count")
-	w.Raw("<p>")
-	katana.Escape(w, len(posts))
-	w.Raw(" posts</p>\n")
-	w.StopFragment()
-	w.StopSection(false)
-	w.StartPush("scripts")
-	w.Raw("<script src=\"/posts.js\"></script>\n")
-	w.StopPush()
-	if w.Once("chart") {
+	/*line posts/index.katana.html:15*/ w.StartFragment("count")
+	/*line posts/index.katana.html:16*/ w.Raw("<p>")
+	/*line posts/index.katana.html:16:3*/ katana.Escape(w /*line posts/index.katana.html:16:5*/, len(posts))
+	/*line posts/index.katana.html:16:19*/ w.Raw(" posts</p>\n")
+	/*line posts/index.katana.html:17*/ w.StopFragment()
+	/*line posts/index.katana.html:18*/ w.StopSection(false)
+	/*line posts/index.katana.html:19*/ w.StartPush("scripts")
+	/*line posts/index.katana.html:20*/ w.Raw("<script src=\"/posts.js\"></script>\n")
+	/*line posts/index.katana.html:21*/ w.StopPush()
+	/*line posts/index.katana.html:22*/ if w.Once("chart") {
 		w.StartPush("scripts")
-		w.Raw("<script src=\"/chart.js\"></script>\n")
-		w.StopPush()
+		/*line posts/index.katana.html:23*/ w.Raw("<script src=\"/chart.js\"></script>\n")
+		/*line posts/index.katana.html:24*/ w.StopPush()
 	}
-	w.StartPrepend("styles")
-	w.Raw("<link rel=\"stylesheet\" href=\"/posts.css\">\n")
-	w.StopPrepend()
-	if w.Once("posts.index:28:1") {
-		w.StartPrepend("styles")
-		w.Raw("<link rel=\"stylesheet\" href=\"/base.css\">\n")
-		w.StopPrepend()
+	/*line posts/index.katana.html:25*/ w.StartPrepend("styles")
+	/*line posts/index.katana.html:26*/ w.Raw("<link rel=\"stylesheet\" href=\"/posts.css\">\n")
+	/*line posts/index.katana.html:27*/ w.StopPrepend()
+	/*line posts/index.katana.html:28*/ if w.Once("posts.index:28:1") {
+		/*line posts/index.katana.html:29*/ w.StartPrepend("styles")
+		/*line posts/index.katana.html:30*/ w.Raw("<link rel=\"stylesheet\" href=\"/base.css\">\n")
+		/*line posts/index.katana.html:31*/ w.StopPrepend()
 	}
-	{
+	/*line posts/index.katana.html:2*/ {
 		__d1 := NewLayoutsAppData()
 		__d1.Title = d.Title
 		if err := LayoutsApp(w, __d1); err != nil {

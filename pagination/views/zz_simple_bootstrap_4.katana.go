@@ -114,32 +114,34 @@ func SimpleBootstrap4(w *katana.Writer, d Links) error {
 	_ = total
 	elements := d.Elements
 	_ = elements
-	if hasPages {
-		w.Raw("    <nav>\n        <ul class=\"pagination\">\n            \n            ")
-		if onFirstPage {
-			w.Raw("                <li class=\"page-item disabled\" aria-disabled=\"true\">\n                    <span class=\"page-link\">")
-			lang(w, "pagination.previous")
-			w.Raw("</span>\n                </li>\n            ")
+	/*line simple-bootstrap-4.katana.html:2*/ if /*line simple-bootstrap-4.katana.html:2:5*/ hasPages {
+		/*line simple-bootstrap-4.katana.html:3*/ w.Raw("    <nav>\n        <ul class=\"pagination\">\n            \n            ")
+		/*line simple-bootstrap-4.katana.html:6:12*/ if /*line simple-bootstrap-4.katana.html:6:17*/ onFirstPage {
+			/*line simple-bootstrap-4.katana.html:7*/ w.Raw("                <li class=\"page-item disabled\" aria-disabled=\"true\">\n                    <span class=\"page-link\">")
+			/*line simple-bootstrap-4.katana.html:8:44*/ lang(w, "pagination.previous")
+			/*line simple-bootstrap-4.katana.html:8:72*/ w.Raw("</span>\n                </li>\n            ")
+			/*line simple-bootstrap-4.katana.html:10:13*/
 		} else {
-			w.Raw("                <li class=\"page-item\">\n                    <a class=\"page-link\" href=\"")
-			katana.Escape(w, previousPageURL)
-			w.Raw("\" rel=\"prev\">")
-			lang(w, "pagination.previous")
-			w.Raw("</a>\n                </li>\n            ")
+			/*line simple-bootstrap-4.katana.html:11*/ w.Raw("                <li class=\"page-item\">\n                    <a class=\"page-link\" href=\"")
+			/*line simple-bootstrap-4.katana.html:12:47*/ katana.Escape(w /*line simple-bootstrap-4.katana.html:12:49*/, previousPageURL)
+			/*line simple-bootstrap-4.katana.html:12:68*/ w.Raw("\" rel=\"prev\">")
+			/*line simple-bootstrap-4.katana.html:12:81*/ lang(w, "pagination.previous")
+			/*line simple-bootstrap-4.katana.html:12:109*/ w.Raw("</a>\n                </li>\n            ")
 		}
-		w.Raw("\n            \n            ")
-		if hasMorePages {
-			w.Raw("                <li class=\"page-item\">\n                    <a class=\"page-link\" href=\"")
-			katana.Escape(w, nextPageURL)
-			w.Raw("\" rel=\"next\">")
-			lang(w, "pagination.next")
-			w.Raw("</a>\n                </li>\n            ")
+		/*line simple-bootstrap-4.katana.html:15*/ w.Raw("\n            \n            ")
+		/*line simple-bootstrap-4.katana.html:17:12*/ if /*line simple-bootstrap-4.katana.html:17:17*/ hasMorePages {
+			/*line simple-bootstrap-4.katana.html:18*/ w.Raw("                <li class=\"page-item\">\n                    <a class=\"page-link\" href=\"")
+			/*line simple-bootstrap-4.katana.html:19:47*/ katana.Escape(w /*line simple-bootstrap-4.katana.html:19:49*/, nextPageURL)
+			/*line simple-bootstrap-4.katana.html:19:64*/ w.Raw("\" rel=\"next\">")
+			/*line simple-bootstrap-4.katana.html:19:77*/ lang(w, "pagination.next")
+			/*line simple-bootstrap-4.katana.html:19:101*/ w.Raw("</a>\n                </li>\n            ")
+			/*line simple-bootstrap-4.katana.html:21:13*/
 		} else {
-			w.Raw("                <li class=\"page-item disabled\" aria-disabled=\"true\">\n                    <span class=\"page-link\">")
-			lang(w, "pagination.next")
-			w.Raw("</span>\n                </li>\n            ")
+			/*line simple-bootstrap-4.katana.html:22*/ w.Raw("                <li class=\"page-item disabled\" aria-disabled=\"true\">\n                    <span class=\"page-link\">")
+			/*line simple-bootstrap-4.katana.html:23:44*/ lang(w, "pagination.next")
+			/*line simple-bootstrap-4.katana.html:23:68*/ w.Raw("</span>\n                </li>\n            ")
 		}
-		w.Raw("        </ul>\n    </nav>\n")
+		/*line simple-bootstrap-4.katana.html:26*/ w.Raw("        </ul>\n    </nav>\n")
 	}
 	return w.Err()
 }

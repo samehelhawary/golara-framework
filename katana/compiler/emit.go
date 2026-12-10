@@ -3,6 +3,7 @@ package compiler
 import (
 	"fmt"
 	"go/format"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -95,7 +96,43 @@ func Compile(t *Template, opts CompileOptions) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("katana: %s: generated code does not parse (please report this): %w", t.File, err)
 	}
+	if opts.LineDirectives {
+		out = fixLineColumns(out)
+	}
 	return out, nil
+}
+
+var lineDirective = regexp.MustCompile(`/\*line ([^*\n]+):(\d+):(\d+)\*/`)
+
+// fixLineColumns corrects the columns of /*line*/ directives after
+// gofmt: a directive gives the position of the character right after
+// it, but gofmt puts a space there, or, in an argument list, moves the
+// comment before the comma. The column is lowered by the characters
+// between the directive and the code it marks; a directive left without
+// a valid column keeps only its line.
+func fixLineColumns(src []byte) []byte {
+	var out []byte
+	last := 0
+	for _, m := range lineDirective.FindAllSubmatchIndex(src, -1) {
+		end := m[1]
+		k := 0
+		for end+k < len(src) && (src[end+k] == ' ' || src[end+k] == ',') {
+			k++
+		}
+		col, _ := strconv.Atoi(string(src[m[6]:m[7]]))
+		out = append(out, src[last:m[0]]...)
+		out = append(out, "/*line "...)
+		out = append(out, src[m[2]:m[3]]...)
+		out = append(out, ':')
+		out = append(out, src[m[4]:m[5]]...)
+		if col-k >= 1 {
+			out = append(out, ':')
+			out = strconv.AppendInt(out, int64(col-k), 10)
+		}
+		out = append(out, "*/"...)
+		last = m[1]
+	}
+	return append(out, src[last:]...)
 }
 
 // CompileSource parses and compiles one template.

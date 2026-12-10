@@ -59,90 +59,94 @@ func PagesHelpers(w *katana.Writer, d PagesHelpersData) error {
 	_ = terms
 	items := d.Items
 	_ = items
-	greeter, __err1 := katana.Inject[*Greeter](w)
+	/*line pages/helpers.katana.html:2*/ greeter, __err1 := katana.Inject[*Greeter](w)
 	if __err1 != nil {
 		return __err1
 	}
 	_ = greeter
-	w.Raw("<form method=\"POST\">")
-	katana.CSRFField(w)
-	w.Raw(" ")
-	katana.MethodField(w, "PUT")
-	w.Raw("<input name=\"email\" value=\"")
-	katana.Escape(w, katana.Old(w, "email", user))
-	w.Raw("\">\n")
-	if message, ok := katana.ErrorMessage(w, "email"); ok {
-		w.Raw("<p class=\"error\">")
-		katana.Escape(w, message)
-		w.Raw("</p>")
+	/*line pages/helpers.katana.html:3*/ w.Raw("<form method=\"POST\">")
+	/*line pages/helpers.katana.html:3:20*/ katana.CSRFField(w)
+	/*line pages/helpers.katana.html:3:25*/ w.Raw(" ")
+	/*line pages/helpers.katana.html:3:26*/ katana.MethodField(w, "PUT")
+	/*line pages/helpers.katana.html:4*/ w.Raw("<input name=\"email\" value=\"")
+	/*line pages/helpers.katana.html:4:27*/ katana.Escape(w /*line pages/helpers.katana.html:4:29*/, katana.Old(w, "email", user))
+	/*line pages/helpers.katana.html:4:61*/ w.Raw("\">\n")
+	/*line pages/helpers.katana.html:5*/ if message, ok := katana.ErrorMessage(w, "email"); ok {
+		/*line pages/helpers.katana.html:5:15*/ w.Raw("<p class=\"error\">")
+		/*line pages/helpers.katana.html:5:32*/ katana.Escape(w /*line pages/helpers.katana.html:5:34*/, message)
+		/*line pages/helpers.katana.html:5:45*/ w.Raw("</p>")
 	}
-	if message, ok := katana.ErrorMessage(w, "name", "login"); ok {
-		w.Raw("<p>")
-		katana.Escape(w, message)
-		w.Raw("</p>")
+	/*line pages/helpers.katana.html:6*/ if message, ok := katana.ErrorMessage(w, "name", "login"); ok {
+		/*line pages/helpers.katana.html:6:23*/ w.Raw("<p>")
+		/*line pages/helpers.katana.html:6:26*/ katana.Escape(w /*line pages/helpers.katana.html:6:28*/, message)
+		/*line pages/helpers.katana.html:6:39*/ w.Raw("</p>")
+		/*line pages/helpers.katana.html:6:44*/
 	} else {
-		w.Raw("<p>no login error</p>")
+		/*line pages/helpers.katana.html:6:48*/ w.Raw("<p>no login error</p>")
 	}
-	w.Raw("<input type=\"checkbox\" ")
-	if terms {
+	/*line pages/helpers.katana.html:7*/ w.Raw("<input type=\"checkbox\" ")
+	/*line pages/helpers.katana.html:7:23*/ if /*line pages/helpers.katana.html:7:32*/ terms {
 		w.Raw("checked")
 	}
-	w.Raw("> <option ")
-	if !terms {
+	/*line pages/helpers.katana.html:7:38*/ w.Raw("> <option ")
+	/*line pages/helpers.katana.html:7:48*/ if /*line pages/helpers.katana.html:7:58*/ !terms {
 		w.Raw("selected")
 	}
-	w.Raw(">x</option>\n</form>\n")
-	if katana.Authenticated(w) {
-		w.Raw("<p>")
-		katana.Escape(w, greeter.Greeting)
-		w.Raw(", ")
-		katana.Escape(w, user)
-		w.Raw("</p>\n")
+	/*line pages/helpers.katana.html:7:65*/ w.Raw(">x</option>\n</form>\n")
+	/*line pages/helpers.katana.html:9*/ if katana.Authenticated(w) {
+		/*line pages/helpers.katana.html:10*/ w.Raw("<p>")
+		/*line pages/helpers.katana.html:10:3*/ katana.Escape(w /*line pages/helpers.katana.html:10:5*/, greeter.Greeting)
+		/*line pages/helpers.katana.html:10:25*/ w.Raw(", ")
+		/*line pages/helpers.katana.html:10:27*/ katana.Escape(w /*line pages/helpers.katana.html:10:29*/, user)
+		/*line pages/helpers.katana.html:10:37*/ w.Raw("</p>\n")
+		/*line pages/helpers.katana.html:11:1*/
 	} else if katana.Authenticated(w, "admin") {
-		w.Raw("<p>admin</p>\n")
+		/*line pages/helpers.katana.html:12*/ w.Raw("<p>admin</p>\n")
+		/*line pages/helpers.katana.html:13:1*/
 	} else {
-		w.Raw("<p>guest</p>\n")
+		/*line pages/helpers.katana.html:14*/ w.Raw("<p>guest</p>\n")
 	}
-	if katana.Can(w, "edit", items) {
-		w.Raw("<a>edit</a>")
+	/*line pages/helpers.katana.html:16*/ if katana.Can(w, "edit" /*line pages/helpers.katana.html:16:12*/, items) {
+		/*line pages/helpers.katana.html:16:19*/ w.Raw("<a>edit</a>")
 	}
-	if !katana.Can(w, "delete") {
-		w.Raw("<span>read-only</span>")
+	/*line pages/helpers.katana.html:17*/ if !katana.Can(w, "delete") {
+		/*line pages/helpers.katana.html:17:17*/ w.Raw("<span>read-only</span>")
 	}
-	if katana.CanAny(w, []string{"publish", "edit"}) {
-		w.Raw("<b>any</b>")
+	/*line pages/helpers.katana.html:18*/ if katana.CanAny(w, []string{"publish", "edit"}) {
+		/*line pages/helpers.katana.html:18:28*/ w.Raw("<b>any</b>")
 	}
-	if katana.Env(w, "local", "testing") {
-		w.Raw("<i>dev</i>")
+	/*line pages/helpers.katana.html:19*/ if katana.Env(w, "local", "testing") {
+		/*line pages/helpers.katana.html:19:24*/ w.Raw("<i>dev</i>")
 	}
-	if katana.Env(w, "production") {
-		w.Raw("<i>prod</i>")
+	/*line pages/helpers.katana.html:20*/ if katana.Env(w, "production") {
+		/*line pages/helpers.katana.html:20:11*/ w.Raw("<i>prod</i>")
 	}
-	if value, ok := katana.Session(w, "status"); ok {
-		w.Raw("<div class=\"status\">")
-		katana.Escape(w, value)
-		w.Raw("</div>")
+	/*line pages/helpers.katana.html:21*/ if value, ok := katana.Session(w, "status"); ok {
+		/*line pages/helpers.katana.html:21:18*/ w.Raw("<div class=\"status\">")
+		/*line pages/helpers.katana.html:21:38*/ katana.Escape(w /*line pages/helpers.katana.html:21:40*/, value)
+		/*line pages/helpers.katana.html:21:49*/ w.Raw("</div>")
 	}
-	if value, ok := ctxdata.Get(w.Context(), "trace"); ok {
-		w.Raw("<!-- ")
-		katana.Escape(w, value)
-		w.Raw(" -->")
+	/*line pages/helpers.katana.html:22*/ if value, ok := ctxdata.Get(w.Context(), "trace"); ok {
+		/*line pages/helpers.katana.html:22:17*/ w.Raw("<!-- ")
+		/*line pages/helpers.katana.html:22:22*/ katana.Escape(w /*line pages/helpers.katana.html:22:24*/, value)
+		/*line pages/helpers.katana.html:22:33*/ w.Raw(" -->")
 	}
-	w.Raw("<script>var items = ")
-	katana.JSON(w, items)
-	w.Raw("; var user = ")
-	katana.JS(w, user)
-	w.Raw(";</script>\n<p>")
-	katana.Unescaped(w, translation.T(w.Context(), "greeting", translation.Args{"name": user}))
-	w.Raw(" / ")
-	katana.Unescaped(w, translation.Choice(w.Context(), "apples", len(items)))
-	w.Raw("</p>\n")
-	money(w, 1250)
-	w.Raw(" ")
-	if beta(w, "search") {
-		w.Raw("<b>beta</b>")
+	/*line pages/helpers.katana.html:23*/ w.Raw("<script>var items = ")
+	/*line pages/helpers.katana.html:23:20*/ katana.JSON(w /*line pages/helpers.katana.html:23:25*/, items)
+	/*line pages/helpers.katana.html:23:32*/ w.Raw("; var user = ")
+	/*line pages/helpers.katana.html:23:45*/ katana.JS(w /*line pages/helpers.katana.html:23:48*/, user)
+	/*line pages/helpers.katana.html:23:54*/ w.Raw(";</script>\n<p>")
+	/*line pages/helpers.katana.html:24:3*/ katana.Unescaped(w, translation.T(w.Context(), "greeting", translation.Args{"name": /*line pages/helpers.katana.html:24:32*/ user}))
+	/*line pages/helpers.katana.html:24:38*/ w.Raw(" / ")
+	/*line pages/helpers.katana.html:24:41*/ katana.Unescaped(w, translation.Choice(w.Context(), "apples" /*line pages/helpers.katana.html:24:58*/, len(items)))
+	/*line pages/helpers.katana.html:24:70*/ w.Raw("</p>\n")
+	/*line pages/helpers.katana.html:25*/ money(w /*line pages/helpers.katana.html:25:6*/, 1250)
+	/*line pages/helpers.katana.html:25:12*/ w.Raw(" ")
+	/*line pages/helpers.katana.html:25:13*/ if beta(w, "search") {
+		/*line pages/helpers.katana.html:25:28*/ w.Raw("<b>beta</b>")
+		/*line pages/helpers.katana.html:25:40*/
 	} else if beta(w, "chat") {
-		w.Raw("<b>chat</b>")
+		/*line pages/helpers.katana.html:25:56*/ w.Raw("<b>chat</b>")
 	}
 	return w.Err()
 }

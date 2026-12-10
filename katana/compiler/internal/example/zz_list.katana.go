@@ -48,33 +48,33 @@ func List(w *katana.Writer, d ListData) error {
 	_ = title
 	items := d.Items
 	_ = items
-	w.Raw("<!DOCTYPE html>\n<html>\n<head><title>")
-	katana.Escape(w, title)
-	w.Raw("</title></head>\n<body>\n<h1>")
-	katana.Escape(w, title)
-	w.Raw("</h1>\n<ul>\n")
-	{
-		__items1 := items
+	/*line list.katana.html:2*/ w.Raw("<!DOCTYPE html>\n<html>\n<head><title>")
+	/*line list.katana.html:4:13*/ katana.Escape(w /*line list.katana.html:4:15*/, title)
+	/*line list.katana.html:4:24*/ w.Raw("</title></head>\n<body>\n<h1>")
+	/*line list.katana.html:6:4*/ katana.Escape(w /*line list.katana.html:6:6*/, title)
+	/*line list.katana.html:6:15*/ w.Raw("</h1>\n<ul>\n")
+	/*line list.katana.html:8*/ {
+		__items1 := /*line list.katana.html:8:9*/ items
 		loop := w.PushLoop(len(__items1))
 		for _, item := range __items1 {
 			loop.Next()
-			w.Raw("  <li data-n=\"")
-			katana.Escape(w, loop.Iteration)
-			w.Raw("\"")
-			if loop.Last {
-				w.Raw(" class=\"last\"")
+			/*line list.katana.html:9*/ w.Raw("  <li data-n=\"")
+			/*line list.katana.html:9:14*/ katana.Escape(w /*line list.katana.html:9:16*/, loop.Iteration)
+			/*line list.katana.html:9:34*/ w.Raw("\"")
+			/*line list.katana.html:9:35*/ if /*line list.katana.html:9:39*/ loop.Last {
+				/*line list.katana.html:9:49*/ w.Raw(" class=\"last\"")
 			}
-			w.Raw("><a href=\"/items/")
-			katana.Escape(w, item.ID)
-			w.Raw("\">")
-			katana.Escape(w, item.Name)
-			w.Raw("</a> ")
-			katana.Escape(w, item.Price)
-			w.Raw("</li>\n")
+			/*line list.katana.html:9:68*/ w.Raw("><a href=\"/items/")
+			/*line list.katana.html:9:85*/ katana.Escape(w /*line list.katana.html:9:87*/, item.ID)
+			/*line list.katana.html:9:98*/ w.Raw("\">")
+			/*line list.katana.html:9:100*/ katana.Escape(w /*line list.katana.html:9:102*/, item.Name)
+			/*line list.katana.html:9:115*/ w.Raw("</a> ")
+			/*line list.katana.html:9:120*/ katana.Escape(w /*line list.katana.html:9:122*/, item.Price)
+			/*line list.katana.html:9:136*/ w.Raw("</li>\n")
 		}
 		w.PopLoop()
 	}
-	w.Raw("</ul>\n</body>\n</html>\n")
+	/*line list.katana.html:11*/ w.Raw("</ul>\n</body>\n</html>\n")
 	return w.Err()
 }
 

@@ -62,7 +62,7 @@ func newGenViewsCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&pkg, "pkg", "", "package name of the generated code (default: the directory's package)")
 	cmd.Flags().BoolVar(&check, "check", false, "fail when the generated files are out of date instead of writing them")
-	cmd.Flags().BoolVar(&lines, "lines", false, "add /*line*/ directives so build errors point at the templates")
+	cmd.Flags().BoolVar(&lines, "lines", true, "add /*line*/ directives so build errors and panics point at the templates (--lines=false to omit)")
 	cmd.Flags().StringVar(&namespace, "namespace", "", "register the views as namespace::name (as pagination::tailwind)")
 	return cmd
 }

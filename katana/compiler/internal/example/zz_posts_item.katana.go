@@ -48,16 +48,16 @@ func PostsItem(w *katana.Writer, d PostsItemData) error {
 	_ = post
 	key := d.Key
 	_ = key
-	if w.Once("item") {
+	/*line posts/item.katana.html:2*/ if w.Once("item") {
 		w.StartPush("scripts")
-		w.Raw("<script src=\"/item.js\"></script>\n")
-		w.StopPush()
+		/*line posts/item.katana.html:3*/ w.Raw("<script src=\"/item.js\"></script>\n")
+		/*line posts/item.katana.html:4*/ w.StopPush()
 	}
-	w.Raw("<article id=\"post-")
-	katana.Escape(w, key)
-	w.Raw("\">")
-	katana.Escape(w, post.Title)
-	w.Raw("</article>\n")
+	/*line posts/item.katana.html:5*/ w.Raw("<article id=\"post-")
+	/*line posts/item.katana.html:5:18*/ katana.Escape(w /*line posts/item.katana.html:5:20*/, key)
+	/*line posts/item.katana.html:5:27*/ w.Raw("\">")
+	/*line posts/item.katana.html:5:29*/ katana.Escape(w /*line posts/item.katana.html:5:31*/, post.Title)
+	/*line posts/item.katana.html:5:45*/ w.Raw("</article>\n")
 	return w.Err()
 }
 

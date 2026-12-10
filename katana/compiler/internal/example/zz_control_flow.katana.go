@@ -74,118 +74,123 @@ func ControlFlow(w *katana.Writer, d ControlFlowData) error {
 	_ = mode
 	note := d.Note
 	_ = note
-	w.Raw("\n<section>\n")
-	if len(users) == 0 {
-		w.Raw("  <p>no users</p>\n")
-	} else if len(users) == 1 {
-		w.Raw("  <p>one user</p>\n")
+	/*line control/flow.katana.html:1:45*/ w.Raw("\n<section>\n")
+	/*line control/flow.katana.html:5*/ if /*line control/flow.katana.html:5:4*/ len(users) == 0 {
+		/*line control/flow.katana.html:6*/ w.Raw("  <p>no users</p>\n")
+		/*line control/flow.katana.html:7:1*/
+	} else if /*line control/flow.katana.html:7:8*/ len(users) == 1 {
+		/*line control/flow.katana.html:8*/ w.Raw("  <p>one user</p>\n")
+		/*line control/flow.katana.html:9:1*/
 	} else {
-		w.Raw("  <p>")
-		katana.Escape(w, len(users))
-		w.Raw(" users</p>\n")
+		/*line control/flow.katana.html:10*/ w.Raw("  <p>")
+		/*line control/flow.katana.html:10:5*/ katana.Escape(w /*line control/flow.katana.html:10:7*/, len(users))
+		/*line control/flow.katana.html:10:21*/ w.Raw(" users</p>\n")
 	}
-	if !(mode == "list") {
-		w.Raw("  <p>mode ")
-		katana.Escape(w, mode)
-		w.Raw("</p>\n")
+	/*line control/flow.katana.html:12*/ if !( /*line control/flow.katana.html:12:8*/ mode == "list") {
+		/*line control/flow.katana.html:13*/ w.Raw("  <p>mode ")
+		/*line control/flow.katana.html:13:10*/ katana.Escape(w /*line control/flow.katana.html:13:12*/, mode)
+		/*line control/flow.katana.html:13:20*/ w.Raw("</p>\n")
 	}
-	if katana.Isset(note) {
-		w.Raw("  <p>note: ")
-		katana.Escape(w, *note)
-		w.Raw("</p>\n")
+	/*line control/flow.katana.html:15*/ if katana.Isset( /*line control/flow.katana.html:15:7*/ note) {
+		/*line control/flow.katana.html:16*/ w.Raw("  <p>note: ")
+		/*line control/flow.katana.html:16:11*/ katana.Escape(w /*line control/flow.katana.html:16:13*/, *note)
+		/*line control/flow.katana.html:16:22*/ w.Raw("</p>\n")
 	}
-	if katana.Empty(users) {
-		w.Raw("  <p>empty!</p>\n")
+	/*line control/flow.katana.html:18*/ if katana.Empty( /*line control/flow.katana.html:18:7*/ users) {
+		/*line control/flow.katana.html:19*/ w.Raw("  <p>empty!</p>\n")
 	}
-	switch n {
-	case 1:
-		w.Raw("    <b>one</b>\n    ")
-	case 2, 3:
-		w.Raw("    <b>two or three</b>\n    ")
+	/*line control/flow.katana.html:21*/ switch /*line control/flow.katana.html:21:8*/ n {
+	/*line control/flow.katana.html:22:2*/ case /*line control/flow.katana.html:22:8*/ 1:
+		/*line control/flow.katana.html:23*/ w.Raw("    <b>one</b>\n    ")
+		/*line control/flow.katana.html:25:3*/
+	case /*line control/flow.katana.html:25:8*/ 2 /*line control/flow.katana.html:25:10*/, 3:
+		/*line control/flow.katana.html:26*/ w.Raw("    <b>two or three</b>\n    ")
+		/*line control/flow.katana.html:28:3*/
 	default:
-		w.Raw("    <b>many</b>\n")
+		/*line control/flow.katana.html:29*/ w.Raw("    <b>many</b>\n")
 	}
-	w.Raw("<ol>\n")
-	{
+	/*line control/flow.katana.html:31*/ w.Raw("<ol>\n")
+	/*line control/flow.katana.html:32*/ {
 		__empty2 := true
-		__items2 := users
+		__items2 := /*line control/flow.katana.html:32:9*/ users
 		loop := w.PushLoop(len(__items2))
 	__L2:
 		for i, u := range __items2 {
 			__empty2 = false
 			loop.Next()
-			w.Raw("  <li>")
-			katana.Escape(w, i)
-			w.Raw(":")
-			katana.Escape(w, u.Name)
-			if u.Admin {
-				w.Raw(" (admin)")
+			/*line control/flow.katana.html:33*/ w.Raw("  <li>")
+			/*line control/flow.katana.html:33:6*/ katana.Escape(w /*line control/flow.katana.html:33:8*/, i)
+			/*line control/flow.katana.html:33:13*/ w.Raw(":")
+			/*line control/flow.katana.html:33:14*/ katana.Escape(w /*line control/flow.katana.html:33:16*/, u.Name)
+			/*line control/flow.katana.html:33:26*/ if /*line control/flow.katana.html:33:30*/ u.Admin {
+				/*line control/flow.katana.html:33:38*/ w.Raw(" (admin)")
 			}
-			w.Raw(" [")
-			katana.Escape(w, loop.Iteration)
-			w.Raw("/")
-			katana.Escape(w, loop.Count)
-			if loop.First {
-				w.Raw("*")
+			/*line control/flow.katana.html:33:52*/ w.Raw(" [")
+			/*line control/flow.katana.html:33:54*/ katana.Escape(w /*line control/flow.katana.html:33:56*/, loop.Iteration)
+			/*line control/flow.katana.html:33:74*/ w.Raw("/")
+			/*line control/flow.katana.html:33:75*/ katana.Escape(w /*line control/flow.katana.html:33:77*/, loop.Count)
+			/*line control/flow.katana.html:33:91*/ if /*line control/flow.katana.html:33:95*/ loop.First {
+				/*line control/flow.katana.html:33:106*/ w.Raw("*")
 			}
-			w.Raw("]\n  ")
-			{
-				__items3 := u.Roles
+			/*line control/flow.katana.html:33:113*/ w.Raw("]\n  ")
+			/*line control/flow.katana.html:34:2*/ {
+				__items3 := /*line control/flow.katana.html:34:11*/ u.Roles
 				loop := w.PushLoop(len(__items3))
 				for _, role := range __items3 {
 					loop.Next()
-					w.Raw("    ")
-					if role == "skip" {
-						w.Raw(" ")
-						continue
+					/*line control/flow.katana.html:35*/ w.Raw("    ")
+					/*line control/flow.katana.html:35:4*/ if /*line control/flow.katana.html:35:8*/ role == "skip" {
+						/*line control/flow.katana.html:35:23*/ w.Raw(" ")
+						/*line control/flow.katana.html:35:24*/ continue
 					}
-					w.Raw("    ")
-					if role == "stop" {
-						w.Raw(" ")
-						w.PopLoop()
+					/*line control/flow.katana.html:36*/ w.Raw("    ")
+					/*line control/flow.katana.html:36:4*/ if /*line control/flow.katana.html:36:8*/ role == "stop" {
+						/*line control/flow.katana.html:36:23*/ w.Raw(" ")
+						/*line control/flow.katana.html:36:24*/ w.PopLoop()
 						break __L2
 					}
-					w.Raw("    <i>")
-					katana.Escape(w, loop.Parent.Iteration)
-					w.Raw(".")
-					katana.Escape(w, loop.Iteration)
-					w.Raw(" ")
-					katana.Escape(w, strings.ToUpper(role))
-					w.Raw("</i>\n  ")
+					/*line control/flow.katana.html:37*/ w.Raw("    <i>")
+					/*line control/flow.katana.html:37:7*/ katana.Escape(w /*line control/flow.katana.html:37:9*/, loop.Parent.Iteration)
+					/*line control/flow.katana.html:37:34*/ w.Raw(".")
+					/*line control/flow.katana.html:37:35*/ katana.Escape(w /*line control/flow.katana.html:37:37*/, loop.Iteration)
+					/*line control/flow.katana.html:37:55*/ w.Raw(" ")
+					/*line control/flow.katana.html:37:56*/ katana.Escape(w /*line control/flow.katana.html:37:58*/, strings.ToUpper(role))
+					/*line control/flow.katana.html:37:83*/ w.Raw("</i>\n  ")
 				}
 				w.PopLoop()
 			}
-			w.Raw("  </li>\n")
+			/*line control/flow.katana.html:39*/ w.Raw("  </li>\n")
 		}
 		w.PopLoop()
-		if __empty2 {
-			w.Raw("  <li>nobody</li>\n")
+		/*line control/flow.katana.html:40*/ if __empty2 {
+			/*line control/flow.katana.html:41*/ w.Raw("  <li>nobody</li>\n")
 		}
 	}
-	w.Raw("</ol>\n")
-
+	/*line control/flow.katana.html:43*/ w.Raw("</ol>\n")
+	/*line control/flow.katana.html:44:4*/
 	total := 0
 	for i := range n {
 		total += i
 	}
 
+	/*line control/flow.katana.html:50:1*/
 	w.Raw("<p>total ")
-	katana.Escape(w, total)
-	w.Raw(", ")
-	katana.Bool(w, n > 2)
-	w.Raw(", ")
-	katana.Unescaped(w, "<em>raw</em>")
-	w.Raw("</p>\n")
-	for i := 0; i < 3; i++ {
-		katana.Escape(w, i)
+	/*line control/flow.katana.html:50:9*/ katana.Escape(w /*line control/flow.katana.html:50:11*/, total)
+	/*line control/flow.katana.html:50:20*/ w.Raw(", ")
+	/*line control/flow.katana.html:50:22*/ katana.Bool(w /*line control/flow.katana.html:50:27*/, n > 2)
+	/*line control/flow.katana.html:50:34*/ w.Raw(", ")
+	/*line control/flow.katana.html:50:36*/ katana.Unescaped(w /*line control/flow.katana.html:50:39*/, "<em>raw</em>")
+	/*line control/flow.katana.html:50:58*/ w.Raw("</p>\n")
+	/*line control/flow.katana.html:51*/ for i := 0; i < 3; i++ {
+		/*line control/flow.katana.html:51:24*/ katana.Escape(w /*line control/flow.katana.html:51:26*/, i)
 	}
-	k := 0
-	for k < 2 {
-		w.Raw("k")
-		katana.Escape(w, k)
-		k++
+	/*line control/flow.katana.html:52:4*/ k := 0
+	/*line control/flow.katana.html:53*/ for /*line control/flow.katana.html:53:7*/ k < 2 {
+		/*line control/flow.katana.html:53:13*/ w.Raw("k")
+		/*line control/flow.katana.html:53:14*/ katana.Escape(w /*line control/flow.katana.html:53:16*/, k)
+		/*line control/flow.katana.html:53:25*/ k++
 	}
-	w.Raw("{{ not echoed }} @if(x)\n{{ literal }} me@example.com @if\n</section>\n")
+	/*line control/flow.katana.html:55:9*/ w.Raw("{{ not echoed }} @if(x)\n{{ literal }} me@example.com @if\n</section>\n")
 	return w.Err()
 }
 

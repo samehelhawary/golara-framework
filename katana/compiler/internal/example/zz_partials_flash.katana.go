@@ -57,13 +57,13 @@ func PartialsFlash(w *katana.Writer, d PartialsFlashData) error {
 	_ = level
 	shared := func(key string) any { return view.Shared(w, key) }
 	_ = shared
-	w.Raw("<div class=\"flash ")
-	katana.Escape(w, level)
-	w.Raw("\" data-app=\"")
-	katana.Escape(w, shared("appName"))
-	w.Raw("\">")
-	katana.Escape(w, message)
-	w.Raw("</div>\n")
+	/*line partials/flash.katana.html:2*/ w.Raw("<div class=\"flash ")
+	/*line partials/flash.katana.html:2:18*/ katana.Escape(w /*line partials/flash.katana.html:2:20*/, level)
+	/*line partials/flash.katana.html:2:29*/ w.Raw("\" data-app=\"")
+	/*line partials/flash.katana.html:2:41*/ katana.Escape(w /*line partials/flash.katana.html:2:43*/, shared("appName"))
+	/*line partials/flash.katana.html:2:64*/ w.Raw("\">")
+	/*line partials/flash.katana.html:2:66*/ katana.Escape(w /*line partials/flash.katana.html:2:68*/, message)
+	/*line partials/flash.katana.html:2:79*/ w.Raw("</div>\n")
 	return w.Err()
 }
 

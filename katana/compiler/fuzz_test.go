@@ -66,7 +66,7 @@ func FuzzParse(f *testing.F) {
 func FuzzCompile(f *testing.F) {
 	seedTemplates(f)
 	f.Fuzz(func(t *testing.T, src string) {
-		out, err := CompileSource("f.katana.html", []byte(src), CompileOptions{View: "t"})
+		out, err := CompileSource("f.katana.html", []byte(src), CompileOptions{View: "t", LineDirectives: len(src)%2 == 0})
 		if err != nil {
 			if !strings.HasPrefix(err.Error(), "f.katana.html:") {
 				t.Fatalf("unexpected error: %v", err)

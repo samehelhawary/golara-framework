@@ -93,19 +93,19 @@ func ComponentsCard(w *katana.Writer, d ComponentsCardData) error {
 	_ = slot
 	slots := d.Slots
 	_ = slots
-	w.Raw("<section class=\"card\"><header ")
-	katana.Escape(w, header.Attributes.Class("card-header"))
-	w.Raw(">")
-	katana.Escape(w, header)
-	w.Raw("</header>")
-	katana.Escape(w, slot)
-	if footer != "" {
-		w.Raw("<footer>")
-		katana.Escape(w, footer)
-		w.Raw("</footer>")
+	/*line components/card.katana.html:2*/ w.Raw("<section class=\"card\"><header ")
+	/*line components/card.katana.html:2:30*/ katana.Escape(w /*line components/card.katana.html:2:32*/, header.Attributes.Class("card-header"))
+	/*line components/card.katana.html:2:74*/ w.Raw(">")
+	/*line components/card.katana.html:2:75*/ katana.Escape(w /*line components/card.katana.html:2:77*/, header)
+	/*line components/card.katana.html:2:87*/ w.Raw("</header>")
+	/*line components/card.katana.html:2:96*/ katana.Escape(w /*line components/card.katana.html:2:98*/, slot)
+	/*line components/card.katana.html:2:106*/ if /*line components/card.katana.html:2:110*/ footer != "" {
+		/*line components/card.katana.html:2:123*/ w.Raw("<footer>")
+		/*line components/card.katana.html:2:131*/ katana.Escape(w /*line components/card.katana.html:2:133*/, footer)
+		/*line components/card.katana.html:2:143*/ w.Raw("</footer>")
 	}
-	katana.Escape(w, slots["aside"])
-	w.Raw("</section>\n")
+	/*line components/card.katana.html:2:158*/ katana.Escape(w /*line components/card.katana.html:2:160*/, slots["aside"])
+	/*line components/card.katana.html:2:178*/ w.Raw("</section>\n")
 	return w.Err()
 }
 

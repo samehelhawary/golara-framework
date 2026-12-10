@@ -153,7 +153,7 @@ func TestComponentLineDirectives(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"/*line t.katana.html:1:1*/ {", "/*line t.katana.html:2:1*/ {", "/*line t.katana.html:3:1*/ __c1.Slot"} {
+	for _, want := range []string{"/*line t.katana.html:1*/ {", "/*line t.katana.html:2*/ {", "/*line t.katana.html:3*/ __c1.Slot"} {
 		if !strings.Contains(string(out), want) {
 			t.Errorf("missing %s in\n%s", want, out)
 		}

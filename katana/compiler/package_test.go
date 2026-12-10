@@ -106,7 +106,7 @@ func TestGeneratePackageErrors(t *testing.T) {
 // The layout call carries its line directive too.
 func TestExtendsLineDirective(t *testing.T) {
 	body := compileBody(t, "x\n@extends(\"a\")", CompileOptions{LineDirectives: true})
-	if !strings.Contains(body, "/*line t.katana.html:2:1*/ if err := A(w, AData{}); err != nil {") {
+	if !strings.Contains(body, "/*line t.katana.html:2*/ if err := A(w, AData{}); err != nil {") {
 		t.Errorf("no line directive on the layout call:\n%s", body)
 	}
 }

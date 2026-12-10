@@ -44,7 +44,7 @@ func TestGenViews(t *testing.T) {
 		t.Fatalf("out=%q err=%v", out, err)
 	}
 	src, _ = os.ReadFile(filepath.Join(dir, "zz_posts_show.katana.go"))
-	if !strings.Contains(string(src), "package pages") || !strings.Contains(string(src), "/*line posts/show.katana.html:2:1*/") {
+	if !strings.Contains(string(src), "package pages") || !strings.Contains(string(src), "/*line posts/show.katana.html:2") {
 		t.Errorf("pkg/lines not applied:\n%s", src)
 	}
 }

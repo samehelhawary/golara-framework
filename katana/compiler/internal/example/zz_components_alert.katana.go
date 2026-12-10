@@ -110,22 +110,22 @@ func ComponentsAlert(w *katana.Writer, d ComponentsAlertData) error {
 	_ = attributes
 	slot := d.Slot
 	_ = slot
-	w.Raw("<div ")
-	katana.Escape(w, attributes.Merge("class", "alert alert-"+kind, "role", "alert"))
-	w.Raw(">")
-	if title.IsNotEmpty() {
-		w.Raw("<strong ")
-		katana.Escape(w, title.Attributes)
-		w.Raw(">")
-		katana.Escape(w, title)
-		w.Raw("</strong> ")
+	/*line components/alert.katana.html:2*/ w.Raw("<div ")
+	/*line components/alert.katana.html:2:5*/ katana.Escape(w /*line components/alert.katana.html:2:7*/, attributes.Merge("class", "alert alert-"+kind, "role", "alert"))
+	/*line components/alert.katana.html:2:76*/ w.Raw(">")
+	/*line components/alert.katana.html:2:77*/ if /*line components/alert.katana.html:2:81*/ title.IsNotEmpty() {
+		/*line components/alert.katana.html:2:100*/ w.Raw("<strong ")
+		/*line components/alert.katana.html:2:108*/ katana.Escape(w /*line components/alert.katana.html:2:110*/, title.Attributes)
+		/*line components/alert.katana.html:2:130*/ w.Raw(">")
+		/*line components/alert.katana.html:2:131*/ katana.Escape(w /*line components/alert.katana.html:2:133*/, title)
+		/*line components/alert.katana.html:2:142*/ w.Raw("</strong> ")
 	}
-	katana.Escape(w, message)
-	if slot.IsNotEmpty() {
-		w.Raw(" ")
-		katana.Escape(w, slot)
+	/*line components/alert.katana.html:2:158*/ katana.Escape(w /*line components/alert.katana.html:2:160*/, message)
+	/*line components/alert.katana.html:2:171*/ if /*line components/alert.katana.html:2:175*/ slot.IsNotEmpty() {
+		/*line components/alert.katana.html:2:193*/ w.Raw(" ")
+		/*line components/alert.katana.html:2:194*/ katana.Escape(w /*line components/alert.katana.html:2:196*/, slot)
 	}
-	w.Raw("</div>\n")
+	/*line components/alert.katana.html:2:210*/ w.Raw("</div>\n")
 	return w.Err()
 }
 

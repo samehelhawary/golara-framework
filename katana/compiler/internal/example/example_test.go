@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,11 +15,11 @@ import (
 
 // The checked-in generated code is what golara gen views produces now.
 func TestGeneratedIsCurrent(t *testing.T) {
-	files, err := compiler.Generate(compiler.Options{Dir: "."})
+	files, err := compiler.Generate(compiler.Options{Dir: ".", LineDirectives: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 16 {
+	if len(files) != 17 {
 		t.Fatalf("%d views", len(files))
 	}
 	for _, f := range files {
@@ -203,4 +204,19 @@ func BenchmarkTunedList1000(b *testing.B) {
 		buf.Reset()
 		writeTunedList(&buf, "Shop", list)
 	}
+}
+
+// A panic in a template reports the template line in its stack trace,
+// through the generated /*line*/ directives.
+func TestPanicPointsAtTemplate(t *testing.T) {
+	defer func() {
+		r := recover()
+		if r == nil {
+			t.Fatal("no panic")
+		}
+		if stack := string(debug.Stack()); !strings.Contains(stack, "control/boom.katana.html:3") {
+			t.Errorf("stack lacks the template line:\n%s", stack)
+		}
+	}()
+	_ = ControlBoom(katana.NewWriter(context.Background()), ControlBoomData{Items: []string{"a"}})
 }

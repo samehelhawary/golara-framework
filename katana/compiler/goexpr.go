@@ -3,6 +3,7 @@ package compiler
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/printer"
@@ -35,7 +36,18 @@ func (e *emitter) expr(src string, pos Pos, what string) (string, error) {
 	if err != nil {
 		return "", e.goError(err, pos, 0, len(src), what)
 	}
-	return printNode(x), nil
+	return e.mark(pos, int(x.Pos())-1) + printNode(x), nil
+}
+
+// mark returns a /*line*/ directive for the template position off bytes
+// after pos, so go build reports errors in an expression at its column
+// in the template; "" without line directives.
+func (e *emitter) mark(pos Pos, off int) string {
+	if !e.opts.LineDirectives || pos.Line == 0 {
+		return ""
+	}
+	p := e.t.posAt(pos, off)
+	return fmt.Sprintf("/*line %s:%d:%d*/", p.File, p.Line, p.Col)
 }
 
 // exprList checks a comma-separated list of Go expressions.
@@ -51,7 +63,7 @@ func (e *emitter) exprList(src string, pos Pos, what string) ([]string, error) {
 	}
 	out := make([]string, len(call.Args))
 	for i, a := range call.Args {
-		out[i] = printNode(a)
+		out[i] = e.mark(pos, int(a.Pos())-1-len(pre)) + printNode(a)
 	}
 	return out, nil
 }

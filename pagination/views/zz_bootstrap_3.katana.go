@@ -114,60 +114,63 @@ func Bootstrap3(w *katana.Writer, d Links) error {
 	_ = total
 	elements := d.Elements
 	_ = elements
-	if hasPages {
-		w.Raw("    <nav>\n        <ul class=\"pagination\">\n            \n            ")
-		if onFirstPage {
-			w.Raw("                <li class=\"disabled\" aria-disabled=\"true\" aria-label=\"")
-			lang(w, "pagination.previous")
-			w.Raw("\">\n                    <span aria-hidden=\"true\">&lsaquo;</span>\n                </li>\n            ")
+	/*line bootstrap-3.katana.html:2*/ if /*line bootstrap-3.katana.html:2:5*/ hasPages {
+		/*line bootstrap-3.katana.html:3*/ w.Raw("    <nav>\n        <ul class=\"pagination\">\n            \n            ")
+		/*line bootstrap-3.katana.html:6:12*/ if /*line bootstrap-3.katana.html:6:17*/ onFirstPage {
+			/*line bootstrap-3.katana.html:7*/ w.Raw("                <li class=\"disabled\" aria-disabled=\"true\" aria-label=\"")
+			/*line bootstrap-3.katana.html:7:70*/ lang(w, "pagination.previous")
+			/*line bootstrap-3.katana.html:7:98*/ w.Raw("\">\n                    <span aria-hidden=\"true\">&lsaquo;</span>\n                </li>\n            ")
+			/*line bootstrap-3.katana.html:10:13*/
 		} else {
-			w.Raw("                <li>\n                    <a href=\"")
-			katana.Escape(w, previousPageURL)
-			w.Raw("\" rel=\"prev\" aria-label=\"")
-			lang(w, "pagination.previous")
-			w.Raw("\">&lsaquo;</a>\n                </li>\n            ")
+			/*line bootstrap-3.katana.html:11*/ w.Raw("                <li>\n                    <a href=\"")
+			/*line bootstrap-3.katana.html:12:29*/ katana.Escape(w /*line bootstrap-3.katana.html:12:31*/, previousPageURL)
+			/*line bootstrap-3.katana.html:12:50*/ w.Raw("\" rel=\"prev\" aria-label=\"")
+			/*line bootstrap-3.katana.html:12:75*/ lang(w, "pagination.previous")
+			/*line bootstrap-3.katana.html:12:103*/ w.Raw("\">&lsaquo;</a>\n                </li>\n            ")
 		}
-		w.Raw("\n            \n            ")
-		for _, element := range elements {
-			w.Raw("                \n                ")
-			if element.Dots {
-				w.Raw("                    <li class=\"disabled\" aria-disabled=\"true\"><span>...</span></li>\n                ")
+		/*line bootstrap-3.katana.html:15*/ w.Raw("\n            \n            ")
+		/*line bootstrap-3.katana.html:17:12*/ for _, element := range /*line bootstrap-3.katana.html:17:22*/ elements {
+			/*line bootstrap-3.katana.html:18*/ w.Raw("                \n                ")
+			/*line bootstrap-3.katana.html:19:16*/ if /*line bootstrap-3.katana.html:19:21*/ element.Dots {
+				/*line bootstrap-3.katana.html:20*/ w.Raw("                    <li class=\"disabled\" aria-disabled=\"true\"><span>...</span></li>\n                ")
 			}
-			w.Raw("\n                \n                ")
-			if !element.Dots {
-				w.Raw("                    ")
-				for _, p := range element.Pages {
-					w.Raw("                        ")
-					if p.Page == currentPage {
-						w.Raw("                            <li class=\"active\" aria-current=\"page\"><span>")
-						katana.Escape(w, p.Page)
-						w.Raw("</span></li>\n                        ")
+			/*line bootstrap-3.katana.html:22*/ w.Raw("\n                \n                ")
+			/*line bootstrap-3.katana.html:24:16*/ if /*line bootstrap-3.katana.html:24:21*/ !element.Dots {
+				/*line bootstrap-3.katana.html:25*/ w.Raw("                    ")
+				/*line bootstrap-3.katana.html:25:20*/ for _, p := range /*line bootstrap-3.katana.html:25:30*/ element.Pages {
+					/*line bootstrap-3.katana.html:26*/ w.Raw("                        ")
+					/*line bootstrap-3.katana.html:26:24*/ if /*line bootstrap-3.katana.html:26:29*/ p.Page == currentPage {
+						/*line bootstrap-3.katana.html:27*/ w.Raw("                            <li class=\"active\" aria-current=\"page\"><span>")
+						/*line bootstrap-3.katana.html:27:73*/ katana.Escape(w /*line bootstrap-3.katana.html:27:75*/, p.Page)
+						/*line bootstrap-3.katana.html:27:85*/ w.Raw("</span></li>\n                        ")
+						/*line bootstrap-3.katana.html:28:25*/
 					} else {
-						w.Raw("                            <li><a href=\"")
-						katana.Escape(w, p.URL)
-						w.Raw("\">")
-						katana.Escape(w, p.Page)
-						w.Raw("</a></li>\n                        ")
+						/*line bootstrap-3.katana.html:29*/ w.Raw("                            <li><a href=\"")
+						/*line bootstrap-3.katana.html:29:41*/ katana.Escape(w /*line bootstrap-3.katana.html:29:43*/, p.URL)
+						/*line bootstrap-3.katana.html:29:52*/ w.Raw("\">")
+						/*line bootstrap-3.katana.html:29:54*/ katana.Escape(w /*line bootstrap-3.katana.html:29:56*/, p.Page)
+						/*line bootstrap-3.katana.html:29:66*/ w.Raw("</a></li>\n                        ")
 					}
-					w.Raw("                    ")
+					/*line bootstrap-3.katana.html:31*/ w.Raw("                    ")
 				}
-				w.Raw("                ")
+				/*line bootstrap-3.katana.html:32*/ w.Raw("                ")
 			}
-			w.Raw("            ")
+			/*line bootstrap-3.katana.html:33*/ w.Raw("            ")
 		}
-		w.Raw("\n            \n            ")
-		if hasMorePages {
-			w.Raw("                <li>\n                    <a href=\"")
-			katana.Escape(w, nextPageURL)
-			w.Raw("\" rel=\"next\" aria-label=\"")
-			lang(w, "pagination.next")
-			w.Raw("\">&rsaquo;</a>\n                </li>\n            ")
+		/*line bootstrap-3.katana.html:34*/ w.Raw("\n            \n            ")
+		/*line bootstrap-3.katana.html:36:12*/ if /*line bootstrap-3.katana.html:36:17*/ hasMorePages {
+			/*line bootstrap-3.katana.html:37*/ w.Raw("                <li>\n                    <a href=\"")
+			/*line bootstrap-3.katana.html:38:29*/ katana.Escape(w /*line bootstrap-3.katana.html:38:31*/, nextPageURL)
+			/*line bootstrap-3.katana.html:38:46*/ w.Raw("\" rel=\"next\" aria-label=\"")
+			/*line bootstrap-3.katana.html:38:71*/ lang(w, "pagination.next")
+			/*line bootstrap-3.katana.html:38:95*/ w.Raw("\">&rsaquo;</a>\n                </li>\n            ")
+			/*line bootstrap-3.katana.html:40:13*/
 		} else {
-			w.Raw("                <li class=\"disabled\" aria-disabled=\"true\" aria-label=\"")
-			lang(w, "pagination.next")
-			w.Raw("\">\n                    <span aria-hidden=\"true\">&rsaquo;</span>\n                </li>\n            ")
+			/*line bootstrap-3.katana.html:41*/ w.Raw("                <li class=\"disabled\" aria-disabled=\"true\" aria-label=\"")
+			/*line bootstrap-3.katana.html:41:70*/ lang(w, "pagination.next")
+			/*line bootstrap-3.katana.html:41:94*/ w.Raw("\">\n                    <span aria-hidden=\"true\">&rsaquo;</span>\n                </li>\n            ")
 		}
-		w.Raw("        </ul>\n    </nav>\n")
+		/*line bootstrap-3.katana.html:45*/ w.Raw("        </ul>\n    </nav>\n")
 	}
 	return w.Err()
 }
