@@ -129,6 +129,7 @@ func TestInclude(t *testing.T) {
 	if got := w.String(); got != "<h1>1</h1><h1>2</h1><h1>3</h1>" {
 		t.Errorf("output = %q", got)
 	}
-	d := pageData{}
-	Compose(w, "a", &d)
+	if d := Compose(w, "a", pageData{Title: "same"}); d.Title != "same" {
+		t.Errorf("Compose without listeners changed the data: %+v", d)
+	}
 }

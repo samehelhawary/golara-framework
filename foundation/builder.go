@@ -18,6 +18,7 @@ import (
 	"github.com/samehelhawary/golara-framework/console"
 	"github.com/samehelhawary/golara-framework/container"
 	"github.com/samehelhawary/golara-framework/errors"
+	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/support/chrono"
 )
 
@@ -446,6 +447,9 @@ func bootProviders(ctx context.Context, a *App) error {
 
 func seal(_ context.Context, a *App) error {
 	a.config.Freeze()
+	// Error pages render the errors.<status> / errors.4xx / errors.5xx
+	// views when the app has them, and the built-in page otherwise.
+	a.errorView = http.ViewErrorPages
 	if err := a.container.Seal(); err != nil {
 		return fmt.Errorf("foundation: seal container: %w", err)
 	}

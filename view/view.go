@@ -49,6 +49,13 @@ type typed[D any] struct{ b Binding[D] }
 
 func (t *typed[D]) Name() string { return t.b.Name }
 
+func (t *typed[D]) typedView() {}
+
+func (t *typed[D]) dataType() string {
+	var zero *D
+	return fmt.Sprintf("%T", zero)
+}
+
 func (t *typed[D]) Render(w *katana.Writer, data any) error {
 	d, err := t.data(data)
 	if err != nil {

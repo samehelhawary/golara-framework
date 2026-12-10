@@ -79,7 +79,7 @@ type App struct {
 	limiter      *ratelimit.Limiter
 
 	// debug is app.debug, read once at boot; errorView renders error
-	// pages through the template engine (Phase 3).
+	// pages with the errors.* views (http.ViewErrorPages).
 	debug       bool
 	errorView   func(c *http.Ctx, status int, err error) (bool, error)
 	commands    []console.Command
