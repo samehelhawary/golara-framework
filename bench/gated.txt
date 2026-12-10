@@ -47,3 +47,6 @@ Scan10kTracked
 EagerLoad
 Marshal1k
 Marshal1kSlice
+Escape
+EscapePlain
+RenderList1000

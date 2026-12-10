@@ -1,0 +1,105 @@
+Source: BladePhpStatementsTest (@php is replaced by @go with Go statements)
+Source: BladeUnsetStatementsTest::testUnsetStatementsAreCompiled
+Source: BladeBoolTest::testBool
+-- inline.katana --
+@go(set := true)
+{{ set }}
+-- inline.go --
+set := true
+katana.Escape(w, set)
+-- block.katana --
+@go
+	// Go statements, comments kept
+	total := 0
+	for _, n := range nums {
+		total += n
+	}
+@endgo
+{{ total }}
+-- block.go --
+
+// Go statements, comments kept
+total := 0
+for _, n := range nums {
+	total += n
+}
+
+katana.Escape(w, total)
+-- block_keeps_blade_syntax.katana --
+@go _ = "{{ This is a blade tag }}" @endgo
+-- block_keeps_blade_syntax.go --
+_ = "{{ This is a blade tag }}"
+-- string_parens.katana --
+@go(data := map[string]string{"single": ":(("})
+@go(data2 := map[string]string{"(multiple)-))": "((-))"})
+@go(data3 := map[string]string{"test": ""})
+@go(data4 := map[string]string{"test": "won't break", "q": "\"escaped\""})
+@go(r := ')')
+{{ data }}{{ data2 }}{{ data3 }}{{ data4 }}{{ r }}
+-- string_parens.go --
+data := map[string]string{"single": ":(("}
+data2 := map[string]string{"(multiple)-))": "((-))"}
+data3 := map[string]string{"test": ""}
+data4 := map[string]string{"test": "won't break", "q": "\"escaped\""}
+r := ')'
+katana.Escape(w, data)
+katana.Escape(w, data2)
+katana.Escape(w, data3)
+katana.Escape(w, data4)
+katana.Escape(w, r)
+-- verbatim_and_go.katana --
+@verbatim {{ Hello, I'm not blade! }}
+@go _ = "And I'm not Go!" @endgo
+@endverbatim {{ "I am Blade" }}
+@go w.Raw("I am Go {{ not Blade }}") @endgo
+-- verbatim_and_go.go --
+w.Raw(" {{ Hello, I'm not blade! }}\n@go _ = \"And I'm not Go!\" @endgo\n ")
+katana.Escape(w, "I am Blade")
+w.Raw("\n")
+w.Raw("I am Go {{ not Blade }}")
+-- escapes_function.katana --
+@go
+}
+func evil() {
+@endgo
+-- escapes_function.err --
+escapes_function.katana.html:1:4: invalid Go statements in @go: unbalanced braces
+-- unbalanced.katana --
+@go(x := 1; })
+-- unbalanced.err --
+unbalanced.katana.html:1:14: invalid Go statements in @go: expected declaration, found '}'
+-- invalid.katana --
+@go(x := )
+-- invalid.err --
+invalid.katana.html:1:10: invalid Go statements in @go: expected operand, found '}'
+-- unclosed.katana --
+@go x := 1
+-- unclosed.err --
+unclosed.katana.html:1:1: @go is not closed (missing @endgo)
+-- php.katana --
+@php($set = true)
+-- php.err --
+php.katana.html:1:1: @php is not supported: write Go statements in @go(…) or @go … @endgo
+-- php_block.katana --
+@php echo "x"; @endphp
+-- php_block.err --
+php_block.katana.html:1:1: @php is not supported: write Go statements in @go(…) or @go … @endgo
+-- unset.katana --
+@unset ($unset)
+-- unset.err --
+unset.katana.html:1:1: @unset is not supported: Go variables cannot be unset
+-- bool.katana --
+{'isBool' : @bool(true)}{'isBool' : @bool(false)}
+<input type='text' x-show='@bool(ok)' />
+-- bool.go --
+w.Raw("{'isBool' : ")
+katana.Bool(w, true)
+w.Raw("}{'isBool' : ")
+katana.Bool(w, false)
+w.Raw("}\n<input type='text' x-show='")
+katana.Bool(w, ok)
+w.Raw("' />")
+-- bool_invalid.katana --
+@bool(+)
+-- bool_invalid.err --
+bool_invalid.katana.html:1:8: invalid Go @bool value: expected operand, found 'EOF'

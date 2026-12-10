@@ -1,0 +1,80 @@
+Source: BladeEchoTest::testEchosAreCompiled
+Source: BladeEchoTest::testEscapedWithAtEchosAreCompiled
+Source: BladeExpressionTest::testExpressionWithinHTML
+Source: BladeExpressionTest::testExpressionsOnTheSameLine (echo part; @lang is slice 4)
+-- raw.katana --
+{!!name!!}{!! name !!}{!!
+            name
+        !!}
+-- raw.go --
+katana.Unescaped(w, name)
+katana.Unescaped(w, name)
+katana.Unescaped(w, name)
+-- escaped.katana --
+{{{name}}}{{name}}{{ name }}{{
+            name
+        }}
+-- escaped.go --
+katana.Escape(w, name)
+katana.Escape(w, name)
+katana.Escape(w, name)
+katana.Escape(w, name)
+-- newline_kept.katana --
+{{ name }}
+after
+-- newline_kept.go --
+katana.Escape(w, name)
+w.Raw("\nafter")
+-- crlf_kept.katana --
+{{ name }}
+after
+-- crlf_kept.go --
+katana.Escape(w, name)
+w.Raw("\nafter")
+-- strings.katana --
+{{ "Hello world or foo" }}{{"Hello world or foo"}}{{ `raw }} string` }}{{ myfunc("foo }} bar") }}{{ '}' }}
+-- strings.go --
+katana.Escape(w, "Hello world or foo")
+katana.Escape(w, "Hello world or foo")
+katana.Escape(w, `raw }} string`)
+katana.Escape(w, myfunc("foo }} bar"))
+katana.Escape(w, '}')
+-- arithmetic.katana --
+{{foo + or + baz}}
+-- arithmetic.go --
+katana.Escape(w, foo+or+baz)
+-- composite.katana --
+{{ []int{1, 2}[0] }}{{ T{A: 1}}}
+-- composite.go --
+katana.Escape(w, []int{1, 2}[0])
+katana.Escape(w, T{A: 1})
+-- at_escaped.katana --
+@{{name}} @{{ name }} @{{
+            name
+        }} @{!! raw !!} @{{{ x }}}
+-- at_escaped.go --
+w.Raw("{{name}} {{ name }} {{\n            name\n        }} {!! raw !!} {{{ x }}}")
+-- within_html.katana --
+<html {{ foo }}><html{{ foo }}>
+-- within_html.go --
+w.Raw("<html ")
+katana.Escape(w, foo)
+w.Raw("><html")
+katana.Escape(w, foo)
+w.Raw(">")
+-- comment_in_expr.katana --
+{{ a /* x */ + b }}
+-- comment_in_expr.go --
+katana.Escape(w, a+b)
+-- not_an_echo.katana --
+{{ never closed
+-- not_an_echo.go --
+w.Raw("{{ never closed")
+-- empty.katana --
+{{  }}
+-- empty.err --
+empty.katana.html:1:1: empty echo {{ }}
+-- invalid.katana --
+<p>{{ a + }}</p>
+-- invalid.err --
+invalid.katana.html:1:10: invalid Go expression: expected operand, found 'EOF'

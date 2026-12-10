@@ -1,0 +1,27 @@
+Source: BladeEscapedTest::testEscapedWithAtDirectivesAreCompiled
+Source: BladeEscapedTest::testNestedEscapes
+-- directives.katana --
+@@foreach @@verbatim @@continue @@endverbatim @@foreach(i as x) @@continue @@break
+-- directives.go --
+w.Raw("@foreach @verbatim @continue @endverbatim @foreach(i as x) @continue @break")
+-- multiline.katana --
+@@foreach(
+            i as x
+        )
+-- multiline.go --
+w.Raw("@foreach(\n            i as x\n        )")
+-- nested.katana --
+@foreach(cols as col)
+    @@foreach(issues as issue)
+        👋 سلام 👋
+    @@endforeach
+@endforeach
+-- nested.go --
+for _, col := range cols {
+	_ = col
+	w.Raw("    @foreach(issues as issue)\n        👋 سلام 👋\n    @endforeach\n")
+}
+-- not_directives.katana --
+mail me@example.com, a@if, @unknown(x) and @ alone, @@
+-- not_directives.go --
+w.Raw("mail me@example.com, a@if, @unknown(x) and @ alone, @@")

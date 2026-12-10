@@ -1,0 +1,226 @@
+package compiler
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"unicode"
+)
+
+// Options configures Generate.
+type Options struct {
+	// Dir is the views root (resources/views); templates in its
+	// subdirectories are included, hidden directories skipped.
+	Dir string
+	// Package is the generated package's name. It defaults to the
+	// package of a hand-written Go file in Dir, else Dir's base name.
+	Package string
+	// LineDirectives adds /*line*/ comments mapping generated code back
+	// to the templates.
+	LineDirectives bool
+}
+
+// File is one generated view.
+type File struct {
+	Template string // path relative to the views root, with / separators
+	View     string // posts.show
+	Func     string // PostsShow
+	Name     string // the generated file's name in the views root
+	Source   []byte
+}
+
+// Generate compiles every *.katana.html under opts.Dir; it reports
+// clashing view names and the first template error.
+func Generate(opts Options) ([]File, error) {
+	if opts.Dir == "" {
+		opts.Dir = "."
+	}
+	pkg := opts.Package
+	if pkg == "" {
+		var err error
+		if pkg, err = packageName(opts.Dir); err != nil {
+			return nil, err
+		}
+	}
+	var rels []string
+	err := filepath.WalkDir(opts.Dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if path != opts.Dir && strings.HasPrefix(d.Name(), ".") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasSuffix(d.Name(), Suffix) {
+			rel, err := filepath.Rel(opts.Dir, path)
+			if err != nil {
+				return err
+			}
+			rels = append(rels, filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(rels)
+	files := make([]File, 0, len(rels))
+	owner := map[string]string{} // generated identifier or file → template
+	for _, rel := range rels {
+		view := ViewName(rel)
+		fn, err := FuncName(view)
+		if err != nil {
+			return nil, err
+		}
+		f := File{Template: rel, View: view, Func: fn, Name: fileName(view)}
+		for _, id := range []string{fn, fn + "Data", "New" + fn + "Data", "file " + f.Name} {
+			if other, dup := owner[id]; dup {
+				return nil, fmt.Errorf("katana: %s and %s both generate %s", other, rel, strings.TrimPrefix(id, "file "))
+			}
+			owner[id] = rel
+		}
+		src, err := os.ReadFile(filepath.Join(opts.Dir, filepath.FromSlash(rel)))
+		if err != nil {
+			return nil, err
+		}
+		f.Source, err = CompileSource(rel, src, CompileOptions{View: view, Func: fn, Package: pkg, LineDirectives: opts.LineDirectives})
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, f)
+	}
+	return files, nil
+}
+
+// packageName returns the package of the first hand-written Go file in
+// dir, or a name made from dir's base.
+func packageName(dir string) (string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "", err
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || isGenerated(filepath.Join(dir, name)) {
+			continue
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, name), nil, parser.PackageClauseOnly)
+		if err == nil {
+			return f.Name.Name, nil
+		}
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	for _, r := range strings.ToLower(filepath.Base(abs)) {
+		if r == '_' || unicode.IsLetter(r) || (unicode.IsDigit(r) && b.Len() > 0) {
+			b.WriteRune(r)
+		}
+	}
+	if b.Len() == 0 || !isIdent(b.String()) {
+		return "views", nil
+	}
+	return b.String(), nil
+}
+
+// isGenerated reports whether path is a file golara gen views wrote.
+func isGenerated(path string) bool {
+	if !strings.HasPrefix(filepath.Base(path), "zz_") || !strings.HasSuffix(path, ".katana.go") {
+		return false
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	head := make([]byte, len(Header))
+	n, _ := f.Read(head)
+	return string(head[:n]) == Header
+}
+
+// generatedIn lists the generated view files in dir.
+func generatedIn(dir string) ([]string, error) {
+	matches, err := filepath.Glob(filepath.Join(dir, "zz_*.katana.go"))
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, m := range matches {
+		if isGenerated(m) {
+			out = append(out, filepath.Base(m))
+		}
+	}
+	return out, nil
+}
+
+// WriteFiles writes the generated files into dir (only those whose
+// content changed) and removes generated files no template produces any
+// more. It returns the names written and removed.
+func WriteFiles(dir string, files []File) (written, removed []string, err error) {
+	keep := map[string]bool{}
+	for _, f := range files {
+		keep[f.Name] = true
+		path := filepath.Join(dir, f.Name)
+		if have, err := os.ReadFile(path); err == nil && bytes.Equal(have, f.Source) {
+			continue
+		}
+		if err := os.WriteFile(path, f.Source, 0o644); err != nil { //nolint:gosec // generated source, readable like any Go file
+			return written, removed, err
+		}
+		written = append(written, f.Name)
+	}
+	old, err := generatedIn(dir)
+	if err != nil {
+		return written, removed, err
+	}
+	for _, name := range old {
+		if !keep[name] {
+			if err := os.Remove(filepath.Join(dir, name)); err != nil {
+				return written, removed, err
+			}
+			removed = append(removed, name)
+		}
+	}
+	return written, removed, nil
+}
+
+// ErrStale reports generated files that do not match their templates.
+var ErrStale = errors.New("katana: generated views are out of date")
+
+// Stale lists the files WriteFiles would write or remove in dir; it
+// returns an error wrapping ErrStale when there are any.
+func Stale(dir string, files []File) ([]string, error) {
+	var stale []string
+	keep := map[string]bool{}
+	for _, f := range files {
+		keep[f.Name] = true
+		have, err := os.ReadFile(filepath.Join(dir, f.Name))
+		if err != nil || !bytes.Equal(bytes.ReplaceAll(have, []byte("\r\n"), []byte("\n")), f.Source) {
+			stale = append(stale, f.Name)
+		}
+	}
+	old, err := generatedIn(dir)
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range old {
+		if !keep[name] {
+			stale = append(stale, name)
+		}
+	}
+	if len(stale) > 0 {
+		return stale, fmt.Errorf("%w: %s", ErrStale, strings.Join(stale, ", "))
+	}
+	return nil, nil
+}

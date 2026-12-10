@@ -1,0 +1,229 @@
+Source: BladeBreakStatementsTest (all five methods)
+Source: BladeContinueStatementsTest (all five methods)
+-- break.katana --
+@for (i := 0; i < 10; i++)
+test
+@break
+@endfor
+-- break.go --
+for i := 0; i < 10; i++ {
+	w.Raw("test\n")
+	break
+}
+-- break_condition.katana --
+@for (i := 0; i < 10; i++)
+test
+@break(true)
+@endfor
+-- break_condition.go --
+for i := 0; i < 10; i++ {
+	w.Raw("test\n")
+	if true {
+		break
+	}
+}
+-- break_level.katana --
+@for (i := 0; i < 10; i++)
+@for (j := 0; j < 10; j++)
+test
+@break(2)
+@endfor
+@endfor
+-- break_level.go --
+__L1:
+for i := 0; i < 10; i++ {
+	for j := 0; j < 10; j++ {
+		w.Raw("test\n")
+		break __L1
+	}
+}
+-- break_spaced_level.katana --
+@for (i := 0; i < 10; i++)
+@for (j := 0; j < 10; j++)
+test
+@break( 2 )
+@endfor
+@endfor
+-- break_spaced_level.go --
+__L1:
+for i := 0; i < 10; i++ {
+	for j := 0; j < 10; j++ {
+		w.Raw("test\n")
+		break __L1
+	}
+}
+-- break_faulty_level.katana --
+@for (i := 0; i < 10; i++)
+test
+@break(-2)
+@endfor
+-- break_faulty_level.go --
+for i := 0; i < 10; i++ {
+	w.Raw("test\n")
+	break
+}
+-- continue.katana --
+@for (i := 0; i < 10; i++)
+test
+@continue
+@endfor
+-- continue.go --
+for i := 0; i < 10; i++ {
+	w.Raw("test\n")
+	continue
+}
+-- continue_condition.katana --
+@for (i := 0; i < 10; i++)
+test
+@continue(true)
+@endfor
+-- continue_condition.go --
+for i := 0; i < 10; i++ {
+	w.Raw("test\n")
+	if true {
+		continue
+	}
+}
+-- continue_level.katana --
+@for (i := 0; i < 10; i++)
+@for (j := 0; j < 10; j++)
+test
+@continue(2)
+@endfor
+@endfor
+-- continue_level.go --
+__L1:
+for i := 0; i < 10; i++ {
+	for j := 0; j < 10; j++ {
+		w.Raw("test\n")
+		continue __L1
+	}
+}
+-- continue_spaced_level.katana --
+@for (i := 0; i < 10; i++)
+@for (j := 0; j < 10; j++)
+test
+@continue( 2 )
+@endfor
+@endfor
+-- continue_spaced_level.go --
+__L1:
+for i := 0; i < 10; i++ {
+	for j := 0; j < 10; j++ {
+		w.Raw("test\n")
+		continue __L1
+	}
+}
+-- continue_faulty_level.katana --
+@for (i := 0; i < 10; i++)
+test
+@continue(-2)
+@endfor
+-- continue_faulty_level.go --
+for i := 0; i < 10; i++ {
+	w.Raw("test\n")
+	continue
+}
+-- level_pops_loops.katana --
+@foreach(a as x)@foreach(b as y){{ loop.Index }}@break(2)@endforeach @endforeach
+-- level_pops_loops.go --
+{
+	__items1 := a
+	loop := w.PushLoop(len(__items1))
+__L1:
+	for _, x := range __items1 {
+		loop.Next()
+		_ = x
+		{
+			__items2 := b
+			loop := w.PushLoop(len(__items2))
+			for _, y := range __items2 {
+				loop.Next()
+				_ = y
+				katana.Escape(w, loop.Index)
+				w.PopLoop()
+				break __L1
+			}
+			w.PopLoop()
+		}
+		w.Raw(" ")
+	}
+	w.PopLoop()
+}
+-- conditional_level_through_loops.katana --
+@foreach(a as x)@foreach(b as y)@foreach(c as z){{ loop.Index }}@if(z) @continue(3) @endif @endforeach @endforeach @endforeach
+-- conditional_level_through_loops.go --
+{
+	__items1 := a
+	loop := w.PushLoop(len(__items1))
+__L1:
+	for _, x := range __items1 {
+		loop.Next()
+		_ = x
+		{
+			__items2 := b
+			loop := w.PushLoop(len(__items2))
+			for _, y := range __items2 {
+				loop.Next()
+				_ = y
+				{
+					__items3 := c
+					loop := w.PushLoop(len(__items3))
+					for _, z := range __items3 {
+						loop.Next()
+						katana.Escape(w, loop.Index)
+						if z {
+							w.Raw(" ")
+							w.PopLoop()
+							w.PopLoop()
+							continue __L1
+						}
+						w.Raw(" ")
+					}
+					w.PopLoop()
+				}
+				w.Raw(" ")
+			}
+			w.PopLoop()
+		}
+		w.Raw(" ")
+	}
+	w.PopLoop()
+}
+-- break_in_switch_in_loop.katana --
+@while(x)@switch(y)@case(1)@break(2) @endswitch @endwhile
+-- break_in_switch_in_loop.go --
+__L1:
+for x {
+	switch y {
+	case 1:
+		break __L1
+	}
+	w.Raw(" ")
+}
+-- continue_skips_switch.katana --
+@while(x)@switch(y)@case(1)@continue(1)a @endswitch @endwhile
+-- continue_skips_switch.go --
+for x {
+	switch y {
+	case 1:
+		continue
+	}
+	w.Raw(" ")
+}
+-- break_outside.katana --
+@break
+-- break_outside.err --
+break_outside.katana.html:1:1: @break outside a loop or @switch
+-- continue_outside.katana --
+@if(a) @continue @endif
+-- continue_outside.err --
+continue_outside.katana.html:1:8: @continue outside a loop
+-- break_too_deep.katana --
+@for(;;) @break(3) @endfor
+-- break_too_deep.err --
+break_too_deep.katana.html:1:10: @break(3) needs 3 enclosing loops or @switch blocks, found 1
+-- break_invalid_condition.katana --
+@for(;;) @break(a +) @endfor
+-- break_invalid_condition.err --
+break_invalid_condition.katana.html:1:20: invalid Go @break condition: expected operand, found 'EOF'

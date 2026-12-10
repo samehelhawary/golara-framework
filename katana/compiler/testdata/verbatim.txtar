@@ -1,0 +1,80 @@
+Source: BladeVerbatimTest::testVerbatimBlocksAreCompiled
+Source: BladeVerbatimTest::testVerbatimBlocksWithMultipleLinesAreCompiled
+Source: BladeVerbatimTest::testMultipleVerbatimBlocksAreCompiled
+Source: BladeVerbatimTest::testRawBlocksAreRenderedInTheRightOrder (@php → @go)
+Source: BladeVerbatimTest::testMultilineTemplatesWithRawBlocksAreRenderedInTheRightOrder
+Source: BladeVerbatimTest::testRawBlocksDontGetMixedUpWhenSomeAreRemovedByBladeComments
+Source: BladeVerbatimTest::testNewlinesAreInsertedCorrectlyAfterEcho
+-- single.katana --
+@verbatim {{ a }} @if(b) {{ b }} @endif @endverbatim
+-- single.go --
+w.Raw(" {{ a }} @if(b) {{ b }} @endif ")
+-- multiline.katana --
+Some text
+@verbatim
+    {{ a }}
+    @if(b)
+        {{ b }}
+    @endif
+@endverbatim
+-- multiline.go --
+w.Raw("Some text\n\n    {{ a }}\n    @if(b)\n        {{ b }}\n    @endif\n")
+-- multiple.katana --
+@verbatim {{ a }} @endverbatim {{ b }} @verbatim {{ c }} @endverbatim
+-- multiple.go --
+w.Raw(" {{ a }}  ")
+katana.Escape(w, b)
+w.Raw("  {{ c }} ")
+-- order.katana --
+@go(w.Raw("#1")) @verbatim {{ #2 }} @endverbatim @verbatim {{ #3 }} @endverbatim @go(w.Raw("#4"))
+-- order.go --
+w.Raw("#1")
+w.Raw("  {{ #2 }}   {{ #3 }}  ")
+w.Raw("#4")
+-- multiline_order.katana --
+{{ first }}
+@go
+    w.Raw(second)
+@endgo
+@if (conditional)
+    {{ third }}
+@endif
+@verbatim
+    {{ fourth }} @include("test")
+@endverbatim
+@go(w.Raw(fifth))
+-- multiline_order.go --
+katana.Escape(w, first)
+w.Raw("\n")
+
+w.Raw(second)
+
+if conditional {
+	w.Raw("    ")
+	katana.Escape(w, third)
+	w.Raw("\n")
+}
+w.Raw("\n    {{ fourth }} @include(\"test\")\n\n")
+w.Raw(fifth)
+-- comment_hides_verbatim.katana --
+{{-- @verbatim Block #1 @endverbatim --}} @go(_ = "Block #2")
+-- comment_hides_verbatim.go --
+w.Raw(" ")
+_ = "Block #2"
+-- newlines.katana --
+test @verbatim
+hello world
+@endverbatim
+-- newlines.go --
+w.Raw("test \nhello world\n")
+-- echo_then_verbatim.katana --
+{{ 1 }}@verbatim
+hello world
+@endverbatim
+-- echo_then_verbatim.go --
+katana.Escape(w, 1)
+w.Raw("\nhello world\n")
+-- unclosed.katana --
+@verbatim {{ a }}
+-- unclosed.err --
+unclosed.katana.html:1:1: @verbatim is not closed (missing @endverbatim)

@@ -1,0 +1,21 @@
+Source: BladeCommentsTest::testCommentsAreCompiled
+Source: BladeCommentsTest::testBladeCodeInsideCommentsIsNotCompiled
+-- inline.katana --
+{{--this is a comment--}}
+-- inline.go --
+-- multiline.katana --
+{{--
+this is a comment
+--}}
+-- multiline.go --
+-- code_inside.katana --
+{{-- @foreach() {{ x }} --}}
+-- code_inside.go --
+-- around.katana --
+a{{-- c --}}b
+-- around.go --
+w.Raw("ab")
+-- unclosed.katana --
+{{-- open
+-- unclosed.err --
+unclosed.katana.html:1:1: comment is not closed (missing --}})

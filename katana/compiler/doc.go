@@ -1,4 +1,22 @@
-// Package compiler provides the Katana template parser and Go code generator used by golara gen views.
+// Package compiler turns Katana templates (*.katana.html, the source
+// framework's Blade syntax with Go expressions) into Go code; golara gen
+// views runs it over resources/views.
 //
-// It is built in Phase 5 of the port.
+// [Parse] reads one template into an AST ([Template]); [Compile] turns it
+// into the Go source of one view; [Generate] compiles every template
+// under a directory and [WriteFiles] writes the results next to them,
+// one zz_<name>.katana.go file per template, removing stale ones.
+//
+// The syntax follows the source framework: {{ expr }} echoes escaped,
+// {!! expr !!} raw, {{-- … --}} is a comment, @{{ … }} and @@name stay
+// literal, and @name(args) directives drive control flow. A directive is
+// recognised only after a non-word character and only when its name is
+// known, so text such as e-mail addresses passes through. Every
+// expression is Go and is checked with go/parser at generation time;
+// type errors surface from go build. As in the source framework's
+// rendered output, a newline right after a directive is dropped (PHP
+// swallowed it after ?>), while echoes and @verbatim keep theirs.
+//
+// Directives live in a table ([Spec]); each slice of the port adds
+// entries: control flow and loops here, layouts and components later.
 package compiler

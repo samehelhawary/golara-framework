@@ -1,0 +1,13 @@
+@props(title string, items []Item)
+<!DOCTYPE html>
+<html>
+<head><title>{{ title }}</title></head>
+<body>
+<h1>{{ title }}</h1>
+<ul>
+@foreach(items as item)
+  <li data-n="{{ loop.Iteration }}"@if(loop.Last) class="last"@endif><a href="/items/{{ item.ID }}">{{ item.Name }}</a> {{ item.Price }}</li>
+@endforeach
+</ul>
+</body>
+</html>

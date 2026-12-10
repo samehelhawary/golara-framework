@@ -1,0 +1,57 @@
+{{-- Control flow, rendered by TestFlow. --}}
+@use("strings")
+@props(users []User, n int, mode string = "list", note *string)
+<section>
+@if(len(users) == 0)
+  <p>no users</p>
+@elseif(len(users) == 1)
+  <p>one user</p>
+@else
+  <p>{{ len(users) }} users</p>
+@endif
+@unless(mode == "list")
+  <p>mode {{ mode }}</p>
+@endunless
+@isset(note)
+  <p>note: {{ *note }}</p>
+@endisset
+@empty(users)
+  <p>empty!</p>
+@endempty
+@switch(n)
+  @case(1)
+    <b>one</b>
+    @break
+  @case(2, 3)
+    <b>two or three</b>
+    @break
+  @default
+    <b>many</b>
+@endswitch
+<ol>
+@forelse(users as i => u)
+  <li>{{ i }}:{{ u.Name }}@if(u.Admin) (admin)@endif [{{ loop.Iteration }}/{{ loop.Count }}@if(loop.First)*@endif]
+  @foreach(u.Roles as role)
+    @if(role == "skip") @continue @endif
+    @if(role == "stop") @break(2) @endif
+    <i>{{ loop.Parent.Iteration }}.{{ loop.Iteration }} {{ strings.ToUpper(role) }}</i>
+  @endforeach
+  </li>
+@empty
+  <li>nobody</li>
+@endforelse
+</ol>
+@go
+	total := 0
+	for i := range n {
+		total += i
+	}
+@endgo
+<p>total {{ total }}, @bool(n > 2), {!! "<em>raw</em>" !!}</p>
+@for(i := 0; i < 3; i++){{ i }}@endfor
+@go(k := 0)
+@while(k < 2)k{{ k }}@go(k++)
+@endwhile
+@verbatim{{ not echoed }} @if(x)@endverbatim
+@{{ literal }} me@example.com @@if
+</section>

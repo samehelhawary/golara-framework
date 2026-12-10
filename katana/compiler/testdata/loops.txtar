@@ -1,0 +1,403 @@
+Source: BladeForStatementsTest::testForStatementsAreCompiled
+Source: BladeForStatementsTest::testNestedForStatementsAreCompiled
+Source: BladeForeachStatementsTest::testForeachStatementsAreCompiled
+Source: BladeForeachStatementsTest::testForeachStatementsAreCompileWithUppercaseSyntax
+Source: BladeForeachStatementsTest::testForeachStatementsAreCompileWithMultipleLine
+Source: BladeForeachStatementsTest::testNestedForeachStatementsAreCompiled
+Source: BladeForeachStatementsTest::testLoopContentHolderIsExtractedFromForeachStatements
+Source: BladeForeachStatementsTest::testForeachStatementsThrowHumanizedMessageWhenInvalidStatement
+Source: BladeForelseStatementsTest (all five methods)
+Source: BladeWhileStatementsTest::testWhileStatementsAreCompiled
+Source: BladeWhileStatementsTest::testNestedWhileStatementsAreCompiled
+-- for.katana --
+@for (i := 0; i < 10; i++)
+test
+@endfor
+-- for.go --
+for i := 0; i < 10; i++ {
+	w.Raw("test\n")
+}
+-- for_nested.katana --
+@for (i := 0; i < 10; i++)
+@for (j := 0; j < 20; j++)
+test
+@endfor
+@endfor
+-- for_nested.go --
+for i := 0; i < 10; i++ {
+	for j := 0; j < 20; j++ {
+		w.Raw("test\n")
+	}
+}
+-- for_range.katana --
+@for(i := range 3){{ i }}@endfor
+-- for_range.go --
+for i := range 3 {
+	katana.Escape(w, i)
+}
+-- for_invalid.katana --
+@for(i := 0; i < 10; i++ {) x @endfor
+-- for_invalid.err --
+for_invalid.katana.html:1:27: invalid Go @for clause: expected '}', found 'EOF'
+-- for_comment_escape.katana --
+@for(i := 0; i < 3; i++ // ) x @endfor
+-- for_comment_escape.err --
+for_comment_escape.katana.html:1:28: invalid Go @for clause: expected '{', found newline
+-- foreach.katana --
+@foreach (this.GetUsers() as user)
+test
+@endforeach
+-- foreach.go --
+for _, user := range this.GetUsers() {
+	_ = user
+	w.Raw("test\n")
+}
+-- foreach_uppercase.katana --
+@foreach (this.GetUsers() AS user)
+test
+@endforeach
+-- foreach_uppercase.go --
+for _, user := range this.GetUsers() {
+	_ = user
+	w.Raw("test\n")
+}
+-- foreach_multiline.katana --
+@foreach ([]string{
+"foo",
+"bar",
+} as label)
+test
+@endforeach
+-- foreach_multiline.go --
+for _, label := range []string{"foo", "bar"} {
+	_ = label
+	w.Raw("test\n")
+}
+-- foreach_nested.katana --
+@foreach (this.GetUsers() as user)
+@foreach (user.Tags as tag)
+tag info
+@endforeach
+@endforeach
+-- foreach_nested.go --
+for _, user := range this.GetUsers() {
+	for _, tag := range user.Tags {
+		_ = tag
+		w.Raw("tag info\n")
+	}
+}
+-- foreach_holders.katana --
+@foreach (someUSers1 as user)@endforeach
+@foreach (users.Get() as user)@endforeach
+@foreach (   users as user)@endforeach
+@foreach(resolve("App\\DataProviders\\" + provider).Data() as key => value)
+    <input {{ cond(foo, "bar", "baz") }}>
+@endforeach
+-- foreach_holders.go --
+for _, user := range someUSers1 {
+	_ = user
+}
+for _, user := range users.Get() {
+	_ = user
+}
+for _, user := range users {
+	_ = user
+}
+for key, value := range resolve("App\\DataProviders\\" + provider).Data() {
+	_ = key
+	_ = value
+	w.Raw("    <input ")
+	katana.Escape(w, cond(foo, "bar", "baz"))
+	w.Raw(">\n")
+}
+-- foreach_key_comma.katana --
+@foreach(m as k, v){{ k }}={{ v }}@endforeach
+-- foreach_key_comma.go --
+for k, v := range m {
+	katana.Escape(w, k)
+	w.Raw("=")
+	katana.Escape(w, v)
+}
+-- foreach_blank.katana --
+@foreach(m as _ => _)x @endforeach
+@foreach(m as k => _){{ k }}@endforeach
+-- foreach_blank.go --
+for range m {
+	w.Raw("x ")
+}
+for k := range m {
+	katana.Escape(w, k)
+}
+-- foreach_as_in_string.katana --
+@foreach(f("a as b") as x){{ x }}@endforeach
+-- foreach_as_in_string.go --
+for _, x := range f("a as b") {
+	katana.Escape(w, x)
+}
+-- foreach_loop.katana --
+@foreach(users as user)
+{{ loop.Iteration }}/{{ loop.Count }}@if(loop.Last) last @endif
+@foreach(user.Tags as tag){{ loop.Parent.Index }}{{ tag }}@endforeach
+@endforeach
+-- foreach_loop.go --
+{
+	__items1 := users
+	loop := w.PushLoop(len(__items1))
+	for _, user := range __items1 {
+		loop.Next()
+		katana.Escape(w, loop.Iteration)
+		w.Raw("/")
+		katana.Escape(w, loop.Count)
+		if loop.Last {
+			w.Raw(" last ")
+		}
+		{
+			__items2 := user.Tags
+			loop := w.PushLoop(len(__items2))
+			for _, tag := range __items2 {
+				loop.Next()
+				katana.Escape(w, loop.Parent.Index)
+				katana.Escape(w, tag)
+			}
+			w.PopLoop()
+		}
+	}
+	w.PopLoop()
+}
+-- foreach_loop_only_inner.katana --
+@foreach(a as x)@foreach(b as y){{ loop.Index }}@endforeach @endforeach
+-- foreach_loop_only_inner.go --
+{
+	__items1 := a
+	loop := w.PushLoop(len(__items1))
+	for _, x := range __items1 {
+		loop.Next()
+		_ = x
+		{
+			__items2 := b
+			loop := w.PushLoop(len(__items2))
+			for _, y := range __items2 {
+				loop.Next()
+				_ = y
+				katana.Escape(w, loop.Index)
+			}
+			w.PopLoop()
+		}
+		w.Raw(" ")
+	}
+	w.PopLoop()
+}
+-- foreach_bare.katana --
+@foreach
+test
+@endforeach
+-- foreach_bare.err --
+foreach_bare.katana.html:1:1: Malformed @foreach statement.
+-- foreach_empty_args.katana --
+@foreach()
+test
+@endforeach
+-- foreach_empty_args.err --
+foreach_empty_args.katana.html:1:1: Malformed @foreach statement.
+-- foreach_spaced_empty.katana --
+@foreach ()
+test
+@endforeach
+-- foreach_spaced_empty.err --
+foreach_spaced_empty.katana.html:1:1: Malformed @foreach statement.
+-- foreach_no_as.katana --
+@foreach(test)
+test
+@endforeach
+-- foreach_no_as.err --
+foreach_no_as.katana.html:1:1: Malformed @foreach statement.
+-- foreach_no_target.katana --
+@foreach(test as)
+test
+@endforeach
+-- foreach_no_target.err --
+foreach_no_target.katana.html:1:1: Malformed @foreach statement.
+-- foreach_only_as.katana --
+@foreach(as)
+test
+@endforeach
+-- foreach_only_as.err --
+foreach_only_as.katana.html:1:1: Malformed @foreach statement.
+-- foreach_spaced_as.katana --
+@foreach ( as )
+test
+@endforeach
+-- foreach_spaced_as.err --
+foreach_spaced_as.katana.html:1:1: Malformed @foreach statement.
+-- foreach_bad_target.katana --
+@foreach(items as a.b)x @endforeach
+-- foreach_bad_target.err --
+foreach_bad_target.katana.html:1:1: Malformed @foreach statement: "a.b" is not a Go identifier.
+-- foreach_bad_key.katana --
+@foreach(items as 1 => v)x @endforeach
+-- foreach_bad_key.err --
+foreach_bad_key.katana.html:1:1: Malformed @foreach statement: "1" is not a Go identifier.
+-- forelse.katana --
+@forelse (this.GetUsers() as user)
+breeze
+@empty
+empty
+@endforelse
+-- forelse.go --
+{
+	__empty1 := true
+	for _, user := range this.GetUsers() {
+		__empty1 = false
+		_ = user
+		w.Raw("breeze\n")
+	}
+	if __empty1 {
+		w.Raw("empty\n")
+	}
+}
+-- forelse_uppercase.katana --
+@forelse (this.GetUsers() AS user)
+breeze
+@empty
+empty
+@endforelse
+-- forelse_uppercase.go --
+{
+	__empty1 := true
+	for _, user := range this.GetUsers() {
+		__empty1 = false
+		_ = user
+		w.Raw("breeze\n")
+	}
+	if __empty1 {
+		w.Raw("empty\n")
+	}
+}
+-- forelse_multiline.katana --
+@forelse ([]string{
+"foo",
+"bar",
+} as label)
+breeze
+@empty
+empty
+@endforelse
+-- forelse_multiline.go --
+{
+	__empty1 := true
+	for _, label := range []string{"foo", "bar"} {
+		__empty1 = false
+		_ = label
+		w.Raw("breeze\n")
+	}
+	if __empty1 {
+		w.Raw("empty\n")
+	}
+}
+-- forelse_nested.katana --
+@forelse (this.GetUsers() as user)
+@forelse (user.Tags as tag)
+breeze
+@empty
+tag empty
+@endforelse
+@empty
+empty
+@endforelse
+-- forelse_nested.go --
+{
+	__empty1 := true
+	for _, user := range this.GetUsers() {
+		__empty1 = false
+		{
+			__empty2 := true
+			for _, tag := range user.Tags {
+				__empty2 = false
+				_ = tag
+				w.Raw("breeze\n")
+			}
+			if __empty2 {
+				w.Raw("tag empty\n")
+			}
+		}
+	}
+	if __empty1 {
+		w.Raw("empty\n")
+	}
+}
+-- forelse_loop.katana --
+@forelse(items as i){{ loop.Index }}@empty none @endforelse
+-- forelse_loop.go --
+{
+	__empty1 := true
+	__items1 := items
+	loop := w.PushLoop(len(__items1))
+	for _, i := range __items1 {
+		__empty1 = false
+		loop.Next()
+		_ = i
+		katana.Escape(w, loop.Index)
+	}
+	w.PopLoop()
+	if __empty1 {
+		w.Raw(" none ")
+	}
+}
+-- forelse_without_empty.katana --
+@forelse(items as i){{ i }}@endforelse
+-- forelse_without_empty.go --
+for _, i := range items {
+	katana.Escape(w, i)
+}
+-- forelse_two_empties.katana --
+@forelse(items as i) @empty a @empty b @endforelse
+-- forelse_two_empties.err --
+forelse_two_empties.katana.html:1:31: a second @empty in @forelse
+-- forelse_bare.katana --
+@forelse
+breeze
+@empty
+tag empty
+@endforelse
+-- forelse_bare.err --
+forelse_bare.katana.html:1:1: Malformed @forelse statement.
+-- forelse_no_as.katana --
+@forelse(test)
+breeze
+@empty
+tag empty
+@endforelse
+-- forelse_no_as.err --
+forelse_no_as.katana.html:1:1: Malformed @forelse statement.
+-- forelse_only_as.katana --
+@forelse ( as )
+breeze
+@empty
+tag empty
+@endforelse
+-- forelse_only_as.err --
+forelse_only_as.katana.html:1:1: Malformed @forelse statement.
+-- while.katana --
+@while (foo)
+test
+@endwhile
+-- while.go --
+for foo {
+	w.Raw("test\n")
+}
+-- while_nested.katana --
+@while (foo)
+@while (bar)
+test
+@endwhile
+@endwhile
+-- while_nested.go --
+for foo {
+	for bar {
+		w.Raw("test\n")
+	}
+}
+-- foreach_type_iter.katana --
+@forelse([]A As A)@endforelse
+-- foreach_type_iter.err --
+foreach_type_iter.katana.html:1:10: invalid Go @forelse expression: []A cannot be used as a value here

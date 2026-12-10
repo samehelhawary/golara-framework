@@ -1,0 +1,202 @@
+Source: BladeIfStatementsTest::testIfStatementsAreCompiled
+Source: BladeIfStatementsTest::testSwitchstatementsAreCompiled
+Source: BladeElseIfStatementsTest::testElseIfStatementsAreCompiled
+Source: BladeElseStatementsTest::testElseStatementsAreCompiled
+Source: BladeUnlessStatementsTest::testUnlessStatementsAreCompiled
+Source: BladeIfIssetStatementsTest::testIfStatementsAreCompiled
+Source: BladeIfEmptyStatementsTest::testIfStatementsAreCompiled
+-- if.katana --
+@if (name(foo(bar)))
+breeze
+@endif
+-- if.go --
+if name(foo(bar)) {
+	w.Raw("breeze\n")
+}
+-- elseif.katana --
+@if(name(foo(bar)))
+breeze
+@elseif(boom(breeze))
+boom
+@endif
+-- elseif.go --
+if name(foo(bar)) {
+	w.Raw("breeze\n")
+} else if boom(breeze) {
+	w.Raw("boom\n")
+}
+-- else.katana --
+@if (name(foo(bar)))
+breeze
+@else
+boom
+@endif
+-- else.go --
+if name(foo(bar)) {
+	w.Raw("breeze\n")
+} else {
+	w.Raw("boom\n")
+}
+-- else_keeps_parens.katana --
+@if(a) x @else (y) @endif
+-- else_keeps_parens.go --
+if a {
+	w.Raw(" x ")
+} else {
+	w.Raw(" (y) ")
+}
+-- unless.katana --
+@unless (name(foo(bar)))
+breeze
+@endunless
+-- unless.go --
+if !(name(foo(bar))) {
+	w.Raw("breeze\n")
+}
+-- unless_else.katana --
+@unless(a) x @elseif(b) y @else z @endunless
+-- unless_else.go --
+if !(a) {
+	w.Raw(" x ")
+} else if b {
+	w.Raw(" y ")
+} else {
+	w.Raw(" z ")
+}
+-- isset.katana --
+@isset (test)
+breeze
+@endisset
+-- isset.go --
+if katana.Isset(test) {
+	w.Raw("breeze\n")
+}
+-- isset_many.katana --
+@isset(a, b.c) both @else not @endisset
+-- isset_many.go --
+if katana.Isset(a) && katana.Isset(b.c) {
+	w.Raw(" both ")
+} else {
+	w.Raw(" not ")
+}
+-- empty.katana --
+@empty (test)
+breeze
+@endempty
+-- empty.go --
+if katana.Empty(test) {
+	w.Raw("breeze\n")
+}
+-- switch.katana --
+@switch(true)
+@case(1)
+foo
+@case(2)
+bar
+@endswitch
+foo
+@switch(true)
+@case(1)
+foo
+@case(2)
+bar
+@endswitch
+-- switch.go --
+switch true {
+case 1:
+	w.Raw("foo\n")
+case 2:
+	w.Raw("bar\n")
+}
+w.Raw("foo\n")
+switch true {
+case 1:
+	w.Raw("foo\n")
+case 2:
+	w.Raw("bar\n")
+}
+-- switch_break_default.katana --
+@switch(n)
+    @case(1, 2)
+        small
+        @break
+        unreachable
+    @default
+        other
+@endswitch
+-- switch_break_default.go --
+switch n {
+case 1, 2:
+	w.Raw("        small\n        ")
+default:
+	w.Raw("        other\n")
+}
+-- switch_text_before_case.katana --
+@switch(n) text @case(1) x @endswitch
+-- switch_text_before_case.err --
+switch_text_before_case.katana.html:1:11: only @case and @default may follow @switch
+-- switch_two_defaults.katana --
+@switch(n) @default a @default b @endswitch
+-- switch_two_defaults.err --
+switch_two_defaults.katana.html:1:23: a second @default in @switch
+-- else_after_else.katana --
+@if(a) @else @elseif(b) @endif
+-- else_after_else.err --
+else_after_else.katana.html:1:14: @elseif after @else
+-- unclosed.katana --
+@if(a)
+-- unclosed.err --
+unclosed.katana.html:1:1: @if is not closed (missing @endif)
+-- stray_end.katana --
+@endif
+-- stray_end.err --
+stray_end.katana.html:1:1: unexpected @endif
+-- wrong_end.katana --
+@if(a) @endforeach
+-- wrong_end.err --
+wrong_end.katana.html:1:8: unexpected @endforeach (@if is closed by @endif)
+-- stray_else.katana --
+@else
+-- stray_else.err --
+stray_else.katana.html:1:1: unexpected @else outside @empty, @if, @isset, @unless
+-- no_condition.katana --
+@if x @endif
+-- no_condition.err --
+no_condition.katana.html:1:1: @if needs arguments: @if(…)
+-- empty_bare.katana --
+@empty x @endempty
+-- empty_bare.err --
+empty_bare.katana.html:1:1: @empty needs a value: @empty(x), or is used inside @forelse
+-- unclosed_args.katana --
+@if(a(b)
+-- unclosed_args.err --
+unclosed_args.katana.html:1:4: the arguments of @if are not closed (missing ))
+-- invalid_condition.katana --
+@if(a ==) x @endif
+-- invalid_condition.err --
+invalid_condition.katana.html:1:9: invalid Go @if condition: expected operand, found 'EOF'
+-- composite_in_headers.katana --
+@if(p == (T{A: 1})) a @elseif(x == T{}) b @endif
+@switch(T{}) @case(T{A: 1}) c @endswitch
+@while(x != T{}) d @endwhile
+@forelse([]int{1, 2} as v){{ v }}@endforelse
+@for(_ = range []int{1}) e @endfor
+-- composite_in_headers.go --
+if p == (T{A: 1}) {
+	w.Raw(" a ")
+} else if (x == T{}) {
+	w.Raw(" b ")
+}
+switch (T{}) {
+case T{A: 1}:
+	w.Raw(" c ")
+}
+for (x != T{}) {
+	w.Raw(" d ")
+}
+for _, v := range []int{1, 2} {
+	katana.Escape(w, v)
+}
+for _ = range []int{1} {
+	w.Raw(" e ")
+}
