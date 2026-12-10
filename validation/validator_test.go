@@ -138,7 +138,7 @@ func TestRuleValueForms(t *testing.T) {
 		t.Errorf("unexpected failures %v", r.Failures())
 	}
 	// Source: testValidateUsingRegexRuleWithPipe: the list form keeps the pipe.
-	Register(RuleDef{Name: "t_regex_echo", MaxArgs: -1, Fn: func(v *Value, p *Params) bool { return p.Args[0] == "/a|b/" }})
+	registerForTest(t, RuleDef{Name: "t_regex_echo", MaxArgs: -1, Fn: func(v *Value, p *Params) bool { return p.Args[0] == "/a|b/" }})
 	if r := validate(t, Rules{"x": []any{"t_regex_echo:/a|b/"}}, map[string]any{"x": "v"}); r.Fails() {
 		t.Error("list-form rule should keep the pipe")
 	}
@@ -451,7 +451,7 @@ func TestExclude(t *testing.T) {
 
 func TestBailAndImplicitStop(t *testing.T) {
 	// Source: testBail / testImplicitRuleStopsFurtherRules
-	Register(RuleDef{Name: "t_fail", Fn: func(*Value, *Params) bool { return false }})
+	registerForTest(t, RuleDef{Name: "t_fail", Fn: func(*Value, *Params) bool { return false }})
 	r := validate(t, Rules{"a": "bail|t_string|t_fail", "b": "t_string|t_fail", "c": "required|t_fail", "d": "required_with:x|t_fail"},
 		map[string]any{"a": 1, "b": 1, "c": "", "d": 1})
 	if got := failedNames(r, "a"); !reflect.DeepEqual(got, []string{"t_string"}) {
@@ -559,6 +559,7 @@ func TestCustomRules(t *testing.T) {
 	if r.FailuresFor("f") == nil {
 		t.Error("a bare Rule value")
 	}
+	forgetRulesAfter(t, "t_custom_ext", "t_custom_impl")
 	Extend("t_custom_ext", func(v *Value, p *Params) bool { return v.Value == "ok" })
 	ExtendImplicit("t_custom_impl", func(v *Value, p *Params) bool { return v.Present })
 	r = validate(t, Rules{"a": "t_custom_ext", "b": "t_custom_impl|t_fail_never"}, map[string]any{"a": "no"})
@@ -673,7 +674,7 @@ func TestValidatedData(t *testing.T) {
 		t.Errorf("validated = %v", r.Validated())
 	}
 
-	Register(RuleDef{Name: "t_noop_array", Fn: func(*Value, *Params) bool { return true }})
+	registerForTest(t, RuleDef{Name: "t_noop_array", Fn: func(*Value, *Params) bool { return true }})
 	if _, ok := LookupRule("array"); !ok {
 		Register(RuleDef{Name: "array", Fn: func(*Value, *Params) bool { return true }, MaxArgs: -1})
 	}
@@ -725,7 +726,7 @@ func TestValidAndInvalid(t *testing.T) {
 func TestValueScope(t *testing.T) {
 	data := map[string]any{"a": []any{map[string]any{"b": 1, "c": 2}}}
 	var seen *Value
-	Register(RuleDef{Name: "t_scope", Fn: func(v *Value, _ *Params) bool { seen = v; return true }})
+	registerForTest(t, RuleDef{Name: "t_scope", Fn: func(v *Value, _ *Params) bool { seen = v; return true }})
 	validate(t, Rules{"a.*.b": "t_scope|t_string|nullable"}, data)
 	if seen == nil || seen.Attribute != "a.0.b" || seen.Value != 1 || !seen.Present {
 		t.Fatalf("value = %+v", seen)
@@ -884,4 +885,23 @@ func TestRuleNamer(t *testing.T) {
 	if f := res.FailuresFor("x"); len(f) != 1 || f[0].Rule != "any_of" {
 		t.Errorf("failures = %v", f)
 	}
+}
+
+// registerForTest registers a rule for one test and removes it when the
+// test ends, so the test can run again (-count) or with other values.
+func registerForTest(t *testing.T, def RuleDef) {
+	t.Helper()
+	Register(def)
+	forgetRulesAfter(t, def.Name)
+}
+
+// forgetRulesAfter removes the named rules when the test ends.
+func forgetRulesAfter(t *testing.T, names ...string) {
+	t.Cleanup(func() {
+		registryMu.Lock()
+		defer registryMu.Unlock()
+		for _, n := range names {
+			delete(registry, NormalizeRuleName(n))
+		}
+	})
 }

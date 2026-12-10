@@ -2,6 +2,9 @@ package inflector
 
 import (
 	"errors"
+	"fmt"
+	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -120,18 +123,22 @@ func TestUncountable(t *testing.T) {
 	eq(t, "recommended", Plural("recommended", 2))
 	eq(t, "Related", Plural("Related", 2))
 
-	if Uncountable("golara") {
-		t.Fatal("golara must not start uncountable")
+	// The uncountable list is process-wide: each run adds its own word.
+	word := fmt.Sprintf("golara%d", uncountableRuns.Add(1))
+	if Uncountable(word) {
+		t.Fatalf("%s must not start uncountable", word)
 	}
 
-	AddUncountable("Golara")
+	AddUncountable(strings.ToUpper(word[:1]) + word[1:])
 
-	if !Uncountable("golara") {
-		t.Fatal("golara must be uncountable after AddUncountable")
+	if !Uncountable(word) {
+		t.Fatalf("%s must be uncountable after AddUncountable", word)
 	}
 
-	eq(t, "golara", Plural("golara", 2))
+	eq(t, word, Plural(word, 2))
 }
+
+var uncountableRuns atomic.Int64
 
 func TestUseLanguage(t *testing.T) {
 	if err := UseLanguage("English"); err != nil {

@@ -3,6 +3,7 @@ package http
 import (
 	stderrors "errors"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/samehelhawary/golara-framework/errors"
@@ -162,8 +163,14 @@ func TestViewErrorPages(t *testing.T) {
 	}
 }
 
-func TestViewErrorPageFailure(t *testing.T) {
+// registerFailingErrorView registers errors.418 once: the registry is
+// process-wide.
+var registerFailingErrorView = sync.OnceFunc(func() {
 	view.Register(view.Typed(view.Binding[vpage]{Name: "errors.418", Func: vfailFn}))
+})
+
+func TestViewErrorPageFailure(t *testing.T) {
+	registerFailingErrorView()
 	status, body, _ := renderWith(t, renderCase{o: RenderOptions{View: ViewErrorPages}}, errors.HTTP(418, ""))
 	if status != 418 || strings.Contains(body, "half") || !strings.Contains(body, "<!DOCTYPE html>") {
 		t.Errorf("failing error view = %d %q", status, body)
