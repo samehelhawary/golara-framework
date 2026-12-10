@@ -66,6 +66,15 @@ func (*Ptr) Handle(context.Context, Local) error {
 	return nil
 }
 
+type Queued struct{}
+
+func (Queued) ShouldQueue() {}
+
+func (*Queued) Handle(_ context.Context, e Local) error {
+	fmt.Println("queued", e.N)
+	return nil
+}
+
 type hidden struct{}
 
 func (hidden) Handle(context.Context, Local) error { return nil }
@@ -89,10 +98,13 @@ import (
 	"%[1]s/listeners"
 	"%[1]s/orders"
 	"github.com/samehelhawary/golara-framework/events"
+	"github.com/samehelhawary/golara-framework/queue"
 )
 
 func main() {
 	d := events.New()
+	m := queue.NewManager(queue.Config{Default: "sync", Connections: map[string]map[string]any{"sync": {"driver": "sync"}}})
+	d.UseQueue(m.QueueListener)
 	listeners.RegisterListeners(d)
 	ctx := context.Background()
 	_ = events.DispatchTo(ctx, d, orders.Shipped{ID: 1})
@@ -124,9 +136,13 @@ func TestGenerateBuilds(t *testing.T) {
 	}
 	var got []string
 	for _, l := range res.Listeners {
-		got = append(got, l.Type+" "+l.Event+" "+l.Make)
+		s := l.Type + " " + l.Event + " " + l.Make
+		if l.Queued {
+			s += " " + l.Name + " " + l.ListenerType
+		}
+		got = append(got, s)
 	}
-	want := []string{"Audit *ord.Shipped NewAudit()", "Fn Local *new(Fn)", "Ptr Local &Ptr{}", "SendMail ord.Shipped SendMail{}"}
+	want := []string{"Audit *ord.Shipped NewAudit()", "Fn Local *new(Fn)", "Ptr Local &Ptr{}", "Queued Local &Queued{} listeners.Queued *Queued", "SendMail ord.Shipped SendMail{}"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("listeners\n got %q\nwant %q", got, want)
 	}
@@ -152,7 +168,7 @@ func TestGenerateBuilds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("go run: %v\n%s\n%s", err, out, res.Source)
 	}
-	if got := strings.TrimSpace(string(out)); got != "mail 1\naudit 2\nfn 3\nptr" {
+	if got := strings.TrimSpace(string(out)); got != "mail 1\naudit 2\nfn 3\nptr\nqueued 3" {
 		t.Errorf("output:\n%s", got)
 	}
 }
@@ -198,6 +214,19 @@ func TestGenerateNoListenersAndErrors(t *testing.T) {
 		t.Errorf("conflict: %v", err)
 	}
 	_ = os.Remove(filepath.Join(dir, "y.go"))
+
+	// A queued listener built by its constructor, in a package that
+	// imports another "queue".
+	write(t, filepath.Join(dir, "x.go"), "package a\n\nimport (\n\t\"context\"\n\tqueue \"x/queue\"\n)\n\ntype X struct{}\n\nfunc NewX() *X { return nil }\n\nfunc (X) ShouldQueue() {}\n\nfunc (X) Handle(context.Context, queue.E) error { return nil }\n")
+	res, err = Generate(Options{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if src := string(res.Source); !strings.Contains(src, `golaraqueue "github.com/samehelhawary/golara-framework/queue"`) ||
+		!strings.Contains(src, `golaraqueue.RegisterListener[*X, queue.E]("a.X", func() *X { return NewX() })`) {
+		t.Errorf("queued listener:\n%s", src)
+	}
+	_ = os.Remove(filepath.Join(dir, "x.go"))
 	// A package named events gets the framework's events aliased.
 	write(t, filepath.Join(dir, "x.go"), "package a\n\nimport (\n\t\"context\"\n\t\"example.com/app/events\"\n)\n\ntype X struct{}\n\nfunc (X) Handle(c context.Context, e events.E) error { return nil }\n")
 	res, err = Generate(Options{Dir: dir})

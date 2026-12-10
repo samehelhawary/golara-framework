@@ -304,7 +304,14 @@ func decodeWith(m *Manager, p *Payload) (Handler, error) {
 // lock of a unique job is released when the job is done, or before it
 // runs for ShouldBeUniqueUntilProcessing.
 func (j *Job) fire(ctx context.Context) error {
+	ctx, cerr := j.restoreContext(ctx)
+	if cerr != nil {
+		return cerr
+	}
 	h, err := j.handler()
+	if err == nil {
+		err = loadModels(ctx, h)
+	}
 	if errors.Is(err, ErrModelMissing) {
 		j.releaseUniqueFromPayload(ctx)
 		if j.p().DeleteWhenMissingModels {

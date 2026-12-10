@@ -91,6 +91,7 @@ func (a *App) registerQueue() {
 		queue.WithFailer(a.failedJobProvider()),
 	)
 	a.registerQueueDrivers()
+	a.registerQueuedListeners()
 	a.bus = bus.New(a.queue)
 	a.bus.ReportTo(a.handler.Report)
 	a.bus.UseBatchRepository(a.batchRepository())

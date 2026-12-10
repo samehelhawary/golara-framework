@@ -16,6 +16,11 @@
 // A listener is built by its constructor New<Type>() when the package has
 // one without parameters, else as the zero value (a pointer to it for a
 // pointer receiver).
+//
+// A listener type with a ShouldQueue() method is also registered with the
+// queue (queue.RegisterListener, in an init function) under the name
+// "<package>.<Type>", so the worker can build it and handle the queued
+// event: the source framework's CallQueuedListener names the class.
 package gen
 
 import (
@@ -43,6 +48,8 @@ const DefaultOutput = "zz_events.go"
 
 const eventsPath = "github.com/samehelhawary/golara-framework/events"
 
+const queuePath = "github.com/samehelhawary/golara-framework/queue"
+
 // ErrStale is returned by Check when the generated file is out of date.
 var ErrStale = errors.New("gen events: generated file is out of date")
 
@@ -57,6 +64,11 @@ type Listener struct {
 	Type  string // the listener type
 	Event string // the event type, as written in the package
 	Make  string // the expression that builds the listener
+	// Queued is set for a ShouldQueue listener, registered with the
+	// queue under Name as the type ListenerType.
+	Queued       bool
+	Name         string
+	ListenerType string
 }
 
 // Result is what Generate produced.
@@ -84,6 +96,8 @@ func Generate(opts Options) (*Result, error) {
 		pkgName string
 		types   = map[string]typeInfo{}
 		ctors   = map[string]bool{}
+		ctorOut = map[string]string{} // constructor → its result type
+		queued  = map[string]bool{}   // types with a ShouldQueue method
 		found   []Listener
 		imports = map[string]string{} // name → path
 	)
@@ -119,10 +133,16 @@ func Generate(opts Options) (*Result, error) {
 				if d.Recv == nil {
 					if strings.HasPrefix(d.Name.Name, "New") && d.Type.Params.NumFields() == 0 && d.Type.Results.NumFields() == 1 && d.Type.TypeParams == nil {
 						ctors[d.Name.Name] = true
+						var buf bytes.Buffer
+						_ = printer.Fprint(&buf, fset, d.Type.Results.List[0].Type)
+						ctorOut[d.Name.Name] = buf.String()
 					}
 					continue
 				}
 				typeName, pointer, ok := receiver(d)
+				if ok && d.Name.Name == "ShouldQueue" && d.Type.Params.NumFields() == 0 && d.Type.Results.NumFields() == 0 {
+					queued[typeName] = true
+				}
 				if !ok || d.Name.Name != "Handle" || !ast.IsExported(typeName) || !isHandle(f, d) {
 					continue
 				}
@@ -142,7 +162,19 @@ func Generate(opts Options) (*Result, error) {
 		if err := printer.Fprint(&buf, fset, evExpr); err != nil {
 			return nil, err
 		}
-		found = append(found, Listener{Type: h.typeName, Event: buf.String(), Make: construct(h.typeName, h.pointer, types[h.typeName], ctors)})
+		l := Listener{Type: h.typeName, Event: buf.String(), Make: construct(h.typeName, h.pointer, types[h.typeName], ctors)}
+		if queued[h.typeName] {
+			l.Queued, l.Name = true, pkgName+"."+h.typeName
+			switch {
+			case ctors["New"+h.typeName]:
+				l.ListenerType = ctorOut["New"+h.typeName]
+			case h.pointer:
+				l.ListenerType = "*" + h.typeName
+			default:
+				l.ListenerType = h.typeName
+			}
+		}
+		found = append(found, l)
 	}
 	slices.SortFunc(found, func(a, b Listener) int {
 		return strings.Compare(a.Type+" "+a.Event, b.Type+" "+b.Event)
@@ -269,6 +301,24 @@ func render(pkg string, ls []Listener, imports map[string]string) ([]byte, error
 	} else {
 		fmt.Fprintf(&b, "\tgolaraevents %q\n", eventsPath)
 	}
+	queue := ""
+	for _, l := range ls {
+		if l.Queued {
+			queue = "queue"
+			if p, ok := imports["queue"]; ok && p != queuePath {
+				queue = "golaraqueue"
+			}
+			break
+		}
+	}
+	switch queue {
+	case "queue":
+		if _, ok := imports["queue"]; !ok {
+			fmt.Fprintf(&b, "\t%q\n", queuePath)
+		}
+	case "golaraqueue":
+		fmt.Fprintf(&b, "\tgolaraqueue %q\n", queuePath)
+	}
 	names := make([]string, 0, len(imports))
 	for n := range imports {
 		names = append(names, n)
@@ -292,6 +342,15 @@ func render(pkg string, ls []Listener, imports map[string]string) ([]byte, error
 		fmt.Fprintf(&b, "\t%s.ListenHandler[%s](d, %s)\n", events, l.Event, l.Make)
 	}
 	b.WriteString("}\n")
+	if queue != "" {
+		b.WriteString("\n// The queued listeners, which the queue worker builds by name.\nfunc init() {\n")
+		for _, l := range ls {
+			if l.Queued {
+				fmt.Fprintf(&b, "\t%s.RegisterListener[%s, %s](%q, func() %s { return %s })\n", queue, l.ListenerType, l.Event, l.Name, l.ListenerType, l.Make)
+			}
+		}
+		b.WriteString("}\n")
+	}
 	return format.Source(b.Bytes())
 }
 

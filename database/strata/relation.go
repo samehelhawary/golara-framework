@@ -151,6 +151,9 @@ type Relationship[P any] interface {
 
 	// Serialization (serialize.go).
 	appendJSON(e *jsonEnc, p *P) error
+
+	// Queued references (queueable.go).
+	queueRelations(p *P) []string
 	mapValue(enc *mapEnc, p *P) (any, error)
 }
 

@@ -98,9 +98,10 @@ func normalize(v any) any {
 
 // Dehydrate returns the visible and hidden data as JSON, for carrying the
 // context into a queued job. It returns nil when there is no data, as the
-// source framework returns null.
+// source framework returns null. The Dehydrating callbacks run first, on
+// a copy.
 func Dehydrate(ctx context.Context) ([]byte, error) {
-	s := load(ctx)
+	s := load(runHooks(ctx, true))
 	if len(s.vis) == 0 && len(s.hid) == 0 {
 		return nil, nil
 	}
@@ -108,11 +109,12 @@ func Dehydrate(ctx context.Context) ([]byte, error) {
 }
 
 // Hydrate returns ctx with the data from b, produced by Dehydrate, merged
-// over any existing data. A nil or empty b returns ctx unchanged. Whole JSON
+// over any existing data, then runs the Hydrated callbacks. A nil or empty
+// b leaves the data unchanged (the callbacks still run). Whole JSON
 // numbers come back as int and others as float64.
 func Hydrate(ctx context.Context, b []byte) (context.Context, error) {
 	if len(bytes.TrimSpace(b)) == 0 || bytes.Equal(bytes.TrimSpace(b), []byte("null")) {
-		return ctx, nil
+		return runHooks(ctx, false), nil
 	}
 	var p payload
 	if err := json.Unmarshal(b, &p); err != nil {
@@ -126,5 +128,5 @@ func Hydrate(ctx context.Context, b []byte) (context.Context, error) {
 	for _, e := range p.Hidden {
 		hid = set(hid, e.key, e.val)
 	}
-	return with(ctx, &store{vis: vis, hid: hid}), nil
+	return runHooks(with(ctx, &store{vis: vis, hid: hid}), false), nil
 }
