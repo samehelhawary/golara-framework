@@ -1,4 +1,13 @@
-// Package bus provides the command bus: dispatching, chains, batches and unique jobs.
+// Package bus dispatches jobs, the source framework's Bus\Dispatcher and
+// Dispatchable: Dispatch pushes a job onto its queue connection (an
+// explicit OnConnection or OnQueue wins over the job's own Options, which
+// win over the queue routes and defaults), DispatchSync runs it at once
+// on the sync connection, DispatchNow calls its Handle through the pipes
+// without the queue, and DispatchAfterResponse runs it after the
+// response. Every job is a queue job: there is no ShouldQueue marker, and
+// a job type must be registered with queue.Register.
 //
-// It is built in Phase 6 of the port.
+//	bus.Dispatch(ctx, SendWelcomeEmail{UserID: u.ID}, bus.OnQueue("emails"), bus.Delay(time.Minute))
+//
+// Chains and batches arrive in slice 4 of the port.
 package bus

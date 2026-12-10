@@ -306,6 +306,7 @@ func (b *Builder) loadConfiguration(_ context.Context, a *App) error {
 			"framework_version": Version,
 		},
 		"database": defaultDatabaseConfig(e, a),
+		"queue":    defaultQueueConfig(e),
 		"cache":    defaultCacheConfig(e),
 		// The source framework's config/session.php defaults, except the
 		// driver: the source defaults to "database" because its application
@@ -418,6 +419,7 @@ func (b *Builder) registerProviders(_ context.Context, a *App) error {
 		return err
 	}
 	a.registerEvents()
+	a.registerQueue()
 	if err := a.registerCache(); err != nil {
 		return err
 	}
