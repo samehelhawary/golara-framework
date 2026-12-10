@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	goredis "github.com/redis/go-redis/v9"
@@ -40,9 +41,11 @@ local reserved = false
 
 if(job ~= false) then
     -- Increment the attempt count and place job on the reserved queue...
-    local head, attempts = string.match(job, '^(.*,"attempts":)(%d+)}$')
-    if(head ~= nil) then
-        reserved = head .. string.format('%d', tonumber(attempts) + 1) .. '}'
+    local n = #job
+    local at = string.find(job, ',"attempts":', math.max(1, n - 32), true)
+    local digits = at and string.sub(job, at + 12, n - 1)
+    if(digits ~= nil and string.byte(job, n) == 125 and string.find(digits, '^%d+$') ~= nil) then
+        reserved = string.sub(job, 1, at + 11) .. string.format('%d', tonumber(digits) + 1) .. '}'
     else
         reserved = cjson.decode(job)
         reserved['attempts'] = reserved['attempts'] + 1
@@ -87,8 +90,12 @@ return val`)
 	// reserved set when retry_after is set (ARGV[4] = 1), then the pop
 	// (redisPopScript). Each script call costs Redis about as much as the
 	// work, so this triples the jobs a Redis server hands out.
+	// It also reserves up to ARGV[5] jobs at once, one per worker
+	// goroutine waiting in Pop (see popGroup): each job still gets its own
+	// entry and expiry in the reserved set, as with single pops.
 	// KEYS: queue, delayed, reserved, notify. ARGV: now, batch size,
-	// reservation expiry, migrate reserved.
+	// reservation expiry, migrate reserved, jobs to reserve. It returns
+	// the jobs and their reserved payloads, in pairs.
 	redisMigratePopScript = goredis.NewScript(`local function migrate(from, to, notify)
     local val = redis.call('zrangebyscore', from, '-inf', ARGV[1], 'limit', 0, ARGV[2])
     if(next(val) ~= nil) then
@@ -107,13 +114,18 @@ if(ARGV[4] == '1') then
     migrate(KEYS[3], KEYS[1], KEYS[4])
 end
 
-local job = redis.call('lpop', KEYS[1])
-local reserved = false
-
-if(job ~= false) then
-    local head, attempts = string.match(job, '^(.*,"attempts":)(%d+)}$')
-    if(head ~= nil) then
-        reserved = head .. string.format('%d', tonumber(attempts) + 1) .. '}'
+local out = {}
+for i = 1, tonumber(ARGV[5]) do
+    local job = redis.call('lpop', KEYS[1])
+    if(job == false) then
+        break
+    end
+    local reserved
+    local n = #job
+    local at = string.find(job, ',"attempts":', math.max(1, n - 32), true)
+    local digits = at and string.sub(job, at + 12, n - 1)
+    if(digits ~= nil and string.byte(job, n) == 125 and string.find(digits, '^%d+$') ~= nil) then
+        reserved = string.sub(job, 1, at + 11) .. string.format('%d', tonumber(digits) + 1) .. '}'
     else
         reserved = cjson.decode(job)
         reserved['attempts'] = reserved['attempts'] + 1
@@ -121,9 +133,11 @@ if(job ~= false) then
     end
     redis.call('zadd', KEYS[3], ARGV[3], reserved)
     redis.call('lpop', KEYS[4])
+    out[#out + 1] = job
+    out[#out + 1] = reserved
 end
 
-return {job, reserved}`)
+return out`)
 
 	redisClearScript = goredis.NewScript(`local size = redis.call('llen', KEYS[1]) + redis.call('zcard', KEYS[2]) + redis.call('zcard', KEYS[3])
 redis.call('del', KEYS[1], KEYS[2], KEYS[3], KEYS[4])
@@ -157,7 +171,20 @@ type RedisOptions struct {
 type RedisDriver struct {
 	conn func(ctx context.Context) (*redis.Conn, error)
 	opts RedisOptions
+	// pops and deletes group concurrent pops and deletes per queue key.
+	pops    sync.Map // key → *coalescer[struct{}, redisPopped]
+	deletes sync.Map // key → *coalescer[string, struct{}]
 }
+
+// redisPopped is a job a grouped pop reserved.
+type redisPopped struct{ job, reserved string }
+
+// Group sizes: the jobs one pop script reserves, the members one ZREM
+// removes.
+const (
+	redisPopGroup    = 32
+	redisDeleteGroup = 128
+)
 
 // NewRedisDriver returns a Redis queue on the connection conn returns.
 func NewRedisDriver(conn func(ctx context.Context) (*redis.Conn, error), o RedisOptions) *RedisDriver {
@@ -234,7 +261,16 @@ func (d *RedisDriver) Pop(ctx context.Context, queue string) (RawJob, error) {
 		return nil, err
 	}
 	key := d.key(c, queue)
-	job, reserved, err := d.retrieve(ctx, c, key, true)
+	var job, reserved string
+	if d.opts.BlockFor == nil {
+		// Worker goroutines popping the same queue at the same time
+		// share one script call, which reserves a job for each of them.
+		var r redisPopped
+		r, err = d.popGroup(key).do(ctx, struct{}{})
+		job, reserved = r.job, r.reserved
+	} else {
+		job, reserved, err = d.retrieve(ctx, c, key, true)
+	}
 	if err != nil || job == "" {
 		return nil, err
 	}
@@ -259,7 +295,7 @@ func (d *RedisDriver) retrieve(ctx context.Context, c *redis.Conn, key string, m
 			reservedToo = "0"
 		}
 		res, err = redisMigratePopScript.Run(ctx, c, []string{key, key + ":delayed", key + ":reserved", key + ":notify"},
-			d.opts.Now().Unix(), d.opts.MigrationBatchSize, expiry, reservedToo).Slice()
+			d.opts.Now().Unix(), d.opts.MigrationBatchSize, expiry, reservedToo, 1).Slice()
 	} else {
 		res, err = redisPopScript.Run(ctx, c, keys, expiry).Slice()
 	}
@@ -283,6 +319,64 @@ func (d *RedisDriver) retrieve(ctx context.Context, c *redis.Conn, key string, m
 		return "", "", err
 	}
 	return d.retrieve(ctx, c, key, false)
+}
+
+// popGroup returns the pop group of the queue key: its run migrates the
+// due jobs and reserves one job per waiting Pop in one script call.
+func (d *RedisDriver) popGroup(key string) *coalescer[struct{}, redisPopped] {
+	if g, ok := d.pops.Load(key); ok {
+		return g.(*coalescer[struct{}, redisPopped])
+	}
+	g, _ := d.pops.LoadOrStore(key, &coalescer[struct{}, redisPopped]{max: redisPopGroup,
+		run: func(ctx context.Context, in []struct{}) ([]redisPopped, error) { return d.popMany(ctx, key, len(in)) }})
+	return g.(*coalescer[struct{}, redisPopped])
+}
+
+// popMany migrates the due jobs and reserves up to n jobs.
+func (d *RedisDriver) popMany(ctx context.Context, key string, n int) ([]redisPopped, error) {
+	c, err := d.conn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	reservedToo := "1"
+	if d.opts.NoRetryAfter {
+		reservedToo = "0"
+	}
+	res, err := redisMigratePopScript.Run(ctx, c, []string{key, key + ":delayed", key + ":reserved", key + ":notify"},
+		d.opts.Now().Unix(), d.opts.MigrationBatchSize, d.availableAt(d.opts.RetryAfter), reservedToo, n).Slice()
+	if err != nil && !errors.Is(err, goredis.Nil) {
+		if ctx.Err() != nil {
+			return nil, nil // a pop cut short by its ctx finds no job
+		}
+		return nil, fmt.Errorf("queue: redis pop: %w", err)
+	}
+	out := make([]redisPopped, 0, len(res)/2)
+	for i := 0; i+1 < len(res); i += 2 {
+		job, _ := res[i].(string)
+		reserved, _ := res[i+1].(string)
+		out = append(out, redisPopped{job, reserved})
+	}
+	return out, nil
+}
+
+// deleteGroup returns the delete group of the queue key: its run removes
+// the reserved payloads of the jobs deleted at the same time in one ZREM.
+func (d *RedisDriver) deleteGroup(c *redis.Conn, key string) *coalescer[string, struct{}] {
+	if g, ok := d.deletes.Load(key); ok {
+		return g.(*coalescer[string, struct{}])
+	}
+	g, _ := d.deletes.LoadOrStore(key, &coalescer[string, struct{}]{max: redisDeleteGroup,
+		run: func(ctx context.Context, in []string) ([]struct{}, error) {
+			members := make([]any, len(in))
+			for i, m := range in {
+				members[i] = m
+			}
+			if err := c.ZRem(ctx, key+":reserved", members...).Err(); err != nil {
+				return nil, fmt.Errorf("queue: redis delete: %w", err)
+			}
+			return nil, nil
+		}})
+	return g.(*coalescer[string, struct{}])
 }
 
 // block waits on the notify list for at most BlockFor (until ctx ends
@@ -430,11 +524,12 @@ func (j *redisJob) Attempts() int { return j.attempts }
 // Reserved is the payload as it is in the reserved set.
 func (j *redisJob) Reserved() string { return j.reserved }
 
+// Delete removes the job from the reserved set; jobs deleted at the same
+// time share one ZREM. A shared ZREM runs without the callers' ctx
+// cancellation, so that one caller's cancellation cannot fail the others.
 func (j *redisJob) Delete(ctx context.Context) error {
-	if err := j.c.ZRem(ctx, j.key+":reserved", j.reserved).Err(); err != nil {
-		return fmt.Errorf("queue: redis delete: %w", err)
-	}
-	return nil
+	_, err := j.d.deleteGroup(j.c, j.key).do(context.WithoutCancel(ctx), j.reserved)
+	return err
 }
 
 func (j *redisJob) Release(ctx context.Context, delay time.Duration) error {
@@ -507,4 +602,72 @@ func anyInt(v any) int {
 // onto it, such as the redis driver's id and attempts.
 type payloadPreparer interface {
 	preparePayload(p *Payload)
+}
+
+// coalescer groups concurrent calls: the first caller leads and runs one
+// batch of the calls waiting at that moment (itself first, at most max),
+// then hands the lead to the next waiting call. Every call gets its own
+// result; a batch error is every call's error. Callers wait only for the
+// batch they are in, so a call is never delayed by more than one batch.
+type coalescer[I, O any] struct {
+	mu      sync.Mutex
+	waiting []*coalesced[I, O]
+	leading bool
+	max     int
+	run     func(ctx context.Context, in []I) ([]O, error)
+}
+
+type coalesced[I, O any] struct {
+	in   I
+	out  O
+	err  error
+	done chan bool // false: the result is set; true: lead the next batch
+}
+
+func (c *coalescer[I, O]) do(ctx context.Context, in I) (O, error) {
+	w := &coalesced[I, O]{in: in, done: make(chan bool, 1)}
+	c.mu.Lock()
+	c.waiting = append(c.waiting, w)
+	if c.leading {
+		c.mu.Unlock()
+		if lead := <-w.done; !lead {
+			return w.out, w.err
+		}
+	} else {
+		c.leading = true
+		c.mu.Unlock()
+	}
+	// w leads and is first in waiting: when the lead is free, waiting is
+	// empty, and a handed-over lead keeps its call at the front.
+	c.mu.Lock()
+	n := min(len(c.waiting), c.max)
+	batch := make([]*coalesced[I, O], n)
+	copy(batch, c.waiting)
+	c.waiting = append(c.waiting[:0], c.waiting[n:]...)
+	c.mu.Unlock()
+	ins := make([]I, n)
+	for i, b := range batch {
+		ins[i] = b.in
+	}
+	outs, err := c.run(ctx, ins)
+	for i, b := range batch {
+		if err != nil {
+			b.err = err
+		} else if i < len(outs) {
+			b.out = outs[i]
+		}
+		if b != w {
+			b.done <- false
+		}
+	}
+	c.mu.Lock()
+	if len(c.waiting) == 0 {
+		c.leading = false
+		c.mu.Unlock()
+	} else {
+		next := c.waiting[0]
+		c.mu.Unlock()
+		next.done <- true
+	}
+	return w.out, w.err
 }

@@ -81,6 +81,74 @@ func TestRedisDriver(t *testing.T) {
 	ctx := context.Background()
 	conn, _ := rm.Connection()
 
+	// A grouped pop reserves each job on its own, with its own expiry, as
+	// single pops do; jobs reserved for a worker that never runs them
+	// come back after retry_after.
+	t.Run("grouped pops", func(t *testing.T) {
+		e := redisEnv(t, rm, nil)
+		for i := range 5 {
+			if _, err := e.c.Push(ctx, recordJob{Value: string(rune('a' + i))}, "grp"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		d := e.c.driver.(*RedisDriver)
+		key := prefix + "queues:grp"
+		got, err := d.popMany(ctx, key, 3)
+		if err != nil || len(got) != 3 {
+			t.Fatalf("popMany = %v, %v", got, err)
+		}
+		reserved, _ := conn.ZRangeWithScores(ctx, key+":reserved", 0, -1).Result()
+		if len(reserved) != 3 {
+			t.Fatalf("reserved = %v", reserved)
+		}
+		for _, r := range reserved {
+			if r.Score != float64(e.clk.now.Add(90*time.Second).Unix()) {
+				t.Errorf("expiry %v", r.Score)
+			}
+		}
+		for _, p := range got {
+			if !strings.HasSuffix(p.job, `"attempts":0}`) || !strings.HasSuffix(p.reserved, `"attempts":1}`) {
+				t.Errorf("pair %q / %q", p.job, p.reserved)
+			}
+		}
+		if n, _ := conn.LLen(ctx, key).Result(); n != 2 {
+			t.Errorf("left %d", n)
+		}
+		if n, _ := conn.LLen(ctx, key+":notify").Result(); n != 2 {
+			t.Errorf("notify %d", n)
+		}
+		// The three are never run: after retry_after they are handed out
+		// again, with their attempts counted.
+		e.clk.now = e.clk.now.Add(91 * time.Second)
+		again, err := d.popMany(ctx, key, 10)
+		if err != nil || len(again) != 5 {
+			t.Fatalf("again = %d, %v", len(again), err)
+		}
+		retried := 0
+		for _, p := range again {
+			if strings.HasSuffix(p.reserved, `"attempts":2}`) {
+				retried++
+			}
+		}
+		if retried != 3 {
+			t.Errorf("%d jobs came back", retried)
+		}
+		// Concurrent deletes share ZREMs and remove every job.
+		var wg sync.WaitGroup
+		for _, p := range again {
+			wg.Go(func() {
+				j := &redisJob{d: d, c: conn, key: key, reserved: p.reserved}
+				if err := j.Delete(ctx); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		wg.Wait()
+		if n, _ := conn.ZCard(ctx, key+":reserved").Result(); n != 0 {
+			t.Errorf("reserved after deletes = %d", n)
+		}
+	})
+
 	// The keys and payloads are the source framework's.
 	// Source: QueueRedisQueueTest::testPushProperlyPushesJobOntoRedis,
 	// testDelayedPushProperlyPushesJobOntoRedis, RedisQueueIntegrationTest::testPopProperlyPopsJobOffOfRedis.
