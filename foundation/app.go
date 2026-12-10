@@ -17,6 +17,7 @@ import (
 
 	"github.com/samehelhawary/golara-framework/log"
 
+	"github.com/samehelhawary/golara-framework/cache"
 	"github.com/samehelhawary/golara-framework/cache/ratelimit"
 	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/config/env"
@@ -27,6 +28,7 @@ import (
 	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/foundation/maintenance"
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/redis"
 	"github.com/samehelhawary/golara-framework/session"
 	"github.com/samehelhawary/golara-framework/support/chrono"
 	"github.com/samehelhawary/golara-framework/support/str"
@@ -72,6 +74,8 @@ type App struct {
 
 	maintenance maintenance.Mode
 	events      *events.Dispatcher
+	redis       *redis.Manager
+	cache       *cache.Manager
 
 	encrypter    *crypt.Encrypter
 	encrypterErr error

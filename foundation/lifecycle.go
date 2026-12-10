@@ -51,6 +51,11 @@ func (a *App) Shutdown(ctx context.Context) error {
 				errs = append(errs, fmt.Errorf("foundation: close database: %w", err))
 			}
 		}
+		if a.redis != nil {
+			if err := a.redis.Close(); err != nil {
+				errs = append(errs, fmt.Errorf("foundation: close redis: %w", err))
+			}
+		}
 		if a.logCloser != nil {
 			if err := a.logCloser.Close(); err != nil {
 				errs = append(errs, fmt.Errorf("foundation: close logger: %w", err))

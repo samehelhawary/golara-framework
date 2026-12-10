@@ -75,6 +75,7 @@ func defaultDatabaseConfig(e *env.Env, a *App) map[string]any {
 			"table":                  "migrations",
 			"update_date_on_publish": true,
 		},
+		"redis": defaultRedisConfig(e),
 	}
 }
 
