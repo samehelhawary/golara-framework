@@ -121,7 +121,9 @@ func (meta *Meta[T]) fillGuarded(ctx context.Context, m *T, attrs map[string]any
 				return err
 			}
 		case totally || prevent:
-			return &MassAssignmentError{Model: meta.Name, Keys: []string{k}}
+			if err := discardViolation(m, &MassAssignmentError{Model: meta.Name, Keys: []string{k}}); err != nil {
+				return err
+			}
 		}
 	}
 	if len(fillable) != len(keys) && prevent {
@@ -131,9 +133,36 @@ func (meta *Meta[T]) fillGuarded(ctx context.Context, m *T, attrs map[string]any
 				dropped = append(dropped, k)
 			}
 		}
-		return &MassAssignmentError{Model: meta.Name, Keys: dropped, discarded: true}
+		return discardViolation(m, &MassAssignmentError{Model: meta.Name, Keys: dropped, discarded: true})
 	}
 	return nil
+}
+
+// DiscardedAttributeHandler handles a mass-assignment violation in place
+// of returning it: model is the *T being filled and err the violation.
+// Returning nil lets the fill go on; returning an error stops it.
+type DiscardedAttributeHandler func(model any, keys []string, err *MassAssignmentError) error
+
+var discardedHandler atomic.Pointer[DiscardedAttributeHandler]
+
+// HandleDiscardedAttributeViolationUsing installs a handler for the
+// *MassAssignmentError that mass assignment would return (the source
+// framework's Model::handleDiscardedAttributeViolationUsing); nil
+// removes it. It is process-wide; set it at boot.
+func HandleDiscardedAttributeViolationUsing(fn DiscardedAttributeHandler) {
+	if fn == nil {
+		discardedHandler.Store(nil)
+		return
+	}
+	discardedHandler.Store(&fn)
+}
+
+// discardViolation passes a violation to the handler, or returns it.
+func discardViolation(model any, err *MassAssignmentError) error {
+	if h := discardedHandler.Load(); h != nil {
+		return (*h)(model, err.Keys, err)
+	}
+	return err
 }
 
 // Fill assigns attributes to m by column name, obeying the model's

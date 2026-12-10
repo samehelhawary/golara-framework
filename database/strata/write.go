@@ -75,26 +75,17 @@ func (meta *Meta[T]) performInsert(ctx context.Context, conn *database.Connectio
 	if err := fire(ctx, Creating, m); err != nil {
 		return false, err
 	}
-	if meta.usesTimestamps(ctx) {
-		now := FreshTimestamp(ctx)
-		for _, c := range []string{meta.UpdatedAt, meta.CreatedAt} {
-			if i, ok := meta.column(c); ok && c != "" && isUnset(meta.Value(m, i)) {
-				if err := meta.set(m, i, now); err != nil {
-					return false, err
-				}
-			}
-		}
+	if err := meta.stampInsert(ctx, m, FreshTimestamp(ctx)); err != nil {
+		return false, err
 	}
 	pk := meta.keyIndex()
-	ro := meta.readOnlyMask()
 	getKey := meta.Incrementing && pk >= 0 && isZeroKey(meta.Value(m, pk))
+	row := meta.insertRow(m, pk, getKey)
 	b := query.Table(conn, meta.Table)
 	if getKey {
-		values := make(map[string]any, len(meta.Columns))
-		for i, c := range meta.Columns {
-			if i != pk && (ro == nil || !ro[i]) {
-				values[c] = meta.Value(m, i)
-			}
+		values := make(map[string]any, len(row))
+		for _, p := range row {
+			values[p.Column] = p.Value
 		}
 		id, err := b.InsertGetKey(ctx, values, meta.PrimaryKey)
 		if err != nil {
@@ -104,12 +95,6 @@ func (meta *Meta[T]) performInsert(ctx context.Context, conn *database.Connectio
 			return true, err
 		}
 	} else {
-		row := make(query.Row, 0, len(meta.Columns))
-		for i, c := range meta.Columns {
-			if ro == nil || !ro[i] {
-				row = append(row, query.Pair{Column: c, Value: meta.Value(m, i)})
-			}
-		}
 		if err := b.InsertRows(ctx, row); err != nil {
 			return false, err
 		}
