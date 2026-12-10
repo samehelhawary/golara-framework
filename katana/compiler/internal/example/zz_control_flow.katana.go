@@ -4,9 +4,11 @@
 package example
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/samehelhawary/golara-framework/katana"
+	"github.com/samehelhawary/golara-framework/view"
 )
 
 // ControlFlowData is the data of the control.flow view (its @props).
@@ -24,8 +26,46 @@ func NewControlFlowData() ControlFlowData {
 	}
 }
 
+// ControlFlowDataFromMap builds ControlFlowData from a map keyed by prop name.
+func ControlFlowDataFromMap(m map[string]any) (ControlFlowData, error) {
+	d := NewControlFlowData()
+	for k, v := range m {
+		if v == nil {
+			continue
+		}
+		switch k {
+		case "users":
+			x, ok := v.([]User)
+			if !ok {
+				return d, fmt.Errorf("%w: prop users of view control.flow is %T, want []User", view.ErrDataType, v)
+			}
+			d.Users = x
+		case "n":
+			x, ok := v.(int)
+			if !ok {
+				return d, fmt.Errorf("%w: prop n of view control.flow is %T, want int", view.ErrDataType, v)
+			}
+			d.N = x
+		case "mode":
+			x, ok := v.(string)
+			if !ok {
+				return d, fmt.Errorf("%w: prop mode of view control.flow is %T, want string", view.ErrDataType, v)
+			}
+			d.Mode = x
+		case "note":
+			x, ok := v.(*string)
+			if !ok {
+				return d, fmt.Errorf("%w: prop note of view control.flow is %T, want *string", view.ErrDataType, v)
+			}
+			d.Note = x
+		}
+	}
+	return d, nil
+}
+
 // ControlFlow renders the control.flow view.
 func ControlFlow(w *katana.Writer, d ControlFlowData) error {
+	d = view.Compose(w, "control.flow", d)
 	users := d.Users
 	_ = users
 	n := d.N
@@ -147,4 +187,13 @@ func ControlFlow(w *katana.Writer, d ControlFlowData) error {
 	}
 	w.Raw("{{ not echoed }} @if(x)\n{{ literal }} me@example.com @if\n</section>\n")
 	return w.Err()
+}
+
+func init() {
+	view.Register(view.Typed(view.Binding[ControlFlowData]{
+		Name:    "control.flow",
+		Func:    ControlFlow,
+		New:     NewControlFlowData,
+		FromMap: ControlFlowDataFromMap,
+	}))
 }

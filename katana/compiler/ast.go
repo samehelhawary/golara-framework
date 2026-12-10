@@ -64,7 +64,8 @@ type Directive struct {
 	Branches []*Directive
 	Raw      string
 	RawPos   Pos
-	EndPos   Pos // the closing directive, for blocks
+	EndPos   Pos    // the closing directive, for blocks
+	EndName  string // the closing directive's name (one of Spec.End, Spec.Ends)
 
 	spec *Spec
 	data any // the spec's parsed arguments

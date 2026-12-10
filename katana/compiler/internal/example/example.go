@@ -20,3 +20,9 @@ type User struct {
 	Admin bool
 	Roles []string
 }
+
+// Post is a row of the posts pages.
+type Post struct {
+	ID    int
+	Title string
+}

@@ -72,6 +72,9 @@ func renderBody(src []byte, full bool) string {
 		return s
 	}
 	body := s[start+len("func T(w *katana.Writer, d TData) error {\n") : end]
+	// Every view starts by running its composers; the goldens leave the
+	// line out.
+	body = strings.TrimPrefix(body, "\td = view.Compose(w, \"t\", d)\n")
 	var b strings.Builder
 	for _, l := range strings.SplitAfter(body, "\n") {
 		b.WriteString(strings.TrimPrefix(l, "\t"))

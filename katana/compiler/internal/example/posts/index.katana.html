@@ -1,0 +1,32 @@
+@props(title string, posts []Post)
+@extends("layouts.app")
+@section("title")
+{{ title }} | Blog
+@endsection
+@section("nav")
+@parent
+<a href="/admin">admin</a>
+@endsection
+@section("content")
+<h1>{{ title }}</h1>
+@include("partials.flash", {message: "Saved <ok>"})
+@includeIf("partials.missing")
+@each("posts.item", posts, "post", "raw|<p>No posts</p>")
+@fragment("count")
+<p>{{ len(posts) }} posts</p>
+@endfragment
+@endsection
+@push("scripts")
+<script src="/posts.js"></script>
+@endpush
+@pushOnce("scripts", "chart")
+<script src="/chart.js"></script>
+@endPushOnce
+@prepend("styles")
+<link rel="stylesheet" href="/posts.css">
+@endprepend
+@once
+@prepend("styles")
+<link rel="stylesheet" href="/base.css">
+@endprepend
+@endonce

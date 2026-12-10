@@ -266,7 +266,7 @@ func (p *tplParser) at() error {
 		p.i = i + 1 + len(name)
 		return nil
 	}
-	d := &Directive{Pos: p.li.pos(i), Name: name, spec: spec}
+	d := &Directive{Pos: p.li.pos(i), Name: spec.Name, spec: spec}
 	j := i + 1 + len(name)
 	if spec.Args != NoArgs {
 		k := j
@@ -282,13 +282,13 @@ func (p *tplParser) at() error {
 			j = end + 1
 		}
 	}
-	block := spec.Kind == Block && (!spec.BlockWithoutArgs || !d.HasArgs)
+	block := spec.Kind == Block && (!spec.BlockWithoutArgs || !d.HasArgs) && (spec.BlockIf == nil || spec.BlockIf(d))
 	if block && spec.RawBody {
 		end := findDirective(src, j, spec.End)
 		if end < 0 {
 			return &Error{Pos: d.Pos, Msg: "@" + name + " is not closed (missing @" + spec.End + ")"}
 		}
-		d.Raw, d.RawPos, d.EndPos = src[j:end], p.li.pos(j), p.li.pos(end)
+		d.Raw, d.RawPos, d.EndPos, d.EndName = src[j:end], p.li.pos(j), p.li.pos(end), spec.End
 		j = end + 1 + len(spec.End)
 	}
 	if !spec.KeepNewline {
@@ -329,7 +329,7 @@ func (p *tplParser) place(d *Directive, opens bool) error {
 		top = &p.stack[n-1]
 	}
 	if spec.Kind == End {
-		if top == nil || top.d.spec.End != d.Name {
+		if top == nil || !top.d.spec.closes(d.Name) {
 			msg := "unexpected @" + d.Name
 			if top != nil {
 				msg += " (@" + top.d.Name + " is closed by @" + top.d.spec.End + ")"
@@ -337,6 +337,7 @@ func (p *tplParser) place(d *Directive, opens bool) error {
 			return &Error{Pos: d.Pos, Msg: msg}
 		}
 		top.d.EndPos = d.Pos
+		top.d.EndName = d.Name
 		p.stack = p.stack[:len(p.stack)-1]
 		return nil
 	}

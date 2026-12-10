@@ -1,6 +1,9 @@
 package compiler
 
-import "sort"
+import (
+	"sort"
+	"strings"
+)
 
 // Kind says how a directive takes part in the template's structure.
 type Kind uint8
@@ -35,8 +38,11 @@ type Spec struct {
 	Name string
 	Kind Kind
 	Args ArgMode
-	// End names the closing directive of a Block.
-	End string
+	// End names the closing directive of a Block; Ends lists more
+	// directives that also close it (@section: @stop, @show, @append…).
+	// The one used is recorded in Directive.EndName.
+	End  string
+	Ends []string
 	// Branches names the Branch directives a Block accepts directly in
 	// its body.
 	Branches []string
@@ -46,6 +52,10 @@ type Spec struct {
 	// BlockWithoutArgs makes the directive a Block only when it has no
 	// arguments; with arguments it is Inline (@go(stmt) vs @go … @endgo).
 	BlockWithoutArgs bool
+	// BlockIf, when set, decides from the parsed arguments whether the
+	// directive opens a block (@section('a') does, @section('a', 'x') is
+	// inline).
+	BlockIf func(d *Directive) bool
 	// KeepNewline keeps a newline that follows the directive; by
 	// default it is dropped, as the source framework's compiled PHP
 	// swallowed it.
@@ -62,7 +72,13 @@ type Spec struct {
 	Emit func(e *emitter, d *Directive) error
 }
 
-var directives = map[string]*Spec{}
+var (
+	directives = map[string]*Spec{}
+	// folded maps lower-cased names to specs: the source framework
+	// called compile<Name> methods, and PHP method names ignore case, so
+	// @endPushOnce, @endpushonce and @EndIf all work.
+	folded = map[string]*Spec{}
+)
 
 // register adds specs to the directive table; each file of the
 // compiler registers its directives in init.
@@ -72,6 +88,7 @@ func register(specs ...*Spec) {
 			panic("katana/compiler: directive @" + s.Name + " registered twice")
 		}
 		directives[s.Name] = s
+		folded[strings.ToLower(s.Name)] = s
 	}
 }
 
@@ -82,7 +99,25 @@ func ends(names ...string) {
 	}
 }
 
-func lookup(name string) *Spec { return directives[name] }
+func lookup(name string) *Spec {
+	if s := directives[name]; s != nil {
+		return s
+	}
+	return folded[strings.ToLower(name)]
+}
+
+// closes reports whether the End directive name closes s.
+func (s *Spec) closes(name string) bool {
+	if s.End == name {
+		return true
+	}
+	for _, e := range s.Ends {
+		if e == name {
+			return true
+		}
+	}
+	return false
+}
 
 func (s *Spec) acceptsBranch(name string) bool {
 	for _, b := range s.Branches {

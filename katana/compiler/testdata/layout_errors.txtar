@@ -1,0 +1,221 @@
+Invalid arguments of the layout, include, stack and fragment directives
+report the template position.
+-- e01.katana --
+@yield(a +)
+-- e01.err --
+e01.katana.html:1:11: invalid Go @yield name: expected operand, found 'EOF'
+-- e02.katana --
+@yield("a", b +)
+-- e02.err --
+e02.katana.html:1:16: invalid Go @yield default: expected operand, found 'EOF'
+-- e03.katana --
+@hasSection(a +) x @endif
+-- e03.err --
+e03.katana.html:1:16: invalid Go @hasSection name: expected operand, found 'EOF'
+-- e04.katana --
+@hasSection("a", "b") x @endif
+-- e04.err --
+e04.katana.html:1:1: @hasSection takes a name
+-- e05.katana --
+@section(a +) x @endsection
+-- e05.err --
+e05.katana.html:1:13: invalid Go @section name: expected operand, found 'EOF'
+-- e06.katana --
+@section("a", b +)
+-- e06.err --
+e06.katana.html:1:18: invalid Go @section content: expected operand, found 'EOF'
+-- e07.katana --
+@section("a") {{ a + }} @endsection
+-- e07.err --
+e07.katana.html:1:21: invalid Go expression: expected operand, found 'EOF'
+-- e08.katana --
+@include(a +)
+-- e08.err --
+e08.katana.html:1:13: invalid Go view name: expected operand, found 'EOF'
+-- e09.katana --
+@include("a", b +)
+-- e09.err --
+e09.katana.html:1:18: invalid Go data: expected operand, found 'EOF'
+-- e10.katana --
+@includeWhen(a +, "b")
+-- e10.err --
+e10.katana.html:1:17: invalid Go @includeWhen condition: expected operand, found 'EOF'
+-- e11.katana --
+@includeWhen(true, "b", c +)
+-- e11.err --
+e11.katana.html:1:28: invalid Go data: expected operand, found 'EOF'
+-- e12.katana --
+@includeWhen(true, b +)
+-- e12.err --
+e12.katana.html:1:23: invalid Go view name: expected operand, found 'EOF'
+-- e13.katana --
+@includeWhen([]int{1}, "b")
+-- e13.go --
+if []int{1} {
+	if err := B(w, BData{}); err != nil {
+		return err
+	}
+}
+-- e14.katana --
+@includeFirst(a +)
+-- e14.err --
+e14.katana.html:1:18: invalid Go list of view names: expected operand, found 'EOF'
+-- e15.katana --
+@includeFirst(["a"], b +)
+-- e15.err --
+e15.katana.html:1:25: invalid Go data: expected operand, found 'EOF'
+-- e16.katana --
+@extends("a", b +)
+-- e16.err --
+e16.katana.html:1:18: invalid Go data: expected operand, found 'EOF'
+-- e17.katana --
+@extendsFirst(["a"], b +)
+-- e17.err --
+e17.katana.html:1:25: invalid Go data: expected operand, found 'EOF'
+-- e18.katana --
+@extends(a +)
+-- e18.err --
+e18.katana.html:1:13: invalid Go view name: expected operand, found 'EOF'
+-- e19.katana --
+@each(v +, x, "y")
+-- e19.err --
+e19.katana.html:1:10: invalid Go view name: expected operand, found 'EOF'
+-- e20.katana --
+@each("v", x, "y", e +)
+-- e20.err --
+e20.katana.html:1:23: invalid Go view name: expected operand, found 'EOF'
+-- e21.katana --
+@push(a +) x @endpush
+-- e21.err --
+e21.katana.html:1:10: invalid Go @push stack name: expected operand, found 'EOF'
+-- e22.katana --
+@push("a", b +)
+-- e22.err --
+e22.katana.html:1:15: invalid Go @push content: expected operand, found 'EOF'
+-- e23.katana --
+@push("a") {{ a + }} @endpush
+-- e23.err --
+e23.katana.html:1:18: invalid Go expression: expected operand, found 'EOF'
+-- e24.katana --
+@pushOnce(a +) x @endPushOnce
+-- e24.err --
+e24.katana.html:1:14: invalid Go @pushOnce stack name: expected operand, found 'EOF'
+-- e25.katana --
+@pushOnce("a", b +) x @endPushOnce
+-- e25.err --
+e25.katana.html:1:19: invalid Go @pushOnce id: expected operand, found 'EOF'
+-- e26.katana --
+@pushOnce("a", "b", "c") x @endPushOnce
+-- e26.err --
+e26.katana.html:1:1: @pushOnce takes a stack name and an optional id
+-- e27.katana --
+@pushOnce("a") {{ a + }} @endPushOnce
+-- e27.err --
+e27.katana.html:1:22: invalid Go expression: expected operand, found 'EOF'
+-- e28.katana --
+@pushIf(a +, "s") x @endPushIf
+-- e28.err --
+e28.katana.html:1:12: invalid Go @pushIf condition: expected operand, found 'EOF'
+-- e29.katana --
+@pushIf(true, s +) x @endPushIf
+-- e29.err --
+e29.katana.html:1:18: invalid Go @pushIf stack name: expected operand, found 'EOF'
+-- e30.katana --
+@pushIf([]int{1}, "s") x @endPushIf
+-- e30.go --
+if []int{1} {
+	w.StartPush("s")
+	w.Raw(" x ")
+	w.StopPush()
+}
+-- e31.katana --
+@pushIf(true, "s") {{ a + }} @endPushIf
+-- e31.err --
+e31.katana.html:1:26: invalid Go expression: expected operand, found 'EOF'
+-- e32.katana --
+@pushIf(true, "s")
+@elsePushIf(x +, 's')
+@endPushIf
+-- e32.err --
+e32.katana.html:2:16: invalid Go @elsePushIf condition: expected operand, found 'EOF'
+-- e33.katana --
+@pushIf(true, "s")
+@elsePushIf(true)
+@endPushIf
+-- e33.err --
+e33.katana.html:2:1: @elsePushIf takes a condition and a stack name
+-- e34.katana --
+@pushIf(true, "s")
+@elsePush(s +)
+@endPushIf
+-- e34.err --
+e34.katana.html:2:14: invalid Go @elsePush stack name: expected operand, found 'EOF'
+-- e35.katana --
+@pushIf(true, "s")
+@elsePush("s") {{ a + }}
+@endPushIf
+-- e35.err --
+e35.katana.html:2:22: invalid Go expression: expected operand, found 'EOF'
+-- e36.katana --
+@once(a +) x @endonce
+-- e36.err --
+e36.katana.html:1:10: invalid Go @once id: expected operand, found 'EOF'
+-- e37.katana --
+@once {{ a + }} @endonce
+-- e37.err --
+e37.katana.html:1:13: invalid Go expression: expected operand, found 'EOF'
+-- e38.katana --
+@fragment(a +) x @endfragment
+-- e38.err --
+e38.katana.html:1:14: invalid Go @fragment name: expected operand, found 'EOF'
+-- e39.katana --
+@fragment("a") {{ a + }} @endfragment
+-- e39.err --
+e39.katana.html:1:22: invalid Go expression: expected operand, found 'EOF'
+-- e40.katana --
+@stack(a +)
+-- e40.err --
+e40.katana.html:1:11: invalid Go @stack name: expected operand, found 'EOF'
+-- e41.katana --
+@include("a", {a: b +})
+-- e41.err --
+e41.katana.html:1:22: invalid Go data: expected operand, found '}'
+-- e42.katana --
+@each("v", x, "y", 'raw|')
+-- e42.go --
+{
+	__items1 := x
+	if len(__items1) > 0 {
+		for _, __v1 := range __items1 {
+			if err := V(w, VData{Y: __v1}); err != nil {
+				return err
+			}
+		}
+	} else {
+		w.Raw("")
+	}
+}
+-- e43.katana --
+@include("a", {b})
+-- e43.err --
+e43.katana.html:1:15: data in braces is a list of prop: value pairs, as in {title: post.Title}
+-- e44.katana --
+@includeUnless(true, "b", {x: 1})
+-- e44.go --
+if !(true) {
+	if err := B(w, BData{X: 1}); err != nil {
+		return err
+	}
+}
+-- e45.katana --
+@pushIf(true, "s")
+@elsePushIf(true, "t")
+@endPushIf
+-- e45.go --
+if true {
+	w.StartPush("s")
+	w.StopPush()
+} else if true {
+	w.StartPush("t")
+	w.StopPush()
+}

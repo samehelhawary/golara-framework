@@ -4,7 +4,10 @@
 package example
 
 import (
+	"fmt"
+
 	"github.com/samehelhawary/golara-framework/katana"
+	"github.com/samehelhawary/golara-framework/view"
 )
 
 // ListData is the data of the list view (its @props).
@@ -13,8 +16,34 @@ type ListData struct {
 	Items []Item
 }
 
+// ListDataFromMap builds ListData from a map keyed by prop name.
+func ListDataFromMap(m map[string]any) (ListData, error) {
+	var d ListData
+	for k, v := range m {
+		if v == nil {
+			continue
+		}
+		switch k {
+		case "title":
+			x, ok := v.(string)
+			if !ok {
+				return d, fmt.Errorf("%w: prop title of view list is %T, want string", view.ErrDataType, v)
+			}
+			d.Title = x
+		case "items":
+			x, ok := v.([]Item)
+			if !ok {
+				return d, fmt.Errorf("%w: prop items of view list is %T, want []Item", view.ErrDataType, v)
+			}
+			d.Items = x
+		}
+	}
+	return d, nil
+}
+
 // List renders the list view.
 func List(w *katana.Writer, d ListData) error {
+	d = view.Compose(w, "list", d)
 	title := d.Title
 	_ = title
 	items := d.Items
@@ -47,4 +76,12 @@ func List(w *katana.Writer, d ListData) error {
 	}
 	w.Raw("</ul>\n</body>\n</html>\n")
 	return w.Err()
+}
+
+func init() {
+	view.Register(view.Typed(view.Binding[ListData]{
+		Name:    "list",
+		Func:    List,
+		FromMap: ListDataFromMap,
+	}))
 }

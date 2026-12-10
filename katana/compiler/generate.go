@@ -75,6 +75,8 @@ func Generate(opts Options) ([]File, error) {
 	sort.Strings(rels)
 	files := make([]File, 0, len(rels))
 	owner := map[string]string{} // generated identifier or file → template
+	parsed := make([]*Template, 0, len(rels))
+	views := make(map[string]*viewInfo, len(rels))
 	for _, rel := range rels {
 		view := ViewName(rel)
 		fn, err := FuncName(view)
@@ -82,7 +84,7 @@ func Generate(opts Options) ([]File, error) {
 			return nil, err
 		}
 		f := File{Template: rel, View: view, Func: fn, Name: fileName(view)}
-		for _, id := range []string{fn, fn + "Data", "New" + fn + "Data", "file " + f.Name} {
+		for _, id := range []string{fn, fn + "Data", "New" + fn + "Data", fn + "DataFromMap", "file " + f.Name} {
 			if other, dup := owner[id]; dup {
 				return nil, fmt.Errorf("katana: %s and %s both generate %s", other, rel, strings.TrimPrefix(id, "file "))
 			}
@@ -92,11 +94,22 @@ func Generate(opts Options) ([]File, error) {
 		if err != nil {
 			return nil, err
 		}
-		f.Source, err = CompileSource(rel, src, CompileOptions{View: view, Func: fn, Package: pkg, LineDirectives: opts.LineDirectives})
+		t, err := Parse(rel, src)
 		if err != nil {
 			return nil, err
 		}
+		views[view] = infoOf(t, view, fn)
+		parsed = append(parsed, t)
 		files = append(files, f)
+	}
+	// Compile once every view is known, so templates can call each other.
+	for i := range files {
+		f := &files[i]
+		var err error
+		f.Source, err = Compile(parsed[i], CompileOptions{View: f.View, Func: f.Func, Package: pkg, LineDirectives: opts.LineDirectives, views: views})
+		if err != nil {
+			return nil, err
+		}
 	}
 	return files, nil
 }

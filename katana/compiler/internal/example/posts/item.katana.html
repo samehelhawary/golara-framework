@@ -1,0 +1,5 @@
+@props(post Post, key int)
+@pushOnce("scripts", "item")
+<script src="/item.js"></script>
+@endPushOnce
+<article id="post-{{ key }}">{{ post.Title }}</article>

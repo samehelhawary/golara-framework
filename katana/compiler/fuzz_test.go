@@ -80,7 +80,7 @@ func FuzzCompile(f *testing.F) {
 		for _, d := range file.Decls {
 			switch d := d.(type) {
 			case *ast.FuncDecl:
-				if d.Recv != nil || (d.Name.Name != "T" && d.Name.Name != "NewTData") {
+				if d.Recv != nil || !allowedFuncs[d.Name.Name] {
 					t.Fatalf("unexpected func %s\n%s", d.Name.Name, out)
 				}
 				funcs++
@@ -98,3 +98,6 @@ func FuzzCompile(f *testing.F) {
 		}
 	})
 }
+
+// allowedFuncs are the functions a generated view may declare.
+var allowedFuncs = map[string]bool{"T": true, "NewTData": true, "TDataFromMap": true, "init": true}

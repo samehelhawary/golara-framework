@@ -1,0 +1,24 @@
+Source: BladeFragmentTest::testFragmentStartsAreCompiled
+Source: BladeFragmentTest::testEndFragmentsAreCompiled
+-- fragment.katana --
+@fragment('foo')
+x
+@endfragment
+-- fragment.go --
+w.StartFragment("foo")
+w.Raw("x\n")
+w.StopFragment()
+-- fragment_expr.katana --
+@fragment(name(foo)) x @endfragment
+-- fragment_expr.go --
+w.StartFragment(name(foo))
+w.Raw(" x ")
+w.StopFragment()
+-- stray_endfragment.katana --
+@endfragment
+-- stray_endfragment.err --
+stray_endfragment.katana.html:1:1: unexpected @endfragment
+-- fragment_no_name.katana --
+@fragment() x @endfragment
+-- fragment_no_name.err --
+fragment_no_name.katana.html:1:1: @fragment takes a fragment name

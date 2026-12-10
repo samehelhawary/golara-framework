@@ -1,0 +1,22 @@
+Data shared with every view (View::share in the source framework) is
+read with shared("key"); the function is bound only when the template
+mentions it, and a prop named shared wins.
+-- shared.katana --
+<p>{{ shared("appName") }}</p>
+-- shared.go --
+shared := func(key string) any { return view.Shared(w, key) }
+_ = shared
+w.Raw("<p>")
+katana.Escape(w, shared("appName"))
+w.Raw("</p>")
+-- shared_prop.katana --
+@props(shared string)
+{{ shared }}
+-- shared_prop.go --
+shared := d.Shared
+_ = shared
+katana.Escape(w, shared)
+-- no_shared.katana --
+plain
+-- no_shared.go --
+w.Raw("plain")

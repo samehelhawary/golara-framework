@@ -1,0 +1,208 @@
+Source: BladeExtendsTest::testExtendsAreCompiled
+Source: BladeExtendsTest::testSequentialCompileStringCalls
+Source: BladeExtendsTest::testExtendsFirstAreCompiled
+Source: BladeSectionTest::testSectionStartsAreCompiled
+Source: BladeEndSectionsTest::testEndSectionsAreCompiled
+Source: BladeShowTest::testShowsAreCompiled
+Source: BladeYieldTest::testYieldsAreCompiled
+Source: BladeStopSectionTest::testStopSectionsAreCompiled
+Source: BladeOverwriteSectionTest::testOverwriteSectionsAreCompiled
+Source: BladeAppendTest::testAppendSectionsAreCompiled
+Source: BladeHasSectionTest::testHasSectionStatementsAreCompiled
+Source: BladeSectionMissingTest::testSectionMissingStatementsAreCompiled
+The layout renders after the body, as the source appended it to the
+compiled file; an extending template's sections are captured first.
+-- extends.katana --
+@extends('foo')
+test
+-- extends.go --
+w.Raw("test")
+if err := Foo(w, FooData{}); err != nil {
+	return err
+}
+-- extends_expr.katana --
+@extends(name(foo))
+test
+-- extends_expr.go --
+w.Raw("test")
+if err := view.Include(w, name(foo), nil); err != nil {
+	return err
+}
+-- extends_data.katana --
+@extends("layouts.app", {title: "Home", count: 2})
+@section("content")
+hi
+@endsection
+-- extends_data.go --
+w.StartSection("content")
+w.Raw("hi\n")
+w.StopSection(false)
+if err := LayoutsApp(w, LayoutsAppData{Title: "Home", Count: 2}); err != nil {
+	return err
+}
+-- extends_typed_data.katana --
+@extends("layouts.app", LayoutsAppData{Title: "x"})
+-- extends_typed_data.go --
+if err := LayoutsApp(w, LayoutsAppData{Title: "x"}); err != nil {
+	return err
+}
+-- extends_first.katana --
+@extendsFirst(['foo', 'milwad'])
+test
+-- extends_first.go --
+w.Raw("test")
+if err := view.IncludeFirst(w, []string{"foo", "milwad"}, nil); err != nil {
+	return err
+}
+-- extends_first_expr.katana --
+@extendsFirst([]string{name(foo), name(milwad)})
+test
+-- extends_first_expr.go --
+w.Raw("test")
+if err := view.IncludeFirst(w, []string{name(foo), name(milwad)}, nil); err != nil {
+	return err
+}
+-- extends_twice.katana --
+@extends("a")
+@extends("b")
+-- extends_twice.err --
+extends_twice.katana.html:2:1: a template extends one layout
+-- extends_nested.katana --
+@if(x)
+@extends("a")
+@endif
+-- extends_nested.err --
+extends_nested.katana.html:2:1: @extends must not be inside @if
+-- extends_missing.katana --
+@extends
+-- extends_missing.err --
+extends_missing.katana.html:1:1: @extends needs arguments: @extends(…)
+-- extends_bad_data.katana --
+@extends("a", {1: 2})
+-- extends_bad_data.err --
+extends_bad_data.katana.html:1:15: data in braces is a list of prop: value pairs, as in {title: post.Title}
+-- extends_data_dup.katana --
+@extends("a", {x: 1, x: 2})
+-- extends_data_dup.err --
+extends_data_dup.katana.html:1:15: data sets x twice
+-- extends_data_syntax.katana --
+@extends("a", {x: })
+-- extends_data_syntax.err --
+extends_data_syntax.katana.html:1:19: invalid Go data: expected operand, found '}'
+-- section.katana --
+@section('foo')
+x
+@endsection
+-- section.go --
+w.StartSection("foo")
+w.Raw("x\n")
+w.StopSection(false)
+-- section_parens.katana --
+@section('issue#18317 :))') x @endsection
+-- section_parens.go --
+w.StartSection("issue#18317 :))")
+w.Raw(" x ")
+w.StopSection(false)
+-- section_expr.katana --
+@section(name(foo)) x @endsection
+-- section_expr.go --
+w.StartSection(name(foo))
+w.Raw(" x ")
+w.StopSection(false)
+-- section_inline.katana --
+@section("title", post.Title)
+-- section_inline.go --
+w.SetSection("title", post.Title)
+-- section_ends.katana --
+@section("a")
+A @parent
+@endsection
+@section("b")
+B
+@stop
+@section("c")
+C
+@show
+@section("d")
+D
+@append
+@section("e")
+E
+@overwrite
+-- section_ends.go --
+w.StartSection("a")
+w.Raw("A ")
+w.Parent()
+w.StopSection(false)
+w.StartSection("b")
+w.Raw("B\n")
+w.StopSection(false)
+w.StartSection("c")
+w.Raw("C\n")
+w.YieldSection()
+w.StartSection("d")
+w.Raw("D\n")
+w.AppendSection()
+w.StartSection("e")
+w.Raw("E\n")
+w.StopSection(true)
+-- stray_endsection.katana --
+@endsection
+-- stray_endsection.err --
+stray_endsection.katana.html:1:1: unexpected @endsection
+-- stray_show.katana --
+@show
+-- stray_show.err --
+stray_show.katana.html:1:1: unexpected @show
+-- section_three_args.katana --
+@section("a", "b", "c")
+-- section_three_args.err --
+section_three_args.katana.html:1:1: @section takes a name, and content for an inline section
+-- yield.katana --
+@yield('foo')
+@yield('foo', 'bar')
+@yield(name(foo))
+-- yield.go --
+w.Yield("foo")
+w.Yield("foo", "bar")
+w.Yield(name(foo))
+-- yield_too_many.katana --
+@yield("a", "b", "c")
+-- yield_too_many.err --
+yield_too_many.katana.html:1:1: @yield takes a name and an optional default
+-- has_section.katana --
+@hasSection("section")
+breeze
+@endif
+-- has_section.go --
+if w.SectionFilled("section") {
+	w.Raw("breeze\n")
+}
+-- has_section_else.katana --
+@hasSection("section")
+a
+@else
+b
+@endif
+-- has_section_else.go --
+if w.SectionFilled("section") {
+	w.Raw("a\n")
+} else {
+	w.Raw("b\n")
+}
+-- section_missing.katana --
+@sectionMissing("section")
+breeze
+@endif
+-- section_missing.go --
+if !w.SectionFilled("section") {
+	w.Raw("breeze\n")
+}
+-- case_insensitive.katana --
+@Section("a") x @EndSection @YIELD("a")
+-- case_insensitive.go --
+w.StartSection("a")
+w.Raw(" x ")
+w.StopSection(false)
+w.Raw(" ")
+w.Yield("a")

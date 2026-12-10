@@ -19,17 +19,34 @@ import (
 	m "github.com/acme/app/models"
 	r "github.com/acme/app/routes"
 	"github.com/samehelhawary/golara-framework/katana"
+	"github.com/samehelhawary/golara-framework/view"
 )
 
 // TData is the data of the t view (its @props).
 type TData struct{}
 
+// TDataFromMap builds TData from a map keyed by prop name.
+func TDataFromMap(m map[string]any) (TData, error) {
+	var d TData
+	_ = m
+	return d, nil
+}
+
 // T renders the t view.
 func T(w *katana.Writer, d TData) error {
+	d = view.Compose(w, "t", d)
 	w.Raw("Foo  bar ")
 	katana.Escape(w, strings.ToUpper("x"))
 	w.Raw("\n")
 	return w.Err()
+}
+
+func init() {
+	view.Register(view.Typed(view.Binding[TData]{
+		Name:    "t",
+		Func:    T,
+		FromMap: TDataFromMap,
+	}))
 }
 -- use_alias_clash.katana --
 @use("a/x", p)
@@ -72,8 +89,11 @@ use_too_many.katana.html:1:1: @use takes an import path and an optional name: @u
 package views
 
 import (
+	"fmt"
+
 	"github.com/acme/app/models"
 	"github.com/samehelhawary/golara-framework/katana"
+	"github.com/samehelhawary/golara-framework/view"
 )
 
 // TData is the data of the t view (its @props).
@@ -94,8 +114,58 @@ func NewTData() TData {
 	}
 }
 
+// TDataFromMap builds TData from a map keyed by prop name.
+func TDataFromMap(m map[string]any) (TData, error) {
+	d := NewTData()
+	for k, v := range m {
+		if v == nil {
+			continue
+		}
+		switch k {
+		case "post":
+			x, ok := v.(models.Post)
+			if !ok {
+				return d, fmt.Errorf("%w: prop post of view t is %T, want models.Post", view.ErrDataType, v)
+			}
+			d.Post = x
+		case "related":
+			x, ok := v.([]models.Post)
+			if !ok {
+				return d, fmt.Errorf("%w: prop related of view t is %T, want []models.Post", view.ErrDataType, v)
+			}
+			d.Related = x
+		case "title":
+			x, ok := v.(string)
+			if !ok {
+				return d, fmt.Errorf("%w: prop title of view t is %T, want string", view.ErrDataType, v)
+			}
+			d.Title = x
+		case "a":
+			x, ok := v.(int)
+			if !ok {
+				return d, fmt.Errorf("%w: prop a of view t is %T, want int", view.ErrDataType, v)
+			}
+			d.A = x
+		case "b":
+			x, ok := v.(int)
+			if !ok {
+				return d, fmt.Errorf("%w: prop b of view t is %T, want int", view.ErrDataType, v)
+			}
+			d.B = x
+		case "opts":
+			x, ok := v.(map[string]any)
+			if !ok {
+				return d, fmt.Errorf("%w: prop opts of view t is %T, want map[string]any", view.ErrDataType, v)
+			}
+			d.Opts = x
+		}
+	}
+	return d, nil
+}
+
 // T renders the t view.
 func T(w *katana.Writer, d TData) error {
+	d = view.Compose(w, "t", d)
 	post := d.Post
 	_ = post
 	related := d.Related
@@ -113,6 +183,15 @@ func T(w *katana.Writer, d TData) error {
 	w.Raw("</h1>")
 	return w.Err()
 }
+
+func init() {
+	view.Register(view.Typed(view.Binding[TData]{
+		Name:    "t",
+		Func:    T,
+		New:     NewTData,
+		FromMap: TDataFromMap,
+	}))
+}
 -- props_no_defaults.katana --
 @props(name string)
 -- props_no_defaults.file --
@@ -122,7 +201,10 @@ func T(w *katana.Writer, d TData) error {
 package views
 
 import (
+	"fmt"
+
 	"github.com/samehelhawary/golara-framework/katana"
+	"github.com/samehelhawary/golara-framework/view"
 )
 
 // TData is the data of the t view (its @props).
@@ -130,11 +212,39 @@ type TData struct {
 	Name string
 }
 
+// TDataFromMap builds TData from a map keyed by prop name.
+func TDataFromMap(m map[string]any) (TData, error) {
+	var d TData
+	for k, v := range m {
+		if v == nil {
+			continue
+		}
+		switch k {
+		case "name":
+			x, ok := v.(string)
+			if !ok {
+				return d, fmt.Errorf("%w: prop name of view t is %T, want string", view.ErrDataType, v)
+			}
+			d.Name = x
+		}
+	}
+	return d, nil
+}
+
 // T renders the t view.
 func T(w *katana.Writer, d TData) error {
+	d = view.Compose(w, "t", d)
 	name := d.Name
 	_ = name
 	return w.Err()
+}
+
+func init() {
+	view.Register(view.Typed(view.Binding[TData]{
+		Name:    "t",
+		Func:    T,
+		FromMap: TDataFromMap,
+	}))
 }
 -- props_twice.katana --
 @props(a int)

@@ -1,0 +1,216 @@
+Source: BladePushTest::testPushIsCompiled
+Source: BladePushTest::testPushIsCompiledWithParenthesis
+Source: BladePushTest::testPushOnceIsCompiled
+Source: BladePushTest::testPushOnceIsCompiledWhenIdIsMissing
+Source: BladePushTest::testPushIfIsCompiled
+Source: BladePushTest::testPushIfWithMoreThanOneCommaIsCompiled
+Source: BladePushTest::testPushIfWithCommaInStringIsCompiled
+Source: BladePushTest::testPushIfElseIsCompiled
+Source: BladePushTest::testElsePushIfWithMoreThanOneCommaIsCompiled
+Source: BladePushTest::testElsePushIfWithCommaInStringIsCompiled
+Source: BladePrependTest::testPrependIsCompiled
+Source: BladePrependTest::testPrependOnceIsCompiled
+Source: BladePrependTest::testPrependOnceIsCompiledWhenIdIsMissing
+Source: BladeStackTest::testStackIsCompiled
+Source: BladeHasStackTest::testHasStackStatementsAreCompiled
+Source: ViewBladeCompilerTest (@once)
+A missing @once/@pushOnce id is the view and position, where the source
+generated a UUID.
+-- push.katana --
+@push('foo')
+test
+@endpush
+-- push.go --
+w.StartPush("foo")
+w.Raw("test\n")
+w.StopPush()
+-- push_parens.katana --
+@push('foo):))')
+test
+@endpush
+-- push_parens.go --
+w.StartPush("foo):))")
+w.Raw("test\n")
+w.StopPush()
+-- push_inline.katana --
+@push("scripts", katana.HTML("<script></script>"))
+-- push_inline.go --
+w.PushValue("scripts", katana.HTML("<script></script>"))
+-- push_once.katana --
+@pushOnce('foo', 'bar')
+test
+@endPushOnce
+-- push_once.go --
+if w.Once("bar") {
+	w.StartPush("foo")
+	w.Raw("test\n")
+	w.StopPush()
+}
+-- push_once_no_id.katana --
+@pushOnce('foo')
+test
+@endPushOnce
+-- push_once_no_id.go --
+if w.Once("t:1:1") {
+	w.StartPush("foo")
+	w.Raw("test\n")
+	w.StopPush()
+}
+-- push_if.katana --
+@pushIf(true, 'foo')
+test
+@endPushIf
+-- push_if.go --
+if true {
+	w.StartPush("foo")
+	w.Raw("test\n")
+	w.StopPush()
+}
+-- push_if_commas.katana --
+@pushIf(strings.HasPrefix("abc", "a"), 'body-end')
+test
+@endPushIf
+-- push_if_commas.go --
+if strings.HasPrefix("abc", "a") {
+	w.StartPush("body-end")
+	w.Raw("test\n")
+	w.StopPush()
+}
+-- push_if_comma_string.katana --
+@pushIf(strings.HasPrefix("abc,,,", "a,,,"), 'body-end')
+test
+@endPushIf
+-- push_if_comma_string.go --
+if strings.HasPrefix("abc,,,", "a,,,") {
+	w.StartPush("body-end")
+	w.Raw("test\n")
+	w.StopPush()
+}
+-- push_if_else.katana --
+@pushIf(true, 'stack')
+if
+@elsePushIf(false, 'stack')
+elseif
+@elsePush('stack')
+else
+@endPushIf
+-- push_if_else.go --
+if true {
+	w.StartPush("stack")
+	w.Raw("if\n")
+	w.StopPush()
+} else if false {
+	w.StartPush("stack")
+	w.Raw("elseif\n")
+	w.StopPush()
+} else {
+	w.StartPush("stack")
+	w.Raw("else\n")
+	w.StopPush()
+}
+-- else_push_if_commas.katana --
+@pushIf(true, 'stack')
+if
+@elsePushIf(strings.HasPrefix("abc,,,", "a,,,"), 'stack')
+elseif
+@endPushIf
+-- else_push_if_commas.go --
+if true {
+	w.StartPush("stack")
+	w.Raw("if\n")
+	w.StopPush()
+} else if strings.HasPrefix("abc,,,", "a,,,") {
+	w.StartPush("stack")
+	w.Raw("elseif\n")
+	w.StopPush()
+}
+-- push_if_after_else.katana --
+@pushIf(true, 'stack')
+@elsePush('stack')
+@elsePushIf(true, 'stack')
+@endPushIf
+-- push_if_after_else.err --
+push_if_after_else.katana.html:3:1: @elsePushIf after @elsePush
+-- push_if_one_arg.katana --
+@pushIf(true)
+@endPushIf
+-- push_if_one_arg.err --
+push_if_one_arg.katana.html:1:1: @pushIf takes a condition and a stack name
+-- else_push_bad.katana --
+@pushIf(true, 's')
+@elsePush('a', 'b')
+@endPushIf
+-- else_push_bad.err --
+else_push_bad.katana.html:2:1: @elsePush takes a stack name
+-- prepend.katana --
+@prepend('foo')
+bar
+@endprepend
+-- prepend.go --
+w.StartPrepend("foo")
+w.Raw("bar\n")
+w.StopPrepend()
+-- prepend_inline.katana --
+@prepend("foo", "<x>")
+-- prepend_inline.go --
+w.PrependValue("foo", "<x>")
+-- prepend_once.katana --
+@prependOnce('foo', 'bar')
+test
+@endPrependOnce
+-- prepend_once.go --
+if w.Once("bar") {
+	w.StartPrepend("foo")
+	w.Raw("test\n")
+	w.StopPrepend()
+}
+-- prepend_once_no_id.katana --
+@prependOnce('foo')
+test
+@endPrependOnce
+-- prepend_once_no_id.go --
+if w.Once("t:1:1") {
+	w.StartPrepend("foo")
+	w.Raw("test\n")
+	w.StopPrepend()
+}
+-- stack.katana --
+@stack('foo')
+@stack('foo))')
+@stack("foo", katana.HTML("<!-- none -->"))
+-- stack.go --
+w.Stack("foo")
+w.Stack("foo))")
+w.Stack("foo", katana.HTML("<!-- none -->"))
+-- has_stack.katana --
+@hasStack("stack")
+breeze
+@endif
+-- has_stack.go --
+if w.HasStack("stack") {
+	w.Raw("breeze\n")
+}
+-- has_stack_lower.katana --
+@hasstack("stack") x @endif
+-- has_stack_lower.go --
+if w.HasStack("stack") {
+	w.Raw(" x ")
+}
+-- once.katana --
+@once
+<script></script>
+@endonce
+@once('id')
+x
+@endonce
+-- once.go --
+if w.Once("t:1:1") {
+	w.Raw("<script></script>\n")
+}
+if w.Once("id") {
+	w.Raw("x\n")
+}
+-- once_too_many.katana --
+@once("a", "b") x @endonce
+-- once_too_many.err --
+once_too_many.katana.html:1:1: @once takes an optional id

@@ -1,0 +1,228 @@
+Source: BladeIncludesTest::testEachsAreCompiled
+Source: BladeIncludesTest::testIncludesAreCompiled
+Source: BladeIncludesTest::testIncludeIfsAreCompiled
+Source: BladeIncludesTest::testIncludeWhensAreCompiled
+Source: BladeIncludesTest::testIncludeUnlessesAreCompiled
+Source: BladeIncludesTest::testIncludeFirstsAreCompiled
+Source: BladeIncludesTest::testIncludeScopedsAreCompiled
+Compiled alone, a literal view name calls the function its name gives;
+generate checks it against the package's views (see compiler_test.go).
+-- include.katana --
+@include('foo')
+-- include.go --
+if err := Foo(w, FooData{}); err != nil {
+	return err
+}
+-- include_data.katana --
+@include('foo', {a: "((a)"})
+-- include_data.go --
+if err := Foo(w, FooData{A: "((a)"}); err != nil {
+	return err
+}
+-- include_typed.katana --
+@include("foo", FooData{A: 1})
+-- include_typed.go --
+if err := Foo(w, FooData{A: 1}); err != nil {
+	return err
+}
+-- include_expr.katana --
+@include(name(foo))
+-- include_expr.go --
+if err := view.Include(w, name(foo), nil); err != nil {
+	return err
+}
+-- include_expr_data.katana --
+@include(name(foo), {a: 1, b: x})
+-- include_expr_data.go --
+if err := view.Include(w, name(foo), map[string]any{"a": 1, "b": x}); err != nil {
+	return err
+}
+-- include_isolated.katana --
+@includeIsolated('foo')
+@includeIsolated(name(foo))
+-- include_isolated.go --
+if err := Foo(w, FooData{}); err != nil {
+	return err
+}
+if err := view.Include(w, name(foo), nil); err != nil {
+	return err
+}
+-- include_if.katana --
+@includeIf('foo')
+@includeIf(name(foo), {a: 1})
+-- include_if.go --
+if err := view.IncludeIf(w, "foo", nil); err != nil {
+	return err
+}
+if err := view.IncludeIf(w, name(foo), map[string]any{"a": 1}); err != nil {
+	return err
+}
+-- include_when.katana --
+@includeWhen(true, 'foo', {foo: "bar"})
+@includeWhen(true, 'foo')
+-- include_when.go --
+if true {
+	if err := Foo(w, FooData{Foo: "bar"}); err != nil {
+		return err
+	}
+}
+if true {
+	if err := Foo(w, FooData{}); err != nil {
+		return err
+	}
+}
+-- include_unless.katana --
+@includeUnless(true, 'foo', {foo: "bar_))-))>"})
+@includeUnless(x || y, 'foo')
+-- include_unless.go --
+if !(true) {
+	if err := Foo(w, FooData{Foo: "bar_))-))>"}); err != nil {
+		return err
+	}
+}
+if !(x || y) {
+	if err := Foo(w, FooData{}); err != nil {
+		return err
+	}
+}
+-- include_first.katana --
+@includeFirst(["one", "two"])
+@includeFirst(["issue", "#45424)"], {foo: "bar)-))"})
+@includeFirst(names)
+@includeFirst([a, "b"])
+@includeFirst([]string{"x"})
+-- include_first.go --
+if err := view.IncludeFirst(w, []string{"one", "two"}, nil); err != nil {
+	return err
+}
+if err := view.IncludeFirst(w, []string{"issue", "#45424)"}, map[string]any{"foo": "bar)-))"}); err != nil {
+	return err
+}
+if err := view.IncludeFirst(w, names, nil); err != nil {
+	return err
+}
+if err := view.IncludeFirst(w, []string{a, "b"}, nil); err != nil {
+	return err
+}
+if err := view.IncludeFirst(w, []string{"x"}, nil); err != nil {
+	return err
+}
+-- include_first_empty.katana --
+@includeFirst([])
+-- include_first_empty.err --
+include_first_empty.katana.html:1:17: invalid Go list of view names: expected type, found newline
+-- include_first_empty_list.katana --
+@includeFirst([ ])
+-- include_first_empty_list.err --
+include_first_empty_list.katana.html:1:15: an empty list of view names
+-- include_first_bad.katana --
+@includeFirst([a +])
+-- include_first_bad.err --
+include_first_bad.katana.html:1:19: invalid Go view name: expected operand, found 'EOF'
+-- include_slash.katana --
+@include("partials/nav")
+-- include_slash.go --
+if err := PartialsNav(w, PartialsNavData{}); err != nil {
+	return err
+}
+-- include_bad_name.katana --
+@include("9lives")
+-- include_bad_name.go --
+if err := View9lives(w, View9livesData{}); err != nil {
+	return err
+}
+-- include_too_many.katana --
+@include("a", {}, x)
+-- include_too_many.err --
+include_too_many.katana.html:1:1: @include takes a view name and optional data
+-- include_when_few.katana --
+@includeWhen(true)
+-- include_when_few.err --
+include_when_few.katana.html:1:1: @includeWhen takes a condition, a view name and optional data
+-- include_empty_arg.katana --
+@include("a", )
+-- include_empty_arg.err --
+include_empty_arg.katana.html:1:1: @include takes a view name and optional data
+-- each.katana --
+@each('foo', posts, "post")
+-- each.go --
+{
+	__items1 := posts
+	if len(__items1) > 0 {
+		for _, __v1 := range __items1 {
+			if err := Foo(w, FooData{Post: __v1}); err != nil {
+				return err
+			}
+		}
+	}
+}
+-- each_empty_raw.katana --
+@each("posts.item", posts, 'post', 'raw|<p>No posts</p>')
+-- each_empty_raw.go --
+{
+	__items1 := posts
+	if len(__items1) > 0 {
+		for _, __v1 := range __items1 {
+			if err := PostsItem(w, PostsItemData{Post: __v1}); err != nil {
+				return err
+			}
+		}
+	} else {
+		w.Raw("<p>No posts</p>")
+	}
+}
+-- each_empty_view.katana --
+@each("posts.item", posts, "post", "posts.none")
+-- each_empty_view.go --
+{
+	__items1 := posts
+	if len(__items1) > 0 {
+		for _, __v1 := range __items1 {
+			if err := PostsItem(w, PostsItemData{Post: __v1}); err != nil {
+				return err
+			}
+		}
+	} else {
+		if err := PostsNone(w, PostsNoneData{}); err != nil {
+			return err
+		}
+	}
+}
+-- each_dynamic.katana --
+@each(name(foo), posts, "post", name(none))
+-- each_dynamic.go --
+{
+	__items1 := posts
+	if len(__items1) > 0 {
+		for __k1, __v1 := range __items1 {
+			if err := view.Include(w, name(foo), map[string]any{"post": __v1, "key": __k1}); err != nil {
+				return err
+			}
+		}
+	} else {
+		if err := view.Include(w, name(none), nil); err != nil {
+			return err
+		}
+	}
+}
+-- each_item_key.katana --
+@each(name(foo), posts, "key")
+-- each_item_key.go --
+{
+	__items1 := posts
+	if len(__items1) > 0 {
+		for _, __v1 := range __items1 {
+			if err := view.Include(w, name(foo), map[string]any{"key": __v1}); err != nil {
+				return err
+			}
+		}
+	}
+}
+-- each_bad_item.katana --
+@each('foo', posts, post)
+-- each_bad_item.err --
+each_bad_item.katana.html:1:21: @each: the item's name must be a quoted prop name, as in "post"
+-- each_few.katana --
+@each('foo', 'bar')
+-- each_few.err --
+each_few.katana.html:1:1: @each takes a view name, the items, the item's prop name and an optional empty view

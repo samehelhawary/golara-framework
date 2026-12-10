@@ -103,7 +103,7 @@ func (e *emitter) addUse(d *Directive) error {
 	return nil
 }
 
-var reservedNames = map[string]bool{"w": true, "d": true, "loop": true, "katana": true}
+var reservedNames = map[string]bool{"w": true, "d": true, "loop": true, "katana": true, "view": true}
 
 // checkProps parses @props(name Type, other Type = default, a, b Type).
 func checkProps(d *Directive) error {
