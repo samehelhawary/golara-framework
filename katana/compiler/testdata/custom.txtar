@@ -7,6 +7,7 @@ Source: BladeCustomTest::testCustomConditions
 Source: BladeCustomTest::testCustomIfElseConditions
 Source: BladeCustomTest::testCustomUnlessConditions
 Source: BladeCustomTest::testCustomConditionsAccepts0AsArgument
+Source: BladeCustomTest::testUnescapedNonRegisteredDirective
 Custom directives are functions of the views package marked
 //katana:directive name (called with the writer and the arguments) or
 //katana:if name (a condition, with @elsename, @unlessname, @endname).
@@ -99,3 +100,7 @@ z
 if zero(0) {
 	w.Raw("z\n")
 }
+-- not_registered.katana --
+@media only screen and (min-width:480px) {
+-- not_registered.go --
+w.Raw("@media only screen and (min-width:480px) {")
