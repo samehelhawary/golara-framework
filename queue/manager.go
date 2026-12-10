@@ -122,6 +122,7 @@ func NewManager(cfg Config, opts ...Option) *Manager {
 	})
 	m.Extend("deferred", func(DriverConfig) (Driver, error) { return deferredDriver{}, nil })
 	m.Extend("memory", func(c DriverConfig) (Driver, error) { return NewMemoryDriver(m.now), nil })
+	m.Extend("failover", failoverFactory)
 	return m
 }
 

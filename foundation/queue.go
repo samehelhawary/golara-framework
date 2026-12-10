@@ -89,6 +89,7 @@ func (a *App) registerQueue() {
 		queue.WithEncrypter(a.Encrypter),
 		queue.WithFailer(a.failedJobProvider()),
 	)
+	a.registerQueueDrivers()
 	a.bus = bus.New(a.queue)
 	a.bus.ReportTo(a.handler.Report)
 	container.Instance(a.container, a.queue)

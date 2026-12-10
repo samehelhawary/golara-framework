@@ -134,6 +134,9 @@ func (c *Connection) Later(ctx context.Context, delay time.Duration, job Handler
 // error is returned; an after-commit job waits for the transaction in
 // ctx, and its id is "" when it waits.
 func (c *Connection) PushJob(ctx context.Context, job Handler, o PushOptions) (string, error) {
+	if fp, ok := c.driver.(jobPusher); ok {
+		return fp.pushJob(ctx, job, o)
+	}
 	t, err := typeOf(o.Key, job)
 	if err != nil {
 		return "", err
@@ -275,6 +278,9 @@ func (c *Connection) payload(ctx context.Context, job Handler, t *jobType, queue
 	}
 	if withDelay {
 		p.Delay = intPtr(secondsInt(delay))
+	}
+	if pp, ok := c.driver.(payloadPreparer); ok {
+		pp.preparePayload(p)
 	}
 	takeUniqueLock(ctx, p)
 	c.m.hooksMu.RLock()
