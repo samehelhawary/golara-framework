@@ -41,6 +41,9 @@ func init() { queue.Register[batchedJob]("MwTests.BatchedJob") }
 
 // Source: SkipIfBatchCancelledTest::testJobsAreSkippedOnceBatchIsCancelled.
 func TestSkipIfBatchCancelled(t *testing.T) {
+	batchMu.Lock()
+	batchRan = nil
+	batchMu.Unlock()
 	m := queue.NewManager(queue.Config{Default: "memory", Connections: map[string]map[string]any{
 		"memory": {"driver": "memory"},
 	}})
