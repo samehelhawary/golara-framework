@@ -3,6 +3,7 @@ package schedule
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -234,6 +235,11 @@ func TestWork(t *testing.T) {
 		starts = append(starts, minute.Format("15:04:05"))
 		mu.Unlock()
 	})
+	// Each minute's run starts in its own goroutine: the order in which
+	// they record themselves is not fixed, the minutes are.
+	mu.Lock()
+	defer mu.Unlock()
+	slices.Sort(starts)
 	if strings.Join(starts, ",") != "10:01:00,10:02:00,10:03:00" {
 		t.Errorf("runs started at %v", starts)
 	}
