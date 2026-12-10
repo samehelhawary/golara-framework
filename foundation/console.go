@@ -164,5 +164,6 @@ func frameworkCommands(a *App) []console.Command {
 	cmds = append(cmds, queueSignalCommands(a)...)
 	cmds = append(cmds, failedQueueCommands(a)...)
 	cmds = append(cmds, batchQueueCommands(a)...)
+	cmds = append(cmds, scheduleCommands(a)...)
 	return append(cmds, seedCommands(a)...)
 }

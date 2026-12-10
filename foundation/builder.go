@@ -423,6 +423,7 @@ func (b *Builder) registerProviders(_ context.Context, a *App) error {
 	if err := a.registerCache(); err != nil {
 		return err
 	}
+	a.registerSchedule()
 
 	for _, fn := range b.bindings {
 		fn(c)
