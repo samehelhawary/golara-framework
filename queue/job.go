@@ -32,9 +32,12 @@ type Options struct {
 	Delay      time.Duration
 	// Tries is the maximum number of attempts; Unlimited for no limit.
 	Tries int
-	// MaxExceptions fails the job after this many unhandled errors, with
-	// a cache (slice 3 of the port).
+	// MaxExceptions fails the job after this many unhandled errors,
+	// counted in the manager's cache store across attempts.
 	MaxExceptions int
+	// CountCrashesAsExceptions counts an attempt that never finished (the
+	// worker died) as an exception toward MaxExceptions.
+	CountCrashesAsExceptions bool
 	// Backoff is the delay before each retry; the last value repeats.
 	Backoff []time.Duration
 	// Timeout bounds one attempt; the job's ctx is cancelled after it.

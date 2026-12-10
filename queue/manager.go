@@ -76,6 +76,8 @@ type Manager struct {
 	now     func() time.Time
 	hooksMu sync.RWMutex
 	hooks   []PayloadHook
+	// signals: the cache and encrypter (signals.go).
+	sig signalState
 }
 
 // PayloadHook adds fields to every payload the manager creates, the

@@ -239,16 +239,20 @@ func (c *Connection) payload(ctx context.Context, job Handler, t *jobType, queue
 	if err != nil {
 		return nil, nil, fmt.Errorf("queue: failed to serialize job of type [%s]: %w", t.name, err)
 	}
+	if cmd, err = c.m.encryptCommand(job, cmd); err != nil {
+		return nil, nil, fmt.Errorf("queue: failed to serialize job of type [%s]: %w", t.name, err)
+	}
 	opts := optionsOf(job)
 	p := &Payload{
-		UUID:                    str.UUID().String(),
-		DisplayName:             t.name,
-		Job:                     HandlerMarker,
-		FailOnTimeout:           opts.FailOnTimeout,
-		Backoff:                 formatBackoff(opts.Backoff),
-		DeleteWhenMissingModels: opts.DeleteWhenMissingModels,
-		Data:                    JobData{CommandName: t.name, Command: cmd},
-		CreatedAt:               c.m.clock().Unix(),
+		UUID:                     str.UUID().String(),
+		DisplayName:              t.name,
+		Job:                      HandlerMarker,
+		FailOnTimeout:            opts.FailOnTimeout,
+		CountCrashesAsExceptions: opts.CountCrashesAsExceptions,
+		Backoff:                  formatBackoff(opts.Backoff),
+		DeleteWhenMissingModels:  opts.DeleteWhenMissingModels,
+		Data:                     JobData{CommandName: t.name, Command: cmd},
+		CreatedAt:                c.m.clock().Unix(),
 	}
 	if d, ok := job.(DisplayNamer); ok {
 		p.DisplayName = d.DisplayName()
@@ -272,6 +276,7 @@ func (c *Connection) payload(ctx context.Context, job Handler, t *jobType, queue
 	if withDelay {
 		p.Delay = intPtr(secondsInt(delay))
 	}
+	takeUniqueLock(ctx, p)
 	c.m.hooksMu.RLock()
 	hooks := c.m.hooks
 	c.m.hooksMu.RUnlock()

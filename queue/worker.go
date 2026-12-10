@@ -145,6 +145,11 @@ type Worker struct {
 	stopMu     sync.Mutex
 	stopReason StopReason
 	stop       context.CancelFunc
+
+	// lastRestartStamp is the restart signal when the worker started.
+	lastRestartStamp string
+	pausedMu         sync.Mutex
+	lastPaused       []string
 }
 
 // NewWorker returns a worker for opts.
@@ -178,6 +183,7 @@ func (w *Worker) Run(ctx context.Context) (StopReason, error) {
 	}
 	w.started = w.m.clock()
 	w.lastJobAt.Store(w.started.UnixNano())
+	w.lastRestartStamp = w.m.lastRestart(ctx)
 	emit(ctx, w.m, WorkerStarting{Connection: conn.name, Queue: w.queueList(), Options: w.opts})
 	loopCtx, cancel := context.WithCancel(ctx)
 	w.stop = cancel
@@ -222,6 +228,10 @@ func (w *Worker) loop(ctx, jobCtx context.Context, conn *Connection) {
 	for ctx.Err() == nil {
 		if !w.shouldRun(ctx, conn) {
 			w.Sleep(ctx, max(w.opts.Sleep, time.Second))
+			if r := w.stopCondition(ctx); r != "" {
+				w.stopWith(r)
+				return
+			}
 			continue
 		}
 		job, err := w.next(ctx, conn)
@@ -255,17 +265,19 @@ func (w *Worker) loop(ctx, jobCtx context.Context, conn *Connection) {
 			}
 			w.Sleep(ctx, w.opts.Sleep)
 		}
-		if r := w.stopCondition(); r != "" {
+		if r := w.stopCondition(ctx); r != "" {
 			w.stopWith(r)
 			return
 		}
 	}
 }
 
-func (w *Worker) stopCondition() StopReason {
+func (w *Worker) stopCondition(ctx context.Context) StopReason {
 	switch {
 	case w.MemoryExceeded(w.opts.MemoryMB):
 		return StopMemory
+	case w.queueShouldRestart(ctx):
+		return StopReceivedRestart
 	case w.opts.MaxTime > 0 && w.m.clock().Sub(w.started) >= w.opts.MaxTime:
 		return StopMaxTime
 	}
@@ -304,7 +316,11 @@ func (w *Worker) next(ctx context.Context, conn *Connection) (*Job, error) {
 	if w.Pop != nil {
 		job, err = w.Pop(ctx, conn.Pop, w.opts.Queues)
 	} else {
+		paused := w.pausedQueues(ctx, conn.name)
 		for _, q := range w.opts.Queues {
+			if paused[q] {
+				continue
+			}
 			if job, err = conn.Pop(ctx, q); err != nil || job != nil {
 				break
 			}
@@ -378,7 +394,13 @@ func (w *Worker) Process(ctx context.Context, connection string, job *Job) (err 
 		emit(ctx, w.m, JobAttempted{Connection: connection, Job: job, Err: err, Duration: time.Since(start)})
 	}()
 	emit(ctx, w.m, JobProcessing{Connection: connection, Job: job})
+	if job.countsCrashes() {
+		defer w.m.forgetProcessing(ctx, job)
+	}
 	if err := w.failIfAlreadyExceedsMaxAttempts(ctx, job); err != nil {
+		return err
+	}
+	if err := w.failIfAlreadyExceedsMaxExceptions(ctx, job); err != nil {
 		return err
 	}
 	if job.IsDeleted() {
@@ -434,6 +456,8 @@ func (w *Worker) handleJobException(ctx context.Context, connection string, job 
 			if ferr := job.Fail(ctx, err); ferr != nil {
 				w.m.report(ctx, ferr)
 			}
+		default:
+			w.failIfWillExceedMaxExceptions(ctx, job, err)
 		}
 	}
 	emit(ctx, w.m, JobExceptionOccurred{Connection: connection, Job: job, Err: err})
@@ -494,4 +518,89 @@ func (w *Worker) fireWithTimeout(ctx context.Context, connection string, job *Jo
 		w.m.report(ctx, ferr)
 	}
 	return err
+}
+
+// failIfWillExceedMaxExceptions counts err toward the job's
+// MaxExceptions and fails the job when it reaches the limit.
+func (w *Worker) failIfWillExceedMaxExceptions(ctx context.Context, job *Job, err error) {
+	reached, cerr := w.m.countException(ctx, job)
+	if cerr != nil {
+		w.m.report(ctx, cerr)
+		return
+	}
+	if reached {
+		if ferr := job.Fail(ctx, err); ferr != nil {
+			w.m.report(ctx, ferr)
+		}
+	}
+}
+
+// failIfAlreadyExceedsMaxExceptions counts an attempt that never finished
+// (its processing marker is still there) as an exception, for jobs that
+// count crashes, and fails the job when that reaches MaxExceptions.
+func (w *Worker) failIfAlreadyExceedsMaxExceptions(ctx context.Context, job *Job) error {
+	if !job.countsCrashes() {
+		return nil
+	}
+	fresh, err := w.m.markProcessing(ctx, job)
+	if err != nil {
+		w.m.report(ctx, err)
+		return nil
+	}
+	if fresh {
+		return nil
+	}
+	cause := &MaxAttemptsExceededError{Job: job.ResolveName()}
+	w.failIfWillExceedMaxExceptions(ctx, job, cause)
+	if job.HasFailed() {
+		return cause
+	}
+	return nil
+}
+
+// queueShouldRestart reports whether the restart signal changed since
+// the worker started.
+func (w *Worker) queueShouldRestart(ctx context.Context) bool {
+	if !Restartable.Load() {
+		return false
+	}
+	return w.m.lastRestart(ctx) != w.lastRestartStamp
+}
+
+// pausedQueues returns the worker's paused queues and dispatches
+// WorkerQueuePaused and WorkerQueueResumed for the changes since the last
+// look.
+func (w *Worker) pausedQueues(ctx context.Context, connection string) map[string]bool {
+	if !Pausable.Load() {
+		return nil
+	}
+	if _, err := w.m.Cache(); err != nil {
+		return nil
+	}
+	paused, err := w.m.PausedQueues(ctx, connection, w.opts.Queues)
+	if err != nil {
+		w.m.report(ctx, err)
+		return nil
+	}
+	now := make(map[string]bool, len(paused))
+	for _, q := range paused {
+		now[q] = true
+	}
+	w.pausedMu.Lock()
+	before := w.lastPaused
+	w.lastPaused = paused
+	w.pausedMu.Unlock()
+	was := make(map[string]bool, len(before))
+	for _, q := range before {
+		was[q] = true
+		if !now[q] {
+			emit(ctx, w.m, WorkerQueueResumed{Connection: connection, Queue: q})
+		}
+	}
+	for _, q := range paused {
+		if !was[q] {
+			emit(ctx, w.m, WorkerQueuePaused{Connection: connection, Queue: q})
+		}
+	}
+	return now
 }

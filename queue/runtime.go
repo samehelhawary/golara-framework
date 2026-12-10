@@ -2,7 +2,6 @@ package queue
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
@@ -224,10 +223,16 @@ func (j *Job) Fail(ctx context.Context, cause error) error {
 	}
 	defer emit(ctx, j.conn.m, JobFailed{Connection: j.connection, Job: j, Err: cause})
 	err := j.Delete(ctx)
-	if h, derr := j.handler(); derr == nil {
-		if f, ok := h.(FailedHandler); ok {
-			f.Failed(ctx, cause)
-		}
+	h, derr := j.handler()
+	if derr != nil {
+		j.releaseUniqueFromPayload(ctx)
+		return err
+	}
+	if !isUniqueUntilProcessing(h) {
+		j.releaseUnique(ctx, h, false)
+	}
+	if f, ok := h.(FailedHandler); ok {
+		f.Failed(ctx, cause)
 	}
 	return err
 }
@@ -244,7 +249,7 @@ func (j *Job) handler() (Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	h, err = decodeHandler(p)
+	h, err = decodeWith(j.conn.m, p)
 	if err != nil {
 		return nil, err
 	}
@@ -254,21 +259,26 @@ func (j *Job) handler() (Handler, error) {
 	return h, nil
 }
 
-// decodeHandler builds the job of a payload from its registration.
-func decodeHandler(p *Payload) (Handler, error) {
+// decodeHandler builds the job of a payload from its registration,
+// without an encrypter.
+func decodeHandler(p *Payload) (Handler, error) { return decodeWith(nil, p) }
+
+// decodeWith builds the job of a payload from its registration; m
+// decrypts encrypted commands.
+func decodeWith(m *Manager, p *Payload) (Handler, error) {
 	t, ok := typeByName(p.Data.CommandName)
 	if !ok {
 		return nil, fmt.Errorf("%w: %q", ErrNotRegistered, p.Data.CommandName)
 	}
-	if p.IsPHP() {
+	cmd, php, err := m.commandPlain(p)
+	if err != nil {
+		return nil, err
+	}
+	if php {
 		if t.php == nil {
 			return nil, fmt.Errorf("%w: %q was serialized by PHP (call queue.RegisterPHP)", ErrNotRegistered, p.Data.CommandName)
 		}
-		var s string
-		if err := json.Unmarshal(p.Data.Command, &s); err != nil {
-			return nil, fmt.Errorf("queue: invalid PHP command: %w", err)
-		}
-		v, err := phpserial.Unmarshal(s)
+		v, err := phpserial.Unmarshal(string(cmd))
 		if err != nil {
 			return nil, err
 		}
@@ -281,7 +291,7 @@ func decodeHandler(p *Payload) (Handler, error) {
 	if t.decode == nil {
 		return nil, fmt.Errorf("%w: %q has only a PHP decoder", ErrNotRegistered, p.Data.CommandName)
 	}
-	h, err := t.decode(p.Data.Command)
+	h, err := t.decode(cmd)
 	if err != nil {
 		return nil, fmt.Errorf("queue: decoding %q: %w", p.Data.CommandName, err)
 	}
@@ -289,10 +299,13 @@ func decodeHandler(p *Payload) (Handler, error) {
 }
 
 // fire runs the job, the source framework's CallQueuedHandler::call: a
-// job that is neither released nor deleted by its handler is deleted.
+// job that is neither released nor deleted by its handler is deleted. The
+// lock of a unique job is released when the job is done, or before it
+// runs for ShouldBeUniqueUntilProcessing.
 func (j *Job) fire(ctx context.Context) error {
 	h, err := j.handler()
 	if errors.Is(err, ErrModelMissing) {
+		j.releaseUniqueFromPayload(ctx)
 		if j.p().DeleteWhenMissingModels {
 			return j.Delete(ctx)
 		}
@@ -302,8 +315,22 @@ func (j *Job) fire(ctx context.Context) error {
 		return err
 	}
 	ctx = context.WithValue(ctx, jobKey{}, j)
-	if err := runMiddleware(ctx, j, h); err != nil {
+	untilProcessing := isUniqueUntilProcessing(h)
+	lockReleased := false
+	err = runMiddleware(ctx, j, h, func() {
+		if untilProcessing {
+			j.releaseUnique(ctx, h, true)
+			lockReleased = true
+		}
+	})
+	if !lockReleased && untilProcessing && !j.IsReleased() {
+		j.releaseUnique(ctx, h, true)
+	}
+	if err != nil {
 		return err
+	}
+	if !j.IsReleased() && !untilProcessing {
+		j.releaseUnique(ctx, h, false)
 	}
 	if !j.IsDeletedOrReleased() {
 		return j.Delete(ctx)
@@ -311,21 +338,33 @@ func (j *Job) fire(ctx context.Context) error {
 	return nil
 }
 
-func runMiddleware(ctx context.Context, j *Job, h Handler) error {
+// runMiddleware runs the job's middleware around its Handle; before runs
+// just before Handle.
+func runMiddleware(ctx context.Context, j *Job, h Handler, before func()) error {
+	handle := func(ctx context.Context) error {
+		before()
+		return h.Handle(ctx)
+	}
 	m, ok := h.(HasMiddleware)
 	if !ok {
-		return h.Handle(ctx)
+		return handle(ctx)
 	}
 	mws := m.Middleware()
 	var next func(i int) func(context.Context) error
 	next = func(i int) func(context.Context) error {
 		if i == len(mws) {
-			return h.Handle
+			return handle
 		}
 		return func(ctx context.Context) error { return mws[i].Handle(ctx, j, next(i+1)) }
 	}
 	return next(0)(ctx)
 }
+
+// Manager is the manager of the job's connection.
+func (j *Job) Manager() *Manager { return j.conn.m }
+
+// CommandName is the registered name of the job's type.
+func (j *Job) CommandName() string { return j.p().Data.CommandName }
 
 // syncRaw is the job of the sync driver: never stored.
 type syncRaw struct{ body []byte }

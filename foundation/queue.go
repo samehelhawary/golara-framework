@@ -85,6 +85,8 @@ func (a *App) registerQueue() {
 		queue.WithContainer(a.container),
 		queue.WithReporter(a.handler.Report),
 		queue.WithClock(a.clock.Now),
+		queue.WithCache(a.queueCache),
+		queue.WithEncrypter(a.Encrypter),
 	)
 	a.bus = bus.New(a.queue)
 	a.bus.ReportTo(a.handler.Report)

@@ -56,6 +56,8 @@ type options struct {
 	delay       *time.Duration
 	afterCommit *bool
 	key         any
+	// sync is DispatchSync: no unique lock is taken, as in the source.
+	sync bool
 }
 
 // OnConnection pushes the job on connection.
@@ -93,6 +95,27 @@ func (d *Dispatcher) Dispatch(ctx context.Context, job queue.Handler, opts ...Op
 }
 
 func (d *Dispatcher) dispatch(ctx context.Context, job queue.Handler, o options) error {
+	if o.sync {
+		return d.push(ctx, job, o)
+	}
+	// A ShouldBeUnique job takes its lock first and is skipped while
+	// another holds it; the lock travels in the payload to the worker.
+	l, acquired, err := d.queues.AcquireUniqueLock(ctx, job)
+	if err != nil || !acquired {
+		return err
+	}
+	if err := d.push(queue.WithUniqueLock(ctx, l), job, o); err != nil {
+		if l != nil {
+			if rerr := d.queues.ReleaseUniqueLock(ctx, job, l); rerr != nil {
+				d.report(ctx, rerr)
+			}
+		}
+		return err
+	}
+	return nil
+}
+
+func (d *Dispatcher) push(ctx context.Context, job queue.Handler, o options) error {
 	jo := jobOptions(job)
 	routes := d.queues.Routes()
 	conn := o.connection
@@ -137,6 +160,7 @@ func jobOptions(job queue.Handler) queue.Options {
 func (d *Dispatcher) DispatchSync(ctx context.Context, job queue.Handler, opts ...Option) error {
 	o := build(opts)
 	o.connection = "sync"
+	o.sync = true
 	return d.dispatch(ctx, job, o)
 }
 
@@ -174,12 +198,21 @@ func (d *Dispatcher) DispatchUnless(ctx context.Context, cond bool, job queue.Ha
 // response (or command), through concurrency.Defer; errors are reported.
 // After WithoutDispatchingAfterResponses it runs at once.
 func (d *Dispatcher) DispatchAfterResponse(ctx context.Context, job queue.Handler, opts ...Option) {
+	// A unique job takes its lock now, as the source's PendingDispatch.
+	l, acquired, err := d.queues.AcquireUniqueLock(ctx, job)
+	if err != nil || !acquired {
+		d.report(ctx, err)
+		return
+	}
+	run := func(ctx context.Context) {
+		d.report(ctx, d.DispatchSync(queue.WithUniqueLock(ctx, l), job, opts...))
+	}
 	if d.noAfterResult.Load() {
-		d.report(ctx, d.DispatchSync(ctx, job, opts...))
+		run(ctx)
 		return
 	}
 	concurrency.Defer(ctx, func(ctx context.Context) error {
-		d.report(ctx, d.DispatchSync(ctx, job, opts...))
+		run(ctx)
 		return nil
 	})
 }
