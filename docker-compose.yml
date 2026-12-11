@@ -58,6 +58,12 @@ services:
     image: memcached:1.6-alpine
     ports: ["11211:11211"]
 
+  # Beanstalkd for contrib/beanstalkd.
+  #   GOLARA_BEANSTALKD_ADDR=localhost:11300 go test ./...   (contrib/beanstalkd)
+  beanstalkd:
+    image: schickling/beanstalkd:latest
+    ports: ["11300:11300"]
+
   # S3-compatible store (with ACLs) for contrib/aws/s3. The MinIO images
   # are no longer published; SeaweedFS accepts any key when no identities
   # are configured.
