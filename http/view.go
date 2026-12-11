@@ -14,24 +14,28 @@ import (
 // set with Status. Nothing is sent when the render fails; the error is
 // returned for the error handler.
 func (c *Ctx) View(status int, name string, data any) error {
+	observeView(c, name, data)
 	return c.sendView(status, nil, func(w *katana.Writer) error { return view.Include(w, name, data) })
 }
 
 // ViewFragment renders the view name and sends only the named fragments,
 // in order (View::fragment / fragments, for htmx and Turbo responses).
 func (c *Ctx) ViewFragment(status int, name string, data any, fragments ...string) error {
+	observeView(c, name, data)
 	return c.sendView(status, fragmentNames(fragments), func(w *katana.Writer) error { return view.Include(w, name, data) })
 }
 
 // RenderView renders a generated view function, such as views.PostsShow,
 // as text/html: the typed form of Ctx.View.
 func RenderView[D any](c *Ctx, status int, fn func(*katana.Writer, D) error, data D) error {
+	observeView(c, "", data)
 	return c.sendView(status, nil, func(w *katana.Writer) error { return fn(w, data) })
 }
 
 // RenderViewFragment renders a generated view function and sends only
 // the named fragments.
 func RenderViewFragment[D any](c *Ctx, status int, fn func(*katana.Writer, D) error, data D, fragments ...string) error {
+	observeView(c, "", data)
 	return c.sendView(status, fragmentNames(fragments), func(w *katana.Writer) error { return fn(w, data) })
 }
 
