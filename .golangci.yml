@@ -45,6 +45,8 @@ linters:
             - golang.org/x/crypto
             - golang.org/x/sync
             - golang.org/x/text
+            - golang.org/x/image
+            - github.com/disintegration/imaging # intervention/image, the pure-Go image driver
             - github.com/jackc/pgx/v5
             - github.com/go-sql-driver/mysql
             - modernc.org/sqlite
