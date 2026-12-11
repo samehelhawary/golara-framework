@@ -24,3 +24,7 @@ go.work.sum
 
 # Packages container/gen tests create while they run
 /container/gen/internal/zz_compile_*/
+
+# Docs site build output and snippet compile scratch
+/site/public/
+/internal/tools/docsite/zz_snippets_*/

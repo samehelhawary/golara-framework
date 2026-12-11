@@ -1,0 +1,53 @@
+# The sidebar: "## Section" lines, then pages relative to content/.
+## Prologue
+index.md
+tutorial.md
+migration-guide.md
+## Getting started
+getting-started/installation.md
+getting-started/structure.md
+getting-started/configuration.md
+getting-started/serving.md
+getting-started/deployment.md
+## The basics
+basics/routing.md
+basics/middleware.md
+basics/csrf.md
+basics/controllers.md
+basics/requests.md
+basics/responses.md
+basics/views.md
+basics/validation.md
+basics/errors.md
+basics/logging.md
+basics/sessions.md
+basics/urls.md
+## Digging deeper
+deeper/console.md
+deeper/events.md
+deeper/broadcasting.md
+deeper/cache.md
+deeper/collections.md
+deeper/strings.md
+deeper/container.md
+deeper/context.md
+deeper/filesystem.md
+deeper/http-client.md
+deeper/queues.md
+deeper/rate-limiting.md
+## Security
+security/authentication.md
+security/authorization.md
+## Database
+database/migrations.md
+## Strata ORM
+strata/models.md
+strata/serialization.md
+## Testing
+testing/getting-started.md
+testing/http.md
+testing/console.md
+testing/mocking.md
+testing/time.md
+## Generators
+generators.md

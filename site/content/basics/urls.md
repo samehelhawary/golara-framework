@@ -1,0 +1,59 @@
+# URL generation
+
+<!-- go:prelude
+func show(c *http.Ctx) error        { return nil }
+func unsubscribe(c *http.Ctx) error { return nil }
+-->
+
+`routing.URLFor(c)` builds URLs for the current request: absolute, with the request's scheme and host (or `APP_URL` outside a request).
+
+```go
+u := routing.URLFor(c)
+
+current := u.Current()            // without the query string
+full := u.Full()                  // with it
+previous := u.Previous("/")       // the previous URL from the session, or "/"
+home := u.To("/posts/1")          // "https://example.com/posts/1"
+asset := u.Asset("css/app.css")
+search := u.Query("/posts", map[string]any{"search": "golara", "page": 2})
+```
+
+## Named routes
+
+```go
+r.Get("/posts/{post}", show).As("posts.show")
+```
+
+```go
+url, err := routing.URLFor(c).Route("posts.show", 1)            // https://example.com/posts/1
+withQuery := routing.URLFor(c).MustRoute("posts.show", 1, routing.KV{Key: "page", Value: 2}) // ...?page=2
+byName := routing.URLFor(c).MustRoute("posts.show", map[string]any{"post": 1})
+path, err := routing.URLFor(c).RoutePath("posts.show", 1)       // /posts/1
+```
+
+Parameters are positional, named (`routing.KV`, a map), or a Strata model, whose route key is used. Named parameters that are not in the route become the query string. `Route` returns an error for an unknown route or a missing parameter; `MustRoute` panics.
+
+## Signed URLs
+
+A signed URL carries a signature that the application checks, so a link can be shared without login while it cannot be changed, for example an "unsubscribe" link in an email:
+
+```go
+signed, err := routing.URLFor(c).SignedRoute("unsubscribe", map[string]any{"user": 1})
+temporary, err := routing.URLFor(c).TemporarySignedRouteFor("unsubscribe", 30*time.Minute, map[string]any{"user": 1})
+```
+
+Protect the route with the `signed` middleware; a missing or wrong signature answers 403:
+
+```go
+r.Get("/unsubscribe/{user}", unsubscribe).As("unsubscribe").Middleware("signed")
+```
+
+Signatures use `APP_KEY`, so changing the key invalidates every signed URL.
+
+## Default values
+
+`u.Defaults(map[string]string{"locale": "en"})` sets a value used for every route parameter of that name, for example from middleware that reads the locale from the request.
+
+## In templates
+
+Katana templates have no `route()` helper. Generate URLs in the handler and pass them as props, or build the path in the template from the model: `href="/posts/{{ post.ID }}"`.

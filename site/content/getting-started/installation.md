@@ -1,0 +1,57 @@
+# Installation
+
+## Requirements
+
+- Go 1.27 or later.
+- A database if your application uses one: SQLite works out of the box (it is pure Go, so no C compiler is needed); PostgreSQL, MySQL and MariaDB are supported. SQL Server is available as a separate module.
+- Optional services: Redis (cache, queues, locks, rate limits, sessions), an SMTP server or a mail API.
+
+## Install the CLI
+
+```sh
+go install github.com/samehelhawary/golara-framework/cmd/golara@latest
+golara version
+```
+
+The `golara` tool runs without your application: it creates projects, writes files with the `make:*` generators, runs the code generators (`golara gen ...`) and serves your application while you work.
+
+## Create an application
+
+<!-- starter-layout -->
+```sh
+golara new blog
+cd blog
+go run ./cmd/app migrate
+golara serve --watch
+```
+
+Open <http://localhost:8000>. `golara new` accepts these flags:
+
+| Flag | Meaning |
+|---|---|
+| `--module=path` | The Go module path (default: the directory name) |
+| `--api` | An API-only application: no views, sessions or CSRF |
+| `--auth` | Add authentication scaffolding: registration, login, password reset and email verification, with views and tests |
+| `--framework=path` | Use a local checkout of the framework (adds a `replace` directive), for working on Golara itself |
+
+The new application has an `.env` file with a fresh `APP_KEY` and uses SQLite (`database/database.sqlite`).
+
+## Two kinds of commands
+
+The source framework runs every command through one script that loads the application. Go cannot load your code into a tool at run time, so Golara splits commands in two:
+
+- **Framework tool commands** (`golara new`, `golara make:*`, `golara gen *`, `golara serve`) do not need your application to boot.
+- **Application commands** (`migrate`, `db:seed`, `queue:work`, `schedule:run`, `route:list`, `about`, your own commands) are compiled into your application. Run them with `go run ./cmd/app <command>`, or with the built binary.
+
+<!-- starter-layout -->
+```sh
+go run ./cmd/app route:list
+go run ./cmd/app migrate:status
+go build -o bin/app ./cmd/app && ./bin/app queue:work
+```
+
+## Next steps
+
+- [Directory structure](structure.md)
+- [Configuration](configuration.md)
+- The [tutorial](../tutorial.md) builds a blog with authentication.

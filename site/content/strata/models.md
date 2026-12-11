@@ -1,0 +1,133 @@
+# Strata models
+
+Strata is Golara's ORM, the port of the source framework's Eloquent. A model is a plain struct; `golara gen models` generates its metadata (table, columns, relations, JSON encoding) as Go code, so queries need no reflection.
+
+## Defining models
+
+`golara make:model Post -mfs` creates a model with a migration, a factory and a seeder.
+
+```go gen=models group=models
+//golara:model
+type User struct {
+	strata.IDModel
+	Name     string `db:"name" fillable:""`
+	Email    string `db:"email" fillable:""`
+	Password string `db:"password" hidden:""`
+	Posts    []Post `rel:"hasMany"`
+}
+
+//golara:model
+type Post struct {
+	strata.IDModel        // id, created_at, updated_at
+	UserID int64  `db:"user_id"`
+	Title  string `db:"title" fillable:""`
+	Body   string `db:"body" fillable:""`
+	User   *User  `rel:"belongsTo"`
+}
+```
+
+Run the generator in the models package after changing a model:
+
+```sh
+golara gen models ./app/models
+```
+
+It writes `zz_generated_models.go` with, for each model, the column-name constants (`PostColTitle`), a `PostCols` value, a `PostRel` value holding the relations, and a `MarshalJSON` method.
+
+- The table is the snake_case plural of the type (`posts`); `//golara:model table=articles` changes it.
+- A column is the `db` tag, or the snake_case field name.
+- Only fields tagged `fillable:""` are mass assignable; `hidden:""` fields are left out of JSON.
+- Other directive options: `softdeletes=deleted_at`, `uuid`, `ulid`, `notimestamps`, `connection=name`, `key=column`, `hidden=a|b`, `appends=a|b`.
+
+## Retrieving models
+
+```go group=models
+func queries(ctx context.Context) error {
+	all, err := strata.All[Post](ctx)
+	if err != nil {
+		return err
+	}
+
+	posts, err := strata.Query[Post](ctx).
+		Where(PostColUserID, 1).
+		Latest().
+		Limit(10).
+		Get(ctx)
+	if err != nil {
+		return err
+	}
+
+	post, found, err := strata.Query[Post](ctx).Where(PostColTitle, "Hello").First(ctx)
+	if err != nil {
+		return err
+	}
+
+	byID, ok, err := strata.Find[Post](ctx, 1)      // ok is false when missing
+	if err != nil || !ok {
+		return err
+	}
+	_, err = strata.FindOrFail[Post](ctx, 1)        // a 404 error when missing
+	count, _ := strata.Query[Post](ctx).Count(ctx)
+
+	_, _, _, _, _, _ = all, posts, post, found, byID, count
+	return err
+}
+```
+
+Returning the error of `FindOrFail` from a handler answers 404, as the source framework's `ModelNotFoundException` does. Large results are processed with `Chunk(ctx, 100, fn)`, or iterated with `Lazy(ctx)` and `Cursor(ctx)`, which yield `(model, error)` pairs.
+
+## Inserting, updating and deleting
+
+```go group=models
+func writes(ctx context.Context) error {
+	post := &Post{UserID: 1, Title: "Hello", Body: "First post"}
+	if err := strata.Save(ctx, post); err != nil { // INSERT, sets ID and timestamps
+		return err
+	}
+
+	post.Title = "Hello again"
+	if err := strata.Save(ctx, post); err != nil { // UPDATE of the changed columns
+		return err
+	}
+
+	// Mass assignment: only fillable fields are set.
+	if err := strata.Fill(post, map[string]any{"title": "Filled", "user_id": 99}); err != nil {
+		return err
+	}
+
+	return strata.Delete(ctx, post)
+}
+```
+
+`strata.Create[Post](ctx, attrs)` fills and saves in one call. `strata.Query[Post](ctx).Where(...).Update(ctx, values)` and `.Delete(ctx)` change many rows at once.
+
+## Relationships
+
+The generated `PostRel` and `UserRel` values hold the relations:
+
+```go group=models
+func relations(ctx context.Context, user *User) error {
+	posts, err := UserRel.Posts.Get(ctx, user)            // the user's posts
+	if err != nil {
+		return err
+	}
+	_, err = UserRel.Posts.Query(ctx, user).Where(PostColTitle, "Hello").Get(ctx)
+	if err != nil {
+		return err
+	}
+
+	// Eager loading avoids one query per post.
+	withAuthors, err := strata.Query[Post](ctx).With("user").Get(ctx)
+	if err != nil {
+		return err
+	}
+	_, _ = posts, withAuthors
+	return nil
+}
+```
+
+Relation kinds: `belongsTo` and `hasOne` (`*Related` fields), `hasMany` and `belongsToMany` (`[]Related`), with options such as `foreignKey=`, `table=` and `withPivot=`. `WithCount("posts")`, `WhereHas` and `Has` work as in the source framework.
+
+## Events
+
+Models fire `creating`, `created`, `updating`, `updated`, `saving`, `saved`, `deleting` and `deleted` events. Register callbacks with `strata.On` or an observer type with `strata.Observe`; `golara make:observer` creates one.

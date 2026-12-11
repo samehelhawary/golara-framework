@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · Golara</title>
+<style>
+:root { --fg: #1d1d1f; --muted: #5f6368; --line: #e3e3e6; --accent: #b4441b; --code: #f6f6f7; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); display: flex; }
+nav { width: 270px; flex: none; height: 100vh; position: sticky; top: 0; overflow-y: auto; border-right: 1px solid var(--line); padding: 1.25rem 1rem 3rem; font-size: 14px; }
+nav .brand { font-weight: 700; font-size: 18px; color: var(--accent); text-decoration: none; display: block; margin-bottom: 1rem; }
+nav h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 1.25rem 0 .35rem; }
+nav a { display: block; color: var(--fg); text-decoration: none; padding: .15rem .5rem; border-radius: 4px; }
+nav a:hover { background: var(--code); }
+nav a.current { background: var(--accent); color: #fff; }
+main { flex: 1; min-width: 0; max-width: 860px; padding: 2rem 2.5rem 5rem; }
+h1, h2, h3 { line-height: 1.25; }
+h2 { margin-top: 2.25rem; border-bottom: 1px solid var(--line); padding-bottom: .3rem; }
+a { color: var(--accent); }
+code { background: var(--code); padding: .1em .3em; border-radius: 3px; font-size: .9em; }
+pre { background: var(--code); padding: .9rem 1rem; border-radius: 6px; overflow-x: auto; font-size: 14px; line-height: 1.45; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+th { background: var(--code); }
+blockquote { margin: 1rem 0; padding: .5rem 1rem; border-left: 4px solid var(--accent); background: #fdf6f3; }
+@media (max-width: 800px) { body { display: block; } nav { width: auto; height: auto; position: static; border-right: 0; border-bottom: 1px solid var(--line); } main { padding: 1.25rem; } }
+</style>
+</head>
+<body>
+<nav>
+<a class="brand" href="{{.Root}}index.html">Golara</a>
+{{range .Nav}}<h2>{{.Title}}</h2>
+{{range .Links}}<a href="{{.Href}}"{{if .Current}} class="current"{{end}}>{{.Title}}</a>
+{{end}}{{end}}</nav>
+<main>
+{{.Body}}
+</main>
+</body>
+</html>
