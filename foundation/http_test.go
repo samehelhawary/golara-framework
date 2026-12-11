@@ -194,7 +194,10 @@ func TestRouteListCLI(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, out)
 	}
 	for _, want := range []string{
-		"GET|HEAD", "posts/{post}", "posts.show", "DELETE", "admin/users/{user}", "ANY", "Showing [5] routes",
+		"GET|HEAD", "posts/{post}", "posts.show", "DELETE", "admin/users/{user}", "ANY",
+		// The served local disk's storage.local routes are listed too, as
+		// in the source.
+		"storage/{path}", "Showing [7] routes",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output missing %q:\n%s", want, out)
@@ -221,7 +224,7 @@ func TestRouteListFiltersAndJSON(t *testing.T) {
 		{[]string{"--method=post"}, 2}, // the ANY route matches too, as in the source
 		{[]string{"--name=posts"}, 2},
 		{[]string{"--path=admin"}, 1},
-		{[]string{"--except-path=posts,admin"}, 2},
+		{[]string{"--except-path=posts,admin"}, 4}, // with the two storage routes
 		{[]string{"--method=delete", "--path=admin"}, 2 - 1},
 	}
 	for _, tt := range tests {
@@ -251,7 +254,7 @@ func TestRouteListFiltersAndJSON(t *testing.T) {
 	}
 
 	sorted, _ := runCommand(t, app, "route:list", "--json", "--sort=name", "-r")
-	if !strings.HasPrefix(strings.TrimSpace(sorted), `[{"domain":null,"method":"POST"`) {
+	if !strings.HasPrefix(strings.TrimSpace(sorted), `[{"domain":null,"method":"PUT","uri":"/storage/{path}"`) {
 		t.Errorf("reverse name sort: %s", sorted)
 	}
 }

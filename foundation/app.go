@@ -28,6 +28,7 @@ import (
 	"github.com/samehelhawary/golara-framework/crypt"
 	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/events"
+	"github.com/samehelhawary/golara-framework/filesystem"
 	"github.com/samehelhawary/golara-framework/foundation/maintenance"
 	"github.com/samehelhawary/golara-framework/hash"
 	"github.com/samehelhawary/golara-framework/http"
@@ -84,6 +85,7 @@ type App struct {
 	cache       *cache.Manager
 	gate        *gate.Gate
 	hash        *hash.Manager
+	storage     *filesystem.Manager
 	auth        *authServices
 
 	encrypter    *crypt.Encrypter
