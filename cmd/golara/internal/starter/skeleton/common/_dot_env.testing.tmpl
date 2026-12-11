@@ -1,0 +1,23 @@
+# The environment of "go test": the source framework's phpunit.xml <env>
+# values. It is used instead of .env when APP_ENV is testing, which the
+# testing package sets.
+APP_NAME="[[ .Name ]]"
+APP_ENV=testing
+APP_KEY=[[ .Key ]]
+APP_DEBUG=true
+APP_URL=http://localhost
+APP_MAINTENANCE_DRIVER=file
+BCRYPT_ROUNDS=4
+BROADCAST_CONNECTION=null
+CACHE_STORE=array
+DB_CONNECTION=sqlite
+DB_DATABASE=:memory:
+MAIL_MAILER=array
+MAIL_FROM_ADDRESS="hello@example.com"
+QUEUE_CONNECTION=sync
+QUEUE_BATCHING_DRIVER=memory
+QUEUE_FAILED_DRIVER=null
+# The array driver does not persist the session between requests, and
+# each test request is handled on its own: the cookie driver keeps the
+# session in the test client's cookie jar.
+SESSION_DRIVER=cookie

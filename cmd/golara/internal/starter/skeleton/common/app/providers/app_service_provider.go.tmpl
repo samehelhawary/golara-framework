@@ -1,0 +1,25 @@
+// Package providers holds the application's service providers.
+package providers
+
+import (
+	"context"
+
+	"github.com/samehelhawary/golara-framework/foundation"
+
+	"[[ .Module ]]/app/models"
+)
+
+// AppServiceProvider registers and boots the application's services.
+type AppServiceProvider struct{}
+
+// Register registers services.
+func (AppServiceProvider) Register(app *foundation.App) error {
+	// The "users" provider of config/auth signs in models.User.
+	foundation.AuthModel[models.User](app, "User")
+	return nil
+}
+
+// Boot bootstraps services.
+func (AppServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
+	return nil
+}

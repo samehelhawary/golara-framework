@@ -1,0 +1,86 @@
+package controllers
+
+import (
+	"errors"
+
+	"github.com/samehelhawary/golara-framework/auth"
+	"github.com/samehelhawary/golara-framework/database/strata"
+	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/routing"
+	"github.com/samehelhawary/golara-framework/validation"
+
+	"[[ .Module ]]/app/http/requests"
+	"[[ .Module ]]/app/models"
+	"[[ .Module ]]/resources/views"
+)
+
+// ProfileController lets users edit their profile and delete their
+// account.
+type ProfileController struct{ Controller }
+
+// currentUser returns the signed-in user.
+func currentUser(c *http.Ctx) (*models.User, error) {
+	u, ok := auth.UserAs[*models.User](c)
+	if !ok || u == nil {
+		return nil, errors.New("profile: no authenticated user")
+	}
+	return u, nil
+}
+
+// Edit displays the user's profile form.
+func (ProfileController) Edit(c *http.Ctx) error {
+	u, err := currentUser(c)
+	if err != nil {
+		return err
+	}
+	return http.RenderView(c, 200, views.ProfileEdit, views.ProfileEditData{Name: u.Name, Email: u.Email, Verified: u.HasVerifiedEmail()})
+}
+
+// Update updates the user's profile information; a new address must be
+// verified again.
+func (ProfileController) Update(c *http.Ctx) error {
+	u, err := currentUser(c)
+	if err != nil {
+		return err
+	}
+	req, err := validation.Validated[requests.ProfileUpdateRequest](c)
+	if err != nil {
+		return err
+	}
+	if req.Email != u.Email {
+		u.EmailVerifiedAt = nil
+	}
+	u.Name, u.Email = req.Name, req.Email
+	if err := strata.Save(c, u); err != nil {
+		return err
+	}
+	return routing.Redirect(c).Route("profile.edit").With("status", "profile-updated").Send()
+}
+
+// Destroy deletes the user's account once they confirm their password.
+func (ProfileController) Destroy(c *http.Ctx) error {
+	u, err := currentUser(c)
+	if err != nil {
+		return err
+	}
+	if _, err := validation.ValidateRequest(c, validation.Rules{
+		"password": []any{"required", requests.CurrentPassword(c, u.Password)},
+	}, validation.WithErrorBag("userDeletion")); err != nil {
+		return err
+	}
+	guard, err := auth.Stateful(c, "web")
+	if err != nil {
+		return err
+	}
+	if err := guard.Logout(); err != nil {
+		return err
+	}
+	if err := strata.Delete(c, u); err != nil {
+		return err
+	}
+	if err := c.Session().Invalidate(); err != nil {
+		return err
+	}
+	c.Session().RegenerateToken()
+	return routing.Redirect(c).To("/").Send()
+}

@@ -1,0 +1,298 @@
+// Package starter writes a new Golara application: the equivalent of the
+// source framework's application skeleton (laravel/laravel), with the
+// Breeze-style authentication scaffolding as an option.
+//
+// The skeleton is a tree of text/template files embedded from
+// skeleton/. Every file is rendered with the delimiters [[ and ]] (Go and
+// Katana code use {{ }}), and its name loses the .tmpl suffix. Files under
+// skeleton/common go into every application, skeleton/web into
+// applications with the web stack (views, sessions), skeleton/api into
+// API-only applications and skeleton/auth into applications with
+// authentication scaffolding. A path segment "_dot_" becomes ".", so the
+// tree can hold dot files.
+//
+// After writing the files, New runs the generators the application
+// needs to build (golara gen models and gen views) so the application
+// compiles at once.
+package starter
+
+import (
+	"bytes"
+	"crypto/rand"
+	"embed"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"text/template"
+
+	"github.com/samehelhawary/golara-framework/database/strata/gen"
+	"github.com/samehelhawary/golara-framework/katana/compiler"
+	"github.com/samehelhawary/golara-framework/support/str"
+)
+
+//go:embed all:skeleton
+var skeleton embed.FS
+
+// FrameworkModule is the module path of the framework.
+const FrameworkModule = "github.com/samehelhawary/golara-framework"
+
+// Options configure New.
+type Options struct {
+	// Dir is the directory the application is written to.
+	Dir string
+	// Name is the application's name (APP_NAME); the directory's base
+	// name when empty.
+	Name string
+	// Module is the module path; Name in kebab case when empty.
+	Module string
+	// API makes an API-only application: no views, sessions or CSRF.
+	API bool
+	// Auth adds the authentication scaffolding (login, registration,
+	// password reset, email verification, password confirmation and the
+	// profile pages). It needs the web stack.
+	Auth bool
+	// Framework is a local checkout of the framework that go.mod
+	// replaces the module with; empty uses the published module.
+	Framework string
+	// Version is the framework version go.mod requires; "" or a
+	// development version requires v0.0.0, which only resolves with
+	// Framework.
+	Version string
+	// Force writes into a directory that is not empty.
+	Force bool
+	// Key is the APP_KEY to write; a new random key when empty.
+	Key string
+}
+
+// ErrAPIAuth is returned for an API-only application with the
+// authentication scaffolding, which needs sessions and views.
+var ErrAPIAuth = errors.New("starter: --auth needs the web stack (sessions and views); an API-only application has no " +
+	"login pages, and token authentication is not part of the starter: drop --api, or add a token guard (auth.guards) yourself")
+
+var modulePathRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._~/-]*$`)
+
+// data is what the templates see.
+type data struct {
+	Name      string // the application name
+	Module    string // the module path
+	Framework string // the framework module path
+	Key       string // APP_KEY
+	API       bool
+	Auth      bool
+	Web       bool // !API
+}
+
+// File is one file New wrote, relative to the application directory.
+type File = string
+
+// New writes the application and runs the generators. It returns the
+// files written, sorted.
+func New(o Options) ([]File, error) {
+	if o.API && o.Auth {
+		return nil, ErrAPIAuth
+	}
+	dir, err := filepath.Abs(o.Dir)
+	if err != nil {
+		return nil, err
+	}
+	if o.Name == "" {
+		o.Name = filepath.Base(dir)
+	}
+	if o.Module == "" {
+		o.Module = str.Kebab(o.Name)
+	}
+	if !modulePathRe.MatchString(o.Module) || strings.Contains(o.Module, "//") {
+		return nil, fmt.Errorf("starter: %q is not a valid module path; pass --module", o.Module)
+	}
+	if err := checkEmpty(dir, o.Force); err != nil {
+		return nil, err
+	}
+	if o.Key == "" {
+		if o.Key, err = NewKey(); err != nil {
+			return nil, err
+		}
+	}
+	d := data{
+		Name: o.Name, Module: o.Module, Framework: FrameworkModule, Key: o.Key,
+		API: o.API, Auth: o.Auth, Web: !o.API,
+	}
+	layers := []string{"common"}
+	if o.API {
+		layers = append(layers, "api")
+	} else {
+		layers = append(layers, "web")
+	}
+	if o.Auth {
+		layers = append(layers, "auth")
+	}
+	files := map[string][]byte{}
+	for _, layer := range layers {
+		if err := render(layer, d, files); err != nil {
+			return nil, err
+		}
+	}
+	files["go.mod"] = goMod(o)
+
+	var written []File
+	for _, name := range sortedKeys(files) {
+		target := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(target, files[name], 0o644); err != nil { //nolint:gosec // application sources are meant to be readable
+			return nil, err
+		}
+		written = append(written, name)
+	}
+	gened, err := Generate(dir)
+	if err != nil {
+		return nil, err
+	}
+	written = append(written, gened...)
+	sort.Strings(written)
+	return written, nil
+}
+
+// Generate runs the code generators of an application in dir: gen
+// models over app/models and gen views over resources/views (when it
+// exists). It returns the files written, relative to dir.
+func Generate(dir string) ([]File, error) {
+	var out []File
+	models := filepath.Join(dir, "app", "models")
+	if _, err := os.Stat(models); err == nil {
+		names, err := gen.Generate(models, gen.Options{})
+		if err != nil {
+			return nil, fmt.Errorf("starter: gen models: %w", err)
+		}
+		if len(names) > 0 {
+			out = append(out, "app/models/"+gen.DefaultOutput)
+		}
+	}
+	views := filepath.Join(dir, "resources", "views")
+	if _, err := os.Stat(views); err == nil {
+		files, err := compiler.Generate(compiler.Options{Dir: views, LineDirectives: true})
+		if err != nil {
+			return nil, fmt.Errorf("starter: gen views: %w", err)
+		}
+		written, _, err := compiler.WriteFiles(views, files)
+		if err != nil {
+			return nil, fmt.Errorf("starter: gen views: %w", err)
+		}
+		for _, w := range written {
+			rel, err := filepath.Rel(dir, w)
+			if err != nil || strings.HasPrefix(rel, "..") {
+				rel = path.Join("resources/views", filepath.Base(w))
+			}
+			out = append(out, filepath.ToSlash(rel))
+		}
+	}
+	return out, nil
+}
+
+// NewKey returns a new APP_KEY: base64: and 32 random bytes, as
+// key:generate writes.
+func NewKey() (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return "base64:" + base64.StdEncoding.EncodeToString(b), nil
+}
+
+// checkEmpty refuses a directory that holds files, unless force.
+func checkEmpty(dir string, force bool) error {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if len(entries) > 0 && !force {
+		return fmt.Errorf("starter: %s is not empty; use --force to write into it", dir)
+	}
+	return nil
+}
+
+// render renders the templates of one layer into files.
+func render(layer string, d data, files map[string][]byte) error {
+	root := "skeleton/" + layer
+	return fs.WalkDir(skeleton, root, func(p string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		src, err := skeleton.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel := strings.TrimSuffix(strings.TrimPrefix(p, root+"/"), ".tmpl")
+		rel = strings.ReplaceAll(rel, "_dot_", ".")
+		if !strings.HasSuffix(p, ".tmpl") {
+			files[rel] = src
+			return nil
+		}
+		t, err := template.New(rel).Delims("[[", "]]").Option("missingkey=error").Parse(string(src))
+		if err != nil {
+			return fmt.Errorf("starter: %s: %w", p, err)
+		}
+		var b bytes.Buffer
+		if err := t.Execute(&b, d); err != nil {
+			return fmt.Errorf("starter: %s: %w", p, err)
+		}
+		files[rel] = b.Bytes()
+		return nil
+	})
+}
+
+// goMod returns the application's go.mod.
+func goMod(o Options) []byte {
+	version := o.Version
+	if !isRelease(version) {
+		version = "v0.0.0"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "module %s\n\ngo 1.27\n\nrequire %s %s\n", o.Module, FrameworkModule, version)
+	if o.Framework != "" {
+		fw, err := filepath.Abs(o.Framework)
+		if err != nil {
+			fw = o.Framework
+		}
+		fmt.Fprintf(&b, "\nreplace %s => %s\n", FrameworkModule, filepath.ToSlash(fw))
+	}
+	return []byte(b.String())
+}
+
+var releaseRe = regexp.MustCompile(`^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$`)
+
+// isRelease reports whether v is a module version go.mod can require.
+func isRelease(v string) bool { return releaseRe.MatchString(v) }
+
+func sortedKeys(m map[string][]byte) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// Summary writes the next steps after New.
+func Summary(w io.Writer, dir string, o Options) {
+	fmt.Fprintf(w, "\n   INFO  Application ready in [%s].\n\n", dir)
+	fmt.Fprintf(w, "  cd %s\n", filepath.Base(dir))
+	fmt.Fprintln(w, "  go run ./cmd/app migrate")
+	fmt.Fprintln(w, "  golara serve ./cmd/app      (or: go run ./cmd/app serve)")
+	fmt.Fprintln(w, "  go test ./...")
+	if o.Auth {
+		fmt.Fprintln(w, "\n  Register at http://localhost:8000/register.")
+	}
+	fmt.Fprintln(w)
+}

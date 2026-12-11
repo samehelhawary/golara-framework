@@ -1,0 +1,90 @@
+package feature
+
+import (
+	"testing"
+
+	"github.com/samehelhawary/golara-framework/database/strata"
+	gtest "github.com/samehelhawary/golara-framework/testing"
+
+	"[[ .Module ]]/app/models"
+	"[[ .Module ]]/bootstrap"
+	"[[ .Module ]]/database/factories"
+)
+
+func newProfileApp(t *testing.T) (*gtest.App, *models.User) {
+	t.Helper()
+	app := gtest.NewApp(t, bootstrap.App, gtest.RefreshDatabase())
+	u, err := factories.UserFactory.CreateOne(app.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return app, &u
+}
+
+func findUser(t *testing.T, app *gtest.App, id any) (*models.User, bool) {
+	t.Helper()
+	u, ok, err := strata.Find[models.User](app.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &u, ok
+}
+
+func TestProfilePageIsDisplayed(t *testing.T) {
+	app, user := newProfileApp(t)
+
+	app.ActingAs(user).Get("/profile").AssertOk()
+}
+
+func TestProfileInformationCanBeUpdated(t *testing.T) {
+	app, user := newProfileApp(t)
+
+	app.ActingAs(user).Patch("/profile", map[string]any{
+		"name":  "Test User",
+		"email": "test@example.com",
+	}).AssertSessionHasNoErrors().AssertRedirect("/profile")
+
+	fresh, _ := findUser(t, app, user.ID)
+	if fresh.Name != "Test User" || fresh.Email != "test@example.com" {
+		t.Errorf("profile = %q <%s>, want Test User <test@example.com>", fresh.Name, fresh.Email)
+	}
+	if fresh.HasVerifiedEmail() {
+		t.Error("a new email address must be verified again")
+	}
+}
+
+func TestEmailVerificationStatusIsUnchangedWhenTheEmailAddressIsUnchanged(t *testing.T) {
+	app, user := newProfileApp(t)
+
+	app.ActingAs(user).Patch("/profile", map[string]any{
+		"name":  "Test User",
+		"email": user.Email,
+	}).AssertSessionHasNoErrors().AssertRedirect("/profile")
+
+	if fresh, _ := findUser(t, app, user.ID); !fresh.HasVerifiedEmail() {
+		t.Error("the email address is no longer verified")
+	}
+}
+
+func TestUserCanDeleteTheirAccount(t *testing.T) {
+	app, user := newProfileApp(t)
+
+	app.ActingAs(user).Delete("/profile", map[string]any{"password": "password"}).
+		AssertSessionHasNoErrors().AssertRedirect("/")
+
+	app.AssertGuest()
+	if _, ok := findUser(t, app, user.ID); ok {
+		t.Error("the user was not deleted")
+	}
+}
+
+func TestCorrectPasswordMustBeProvidedToDeleteAccount(t *testing.T) {
+	app, user := newProfileApp(t)
+
+	app.ActingAs(user).From("/profile").Delete("/profile", map[string]any{"password": "wrong-password"}).
+		AssertSessionHasErrorsIn("userDeletion", "password").AssertRedirect("/profile")
+
+	if _, ok := findUser(t, app, user.ID); !ok {
+		t.Error("the user was deleted")
+	}
+}

@@ -1,0 +1,12 @@
+/.env
+/.env.backup
+/.env.production
+/bin/
+/storage/*.key
+/public/storage
+*.exe
+*.test
+coverage.*
+.idea/
+.vscode/
+.DS_Store

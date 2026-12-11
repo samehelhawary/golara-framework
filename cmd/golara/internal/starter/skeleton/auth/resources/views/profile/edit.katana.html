@@ -1,0 +1,76 @@
+@props(name string, email string, verified bool)
+@extends("layouts.app", {title: "Profile"})
+@section("content")
+<section class="panel">
+<h3>Profile Information</h3>
+<p class="muted">Update your account's profile information and email address.</p>
+<form method="POST" action="{{ route(w, "profile.update") }}">
+@csrf
+@method("PATCH")
+<label for="name">Name</label>
+<input id="name" type="text" name="name" value="{{ katana.Old(w, "name", name) }}" required autofocus autocomplete="name">
+@error("name")<p class="error">{{ message }}</p>@enderror
+
+<label for="email">Email</label>
+<input id="email" type="email" name="email" value="{{ katana.Old(w, "email", email) }}" required autocomplete="username">
+@error("email")<p class="error">{{ message }}</p>@enderror
+@if(!verified)
+<p class="muted">Your email address is unverified.</p>
+@endif
+
+<div class="actions">
+@if(status(w) == "profile-updated")<span class="muted">Saved.</span>@endif
+<button type="submit">Save</button>
+</div>
+</form>
+@if(!verified)
+<form method="POST" action="{{ route(w, "verification.send") }}">
+@csrf
+<button type="submit" class="link">Click here to re-send the verification email.</button>
+@if(status(w) == "verification-link-sent")
+<p class="status">A new verification link has been sent to your email address.</p>
+@endif
+</form>
+@endif
+</section>
+
+<section class="panel">
+<h3>Update Password</h3>
+<p class="muted">Ensure your account is using a long, random password to stay secure.</p>
+<form method="POST" action="{{ route(w, "password.update") }}">
+@csrf
+@method("PUT")
+<label for="update_password_current_password">Current Password</label>
+<input id="update_password_current_password" type="password" name="current_password" autocomplete="current-password">
+@error("current_password", "updatePassword")<p class="error">{{ message }}</p>@enderror
+
+<label for="update_password_password">New Password</label>
+<input id="update_password_password" type="password" name="password" autocomplete="new-password">
+@error("password", "updatePassword")<p class="error">{{ message }}</p>@enderror
+
+<label for="update_password_password_confirmation">Confirm Password</label>
+<input id="update_password_password_confirmation" type="password" name="password_confirmation" autocomplete="new-password">
+@error("password_confirmation", "updatePassword")<p class="error">{{ message }}</p>@enderror
+
+<div class="actions">
+@if(status(w) == "password-updated")<span class="muted">Saved.</span>@endif
+<button type="submit">Save</button>
+</div>
+</form>
+</section>
+
+<section class="panel">
+<h3>Delete Account</h3>
+<p class="muted">Once your account is deleted, all of its resources and data will be permanently deleted. Enter your password to confirm you would like to permanently delete your account.</p>
+<form method="POST" action="{{ route(w, "profile.destroy") }}">
+@csrf
+@method("DELETE")
+<label for="password">Password</label>
+<input id="password" type="password" name="password" placeholder="Password">
+@error("password", "userDeletion")<p class="error">{{ message }}</p>@enderror
+<div class="actions">
+<button type="submit" class="danger">Delete Account</button>
+</div>
+</form>
+</section>
+@endsection

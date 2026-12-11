@@ -1,0 +1,17 @@
+// Package routes registers the application's routes and console
+// commands: the source framework's routes/*.php.
+package routes
+
+import (
+	"github.com/samehelhawary/golara-framework/foundation"
+	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/routing"
+)
+
+// Web registers the routes outside /api. An API-only application has no
+// web middleware group (no sessions or CSRF); its root answers with JSON.
+func Web(r *routing.Router) {
+	r.Get("/", func(c *http.Ctx) error {
+		return c.JSON(200, map[string]any{"golara": foundation.Version})
+	}).As("home")
+}

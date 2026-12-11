@@ -1,0 +1,71 @@
+// Package bootstrap configures the application: the source framework's
+// bootstrap/app.php. Both the binary (cmd/app) and the tests start from
+// App.
+package bootstrap
+
+import (
+	"os"
+	"path/filepath"
+
+	"github.com/samehelhawary/golara-framework/foundation"
+	"github.com/samehelhawary/golara-framework/routing"
+	"github.com/samehelhawary/golara-framework/schedule"
+
+	"[[ .Module ]]/config"
+	"[[ .Module ]]/routes"
+
+	// Migrations and seeders register themselves when imported.
+	_ "[[ .Module ]]/database/migrations"
+	_ "[[ .Module ]]/database/seeders"
+[[- if .Web ]]
+	// The compiled Katana views register themselves when imported.
+	_ "[[ .Module ]]/resources/views"
+[[- end ]]
+)
+
+// App returns the application builder. RunConsole, Create and the
+// testing package's NewApp boot it.
+func App() *foundation.Builder {
+	return foundation.Configure(foundation.BasePath(BasePath())).
+		WithProviders(Providers()...).
+		WithConfig(config.Configure).
+		WithRouting(func(r *routing.Router) {
+[[- if .Web ]]
+			r.Group(routes.Web, routing.Middleware("web"))
+[[- else ]]
+			routes.Web(r)
+[[- end ]]
+			r.Group(routes.API, routing.Prefix("api"), routing.Middleware("api"))
+		}).
+		WithMiddleware(func(m *foundation.Middleware) {
+			//
+		}).
+		WithCommands(routes.Commands()...).
+		WithSchedule(func(s *schedule.Schedule) {
+			routes.Schedule(s)
+		})
+}
+
+// BasePath is the application root: APP_BASE_PATH when set, else the
+// nearest directory holding go.mod above the working directory (so
+// "go run" and "go test" in any package find it), else the working
+// directory (a deployed binary).
+func BasePath() string {
+	if p := os.Getenv("APP_BASE_PATH"); p != "" {
+		return p
+	}
+	wd, err := os.Getwd()
+	if err != nil {
+		return "."
+	}
+	for dir := wd; ; {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return wd
+		}
+		dir = parent
+	}
+}

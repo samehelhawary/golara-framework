@@ -1,0 +1,56 @@
+// Command app runs the application: the source framework's artisan and
+// public/index.php in one binary. Without arguments, or with "serve", it
+// serves HTTP; any other arguments run a console command:
+//
+//	go run ./cmd/app                 # serve on :8000
+//	go run ./cmd/app serve --port=8080
+//	go run ./cmd/app migrate
+//	go run ./cmd/app list
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"os"
+
+	"github.com/samehelhawary/golara-framework/foundation"
+
+	"[[ .Module ]]/bootstrap"
+)
+
+func main() {
+	args := os.Args[1:]
+	if len(args) == 0 || args[0] == "serve" {
+		if len(args) > 0 {
+			args = args[1:]
+		}
+		os.Exit(serve(args, os.Stdout, os.Stderr))
+	}
+	os.Exit(bootstrap.App().RunConsole(args))
+}
+
+// serve boots the application and serves HTTP until interrupted.
+func serve(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	host := fs.String("host", "127.0.0.1", "the host address to serve the application on")
+	port := fs.String("port", "8000", "the port to serve the application on")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	app, err := bootstrap.App().Create()
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	addr := net.JoinHostPort(*host, *port)
+	fmt.Fprintf(stdout, "\n   INFO  Server running on [http://%s].\n\n  Press Ctrl+C to stop the server\n\n", addr)
+	if err := app.Serve(context.Background(), foundation.ServeOptions{Addr: addr}); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return 0
+}

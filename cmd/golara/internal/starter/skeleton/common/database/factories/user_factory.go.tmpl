@@ -1,0 +1,55 @@
+// Package factories holds the application's model factories.
+package factories
+
+import (
+	"strings"
+	"sync"
+
+	"github.com/samehelhawary/golara-framework/database/strata/factory"
+	"github.com/samehelhawary/golara-framework/foundation"
+	"github.com/samehelhawary/golara-framework/support/chrono"
+	"github.com/samehelhawary/golara-framework/support/str"
+
+	"[[ .Module ]]/app/models"
+)
+
+// password is the hash of "password", made once per process (the source
+// factory's static $password).
+var (
+	passwordOnce sync.Once
+	password     string
+)
+
+// UserFactory makes models.User models with a verified address and the
+// password "password".
+var UserFactory = factory.New(func(f *factory.F) models.User {
+	passwordOnce.Do(func() {
+		if app := foundation.FromContext(f.Context()); app != nil && app.Hash() != nil {
+			password, _ = app.Hash().Make("password")
+		}
+	})
+	now := chrono.Now(f.Context())
+	token := str.Random(10)
+	return models.User{
+		Name:            f.Name(),
+		Email:           safeEmail(f),
+		EmailVerifiedAt: &now,
+		Password:        password,
+		Remember:        &token,
+	}
+}).Define("unverified", func(m *models.User) {
+	// The model's email address is not verified.
+	m.EmailVerifiedAt = nil
+})
+
+// safeEmail is a unique address at example.com (the source framework's
+// fake()->unique()->safeEmail()).
+func safeEmail(f *factory.F) string {
+	local := strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, str.Lower(f.FirstName()+f.LastName()))
+	return local + "." + str.Lower(str.Random(8)) + "@example.com"
+}

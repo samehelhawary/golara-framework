@@ -1,0 +1,19 @@
+// Package feature holds the application's feature tests: HTTP requests
+// against the booted application (the source framework's tests/Feature).
+package feature
+
+import (
+	"testing"
+
+	gtest "github.com/samehelhawary/golara-framework/testing"
+
+	"[[ .Module ]]/bootstrap"
+)
+
+// A basic feature test example.
+func TestTheApplicationReturnsASuccessfulResponse(t *testing.T) {
+	app := gtest.NewApp(t, bootstrap.App)
+
+	app.Get("/").AssertOk().AssertJSONStructure([]any{"golara"})
+	app.GetJSON("/api/ping").AssertOk().AssertJSON(map[string]any{"pong": true})
+}

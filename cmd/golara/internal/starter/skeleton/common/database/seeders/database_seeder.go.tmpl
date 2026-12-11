@@ -1,0 +1,27 @@
+// Package seeders holds the application's database seeders. "db:seed"
+// runs DatabaseSeeder.
+package seeders
+
+import (
+	"context"
+
+	"github.com/samehelhawary/golara-framework/database/seed"
+
+	"[[ .Module ]]/database/factories"
+)
+
+func init() { seed.Register("DatabaseSeeder", DatabaseSeeder{}) }
+
+// DatabaseSeeder seeds the application's database.
+type DatabaseSeeder struct{}
+
+// Run seeds the database.
+func (DatabaseSeeder) Run(ctx context.Context) error {
+	// _, err := factories.UserFactory.Count(10).Create(ctx)
+
+	_, err := factories.UserFactory.CreateOne(ctx, map[string]any{
+		"name":  "Test User",
+		"email": "test@example.com",
+	})
+	return err
+}

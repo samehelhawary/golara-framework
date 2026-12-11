@@ -1,0 +1,44 @@
+# [[ .Name ]]
+
+A [Golara](https://github.com/samehelhawary/golara-framework) application.
+
+## Getting started
+
+```sh
+go run ./cmd/app migrate        # create the SQLite database tables
+golara serve ./cmd/app --watch  # serve on http://localhost:8000, rebuilding on changes
+go test ./...                   # run the tests
+```
+
+`go run ./cmd/app <command>` runs a console command (`list` shows them all);
+`go run ./cmd/app` alone serves HTTP.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `cmd/app` | the binary: serves HTTP or runs console commands |
+| `bootstrap` | `App()` configures the application; `providers.go` lists the service providers |
+| `app/http/controllers` | HTTP controllers |
+| `app/models` | Strata models (`golara gen models app/models` after editing them) |
+| `app/providers` | service providers |
+| `config` | configuration that `.env` cannot express |
+| `database/migrations`, `factories`, `seeders` | schema and test data |
+[[- if .Web ]]
+| `resources/views` | Katana templates (`golara gen views` compiles them) |
+[[- end ]]
+| `routes` | web, API and console routes |
+| `tests/feature`, `tests/unit` | tests |
+
+Generate code with `golara make:*` (`golara make:model Post -mfc`,
+`golara make:controller PostController --resource`, …).
+[[- if .Auth ]]
+
+## Authentication
+
+Registration, login, password reset, email verification, password
+confirmation and profile management live in `app/http/controllers/auth`,
+`app/http/controllers/profile_controller.go`, `routes/auth.go` and
+`resources/views/{auth,profile,layouts}`. They are yours to change.
+In development, mail goes to the log (`MAIL_MAILER=log`).
+[[- end ]]

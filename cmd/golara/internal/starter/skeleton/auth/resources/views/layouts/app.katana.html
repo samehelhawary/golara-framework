@@ -1,0 +1,28 @@
+@props(title string = "")
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@if(title != ""){{ title }} - @endif{{ appName(w) }}</title>
+@include("layouts.styles")
+</head>
+<body>
+<nav class="topbar">
+<a class="brand" href="{{ route(w, "dashboard") }}">{{ appName(w) }}</a>
+<a href="{{ route(w, "dashboard") }}" @class(["active" => routeIs(w, "dashboard")])>Dashboard</a>
+<span class="spacer"></span>
+<a href="{{ route(w, "profile.edit") }}" @class(["active" => routeIs(w, "profile.edit")])>Profile</a>
+<form method="POST" action="{{ route(w, "logout") }}">
+@csrf
+<button type="submit" class="link">Log Out</button>
+</form>
+</nav>
+@if(title != "")
+<header><h2>{{ title }}</h2></header>
+@endif
+<main>
+@yield("content")
+</main>
+</body>
+</html>

@@ -1,0 +1,52 @@
+package auth
+
+import (
+	gauth "github.com/samehelhawary/golara-framework/auth"
+	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/routing"
+	"github.com/samehelhawary/golara-framework/validation"
+
+	"[[ .Module ]]/app/http/requests"
+	"[[ .Module ]]/resources/views"
+)
+
+// AuthenticatedSessionController signs users in and out.
+type AuthenticatedSessionController struct{}
+
+// Create displays the login view.
+func (AuthenticatedSessionController) Create(c *http.Ctx) error {
+	return http.RenderView(c, 200, views.AuthLogin, views.AuthLoginData{
+		CanResetPassword: true,
+	})
+}
+
+// Store handles an incoming authentication request.
+func (AuthenticatedSessionController) Store(c *http.Ctx) error {
+	req, err := validation.Validated[requests.LoginRequest](c)
+	if err != nil {
+		return err
+	}
+	if err := req.Authenticate(c); err != nil {
+		return err
+	}
+	if err := c.Session().Regenerate(false); err != nil {
+		return err
+	}
+	return routing.Redirect(c).Intended(dashboard(c)).Send()
+}
+
+// Destroy destroys an authenticated session.
+func (AuthenticatedSessionController) Destroy(c *http.Ctx) error {
+	guard, err := gauth.Stateful(c, "web")
+	if err != nil {
+		return err
+	}
+	if err := guard.Logout(); err != nil {
+		return err
+	}
+	if err := c.Session().Invalidate(); err != nil {
+		return err
+	}
+	c.Session().RegenerateToken()
+	return routing.Redirect(c).To("/").Send()
+}

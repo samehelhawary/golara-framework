@@ -1,0 +1,16 @@
+@props(title string = "")
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@if(title != ""){{ title }} - @endif{{ appName(w) }}</title>
+@include("layouts.styles")
+</head>
+<body class="guest">
+<a class="brand" href="/">{{ appName(w) }}</a>
+<div class="card">
+@yield("content")
+</div>
+</body>
+</html>

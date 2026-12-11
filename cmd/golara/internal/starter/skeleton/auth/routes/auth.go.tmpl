@@ -1,0 +1,40 @@
+package routes
+
+import (
+	"github.com/samehelhawary/golara-framework/routing"
+
+	"[[ .Module ]]/app/http/controllers/auth"
+)
+
+// Auth registers the authentication routes: the source framework's
+// routes/auth.php.
+func Auth(r *routing.Router) {
+	r.Group(func(r *routing.Router) {
+		r.Get("/register", auth.RegisteredUserController{}.Create).As("register")
+		r.Post("/register", auth.RegisteredUserController{}.Store)
+
+		r.Get("/login", auth.AuthenticatedSessionController{}.Create).As("login")
+		r.Post("/login", auth.AuthenticatedSessionController{}.Store)
+
+		r.Get("/forgot-password", auth.PasswordResetLinkController{}.Create).As("password.request")
+		r.Post("/forgot-password", auth.PasswordResetLinkController{}.Store).As("password.email")
+
+		r.Get("/reset-password/{token}", auth.NewPasswordController{}.Create).As("password.reset")
+		r.Post("/reset-password", auth.NewPasswordController{}.Store).As("password.store")
+	}, routing.Middleware("guest"))
+
+	r.Group(func(r *routing.Router) {
+		r.Get("/verify-email", auth.EmailVerificationPromptController{}.Show).As("verification.notice")
+		r.Get("/verify-email/{id}/{hash}", auth.VerifyEmailController{}.Verify).
+			Middleware("signed", "throttle:6,1").As("verification.verify")
+		r.Post("/email/verification-notification", auth.EmailVerificationNotificationController{}.Store).
+			Middleware("throttle:6,1").As("verification.send")
+
+		r.Get("/confirm-password", auth.ConfirmablePasswordController{}.Show).As("password.confirm")
+		r.Post("/confirm-password", auth.ConfirmablePasswordController{}.Store)
+
+		r.Put("/password", auth.PasswordController{}.Update).As("password.update")
+
+		r.Post("/logout", auth.AuthenticatedSessionController{}.Destroy).As("logout")
+	}, routing.Middleware("auth"))
+}

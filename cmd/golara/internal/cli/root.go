@@ -19,7 +19,7 @@ func NewRootCmd(out io.Writer) *cobra.Command {
 	}
 	root.SetOut(out)
 	root.SetErr(out)
-	root.AddCommand(newVersionCmd(), newGenCmd(), newServeCmd(), newKatanaConvertCmd())
+	root.AddCommand(newVersionCmd(), newNewCmd(), newGenCmd(), newServeCmd(), newKatanaConvertCmd())
 	root.AddCommand(newMakeCmds()...)
 	return root
 }

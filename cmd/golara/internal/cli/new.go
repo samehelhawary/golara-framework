@@ -1,0 +1,98 @@
+package cli
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+
+	"github.com/spf13/cobra"
+
+	"github.com/samehelhawary/golara-framework/cmd/golara/internal/starter"
+)
+
+// newOptions are the flags of golara new.
+type newOptions struct {
+	starter.Options
+	noTidy bool
+}
+
+func newNewCmd() *cobra.Command {
+	var o newOptions
+	cmd := &cobra.Command{
+		Use:   "new <name>",
+		Short: "Create a new Golara application",
+		Long: "new writes a new application into the directory <name>: the source framework's " +
+			"application skeleton, with a welcome page, the User model, migrations for the users, " +
+			"sessions, cache and jobs tables, a factory, a seeder and example tests. --api makes an " +
+			"API-only application; --auth adds registration, login, password reset, email " +
+			"verification, password confirmation and profile pages with their tests. new then " +
+			"generates the model and view code and runs go mod tidy.",
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			o.Dir = args[0]
+			o.Version = currentInfo().Version
+			return runNew(cmd.OutOrStdout(), o)
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&o.Module, "module", "", "the module path (default: the name in kebab case)")
+	f.StringVar(&o.Name, "app-name", "", "the application name, APP_NAME (default: the directory name)")
+	f.BoolVar(&o.API, "api", false, "create an API-only application (no views, sessions or CSRF)")
+	f.BoolVar(&o.Auth, "auth", false, "add the authentication scaffolding")
+	f.StringVar(&o.Framework, "framework", "", "a local framework checkout to use instead of the published module (a go.mod replace)")
+	f.BoolVar(&o.Force, "force", false, "write into the directory even if it is not empty")
+	f.BoolVar(&o.noTidy, "no-tidy", false, "do not run go mod tidy")
+	return cmd
+}
+
+func runNew(out io.Writer, o newOptions) error {
+	files, err := starter.New(o.Options)
+	if err != nil {
+		return err
+	}
+	dir, err := filepath.Abs(o.Dir)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "\n   INFO  Creating a \"%s\" application in [%s].\n\n", kind(o.Options), dir)
+	fmt.Fprintf(out, "  %d files written\n", len(files))
+	if !o.noTidy {
+		if err := tidy(out, dir); err != nil {
+			return err
+		}
+	}
+	starter.Summary(out, dir, o.Options)
+	return nil
+}
+
+func kind(o starter.Options) string {
+	switch {
+	case o.API:
+		return "api"
+	case o.Auth:
+		return "web + auth"
+	}
+	return "web"
+}
+
+// lookGo finds the go tool; tests replace it.
+var lookGo = func() (string, error) { return exec.LookPath("go") }
+
+// tidy runs go mod tidy in dir when the go tool is installed.
+func tidy(out io.Writer, dir string) error {
+	goBin, err := lookGo()
+	if err != nil {
+		fmt.Fprintln(out, "  go is not on PATH: run \"go mod tidy\" in the application before building it")
+		return nil
+	}
+	fmt.Fprintln(out, "  go mod tidy")
+	cmd := exec.Command(goBin, "mod", "tidy") //nolint:gosec // the go tool in the new application
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GOWORK=off")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("go mod tidy: %w\n%s", err, b)
+	}
+	return nil
+}

@@ -1,0 +1,18 @@
+// Package routes registers the application's routes and console
+// commands: the source framework's routes/*.php.
+package routes
+
+import (
+	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/routing"
+
+	"[[ .Module ]]/resources/views"
+)
+
+// Web registers the web routes: the source framework's routes/web.php.
+// They run with the "web" middleware group (sessions, cookies, CSRF).
+func Web(r *routing.Router) {
+	r.Get("/", func(c *http.Ctx) error {
+		return http.RenderView(c, 200, views.Welcome, views.WelcomeData{})
+	}).As("home")
+}

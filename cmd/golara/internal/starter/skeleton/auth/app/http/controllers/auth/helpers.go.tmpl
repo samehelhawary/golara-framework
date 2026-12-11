@@ -1,0 +1,35 @@
+// Package auth holds the authentication controllers: registration,
+// login, password reset, email verification and password confirmation
+// (the source framework's Breeze scaffolding). They are application
+// code: change them as needed.
+package auth
+
+import (
+	"errors"
+
+	gauth "github.com/samehelhawary/golara-framework/auth"
+	"github.com/samehelhawary/golara-framework/foundation"
+	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/routing"
+
+	"[[ .Module ]]/app/models"
+)
+
+// errNoUser is returned when a route that needs a signed-in user has
+// none (the "auth" middleware normally prevents it).
+var errNoUser = errors.New("auth: no authenticated user")
+
+// app returns the application handling the request.
+func app(c *http.Ctx) *foundation.App { return foundation.FromContext(c) }
+
+// user returns the signed-in user.
+func user(c *http.Ctx) (*models.User, error) {
+	u, ok := gauth.UserAs[*models.User](c)
+	if !ok || u == nil {
+		return nil, errNoUser
+	}
+	return u, nil
+}
+
+// dashboard is the URL users land on after signing in.
+func dashboard(c *http.Ctx) string { return routing.URLFor(c).MustRoute("dashboard") }

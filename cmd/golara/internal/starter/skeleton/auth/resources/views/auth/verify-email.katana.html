@@ -1,0 +1,17 @@
+@extends("layouts.guest", {title: "Verify Email"})
+@section("content")
+<p class="muted">Thanks for signing up! Before getting started, could you verify your email address by clicking on the link we just emailed to you? If you didn't receive the email, we will gladly send you another.</p>
+@if(status(w) == "verification-link-sent")
+<div class="status">A new verification link has been sent to the email address you provided during registration.</div>
+@endif
+<div class="actions">
+<form method="POST" action="{{ route(w, "verification.send") }}">
+@csrf
+<button type="submit">Resend Verification Email</button>
+</form>
+<form method="POST" action="{{ route(w, "logout") }}">
+@csrf
+<button type="submit" class="link">Log Out</button>
+</form>
+</div>
+@endsection
