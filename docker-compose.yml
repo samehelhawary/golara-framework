@@ -92,6 +92,8 @@ services:
       FTP_USER_HOME: /home/golara
     ports: ["2121:21", "30000-30009:30000-30009"]
 
+  # SMTP sink for the mail package (SMTP 1025, HTTP API 8025):
+  #   GOLARA_MAILPIT_SMTP=localhost:1025 GOLARA_MAILPIT_URL=http://localhost:8025 go test ./mail/
   mailpit:
     image: axllent/mailpit:latest
     ports: ["1025:1025", "8025:8025"]

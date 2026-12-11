@@ -1,0 +1,10 @@
+@props(header katana.Slot, subcopy katana.Slot, footer katana.Slot, head katana.Slot)
+{!! stripTags(header) !!}
+
+{!! stripTags(slot) !!}
+@if (subcopy.IsNotEmpty())
+
+{!! stripTags(subcopy) !!}
+@endif
+
+{!! stripTags(footer) !!}

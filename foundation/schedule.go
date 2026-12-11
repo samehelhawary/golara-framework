@@ -50,6 +50,7 @@ func (a *App) registerSchedule() {
 		}),
 		schedule.WithEvents(func() *events.Dispatcher { return a.events }),
 		schedule.WithBus(func(context.Context) *bus.Dispatcher { return a.bus }),
+		schedule.WithMailer(a.scheduleMailer),
 	}
 	if a.cache != nil {
 		opts = append(opts, schedule.WithCache(func(name string) (cache.LockStore, error) {

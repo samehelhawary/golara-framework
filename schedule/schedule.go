@@ -57,6 +57,7 @@ type Schedule struct {
 	httpFactory func() *client.Factory
 	procFactory func() *process.Factory
 	busFn       func(ctx context.Context) *bus.Dispatcher
+	mailer      func() OutputMailer
 	basePath    string
 	storagePath string
 

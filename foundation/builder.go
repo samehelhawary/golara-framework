@@ -312,6 +312,8 @@ func (b *Builder) loadConfiguration(_ context.Context, a *App) error {
 
 		"filesystems": defaultFilesystemsConfig(e, a),
 		"images":      defaultImagesConfig(e),
+		"mail":        defaultMailConfig(e),
+
 		// The source framework's config/session.php defaults, except the
 		// driver: the source defaults to "database" because its application
 		// skeleton ships the sessions migration. Golara keeps "file" until
@@ -434,6 +436,7 @@ func (b *Builder) registerProviders(_ context.Context, a *App) error {
 		return err
 	}
 	a.registerImages()
+	a.registerMail()
 	a.registerRedisLimiters()
 	a.registerSessionDrivers()
 	a.registerAuth()

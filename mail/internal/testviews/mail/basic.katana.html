@@ -1,0 +1,27 @@
+@props(name string = "Taylor", url string = "https://example.com/orders/1")
+<x-mail::message>
+# Hello {{ name }}
+
+My basic content with **bold** & <i>tags</i>.
+
+<x-mail::button :url="url" color="success">
+View Order
+</x-mail::button>
+
+<x-mail::panel>
+Panel content
+</x-mail::panel>
+
+<x-mail::table>
+| Laravel       | Table         | Example  |
+| ------------- |:-------------:| --------:|
+| Col 2 is      | Centered      | $10      |
+</x-mail::table>
+
+Thanks,<br>
+{{ name }}
+
+<x-slot:subcopy>
+Trouble clicking? Use [this link]({{ url }}).
+</x-slot:subcopy>
+</x-mail::message>
