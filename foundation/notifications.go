@@ -16,6 +16,9 @@ import (
 	"github.com/samehelhawary/golara-framework/mail"
 	"github.com/samehelhawary/golara-framework/notify"
 	"github.com/samehelhawary/golara-framework/routing"
+
+	// The notifications::email view that mail notifications render.
+	_ "github.com/samehelhawary/golara-framework/notify/views"
 )
 
 // Notifications returns the notification manager (the source framework's

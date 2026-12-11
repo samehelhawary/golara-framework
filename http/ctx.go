@@ -190,13 +190,13 @@ func (c *Ctx) Get(key any) (any, bool) {
 }
 
 // Deadline implements context.Context.
-func (c *Ctx) Deadline() (time.Time, bool) { return c.R.Context().Deadline() }
+func (c *Ctx) Deadline() (time.Time, bool) { return c.reqContext().Deadline() }
 
 // Done implements context.Context.
-func (c *Ctx) Done() <-chan struct{} { return c.R.Context().Done() }
+func (c *Ctx) Done() <-chan struct{} { return c.reqContext().Done() }
 
 // Err implements context.Context.
-func (c *Ctx) Err() error { return c.R.Context().Err() }
+func (c *Ctx) Err() error { return c.reqContext().Err() }
 
 // Value implements context.Context. Values stored with Set take precedence
 // over the request context's values.
@@ -204,12 +204,31 @@ func (c *Ctx) Value(key any) any {
 	if v, ok := c.values[key]; ok {
 		return v
 	}
-	return c.R.Context().Value(key)
+	return c.reqContext().Value(key)
 }
 
 // Context returns the request's context.Context. Prefer passing c itself;
 // this is for APIs that need the exact request context.
-func (c *Ctx) Context() context.Context { return c.R.Context() }
+func (c *Ctx) Context() context.Context { return c.reqContext() }
+
+// releasedContext is the context of a released Ctx: canceled. Goroutines
+// that outlive the request may still hold the Ctx as their context (the
+// database/sql goroutine watching a query's rows, for one); they see a
+// canceled context instead of a nil request.
+var releasedContext = func() context.Context {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	return ctx
+}()
+
+// reqContext is the request's context, or releasedContext once the Ctx
+// was released.
+func (c *Ctx) reqContext() context.Context {
+	if r := c.R; r != nil {
+		return r.Context()
+	}
+	return releasedContext
+}
 
 var _ context.Context = (*Ctx)(nil)
 

@@ -286,3 +286,19 @@ func TestFinishRunsBeforeHeaderHooksForEmptyResponses(t *testing.T) {
 		t.Errorf("code=%d hook=%q ran=%d", rec.Code, rec.Header().Get("X-Hook"), ran)
 	}
 }
+
+func TestReleasedCtxIsACanceledContext(t *testing.T) {
+	c := AcquireCtx(newRecorder(), stdhttptest.NewRequest("GET", "/", nil))
+	ReleaseCtx(c)
+	if c.Err() == nil {
+		t.Error("Err() = nil after release, want context.Canceled")
+	}
+	select {
+	case <-c.Done():
+	default:
+		t.Error("Done() is open after release")
+	}
+	if c.Value("k") != nil {
+		t.Error("Value() is not nil after release")
+	}
+}

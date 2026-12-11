@@ -3,6 +3,8 @@ package http
 import (
 	"encoding/json"
 	stderrors "errors"
+	stdhttp "net/http"
+	"net/http/httptest"
 	"reflect"
 	"slices"
 	"strings"
@@ -384,5 +386,18 @@ func TestTrimMatchesSourceRules(t *testing.T) {
 	}
 	if got := c.InputString("password"); got != " secret " {
 		t.Errorf("password = %q, want untouched", got)
+	}
+}
+
+func TestDeleteFormBodyIsParsed(t *testing.T) {
+	req := httptest.NewRequest(stdhttp.MethodDelete, "/x?q=1", strings.NewReader("password=secret&q=2"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	c := AcquireCtx(httptest.NewRecorder(), req)
+	defer ReleaseCtx(c)
+	if got := c.InputString("password"); got != "secret" {
+		t.Errorf("password = %q, want secret", got)
+	}
+	if got := c.R.Form["q"]; len(got) != 2 || got[0] != "2" || got[1] != "1" {
+		t.Errorf("Form[q] = %v, want [2 1]", got)
 	}
 }

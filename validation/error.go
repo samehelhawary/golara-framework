@@ -49,6 +49,13 @@ type Error struct {
 	Status int
 }
 
+// ShouldntReport keeps validation failures out of the error log: they are
+// the client's mistake, and the source framework's exception handler never
+// reports a ValidationException.
+func (*Error) ShouldntReport() {}
+
+var _ errors.ShouldntReport = (*Error)(nil)
+
 // Err returns nil when the validation passed, otherwise an *Error.
 func (r *Result) Err() error {
 	if r.ruleErr != nil {

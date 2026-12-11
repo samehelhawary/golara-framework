@@ -148,12 +148,33 @@ func (c *Ctx) ensureBody() {
 		}
 	case mediaType == "application/x-www-form-urlencoded":
 		c.R.Body = stdhttp.MaxBytesReader(c.W, c.R.Body, c.maxBody())
-		if err := c.R.ParseForm(); err != nil {
+		if err := c.parseFormBody(); err != nil {
 			c.state.parseErr = bodyError(err, "Malformed form data.")
 			return
 		}
 		c.state.body = c.normalize(decodeForm(c.R.PostForm))
 	}
+}
+
+// parseFormBody parses a URL-encoded body into R.PostForm. net/http reads
+// the body only for POST, PUT and PATCH; the source framework reads it for
+// every method (a DELETE with form data, for one), so other methods are
+// parsed here.
+func (c *Ctx) parseFormBody() error {
+	switch c.R.Method {
+	case stdhttp.MethodPost, stdhttp.MethodPut, stdhttp.MethodPatch:
+		return c.R.ParseForm()
+	}
+	raw, err := io.ReadAll(c.R.Body)
+	if err != nil {
+		return err
+	}
+	form, err := url.ParseQuery(string(raw))
+	if err != nil {
+		return err
+	}
+	c.R.PostForm = form
+	return c.R.ParseForm() // R.Form: the body, then the query string
 }
 
 func (c *Ctx) readJSONBody() {
