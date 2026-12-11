@@ -249,14 +249,14 @@ func Run(t *testing.T, newDisk func(t *testing.T) filesystem.Disk, opts Options)
 		if err := d.Put(ctx, "private.txt", strings.NewReader("p"), filesystem.WithVisibility(filesystem.Private)); err != nil {
 			t.Fatal(err)
 		}
-		if fi, err := d.Stat(ctx, "private.txt"); err != nil || fi.Visibility != filesystem.Private {
-			t.Fatalf("Stat after a private write = %+v, %v", fi, err)
+		if v, err := visibility(ctx, d, "private.txt"); err != nil || v != filesystem.Private {
+			t.Fatalf("visibility after a private write = %q, %v", v, err)
 		}
 		if err := d.SetVisibility(ctx, "private.txt", filesystem.Public); err != nil {
 			t.Fatal(err)
 		}
-		if fi, err := d.Stat(ctx, "private.txt"); err != nil || fi.Visibility != filesystem.Public {
-			t.Fatalf("Stat after SetVisibility(public) = %+v, %v", fi, err)
+		if v, err := visibility(ctx, d, "private.txt"); err != nil || v != filesystem.Public {
+			t.Fatalf("visibility after SetVisibility(public) = %q, %v", v, err)
 		}
 		if err := d.SetVisibility(ctx, "private.txt", "secret"); err == nil {
 			t.Fatal("SetVisibility accepted an unknown visibility")
@@ -276,4 +276,14 @@ func Run(t *testing.T, newDisk func(t *testing.T) filesystem.Disk, opts Options)
 			t.Fatal("paths are not normalized")
 		}
 	})
+}
+
+// visibility reads a file's visibility: from the driver's
+// VisibilityProvider when it has one, else from Stat.
+func visibility(ctx context.Context, d filesystem.Disk, path string) (filesystem.Visibility, error) {
+	if p, ok := d.(filesystem.VisibilityProvider); ok {
+		return p.Visibility(ctx, path)
+	}
+	fi, err := d.Stat(ctx, path)
+	return fi.Visibility, err
 }

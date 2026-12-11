@@ -184,6 +184,13 @@ type Checksummer interface {
 	Checksum(ctx context.Context, path, algo string) (string, error)
 }
 
+// VisibilityProvider is a driver that reads a file's visibility with a
+// call of its own (S3's GetObjectAcl) instead of in Stat, as Flysystem's
+// visibility() does. Adapter.Visibility prefers it.
+type VisibilityProvider interface {
+	Visibility(ctx context.Context, path string) (Visibility, error)
+}
+
 // UploadURL is a temporary upload URL and the headers the upload must
 // send.
 type UploadURL struct {

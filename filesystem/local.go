@@ -42,6 +42,34 @@ func (p Permissions) dir(v Visibility) fs.FileMode {
 	return p.DirPublic
 }
 
+// Mode is the mode of a file (or directory) of visibility v: Flysystem's
+// PortableVisibilityConverter forFile/forDirectory, for drivers with
+// Unix permissions (SFTP, FTP).
+func (p Permissions) Mode(v Visibility, dir bool) fs.FileMode {
+	if dir {
+		return p.dir(v)
+	}
+	return p.file(v)
+}
+
+// Visibility is the visibility of a mode: private when it is the private
+// mode, public otherwise (Flysystem's inverseForFile/inverseForDirectory).
+func (p Permissions) Visibility(m fs.FileMode, dir bool) Visibility {
+	priv := p.FilePrivate
+	if dir {
+		priv = p.DirPrivate
+	}
+	if m.Perm() == priv {
+		return Private
+	}
+	return Public
+}
+
+// PermissionsFromConfig reads a disk's "permissions" key
+// ({"file": {"public": 0644, "private": 0600}, "dir": {…}}) over
+// DefaultPermissions.
+func PermissionsFromConfig(v any) Permissions { return permissionsOf(v) }
+
 // LocalOptions configure a local disk: the source framework's local disk
 // keys.
 type LocalOptions struct {

@@ -289,6 +289,13 @@ func (a *Adapter) MoveToDisk(ctx context.Context, dest Disk, from, to string, op
 
 // Visibility returns a file's visibility (the source's getVisibility).
 func (a *Adapter) Visibility(ctx context.Context, path string) (Visibility, error) {
+	if p, ok := a.driver.(VisibilityProvider); ok {
+		np, err := NormalizePath(path)
+		if err != nil {
+			return "", err
+		}
+		return p.Visibility(ctx, a.prefixed(np))
+	}
 	fi, err := a.Stat(ctx, path)
 	if err != nil {
 		return "", err
@@ -356,6 +363,11 @@ func (a *Adapter) Checksum(ctx context.Context, path string, algo ...string) (st
 	defer rc.Close()
 	return hashReader(rc, al)
 }
+
+// HashReader hashes a stream with one of the Checksum algorithms ("md5",
+// "sha1", "sha256", "sha512", "crc32b"), hex encoded; drivers with a
+// Checksummer use it for the algorithms they cannot answer themselves.
+func HashReader(r io.Reader, algo string) (string, error) { return hashReader(r, algo) }
 
 func hashReader(r io.Reader, algo string) (string, error) {
 	var h hash.Hash
