@@ -2,6 +2,7 @@ package foundation
 
 import (
 	"fmt"
+	"path/filepath"
 
 	"github.com/samehelhawary/golara-framework/cache"
 	"github.com/samehelhawary/golara-framework/config/env"
@@ -50,7 +51,8 @@ func defaultRedisConfig(e *env.Env) map[string]any {
 // default store is "array" rather than the source's "database" until the
 // application skeleton ships the cache tables (CACHE_STORE=database works
 // once they exist).
-func defaultCacheConfig(e *env.Env) map[string]any {
+func defaultCacheConfig(e *env.Env, storage string) map[string]any {
+	data := filepath.Join(storage, "framework", "cache", "data")
 	return map[string]any{
 		"default": e.String("CACHE_STORE", "array"),
 		"stores": map[string]any{
@@ -66,6 +68,15 @@ func defaultCacheConfig(e *env.Env) map[string]any {
 				"driver":          "redis",
 				"connection":      e.String("REDIS_CACHE_CONNECTION", "cache"),
 				"lock_connection": e.String("REDIS_CACHE_LOCK_CONNECTION", "default"),
+			},
+			"file": map[string]any{
+				"driver":    "file",
+				"path":      data,
+				"lock_path": data,
+			},
+			"failover": map[string]any{
+				"driver": "failover",
+				"stores": []any{"database", "array"},
 			},
 			"null": map[string]any{"driver": "null"},
 		},
@@ -83,6 +94,9 @@ func (a *App) registerCache() error {
 	a.redis = redis.NewManager(rcfg)
 	container.Instance(a.container, a.redis)
 	a.cache = cache.NewManager(cache.ConfigFromRepository(a.config), a.db, a.redis)
+	a.cache.SetEvents(a.events)
 	container.Instance(a.container, a.cache)
+	// Cache::memo(): one set of memoized repositories per request or job.
+	container.Scoped(a.container, func(container.Resolver) (*cache.Memos, error) { return cache.NewMemos(), nil })
 	return nil
 }

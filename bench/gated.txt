@@ -56,3 +56,5 @@ AttributesMerge
 PaginationLinks
 ViteTags
 EventDispatch
+MemoryGet
+RememberHit

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/samehelhawary/golara-framework/config"
+	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/redis"
 )
 
@@ -109,5 +110,91 @@ func TestManager(t *testing.T) {
 	}
 	if intOf("12") != 12 || intOf(int64(3)) != 3 || intOf(2.0) != 2 || intOf(nil) != 0 || strOf(5) != "5" {
 		t.Error("conversions")
+	}
+}
+
+// Source: CacheManagerTest (repositories, drivers, events).
+func TestManagerRepositories(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	m := NewManager(Config{Default: "array", Stores: map[string]map[string]any{
+		"array":     {"driver": "array", "max_bytes": 4096},
+		"quiet":     {"driver": "array", "events": false},
+		"file":      {"driver": "file", "path": dir, "lock_path": dir + "/locks", "permission": 0o600, "serialization": "php"},
+		"nofile":    {"driver": "file"},
+		"failover":  {"driver": "failover", "stores": []any{"nofile", "array"}},
+		"failover2": {"driver": "failover", "stores": []string{"array"}},
+		"nofail":    {"driver": "failover"},
+		"redisphp":  {"driver": "redis", "serialization": "php"},
+	}}, nil, nil)
+	d := events.New()
+	rec := &recorder{}
+	listenAll(d, rec)
+	m.SetEvents(d)
+
+	r, err := m.Repository()
+	check(t, err)
+	r2, _ := m.Repository("array")
+	if r != r2 || r.Name() != "array" {
+		t.Error("repository not cached")
+	}
+	if s, _ := m.Store(); r.Store() != s {
+		t.Error("repository over another store")
+	}
+	if r.Store().(*Memory).shards[0].maxBytes != 4096/memoryShards {
+		t.Error("max_bytes")
+	}
+	_, _, _ = r.Get(ctx, "k")
+	if rec.take() == "" {
+		t.Error("no events with a dispatcher")
+	}
+	q, _ := m.Repository("quiet")
+	_, _, _ = q.Get(ctx, "k")
+	if got := rec.take(); got != "" {
+		t.Errorf("events: false dispatched %q", got)
+	}
+
+	f, err := m.Repository("file")
+	check(t, err)
+	if _, ok := f.Codec().(PHPCodec); !ok {
+		t.Errorf("php codec = %T", f.Codec())
+	}
+	fs := f.Store().(*File)
+	if !fs.opts.PHPValues || fs.opts.Permission != 0o600 || !fs.HasSeparateLockStore() {
+		t.Errorf("file options = %+v", fs.opts)
+	}
+	check(t, Put(ctx, f, "k", "v", time.Minute))
+	if v, _, _ := Get[string](ctx, f, "k"); v != "v" {
+		t.Errorf("file value = %q", v)
+	}
+	if c := codecFor(m.cfg.Stores["redisphp"]); c != (PHPCodec{RawNumbers: true}) {
+		t.Errorf("redis php codec = %#v", c)
+	}
+
+	fo, err := m.Repository("failover")
+	check(t, err)
+	check(t, fo.Put(ctx, "fk", []byte("v"), time.Minute))
+	if v, _ := value(ctx, t, r, "fk"); v != "v" {
+		t.Errorf("failover wrote %q to array", v)
+	}
+	if _, err := m.Store("failover2"); err != nil {
+		t.Error(err)
+	}
+	for name, msg := range map[string]string{"nofile": "needs a path", "nofail": "no stores"} {
+		if _, err := m.Repository(name); err == nil || !strings.Contains(err.Error(), msg) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+
+	// Set and Forget drop the cached repository.
+	m.Set("array", NewMemory())
+	r3, _ := m.Repository()
+	if r3 == r {
+		t.Error("Set kept the repository")
+	}
+	m.Forget()
+	r4, _ := m.Repository()
+	if r4 == r3 {
+		t.Error("Forget kept the repository")
 	}
 }

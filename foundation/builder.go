@@ -307,7 +307,7 @@ func (b *Builder) loadConfiguration(_ context.Context, a *App) error {
 		},
 		"database": defaultDatabaseConfig(e, a),
 		"queue":    defaultQueueConfig(e),
-		"cache":    defaultCacheConfig(e),
+		"cache":    defaultCacheConfig(e, a.StoragePath()),
 		// The source framework's config/session.php defaults, except the
 		// driver: the source defaults to "database" because its application
 		// skeleton ships the sessions migration. Golara keeps "file" until

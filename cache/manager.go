@@ -1,11 +1,14 @@
 package cache
 
 import (
+	"context"
 	"fmt"
+	"io/fs"
 	"sync"
 	"time"
 
 	"github.com/samehelhawary/golara-framework/config"
+	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/redis"
 	"github.com/samehelhawary/golara-framework/support/str"
 )
@@ -48,8 +51,16 @@ func ConfigFromRepository(r *config.Repository) Config {
 // StoreFactory builds a store from its configuration.
 type StoreFactory func(m *Manager, name string, cfg map[string]any) (LockStore, error)
 
-// Manager resolves the configured stores by name and caches them. The
-// database and redis drivers need the resolvers given to NewManager.
+// Manager resolves the configured stores by name and caches them: the
+// source framework's CacheManager. Store returns a raw store (what the
+// queue and the scheduler use); Repository returns the cache API over
+// it. The database and redis drivers need the resolvers given to
+// NewManager.
+//
+// Besides the source framework's keys, a store's configuration may set
+// "serialization": "php" to keep values in PHP's serialize() format
+// (PHPCodec, shared with PHP applications), and an array store
+// "max_bytes" to bound its size (DefaultMemoryMaxBytes by default).
 type Manager struct {
 	cfg   Config
 	db    DBResolver
@@ -57,7 +68,9 @@ type Manager struct {
 
 	mu        sync.Mutex
 	stores    map[string]LockStore
+	repos     map[string]*Repository
 	factories map[string]StoreFactory
+	events    *events.Dispatcher
 }
 
 // NewManager returns a manager for cfg; db and rds may be nil when no
@@ -69,7 +82,111 @@ func NewManager(cfg Config, db DBResolver, rds *redis.Manager) *Manager {
 	if cfg.Stores == nil {
 		cfg.Stores = map[string]map[string]any{}
 	}
-	return &Manager{cfg: cfg, db: db, redis: rds, stores: map[string]LockStore{}, factories: map[string]StoreFactory{}}
+	return &Manager{cfg: cfg, db: db, redis: rds, stores: map[string]LockStore{}, repos: map[string]*Repository{}, factories: map[string]StoreFactory{}}
+}
+
+// SetEvents sets the dispatcher of the cache events; Repositories
+// resolved afterwards use it, except those of stores configured with
+// "events": false.
+func (m *Manager) SetEvents(d *events.Dispatcher) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.events = d
+}
+
+// Events returns the dispatcher of the cache events.
+func (m *Manager) Events() *events.Dispatcher {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.events
+}
+
+func (m *Manager) storeName(name []string) string {
+	if len(name) > 0 && name[0] != "" {
+		return name[0]
+	}
+	return m.cfg.Default
+}
+
+// Repository returns the Repository of the named store, the default one
+// without a name.
+func (m *Manager) Repository(name ...string) (*Repository, error) {
+	n := m.storeName(name)
+	m.mu.Lock()
+	r, ok := m.repos[n]
+	m.mu.Unlock()
+	if ok {
+		return r, nil
+	}
+	s, err := m.Store(n)
+	if err != nil {
+		return nil, err
+	}
+	cfg := m.cfg.Stores[n]
+	opts := []RepositoryOption{WithName(n), WithCodec(codecFor(cfg))}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if r, ok := m.repos[n]; ok {
+		return r, nil
+	}
+	if ev, ok := cfg["events"].(bool); m.events != nil && (!ok || ev) && strOf(cfg["driver"]) != "failover" {
+		opts = append(opts, WithEvents(m.events))
+	}
+	r = NewRepository(s, opts...)
+	m.repos[n] = r
+	return r, nil
+}
+
+func phpValues(cfg map[string]any) bool { return strOf(cfg["serialization"]) == "php" }
+
+func codecFor(cfg map[string]any) Codec {
+	if phpValues(cfg) {
+		return PHPCodec{RawNumbers: strOf(cfg["driver"]) == "redis"}
+	}
+	return JSONCodec{}
+}
+
+// Memo returns the memoized Repository of the named store for the
+// request or job of ctx (the source framework's Cache::memo()): reads of
+// a key reach the store once. The memo lives in ctx's container scope
+// (or a WithMemos context); without one each call returns a new memo.
+func (m *Manager) Memo(ctx context.Context, name ...string) (*Repository, error) {
+	n := m.storeName(name)
+	memos := memosFrom(ctx)
+	if memos != nil {
+		memos.mu.Lock()
+		r, ok := memos.repos[n]
+		memos.mu.Unlock()
+		if ok {
+			return r, nil
+		}
+	}
+	inner, err := m.Repository(n)
+	if err != nil {
+		return nil, err
+	}
+	r := NewRepository(NewMemoized(inner), WithName(n), WithCodec(inner.codec), WithDefaultTTL(inner.defaultTTL))
+	if memos == nil {
+		return r, nil
+	}
+	memos.mu.Lock()
+	defer memos.mu.Unlock()
+	if prev, ok := memos.repos[n]; ok {
+		return prev, nil
+	}
+	memos.repos[n] = r
+	return r, nil
+}
+
+// Forget drops the resolved store and Repository of name (the default
+// one without a name), so the next use builds them again: the source's
+// forgetDriver.
+func (m *Manager) Forget(name ...string) {
+	n := m.storeName(name)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.stores, n)
+	delete(m.repos, n)
 }
 
 // Config returns the configuration.
@@ -94,15 +211,13 @@ func (m *Manager) Set(name string, s LockStore) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.stores[name] = s
+	delete(m.repos, name)
 }
 
 // Store returns the named store, the default one without a name. A store
 // named "array" or "memory" that is not configured is a memory store.
 func (m *Manager) Store(name ...string) (LockStore, error) {
-	n := m.cfg.Default
-	if len(name) > 0 && name[0] != "" {
-		n = name[0]
-	}
+	n := m.storeName(name)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if s, ok := m.stores[n]; ok {
@@ -143,7 +258,32 @@ func (m *Manager) build(name string, cfg map[string]any) (LockStore, error) {
 	}
 	switch driver {
 	case "array", "memory":
-		return NewMemory(), nil
+		return NewMemoryWith(MemoryOptions{MaxBytes: int64(intOf(cfg["max_bytes"]))}), nil
+	case "file":
+		path := strOf(cfg["path"])
+		if path == "" {
+			return nil, fmt.Errorf("cache: store [%s] needs a path", name)
+		}
+		return NewFile(FileOptions{
+			Path:       path,
+			LockPath:   strOf(cfg["lock_path"]),
+			Permission: fs.FileMode(intOf(cfg["permission"])), //nolint:gosec // file modes fit
+			PHPValues:  phpValues(cfg),
+		}), nil
+	case "failover":
+		var names []string
+		switch x := cfg["stores"].(type) {
+		case []string:
+			names = x
+		case []any:
+			for _, v := range x {
+				names = append(names, strOf(v))
+			}
+		}
+		if len(names) == 0 {
+			return nil, fmt.Errorf("cache: store [%s] has no stores to fail over", name)
+		}
+		return NewFailover(names, func(n string) (LockStore, error) { return m.Store(n) }, m.events), nil
 	case "null":
 		return Null{}, nil
 	case "database":
@@ -156,6 +296,7 @@ func (m *Manager) build(name string, cfg map[string]any) (LockStore, error) {
 			LockConnection: strOf(cfg["lock_connection"]),
 			LockTable:      strOf(cfg["lock_table"]),
 			Prefix:         prefix,
+			PHPValues:      phpValues(cfg),
 		}
 		if l, ok := cfg["lock_lottery"].([]any); ok && len(l) == 2 {
 			opts.LockLottery = [2]int{intOf(l[0]), intOf(l[1])}

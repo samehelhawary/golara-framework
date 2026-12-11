@@ -34,6 +34,10 @@ type DatabaseOptions struct {
 	// LockTimeout is how long a lock without a ttl is held (lock_timeout):
 	// a day by default.
 	LockTimeout time.Duration
+	// PHPValues makes Increment write PHP's serialize() form "i:N;", as
+	// the source framework's database store does, for a cache shared
+	// with PHP applications (see PHPCodec).
+	PHPValues bool
 }
 
 // foreverSeconds is the source framework's database forever: ten years.
@@ -48,7 +52,10 @@ type Database struct {
 	opts DatabaseOptions
 }
 
-var _ LockStore = (*Database)(nil)
+var (
+	_ LockStore   = (*Database)(nil)
+	_ LockFlusher = (*Database)(nil)
+)
 
 // NewDatabase returns a database store.
 func NewDatabase(db DBResolver, opts DatabaseOptions) *Database {
@@ -175,7 +182,8 @@ func (s *Database) Get(ctx context.Context, key string) ([]byte, bool, error) {
 		return nil, false, err
 	}
 	if toInt64(rec.Value("expiration")) <= now(ctx) {
-		_, err := q.Clone().Where("key", k).Where("expiration", "<=", now(ctx)).Delete(ctx)
+		// forgetIfExpired: the flexible creation time goes too.
+		_, err := q.Clone().WhereIn("key", []any{k, s.opts.Prefix + FlexibleCreatedKeyPrefix + key}).Where("expiration", "<=", now(ctx)).Delete(ctx)
 		return nil, false, err
 	}
 	v, err := decodeValue(rec.Value("value"))
@@ -184,6 +192,119 @@ func (s *Database) Get(ctx context.Context, key string) ([]byte, bool, error) {
 	}
 	return v, true, nil
 }
+
+// Many returns the values at keys in one query; expired rows are
+// deleted.
+func (s *Database) Many(ctx context.Context, keys []string) (map[string][]byte, error) {
+	out := make(map[string][]byte, len(keys))
+	if len(keys) == 0 {
+		return out, nil
+	}
+	q, _, err := s.table()
+	if err != nil {
+		return nil, err
+	}
+	full := make([]any, len(keys))
+	byFull := make(map[string]string, len(keys))
+	for i, k := range keys {
+		full[i] = s.opts.Prefix + k
+		byFull[s.opts.Prefix+k] = k
+	}
+	recs, err := q.Clone().WhereIn("key", full).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var expired []any
+	t := now(ctx)
+	for _, rec := range recs {
+		k, _ := decodeValue(rec.Value("key"))
+		if toInt64(rec.Value("expiration")) <= t {
+			expired = append(expired, string(k))
+			continue
+		}
+		v, err := decodeValue(rec.Value("value"))
+		if err != nil {
+			return nil, err
+		}
+		if orig, ok := byFull[string(k)]; ok {
+			out[orig] = v
+		}
+	}
+	if len(expired) > 0 {
+		if _, err := q.Clone().WhereIn("key", expired).Where("expiration", "<=", t).Delete(ctx); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// PutMany stores values in one upsert.
+func (s *Database) PutMany(ctx context.Context, values map[string][]byte, ttl time.Duration) error {
+	if len(values) == 0 {
+		return nil
+	}
+	q, c, err := s.table()
+	if err != nil {
+		return err
+	}
+	exp := expiration(ctx, ttl)
+	rows := make([]map[string]any, 0, len(values))
+	for k, v := range values {
+		rows = append(rows, map[string]any{"key": s.opts.Prefix + k, "value": encodeValue(c.DriverName(), v), "expiration": exp})
+	}
+	_, err = q.Upsert(ctx, rows, []string{"key"}, []any{"value", "expiration"})
+	return err
+}
+
+// Forever stores value at key for the source's forever: ten years.
+func (s *Database) Forever(ctx context.Context, key string, value []byte) error {
+	return s.Put(ctx, key, value, 0)
+}
+
+// Decrement subtracts by from the integer at key.
+func (s *Database) Decrement(ctx context.Context, key string, by int64) (int64, error) {
+	return s.Increment(ctx, key, -by)
+}
+
+// Touch sets a new expiration on a live key.
+func (s *Database) Touch(ctx context.Context, key string, ttl time.Duration) (bool, error) {
+	q, _, err := s.table()
+	if err != nil {
+		return false, err
+	}
+	n, err := q.Where("key", s.opts.Prefix+key).Where("expiration", ">", now(ctx)).
+		Update(ctx, map[string]any{"expiration": expiration(ctx, ttl)})
+	return n > 0, err
+}
+
+// Flush deletes every row of the cache table, whatever its prefix, as
+// the source does.
+func (s *Database) Flush(ctx context.Context) error {
+	q, _, err := s.table()
+	if err != nil {
+		return err
+	}
+	_, err = q.Delete(ctx)
+	return err
+}
+
+// FlushLocks deletes every row of the lock table; it fails with
+// ErrLocksShared when locks use the cache table.
+func (s *Database) FlushLocks(ctx context.Context) error {
+	if !s.HasSeparateLockStore() {
+		return ErrLocksShared
+	}
+	q, _, err := dbLocks{s}.table()
+	if err != nil {
+		return err
+	}
+	_, err = q.Delete(ctx)
+	return err
+}
+
+// HasSeparateLockStore reports whether the lock table is not the cache
+// table.
+func (s *Database) HasSeparateLockStore() bool { return s.opts.LockTable != s.opts.Table }
 
 // Put stores value at key.
 func (s *Database) Put(ctx context.Context, key string, value []byte, ttl time.Duration) error {
@@ -232,7 +353,12 @@ func (s *Database) Forget(ctx context.Context, key string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	n, err := q.Where("key", s.opts.Prefix+key).Delete(ctx)
+	n, err := q.Clone().Where("key", s.opts.Prefix+key).Delete(ctx)
+	if err != nil {
+		return false, err
+	}
+	// The flexible creation time of key goes with it, as in the source.
+	_, err = q.Clone().Where("key", s.opts.Prefix+FlexibleCreatedKeyPrefix+key).Delete(ctx)
 	return n > 0, err
 }
 
@@ -257,18 +383,18 @@ func (s *Database) Increment(ctx context.Context, key string, by int64) (int64, 
 				}
 			}
 			out = by
-			return q.Clone().Insert(ctx, map[string]any{"key": k, "value": strconv.FormatInt(by, 10), "expiration": now(ctx) + foreverSeconds})
+			return q.Clone().Insert(ctx, map[string]any{"key": k, "value": string(formatCounter(by, s.opts.PHPValues)), "expiration": now(ctx) + foreverSeconds})
 		}
 		v, err := decodeValue(rec.Value("value"))
 		if err != nil {
 			return err
 		}
-		cur, err := strconv.ParseInt(string(v), 10, 64)
-		if err != nil {
+		cur, ok := parseCounter(v)
+		if !ok {
 			return ErrNotInteger
 		}
 		out = cur + by
-		_, err = q.Clone().Where("key", k).Update(ctx, map[string]any{"value": strconv.FormatInt(out, 10)})
+		_, err = q.Clone().Where("key", k).Update(ctx, map[string]any{"value": string(formatCounter(out, s.opts.PHPValues))})
 		return err
 	})
 	return out, err

@@ -3,6 +3,7 @@ package cache
 import (
 	"context"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -32,7 +33,8 @@ func TestMemoryFlush(t *testing.T) {
 	m := e.store.(*Memory)
 	check(t, m.Put(e.ctx, "a", []byte("1"), 0))
 	want(t, yes(t)(m.Lock("l", 0).Get(e.ctx)), true, "get")
-	m.Flush()
+	check(t, m.Flush(e.ctx))
+	check(t, m.FlushLocks(e.ctx))
 	if _, ok, _ := m.Get(e.ctx, "a"); ok {
 		t.Error("value survived flush")
 	}
@@ -107,5 +109,87 @@ func TestBlockContext(t *testing.T) {
 	}
 	if NewLock(memoryLocks{m}, "y", 0, "").Owner() == "" {
 		t.Error("no random owner")
+	}
+}
+
+// The memory store is bounded: past MaxBytes the least recently used
+// entries of a shard are evicted (the source ArrayStore is unbounded).
+func TestMemoryEviction(t *testing.T) {
+	ctx := context.Background()
+	m := NewMemoryWith(MemoryOptions{MaxBytes: memoryShards * 1024})
+	big := make([]byte, 200)
+	for i := range 2000 {
+		check(t, m.Put(ctx, "k"+strconv.Itoa(i), big, 0))
+	}
+	if m.Size() > memoryShards*1024 {
+		t.Errorf("size %d over the bound", m.Size())
+	}
+	if m.Len() == 0 || m.Len() >= 2000 {
+		t.Errorf("len = %d", m.Len())
+	}
+	if _, ok, _ := m.Get(ctx, "k1999"); !ok {
+		t.Error("most recent entry evicted")
+	}
+	if _, ok, _ := m.Get(ctx, "k0"); ok {
+		t.Error("oldest entry kept")
+	}
+	// Reading an entry keeps it: in one shard, touch the oldest then add.
+	s := NewMemoryWith(MemoryOptions{MaxBytes: memoryShards * (3*entryOverhead + 3*4 + 3)})
+	keys := sameShardKeys(s, 4)
+	for _, k := range keys[:3] {
+		check(t, s.Put(ctx, k, []byte("v"), 0))
+	}
+	_, _, _ = s.Get(ctx, keys[0])
+	check(t, s.Put(ctx, keys[3], []byte("v"), 0))
+	if _, ok, _ := s.Get(ctx, keys[0]); !ok {
+		t.Error("recently read entry evicted")
+	}
+	if _, ok, _ := s.Get(ctx, keys[1]); ok {
+		t.Error("least recently used entry kept")
+	}
+	// Overwriting adjusts the size; Flush resets it.
+	check(t, s.Put(ctx, keys[0], []byte("vv"), 0))
+	check(t, s.Flush(ctx))
+	if s.Size() != 0 || s.Len() != 0 {
+		t.Errorf("after flush: size %d len %d", s.Size(), s.Len())
+	}
+	if !s.HasSeparateLockStore() {
+		t.Error("HasSeparateLockStore")
+	}
+}
+
+func sameShardKeys(m *Memory, n int) []string {
+	var keys []string
+	first := m.shard("k100")
+	for i := 100; len(keys) < n && i < 1000; i++ {
+		if k := "k" + strconv.Itoa(i); m.shard(k) == first {
+			keys = append(keys, k)
+		}
+	}
+	return keys
+}
+
+// Source: CacheArrayStoreTest::testValuesAreNotStoredByReference.
+func TestMemoryConcurrent(t *testing.T) {
+	ctx := context.Background()
+	m := NewMemory()
+	done := make(chan struct{})
+	for g := range 8 {
+		go func() {
+			defer func() { done <- struct{}{} }()
+			for i := range 200 {
+				k := "c" + strconv.Itoa(i%17)
+				_ = m.Put(ctx, k, []byte(strconv.Itoa(g)), time.Minute)
+				_, _, _ = m.Get(ctx, k)
+				_, _ = m.Increment(ctx, "n", 1)
+			}
+		}()
+	}
+	for range 8 {
+		<-done
+	}
+	v, _, _ := m.Get(ctx, "n")
+	if string(v) != "1600" {
+		t.Errorf("n = %s", v)
 	}
 }

@@ -13,7 +13,7 @@ import (
 
 // redisManager connects to GOLARA_REDIS_URL (e.g. redis://localhost:6379/15,
 // docker compose up -d redis) or skips.
-func redisManager(t *testing.T) *redis.Manager {
+func redisManager(t testing.TB) *redis.Manager {
 	t.Helper()
 	url := os.Getenv("GOLARA_REDIS_URL")
 	if url == "" {

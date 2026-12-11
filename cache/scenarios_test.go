@@ -297,4 +297,7 @@ func runScenarios(t *testing.T, newEnv func(t *testing.T) env) {
 	for name, fn := range storeScenarios {
 		t.Run("store/"+name, func(t *testing.T) { fn(t, newEnv(t)) })
 	}
+	for name, fn := range contractScenarios {
+		t.Run("contract/"+name, func(t *testing.T) { fn(t, newEnv(t)) })
+	}
 }
