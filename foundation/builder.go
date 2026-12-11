@@ -429,6 +429,7 @@ func (b *Builder) registerProviders(_ context.Context, a *App) error {
 	}
 	a.registerRedisLimiters()
 	a.registerSessionDrivers()
+	a.registerAuth()
 	a.registerSchedule()
 
 	for _, fn := range b.bindings {

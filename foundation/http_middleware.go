@@ -54,6 +54,7 @@ type Middleware struct {
 	maintenanceExcpt []string
 	throttleAPI      string
 	throttleRedis    bool
+	authRedirects    authRedirects
 }
 
 func newMiddleware() *Middleware {
@@ -332,6 +333,7 @@ func (b *Builder) installMiddleware(a *App) error {
 			return middleware.PreventRequestForgery(enc, csrf)
 		})),
 	}
+	a.addAuthAliases(aliases, m)
 	for name, f := range m.aliases {
 		aliases[name] = f
 	}

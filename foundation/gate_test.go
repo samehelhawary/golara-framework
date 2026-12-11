@@ -85,6 +85,7 @@ func TestGateRegistered(t *testing.T) {
 
 func TestGateViewAuth(t *testing.T) {
 	app, _ := webApp(t, nil, func(*routing.Router) {})
+	useViewAuthCheck(nil) // the auth services installed theirs at boot
 	ctx := WithApp(context.Background(), app)
 	var va viewAuth
 	app.Gate().Define("x", func(context.Context, any, []any) (gate.Response, error) { return gate.When(true), nil }, gate.AllowGuests())

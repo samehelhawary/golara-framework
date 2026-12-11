@@ -84,6 +84,7 @@ type App struct {
 	cache       *cache.Manager
 	gate        *gate.Gate
 	hash        *hash.Manager
+	auth        *authServices
 
 	encrypter    *crypt.Encrypter
 	encrypterErr error
