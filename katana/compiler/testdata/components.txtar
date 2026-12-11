@@ -367,10 +367,10 @@ unclosed_value.katana.html:1:16: the value of class is not closed (missing ")
 -- quoted_echo.go --
 {
 	__m2 := w.Mark()
-	katana.Escape(w, trans("a"))
+	katana.Escape(w, translation.T(w.Context(), "a"))
 	__v2 := w.TakeHTML(__m2)
 	__c1 := ComponentsButtonIndexData{}
-	__c1.Attributes = katana.NewAttributes(katana.Attr{Key: "title", Value: __v2}, katana.Attr{Key: "href", Value: route("home")})
+	__c1.Attributes = katana.NewAttributes(katana.Attr{Key: "title", Value: __v2}, katana.Attr{Key: "href", Value: katana.Route(w, "home")})
 	if err := ComponentsButtonIndex(w, __c1); err != nil {
 		return err
 	}

@@ -6,11 +6,13 @@
 //
 //	return http.RenderView(c, 200, views.Welcome, views.WelcomeData{})
 //
-// The functions below are helpers the templates call.
+// Templates call the source framework's view helpers by name: route,
+// url, asset, old, config, session, csrf_token, __ and the others listed
+// in the Katana documentation. The functions below add helpers of the
+// application's own.
 package views
 
 import (
-	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/foundation"
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/katana"
@@ -21,20 +23,6 @@ import (
 func ctxOf(w *katana.Writer) *http.Ctx {
 	c, _ := katana.RequestOf(w).(*http.Ctx)
 	return c
-}
-
-// route returns the URL of the named route (the source framework's
-// route() helper).
-func route(w *katana.Writer, name string, params ...any) string {
-	c := ctxOf(w)
-	if c == nil {
-		return ""
-	}
-	u, err := routing.URLFor(c).Route(name, params...)
-	if err != nil {
-		w.Fail(err)
-	}
-	return u
 }
 
 // routeIs reports whether the current route has one of the names (the
@@ -56,26 +44,6 @@ func hasRoute(w *katana.Writer, name string) bool {
 	}
 	_, err := routing.URLFor(c).Route(name)
 	return err == nil
-}
-
-// status returns the "status" value flashed to the session (the source
-// framework's session('status')).
-func status(w *katana.Writer) string {
-	c := ctxOf(w)
-	if c == nil || c.Session() == nil {
-		return ""
-	}
-	v, _ := c.Session().Get("status")
-	s, _ := v.(string)
-	return s
-}
-
-// appName is config('app.name').
-func appName(w *katana.Writer) string {
-	if app := foundation.FromContext(w.Context()); app != nil {
-		return config.Get[string](app.Config(), "app.name")
-	}
-	return "Golara"
 }
 
 // version is the framework version.

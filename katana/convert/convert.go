@@ -406,9 +406,10 @@ func (c *converter) expr(src string, at int, directive string) string {
 				c.note(at+k, "match expression: use a switch in @go or a helper")
 			case word == "new":
 				c.note(at+k, "new: construct the value in Go")
-			case call && (word == "__" || word == "trans" || word == "route" || word == "url" || word == "asset" ||
-				word == "config" || word == "old" || word == "csrf_token" || word == "session" || word == "auth" || word == "request"):
-				c.note(at+k, "%s() helper: use the Go API (translation.T, a route URL, katana.Old…)", word)
+			case call && (word == "auth" || word == "request"):
+				// route(), old(), __(), config() and the other view
+				// helpers compile as they are; these two have no helper.
+				c.note(at+k, "%s() helper: use @auth, katana.Authenticated or katana.RequestOf", word)
 			}
 			b.WriteString(word)
 			k = end

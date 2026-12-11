@@ -4,16 +4,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>@if(title != ""){{ title }} - @endif{{ appName(w) }}</title>
+<title>@if(title != ""){{ title }} - @endif{{ config("app.name") }}</title>
 @include("layouts.styles")
 </head>
 <body>
 <nav class="topbar">
-<a class="brand" href="{{ route(w, "dashboard") }}">{{ appName(w) }}</a>
-<a href="{{ route(w, "dashboard") }}" @class(["active" => routeIs(w, "dashboard")])>Dashboard</a>
+<a class="brand" href="{{ route("dashboard") }}">{{ config("app.name") }}</a>
+<a href="{{ route("dashboard") }}" @class(["active" => routeIs(w, "dashboard")])>Dashboard</a>
 <span class="spacer"></span>
-<a href="{{ route(w, "profile.edit") }}" @class(["active" => routeIs(w, "profile.edit")])>Profile</a>
-<form method="POST" action="{{ route(w, "logout") }}">
+<a href="{{ route("profile.edit") }}" @class(["active" => routeIs(w, "profile.edit")])>Profile</a>
+<form method="POST" action="{{ route("logout") }}">
 @csrf
 <button type="submit" class="link">Log Out</button>
 </form>

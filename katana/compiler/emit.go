@@ -41,6 +41,9 @@ type CompileOptions struct {
 	views map[string]*viewInfo
 	// types holds the package's hand-written struct types, for @data.
 	types map[string]*goStruct
+	// decls holds the package's own functions and variables, which
+	// shadow the view helpers (route, old, __, …).
+	decls map[string]bool
 	// aware: a view of the package uses @aware, so component tags
 	// record the data they pass.
 	aware bool

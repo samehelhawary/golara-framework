@@ -36,7 +36,9 @@ func (e *emitter) expr(src string, pos Pos, what string) (string, error) {
 	if err != nil {
 		return "", e.goError(err, pos, 0, len(src), what)
 	}
-	return e.mark(pos, int(x.Pos())-1) + printNode(x), nil
+	off := int(x.Pos()) - 1
+	e.rewriteHelpers(x)
+	return e.mark(pos, off) + printNode(x), nil
 }
 
 // mark returns a /*line*/ directive for the template position off bytes
@@ -63,7 +65,9 @@ func (e *emitter) exprList(src string, pos Pos, what string) ([]string, error) {
 	}
 	out := make([]string, len(call.Args))
 	for i, a := range call.Args {
-		out[i] = e.mark(pos, int(a.Pos())-1-len(pre)) + printNode(a)
+		off := int(a.Pos()) - 1 - len(pre)
+		e.rewriteHelpers(a)
+		out[i] = e.mark(pos, off) + printNode(a)
 	}
 	return out, nil
 }

@@ -1,13 +1,13 @@
 @extends("layouts.guest", {title: "Register"})
 @section("content")
-<form method="POST" action="{{ route(w, "register") }}">
+<form method="POST" action="{{ route("register") }}">
 @csrf
 <label for="name">Name</label>
-<input id="name" type="text" name="name" value="{{ katana.Old(w, "name", "") }}" required autofocus autocomplete="name">
+<input id="name" type="text" name="name" value="{{ old("name", "") }}" required autofocus autocomplete="name">
 @error("name")<p class="error">{{ message }}</p>@enderror
 
 <label for="email">Email</label>
-<input id="email" type="email" name="email" value="{{ katana.Old(w, "email", "") }}" required autocomplete="username">
+<input id="email" type="email" name="email" value="{{ old("email", "") }}" required autocomplete="username">
 @error("email")<p class="error">{{ message }}</p>@enderror
 
 <label for="password">Password</label>
@@ -19,7 +19,7 @@
 @error("password_confirmation")<p class="error">{{ message }}</p>@enderror
 
 <div class="actions">
-<a href="{{ route(w, "login") }}">Already registered?</a>
+<a href="{{ route("login") }}">Already registered?</a>
 <button type="submit">Register</button>
 </div>
 </form>

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/samehelhawary/golara-framework/auth"
+	"github.com/samehelhawary/golara-framework/auth/gate"
 	"github.com/samehelhawary/golara-framework/database"
 	"github.com/samehelhawary/golara-framework/database/strata"
 	"github.com/samehelhawary/golara-framework/support/chrono"
@@ -334,5 +335,33 @@ func TestUserDefaults(t *testing.T) {
 	p := New[apUser](hasher{})
 	if p.Hasher() == nil || p.SetHasher(nil).Hasher() != nil {
 		t.Error("hasher accessors")
+	}
+}
+
+// A model that does not implement auth.Authenticatable is wrapped by the
+// provider; gate abilities and policies typed on the model still receive
+// it (the source framework passes the user model to policies).
+func TestGateReceivesWrappedModel(t *testing.T) {
+	model := &apUser{ID: 7, Email: "taylor@example.com"}
+	var user auth.Authenticatable = &User[apUser]{Model: model}
+
+	g := gate.New().ForUser(user)
+	g.Define("edit", gate.Func1(func(_ context.Context, u *apUser, owner int64) gate.Response {
+		return gate.When(u == model && u.ID == owner)
+	}))
+	if !g.Allows(context.Background(), "edit", int64(7)) {
+		t.Error("the ability did not receive the user model")
+	}
+	if g.Allows(context.Background(), "edit", int64(8)) {
+		t.Error("the ability should deny another owner")
+	}
+	if u, ok := gate.AsUser[*apUser](user); !ok || u != model {
+		t.Errorf("AsUser = %v, %v", u, ok)
+	}
+	if _, ok := gate.AsUser[*apMember](user); ok {
+		t.Error("a wrapped model of another type matched")
+	}
+	if u, ok := gate.AsUser[*User[apUser]](user); !ok || u.Model != model {
+		t.Error("the wrapper itself should still match")
 	}
 }

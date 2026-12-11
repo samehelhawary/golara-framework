@@ -247,6 +247,11 @@ func (e *NotFoundError[T]) Is(target error) bool {
 // ModelNotFoundException.
 func (e *NotFoundError[T]) StatusCode() int { return 404 }
 
+// ShouldntReport keeps the error out of the logs (errors.ShouldntReport):
+// the source framework turns ModelNotFoundException into a 404
+// HttpException, which it never reports.
+func (e *NotFoundError[T]) ShouldntReport() {}
+
 func (meta *Meta[T]) notFound(ids ...any) error {
 	return &NotFoundError[T]{Model: meta.Name, IDs: ids}
 }

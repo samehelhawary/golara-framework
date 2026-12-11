@@ -129,14 +129,24 @@ func Arg[A any](args []any, i int) (A, bool) {
 }
 
 // AsUser returns user as a U: the zero U for a guest, false when user is
-// of another type. Generated policy code uses it.
+// of another type. A user that wraps a model (a Strata model that does
+// not implement auth.Authenticatable itself is wrapped by its user
+// provider) is also matched by its model, so policies take the user model
+// as the source framework's do. Generated policy code uses it.
 func AsUser[U any](user any) (U, bool) {
 	if user == nil {
 		var zero U
 		return zero, true
 	}
-	u, ok := user.(U)
-	return u, ok
+	if u, ok := user.(U); ok {
+		return u, true
+	}
+	if w, ok := user.(interface{ AuthModel() any }); ok {
+		u, ok := w.AuthModel().(U)
+		return u, ok
+	}
+	var zero U
+	return zero, false
 }
 
 // Func adapts a typed ability callback that takes no arguments:

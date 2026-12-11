@@ -76,6 +76,7 @@ func Generate(opts Options) ([]File, error) {
 		return nil, err
 	}
 	sort.Strings(rels)
+	decls := declaredNames(opts.Dir)
 	types, dirs, err := readGoTypes(opts.Dir)
 	if err != nil {
 		return nil, err
@@ -121,7 +122,7 @@ func Generate(opts Options) ([]File, error) {
 		f := &files[i]
 		var err error
 		f.Source, err = Compile(parsed[i], CompileOptions{View: f.View, Func: f.Func, Package: pkg, LineDirectives: opts.LineDirectives,
-			Namespace: opts.Namespace, views: views, types: types, aware: aware})
+			Namespace: opts.Namespace, views: views, types: types, aware: aware, decls: decls})
 		if err != nil {
 			return nil, err
 		}

@@ -4,11 +4,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>@if(title != ""){{ title }} - @endif{{ appName(w) }}</title>
+<title>@if(title != ""){{ title }} - @endif{{ config("app.name") }}</title>
 @include("layouts.styles")
 </head>
 <body class="guest">
-<a class="brand" href="/">{{ appName(w) }}</a>
+<a class="brand" href="/">{{ config("app.name") }}</a>
 <div class="card">
 @yield("content")
 </div>

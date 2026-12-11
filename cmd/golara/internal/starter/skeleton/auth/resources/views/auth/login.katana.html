@@ -2,10 +2,10 @@
 @extends("layouts.guest", {title: "Log in"})
 @section("content")
 @session("status")<div class="status">{{ value }}</div>@endsession
-<form method="POST" action="{{ route(w, "login") }}">
+<form method="POST" action="{{ route("login") }}">
 @csrf
 <label for="email">Email</label>
-<input id="email" type="email" name="email" value="{{ katana.Old(w, "email", "") }}" required autofocus autocomplete="username">
+<input id="email" type="email" name="email" value="{{ old("email", "") }}" required autofocus autocomplete="username">
 @error("email")<p class="error">{{ message }}</p>@enderror
 
 <label for="password">Password</label>
@@ -16,7 +16,7 @@
 
 <div class="actions">
 @if(canResetPassword)
-<a href="{{ route(w, "password.request") }}">Forgot your password?</a>
+<a href="{{ route("password.request") }}">Forgot your password?</a>
 @endif
 <button type="submit">Log in</button>
 </div>

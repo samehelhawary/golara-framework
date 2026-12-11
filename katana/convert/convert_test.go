@@ -37,14 +37,25 @@ func TestConvert(t *testing.T) {
 	}
 }
 
+// The source framework's view helpers compile as they are.
+func TestConvertHelpersNeedNoReview(t *testing.T) {
+	got, notes := Convert(`<a href="{{ route('posts.show', $post->id) }}">{{ __('Show') }}</a> {{ old('title', $post->title) }}`)
+	if want := `<a href="{{ route("posts.show", post.ID) }}">{{ __("Show") }}</a> {{ old("title", post.Title) }}`; got != want {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+	if len(notes) != 0 {
+		t.Errorf("notes %v", notes)
+	}
+}
+
 func TestConvertNotes(t *testing.T) {
 	for _, c := range []struct{ in, note string }{
 		{"a\n{{ Str::upper($x) }}", "line 2: static access"},
 		{`{{ $u?->name }}`, "nullsafe"},
 		{`{{ "Hi $name" }}`, "interpolation"},
 		{`{{ $a ?? 'b' }}`, "null coalescing"},
-		{`{{ __('Welcome') }}`, "__() helper"},
-		{`{{ route('home') }}`, "route() helper"},
+		{`{{ auth()->user()->name }}`, "auth() helper"},
+		{`{{ request()->path() }}`, "request() helper"},
 		{`@if(in_array($a, [1, 2]))`, "PHP array literal"},
 		{`{{ fn($x) => $x }}`, "closure"},
 		{`{{ match($a) { 1 => 'x' } }}`, "match expression"},

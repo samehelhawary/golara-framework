@@ -211,6 +211,10 @@ type User[T any] struct {
 	Model *T
 }
 
+// AuthModel returns the user model: gate policies and abilities whose
+// user parameter is *T receive it (see gate.AsUser).
+func (u *User[T]) AuthModel() any { return u.Model }
+
 // Default column names (the source's Authenticatable trait).
 const (
 	PasswordColumn      = "password"

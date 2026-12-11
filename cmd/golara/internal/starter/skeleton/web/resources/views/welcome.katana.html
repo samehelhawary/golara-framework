@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ appName(w) }}</title>
+<title>{{ config("app.name") }}</title>
 <style>
 body { margin: 0; font-family: ui-sans-serif, system-ui, sans-serif; background: #fdfdfc; color: #1b1b18; }
 nav { display: flex; justify-content: flex-end; gap: .75rem; padding: 1.5rem; }
@@ -20,18 +20,18 @@ footer { margin-top: 3rem; font-size: .8rem; color: #a1a09a; }
 @if (hasRoute(w, "login"))
 <nav>
 @auth
-<a href="{{ route(w, "dashboard") }}">Dashboard</a>
+<a href="{{ route("dashboard") }}">Dashboard</a>
 @else
-<a href="{{ route(w, "login") }}">Log in</a>
+<a href="{{ route("login") }}">Log in</a>
 @if (hasRoute(w, "register"))
-<a href="{{ route(w, "register") }}">Register</a>
+<a href="{{ route("register") }}">Register</a>
 @endif
 @endauth
 </nav>
 @endif
 <main>
 <h1>Let's get started</h1>
-<p>{{ appName(w) }} runs on Golara. Edit <code>routes/web.go</code> and <code>resources/views/welcome.katana.html</code>, then run <code>golara serve ./cmd/app</code> again.</p>
+<p>{{ config("app.name") }} runs on Golara. Edit <code>routes/web.go</code> and <code>resources/views/welcome.katana.html</code>, then run <code>golara serve ./cmd/app</code> again.</p>
 <ul>
 <li>Create a model, migration, factory and controller: <code>golara make:model Post -mfc</code></li>
 <li>Migrate the database: <code>go run ./cmd/app migrate</code></li>
