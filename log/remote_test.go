@@ -280,7 +280,9 @@ func TestPapertrailUDP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != syslogMaxDatagram || !strings.HasPrefix(string(buf[:n]), "<8>1 ") {
+	// The datagram is the source's maximum, or the safe size where the
+	// system refuses that (macOS).
+	if (n != syslogMaxDatagram && n != syslogSafeDatagram) || !strings.HasPrefix(string(buf[:n]), "<8>1 ") {
 		t.Fatalf("datagram of %d bytes: %q", n, buf[:10])
 	}
 	if err := m.Close(); err != nil {

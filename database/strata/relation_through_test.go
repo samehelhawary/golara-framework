@@ -453,7 +453,9 @@ func TestAggregateColumn(t *testing.T) {
 	if got := a.Value(Query[thLogin](ctx).Builder().Grammar()); got != `max("p_t"."id") as "id_aggregate"` {
 		t.Errorf("value = %s", got)
 	}
-	// An erroring query passes its error on.
+	// An erroring query passes its error on. applyOneOfMany is internal:
+	// resolve the relation as its public callers do.
+	must(t, thUserRel.LatestLogin.Resolve())
 	if q := thUserRel.LatestLogin.applyOneOfMany(ctx, conn, errQ[thLogin](ErrModelNotFound), []string{"user_id"}, nil); q.Err() == nil {
 		t.Errorf("error lost")
 	}

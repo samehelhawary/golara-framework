@@ -11,11 +11,16 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
 // syslogMaxDatagram is Monolog's UdpSocket::DATAGRAM_MAX_LENGTH.
 const syslogMaxDatagram = 65023
+
+// syslogSafeDatagram is the size a datagram is cut to when the system
+// refuses syslogMaxDatagram bytes (macOS's default limit is 9216).
+const syslogSafeDatagram = 8192
 
 // syslogFacilities maps facility names to their codes, as Monolog's
 // AbstractSyslogHandler.
@@ -129,7 +134,14 @@ func (s *syslogSender) send(ctx context.Context, r remoteRecord) error {
 		} else {
 			msg += "\n"
 		}
-		if err := s.write(ctx, msg); err != nil {
+		err := s.write(ctx, msg)
+		if err != nil && s.network == "udp" && len(msg) > syslogSafeDatagram && errors.Is(err, syscall.EMSGSIZE) {
+			// The system caps datagrams below the source's limit (macOS
+			// allows about 9 KB): send the message cut to a size every
+			// system accepts rather than lose it.
+			err = s.write(ctx, msg[:syslogSafeDatagram])
+		}
+		if err != nil {
 			return fmt.Errorf("log: papertrail: %w", err)
 		}
 	}
