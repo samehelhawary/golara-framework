@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	stdhttp "net/http"
 	"slices"
 	"strings"
 
@@ -12,10 +13,17 @@ import (
 	"github.com/samehelhawary/golara-framework/support/arr"
 )
 
-// WithSession stores data in the session of the next request that starts
-// one, and so in the session the client keeps from then on (the source
-// framework's withSession). Calls merge.
+// WithSession stores data in the test's session at once, as the source
+// framework's withSession does: it writes the session through the app's
+// session driver and gives the client its cookie, so the next request
+// that starts a session sees the data. With the cookie driver, which has
+// no server-side store, the data is put into the next request that starts
+// a session instead. Calls merge.
 func (a *App) WithSession(data map[string]any) *App {
+	a.t.Helper()
+	if a.writeSession(func(s *session.Store) { s.PutMany(data) }) {
+		return a
+	}
 	if a.client.sessionSeed == nil {
 		a.client.sessionSeed = map[string]any{}
 	}
@@ -26,12 +34,56 @@ func (a *App) WithSession(data map[string]any) *App {
 // Session is an alias of WithSession.
 func (a *App) Session(data map[string]any) *App { return a.WithSession(data) }
 
-// FlushSession empties the session at the start of the next request that
-// starts one, dropping data stored by WithSession before it.
+// FlushSession empties the test's session (at the next request that
+// starts one, with the cookie driver).
 func (a *App) FlushSession() *App {
+	a.t.Helper()
 	a.client.sessionSeed = nil
+	if a.writeSession((*session.Store).Flush) {
+		return a
+	}
 	a.client.sessionFlush = true
 	return a
+}
+
+// writeSession loads the client's session (a new one when it has none)
+// from the app's session driver, applies fn, saves it and keeps its
+// cookie. It reports false for the cookie driver or without sessions.
+func (a *App) writeSession(fn func(s *session.Store)) bool {
+	a.t.Helper()
+	m := a.Sessions()
+	if m == nil || m.UsingCookieSessions() {
+		return false
+	}
+	name := m.Config().Cookie
+	enc := a.encrypter()
+	id := ""
+	if c, ok := a.client.jar[name]; ok {
+		id = c.Value
+		if v, ok := decryptCookie(enc, name, c.Value); ok {
+			id = v
+		}
+	}
+	ctx := a.Context()
+	st, err := m.NewStore(id)
+	if err == nil {
+		err = st.Start(ctx)
+	}
+	if err == nil {
+		fn(st)
+		err = st.Save(ctx)
+	}
+	if err != nil {
+		a.t.Fatalf("testing: write the session: %v", err)
+		return true
+	}
+	value := st.ID()
+	if enc != nil {
+		value = encryptCookie(enc, name, value)
+	}
+	a.client.jar[name] = &stdhttp.Cookie{Name: name, Value: value, Path: "/"}
+	a.client.lastSession = snapshotSession(st)
+	return true
 }
 
 // SessionData returns the session as it was saved after the last request

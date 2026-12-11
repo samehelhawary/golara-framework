@@ -28,6 +28,7 @@ type Response struct {
 	views     []renderedView
 	session   map[string]any // the session after the request; nil without one
 	redirects []*Response
+	err       error // the error the request ended with, if any
 	json      *JSONString
 }
 
@@ -123,12 +124,22 @@ func (r *Response) headerDump() string {
 	return b.String()
 }
 
-// statusContext adds the body of an unexpected error response to a
-// status assertion failure, as the source framework appends the
-// exception or validation errors.
+// statusContext adds why the request failed to a status assertion
+// failure, as the source framework appends the handled exception or the
+// validation errors: the error the request ended with, the validation
+// errors in the session, or else the start of an error response's body.
 func (r *Response) statusContext() string {
+	if r.err != nil {
+		return "\n\nThe following error occurred during the last request:\n\n" + describeError(r.err)
+	}
+	if bags, ok := r.errorBags(); ok && len(bags["default"]) > 0 {
+		return "\n\nThe following errors occurred during the last request:\n\n" + prettyErrors(bags["default"])
+	}
 	if r.Status() < 400 || len(r.body) == 0 {
 		return ""
+	}
+	if errs, ok := r.validationErrors("errors"); ok && len(errs) > 0 {
+		return "\n\nThe following errors occurred during the last request:\n\n" + prettyErrors(errs)
 	}
 	body := r.body
 	if len(body) > 2000 {
@@ -136,6 +147,10 @@ func (r *Response) statusContext() string {
 	}
 	return "\n\nResponse body:\n" + string(body)
 }
+
+// Err returns the error the request ended with (rendered as an error
+// response), or nil.
+func (r *Response) Err() error { return r.err }
 
 // AssertStatus asserts the response has the given status code.
 func (r *Response) AssertStatus(status int) *Response {

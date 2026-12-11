@@ -19,6 +19,7 @@ import (
 
 	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/crypt"
+	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/support/chrono"
 )
@@ -429,6 +430,7 @@ func (a *App) do(method, target string, body []byte, headers map[string]string, 
 	ctx := http.WithViewObserver(req.Context(), func(name string, data any) {
 		rec.views = append(rec.views, renderedView{name: name, data: data})
 	})
+	ctx = errors.WithRenderHook(ctx, func(err error) { rec.err = err })
 	ctx = a.sessionHooks(ctx, rec)
 	req = req.WithContext(ctx)
 	rec.request = req

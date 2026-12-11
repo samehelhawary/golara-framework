@@ -133,3 +133,24 @@ func TestInclude(t *testing.T) {
 		t.Errorf("Compose without listeners changed the data: %+v", d)
 	}
 }
+
+type nameForData struct{ N int }
+
+func TestNameFor(t *testing.T) {
+	reset(t)
+	if NameFor[pageData]() != "" {
+		t.Errorf("empty registry")
+	}
+	Register(Typed(Binding[pageData]{Name: "pages.show", Func: page}))
+	Register(Typed(Binding[nameForData]{Name: "a", Func: func(*katana.Writer, nameForData) error { return nil }}),
+		Typed(Binding[nameForData]{Name: "b", Func: func(*katana.Writer, nameForData) error { return nil }}))
+	if got := NameFor[pageData](); got != "pages.show" {
+		t.Errorf("NameFor = %q", got)
+	}
+	if got := NameFor[nameForData](); got != "" {
+		t.Errorf("an ambiguous data type should give no name, got %q", got)
+	}
+	if got := NameFor[int](); got != "" {
+		t.Errorf("unknown type = %q", got)
+	}
+}

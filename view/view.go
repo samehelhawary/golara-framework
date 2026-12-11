@@ -127,6 +127,27 @@ func Lookup(name string) (View, bool) {
 	return v, ok
 }
 
+// NameFor returns the name of the registered typed view whose data type
+// is D, or "" when no view or more than one view takes D. Tests use it to
+// name views rendered through their generated functions.
+func NameFor[D any]() string {
+	cur := registry.Load()
+	if cur == nil {
+		return ""
+	}
+	want := fmt.Sprintf("%T", (*D)(nil))
+	found := ""
+	for name, v := range *cur {
+		if dt, ok := v.(interface{ dataType() string }); ok && dt.dataType() == want {
+			if found != "" {
+				return ""
+			}
+			found = name
+		}
+	}
+	return found
+}
+
 // Exists reports whether a view is registered as name (View::exists).
 func Exists(name string) bool {
 	_, ok := Lookup(name)

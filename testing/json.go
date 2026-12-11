@@ -233,7 +233,8 @@ func (j *JSONString) AssertMissingPath(t TB, path string) {
 	}
 	if !strings.Contains(path, "*") {
 		if arrHas(j.decoded, path) {
-			t.Errorf("Found unexpected path [%s] within the response JSON.", path)
+			// The source's PHPUnit message, with the path added.
+			t.Errorf("Failed asserting that true is false. Found unexpected path [%s] within the response JSON.", path)
 		}
 		return
 	}

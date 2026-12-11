@@ -165,7 +165,7 @@ func TestStatusAssertions(t *stdtesting.T) {
 	f.expectFail(t, "Expected response status code [201] but received 200", func() { app.Get("/").AssertCreated() })
 	f.expectPass(t, func() { app.Get("/nope").AssertNotFound().AssertClientError() })
 	f.expectPass(t, func() { app.Get("/empty").AssertNoContent() })
-	f.expectFail(t, "Response body:", func() { app.Get("/boom").AssertOk() })
+	f.expectFail(t, "The following error occurred during the last request:\n\ndatabase down", func() { app.Get("/boom").AssertOk() })
 	f.expectPass(t, func() { app.Get("/boom").AssertInternalServerError().AssertServerError() })
 	f.expectFail(t, "server error", func() { app.Get("/").AssertServerError() })
 	f.expectPass(t, func() { app.Post("/validate", nil).AssertUnprocessable() })
@@ -195,6 +195,7 @@ func TestStatusAssertions(t *stdtesting.T) {
 func fakeResponse(t TB, app *App, status int, body string) *Response {
 	r := app.do(stdhttp.MethodGet, "http://localhost/empty", nil, nil, false)
 	r.t = t
+	r.err = nil
 	r.rec.Code = status
 	r.body = []byte(body)
 	return r

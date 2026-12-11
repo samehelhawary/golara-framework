@@ -28,14 +28,14 @@ func (c *Ctx) ViewFragment(status int, name string, data any, fragments ...strin
 // RenderView renders a generated view function, such as views.PostsShow,
 // as text/html: the typed form of Ctx.View.
 func RenderView[D any](c *Ctx, status int, fn func(*katana.Writer, D) error, data D) error {
-	observeView(c, "", data)
+	observeTypedView(c, data)
 	return c.sendView(status, nil, func(w *katana.Writer) error { return fn(w, data) })
 }
 
 // RenderViewFragment renders a generated view function and sends only
 // the named fragments.
 func RenderViewFragment[D any](c *Ctx, status int, fn func(*katana.Writer, D) error, data D, fragments ...string) error {
-	observeView(c, "", data)
+	observeTypedView(c, data)
 	return c.sendView(status, fragmentNames(fragments), func(w *katana.Writer) error { return fn(w, data) })
 }
 

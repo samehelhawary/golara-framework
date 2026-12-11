@@ -188,7 +188,15 @@ type renderHookKey struct{}
 // error the application renders as a response, reported or not. Tests
 // use it for withoutExceptionHandling: the error fails the test instead
 // of hiding behind an error page.
+// A hook added to a context that already has one runs after it.
 func WithRenderHook(ctx context.Context, fn func(err error)) context.Context {
+	if prev, ok := ctx.Value(renderHookKey{}).(func(error)); ok && prev != nil {
+		next := fn
+		fn = func(err error) {
+			prev(err)
+			next(err)
+		}
+	}
 	return context.WithValue(ctx, renderHookKey{}, fn)
 }
 
