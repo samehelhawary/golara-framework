@@ -74,6 +74,19 @@ func queries(ctx context.Context) error {
 }
 ```
 
+`strata.Query` has methods for the common clauses (`Where`, `OrWhere`, `WhereIn`, `WhereNull`, `WhereHas`, `With`, `OrderBy`, `Limit`, …). The rest of the [query builder](../database/queries.md)'s clauses are values applied with `Apply`, which keeps the chain:
+
+```go group=models
+func recent(ctx context.Context) ([]Post, error) {
+	return strata.Query[Post](ctx).
+		Where(PostColUserID, 1).
+		Apply(strata.WhereJSONContains("tags", "go"), strata.OrWhereBetween("id", []any{1, 10})).
+		Get(ctx)
+}
+```
+
+They are values rather than methods to keep build times low: Go compiles every method of a generic type for each model.
+
 Returning the error of `FindOrFail` from a handler answers 404, as the source framework's `ModelNotFoundException` does. Large results are processed with `Chunk(ctx, 100, fn)`, or iterated with `Lazy(ctx)` and `Cursor(ctx)`, which yield `(model, error)` pairs.
 
 ## Inserting, updating and deleting

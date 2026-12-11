@@ -378,7 +378,7 @@ func TestLocalScopes(t *testing.T) {
 		t.Errorf("scope SQL = %s", sql)
 	}
 	noop := func(*Q[testUser]) {}
-	sql, _ = Query[testUser](ctx).Where("name", "a").OrWhereNot("name", "b").Scope(noop, func(q *Q[testUser]) { q.WhereNull("bio") }).ToSQL()
+	sql, _ = Query[testUser](ctx).Where("name", "a").Apply(OrWhereNot("name", "b")).Scope(noop, func(q *Q[testUser]) { q.WhereNull("bio") }).ToSQL()
 	if sql != `select * from "users" where ("name" = ? or not "name" = ?) and "bio" is null` {
 		t.Errorf("scope grouping SQL = %s", sql)
 	}

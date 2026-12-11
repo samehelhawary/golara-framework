@@ -605,7 +605,7 @@ func TestExistenceHelpers(t *testing.T) {
 		t.Fatal("qualify")
 	}
 	q := ebQuery(t)
-	sub := q.Clone().FromSub(Query[ebParent](t.Context()), "eloquent_builder_test_model_parent_stubs")
+	sub := q.Clone().Apply(FromSub(Query[ebParent](t.Context()), "eloquent_builder_test_model_parent_stubs"))
 	if qFromName(sub) != "eloquent_builder_test_model_parent_stubs" {
 		t.Fatalf("from of a subquery %q", qFromName(sub))
 	}

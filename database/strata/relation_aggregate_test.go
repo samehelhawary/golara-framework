@@ -84,12 +84,12 @@ func TestWithCountBindingsAndHaving(t *testing.T) {
 	// A constraint with bindings in its own select: they are dropped with
 	// the extra column.
 	b = q.Clone().WithExists(map[string]any{"foo": func(q *Q[ebClose]) {
-		q.SelectSub(Query[ebParent](t.Context()).Where("bam", "=", 3).SelectRaw("count(0)"), "bam_3_count")
+		q.Apply(SelectSub(Query[ebParent](t.Context()).Where("bam", "=", 3).SelectRaw("count(0)"), "bam_3_count"))
 	}})
 	wantSQL(t, b, `select `+ebP+`.*, exists(select * from `+ebC+` where `+ebFoo+`) as "foo_exists" from `+ebP)
 	wantBindings(t, b)
 	b = q.Clone().WithCount(map[string]any{"foo": func(q *Q[ebClose]) {
-		q.SelectSub(Query[ebParent](t.Context()).Where("bam", "=", 3).SelectRaw("count(0)"), "bam_3_count")
+		q.Apply(SelectSub(Query[ebParent](t.Context()).Where("bam", "=", 3).SelectRaw("count(0)"), "bam_3_count"))
 	}})
 	wantSQL(t, b, `select `+ebP+`.*, (select count(*) from `+ebC+` where `+ebFoo+`) as "foo_count" from `+ebP)
 	wantBindings(t, b)

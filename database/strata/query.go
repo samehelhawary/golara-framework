@@ -161,26 +161,11 @@ func (q *Q[T]) WhereNot(column any, args ...any) *Q[T] {
 	return q
 }
 
-// OrWhereNot adds a negated "or" where clause.
-func (q *Q[T]) OrWhereNot(column any, args ...any) *Q[T] {
-	q.b.OrWhereNot(qArg(q, column), qArgs(q, args)...)
-	return q
-}
-
 // WhereColumn compares two columns.
 func (q *Q[T]) WhereColumn(first any, args ...any) *Q[T] { q.b.WhereColumn(first, args...); return q }
 
-// OrWhereColumn compares two columns with "or".
-func (q *Q[T]) OrWhereColumn(first any, args ...any) *Q[T] {
-	q.b.OrWhereColumn(first, args...)
-	return q
-}
-
 // WhereRaw adds a raw where clause.
 func (q *Q[T]) WhereRaw(sql any, bindings ...any) *Q[T] { q.b.WhereRaw(sql, bindings...); return q }
-
-// OrWhereRaw adds a raw "or" where clause.
-func (q *Q[T]) OrWhereRaw(sql any, bindings ...any) *Q[T] { q.b.OrWhereRaw(sql, bindings...); return q }
 
 // WhereIn adds "column in (values)".
 func (q *Q[T]) WhereIn(column, values any) *Q[T] { q.b.WhereIn(column, qArg(q, values)); return q }
@@ -194,12 +179,6 @@ func (q *Q[T]) WhereNotIn(column, values any) *Q[T] {
 	return q
 }
 
-// OrWhereNotIn adds "or column not in (values)".
-func (q *Q[T]) OrWhereNotIn(column, values any) *Q[T] {
-	q.b.OrWhereNotIn(column, qArg(q, values))
-	return q
-}
-
 // WhereNull adds "column is null".
 func (q *Q[T]) WhereNull(columns ...any) *Q[T] { q.b.WhereNull(columns...); return q }
 
@@ -209,17 +188,8 @@ func (q *Q[T]) OrWhereNull(columns ...any) *Q[T] { q.b.OrWhereNull(columns...); 
 // WhereNotNull adds "column is not null".
 func (q *Q[T]) WhereNotNull(columns ...any) *Q[T] { q.b.WhereNotNull(columns...); return q }
 
-// OrWhereNotNull adds "or column is not null".
-func (q *Q[T]) OrWhereNotNull(columns ...any) *Q[T] { q.b.OrWhereNotNull(columns...); return q }
-
 // WhereBetween adds "column between a and b".
 func (q *Q[T]) WhereBetween(column, values any) *Q[T] { q.b.WhereBetween(column, values); return q }
-
-// WhereNotBetween adds "column not between a and b".
-func (q *Q[T]) WhereNotBetween(column, values any) *Q[T] {
-	q.b.WhereNotBetween(column, values)
-	return q
-}
 
 // WhereLike adds a like clause.
 func (q *Q[T]) WhereLike(column, value any, caseSensitive ...bool) *Q[T] {
@@ -230,38 +200,8 @@ func (q *Q[T]) WhereLike(column, value any, caseSensitive ...bool) *Q[T] {
 // WhereDate compares the date part of a column.
 func (q *Q[T]) WhereDate(column any, args ...any) *Q[T] { q.b.WhereDate(column, args...); return q }
 
-// WhereTime compares the time part of a column.
-func (q *Q[T]) WhereTime(column any, args ...any) *Q[T] { q.b.WhereTime(column, args...); return q }
-
-// WhereDay compares the day of a column.
-func (q *Q[T]) WhereDay(column any, args ...any) *Q[T] { q.b.WhereDay(column, args...); return q }
-
-// WhereMonth compares the month of a column.
-func (q *Q[T]) WhereMonth(column any, args ...any) *Q[T] { q.b.WhereMonth(column, args...); return q }
-
-// WhereYear compares the year of a column.
-func (q *Q[T]) WhereYear(column any, args ...any) *Q[T] { q.b.WhereYear(column, args...); return q }
-
 // WhereExists adds "exists (subquery)".
 func (q *Q[T]) WhereExists(sub any) *Q[T] { q.b.WhereExists(qArg(q, sub)); return q }
-
-// WhereNotExists adds "not exists (subquery)".
-func (q *Q[T]) WhereNotExists(sub any) *Q[T] { q.b.WhereNotExists(qArg(q, sub)); return q }
-
-// WhereAny matches when any of the columns matches.
-func (q *Q[T]) WhereAny(columns []any, args ...any) *Q[T] { q.b.WhereAny(columns, args...); return q }
-
-// WhereAll matches when all the columns match.
-func (q *Q[T]) WhereAll(columns []any, args ...any) *Q[T] { q.b.WhereAll(columns, args...); return q }
-
-// WhereNone matches when none of the columns match.
-func (q *Q[T]) WhereNone(columns []any, args ...any) *Q[T] { q.b.WhereNone(columns, args...); return q }
-
-// WhereJSONContains adds a JSON contains clause.
-func (q *Q[T]) WhereJSONContains(column string, value any) *Q[T] {
-	q.b.WhereJSONContains(column, value)
-	return q
-}
 
 // WhereKey matches the model key (or keys, for a slice), qualified with
 // the table.
@@ -353,12 +293,6 @@ func qTimestampColumn[T any](q *Q[T], column []any) []any {
 // InRandomOrder orders randomly.
 func (q *Q[T]) InRandomOrder(seed ...string) *Q[T] { q.b.InRandomOrder(seed...); return q }
 
-// Reorder replaces the orders.
-func (q *Q[T]) Reorder(column any, direction ...string) *Q[T] {
-	q.b.Reorder(column, direction...)
-	return q
-}
-
 // Limit limits the rows.
 func (q *Q[T]) Limit(n int) *Q[T] { q.b.Limit(n); return q }
 
@@ -376,9 +310,6 @@ func (q *Q[T]) ForPage(page, perPage int) *Q[T] { q.b.ForPage(page, perPage); re
 
 // LockForUpdate adds "for update".
 func (q *Q[T]) LockForUpdate() *Q[T] { q.b.LockForUpdate(); return q }
-
-// SharedLock adds a shared lock.
-func (q *Q[T]) SharedLock() *Q[T] { q.b.SharedLock(); return q }
 
 // UseWritePDO reads from the write connection (the source framework's
 // useWritePdo).
