@@ -16,6 +16,7 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -36,6 +37,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -46,12 +48,19 @@ jobs:
         if: runner.os == 'Linux'
         run: go run ./internal/tools/dev test -race -cover
       - name: Test
-        if: runner.os != 'Linux'
+        if: runner.os == 'Windows'
         run: go run ./internal/tools/dev test
+      # Compiling database/strata's tests needs about 10 GB of memory, more
+      # than the 7 GB macOS runners have; they run on Linux and Windows.
+      # Remove the exclusion once the Strata compile-cost work lands.
+      - name: Test
+        if: runner.os == 'macOS'
+        run: go run ./internal/tools/dev test -exclude '/database/strata$'
 
   vuln:
     name: Vulnerabilities
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

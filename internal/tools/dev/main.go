@@ -17,7 +17,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 
@@ -192,6 +194,7 @@ func test(args []string) error {
 	fs := flag.NewFlagSet("test", flag.ContinueOnError)
 	race := fs.Bool("race", false, "enable the race detector (needs cgo)")
 	cover := fs.Bool("cover", false, "report coverage")
+	exclude := fs.String("exclude", "", "skip the packages of the root module whose import path matches this regexp")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -202,8 +205,45 @@ func test(args []string) error {
 	if *cover {
 		goArgs = append(goArgs, "-cover")
 	}
-	goArgs = append(goArgs, "./...")
-	return eachModule("go", goArgs...)
+	if *exclude == "" {
+		return eachModule("go", append(goArgs, "./...")...)
+	}
+	re, err := regexp.Compile(*exclude)
+	if err != nil {
+		return fmt.Errorf("-exclude: %w", err)
+	}
+	mods, err := modules()
+	if err != nil {
+		return err
+	}
+	var failed []string
+	for _, m := range mods {
+		pkgs := []string{"./..."}
+		if m == "." {
+			out, err := exec.Command("go", "list", "./...").Output()
+			if err != nil {
+				return fmt.Errorf("go list: %w", err)
+			}
+			pkgs = nil
+			for _, p := range strings.Fields(string(out)) {
+				if re.MatchString(p) {
+					fmt.Printf("==> skipping %s (-exclude)\n", p)
+					continue
+				}
+				pkgs = append(pkgs, p)
+			}
+			if len(pkgs) == 0 {
+				continue
+			}
+		}
+		if err := run(m, "go", append(slices.Clone(goArgs), pkgs...)...); err != nil {
+			failed = append(failed, m)
+		}
+	}
+	if len(failed) > 0 {
+		return fmt.Errorf("failed in: %s", strings.Join(failed, ", "))
+	}
+	return nil
 }
 
 func vuln([]string) error {
