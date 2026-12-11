@@ -17,6 +17,7 @@ import (
 
 	"github.com/samehelhawary/golara-framework/log"
 
+	"github.com/samehelhawary/golara-framework/auth/gate"
 	"github.com/samehelhawary/golara-framework/bus"
 	"github.com/samehelhawary/golara-framework/cache"
 	"github.com/samehelhawary/golara-framework/cache/ratelimit"
@@ -81,6 +82,7 @@ type App struct {
 	bus         *bus.Dispatcher
 	redis       *redis.Manager
 	cache       *cache.Manager
+	gate        *gate.Gate
 	hash        *hash.Manager
 
 	encrypter    *crypt.Encrypter

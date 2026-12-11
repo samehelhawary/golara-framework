@@ -421,6 +421,7 @@ func (b *Builder) registerProviders(_ context.Context, a *App) error {
 		return err
 	}
 	a.registerEvents()
+	a.registerGate()
 	a.registerHash()
 	a.registerQueue()
 	if err := a.registerCache(); err != nil {

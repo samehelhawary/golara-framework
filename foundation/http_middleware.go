@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/samehelhawary/golara-framework/auth/gate"
 	"github.com/samehelhawary/golara-framework/cache/ratelimit"
 	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/container"
@@ -319,6 +320,7 @@ func (b *Builder) installMiddleware(a *App) error {
 		"signed":                        middleware.ValidateSignatureFactory(r.URL()),
 		routing.MiddlewareThrottle:      a.throttle(m.throttleRedis).Factory,
 		routing.MiddlewareBindings:      routing.Simple(routing.SubstituteBindings(r)),
+		routing.MiddlewareCan:           gate.CanFactory(a.gate),
 		routing.MiddlewareQueuedCookies: routing.Simple(func(next http.Handler) http.Handler { return next }),
 		routing.MiddlewareShareErrors:   routing.Simple(middleware.ShareErrorsFromSession()),
 		routing.MiddlewareEncryptCookie: routing.Simple(needKey(func(enc *crypt.Encrypter) http.Middleware {
