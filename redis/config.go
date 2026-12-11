@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -22,6 +23,24 @@ type Config struct {
 	// Connections are keyed by name; "clusters" and "options" are not
 	// connections.
 	Connections map[string]ConnectionConfig
+	// Clusters are the "clusters" key, keyed by name. A name that is both
+	// a connection and a cluster opens the connection, as in the source.
+	Clusters map[string]ClusterConfig
+}
+
+// ClusterConfig is the resolved configuration of one cluster: its seed
+// nodes and the client settings shared by all of them.
+type ClusterConfig struct {
+	Name string
+	// Addrs are the host:port of the seed nodes.
+	Addrs []string
+	// Nodes are the parsed seed nodes.
+	Nodes []ConnectionConfig
+	// Client holds the settings applied to every node: the first node's
+	// keys under the shared options, then clusters.options, then the
+	// cluster's own options (PhpRedisConnector::connectToCluster). Its
+	// Prefix is the cluster's key prefix.
+	Client ConnectionConfig
 }
 
 // ConnectionConfig is the resolved configuration of one connection.
@@ -46,6 +65,20 @@ type ConnectionConfig struct {
 	PoolSize    int           // pool_size (a Go addition)
 	Options     map[string]any
 	hasRetries  bool
+
+	// Sentinels are the host:port of the Redis Sentinel nodes: the
+	// connection's "sentinels" list, or the predis-style list given as
+	// the connection itself, used when options.replication is "sentinel".
+	// With sentinels the connection asks them for the master of Service
+	// (go-redis's failover client).
+	Sentinels []string
+	// Service is the monitored master's name: options.service, "mymaster"
+	// when unset (the predis default).
+	Service string
+	// SentinelUsername and SentinelPassword authenticate against the
+	// sentinels (sentinel_username, sentinel_password).
+	SentinelUsername string
+	SentinelPassword string
 }
 
 // Addr returns host:port.
@@ -64,10 +97,26 @@ func ConfigFromRepository(r *config.Repository) (Config, error) {
 
 // ParseConfig resolves the database.redis section.
 func ParseConfig(raw map[string]any) (Config, error) {
-	cfg := Config{Connections: map[string]ConnectionConfig{}}
+	cfg := Config{Connections: map[string]ConnectionConfig{}, Clusters: map[string]ClusterConfig{}}
 	cfg.Client, _ = raw["client"].(string)
 	if o, ok := raw["options"].(map[string]any); ok {
 		cfg.Options = o
+	}
+	if cl, ok := raw["clusters"].(map[string]any); ok {
+		clusterOpts, _ := cl["options"].(map[string]any)
+		for name, v := range cl {
+			if name == "options" {
+				continue
+			}
+			if l, ok := v.([]any); ok && len(l) == 0 {
+				continue // an empty list declares no cluster
+			}
+			cc, err := ParseClusterConfig(name, v, cfg.Options, clusterOpts)
+			if err != nil {
+				return Config{}, err
+			}
+			cfg.Clusters[name] = cc
+		}
 	}
 	for name, v := range raw {
 		if reserved[name] {
@@ -79,6 +128,10 @@ func ParseConfig(raw map[string]any) (Config, error) {
 			m = x
 		case string:
 			m = map[string]any{"url": x}
+		case []any:
+			// predis: a list of sentinel URLs, with options.replication
+			// set to "sentinel".
+			m = map[string]any{"sentinels": x}
 		default:
 			return Config{}, fmt.Errorf("redis: connection [%s] must be a map, %T given", name, v)
 		}
@@ -170,7 +223,124 @@ func ParseConnectionConfig(name string, raw, shared map[string]any) (ConnectionC
 	c.Password = str(merged["password"])
 	c.Prefix = str(merged["prefix"])
 	c.ClientName = str(merged["name"])
+	if err := parseSentinels(&c, m, merged); err != nil {
+		return ConnectionConfig{}, fmt.Errorf("redis: connection [%s]: %w", name, err)
+	}
 	return c, nil
+}
+
+// parseSentinels fills the sentinel settings when merged asks for
+// sentinel replication or the connection lists sentinels.
+func parseSentinels(c *ConnectionConfig, m, merged map[string]any) error {
+	list, hasList := m["sentinels"].([]any)
+	replication := strings.ToLower(str(merged["replication"]))
+	if !hasList && replication != "sentinel" {
+		return nil
+	}
+	if replication != "" && replication != "sentinel" {
+		return fmt.Errorf("unsupported replication %q", replication)
+	}
+	for _, v := range list {
+		switch x := v.(type) {
+		case string:
+			if strings.Contains(x, "://") {
+				p, err := parseURL(x)
+				if err != nil {
+					return err
+				}
+				x = str(p["host"]) + ":" + defaultStr(str(p["port"]), "26379")
+			}
+			c.Sentinels = append(c.Sentinels, x)
+		case map[string]any:
+			c.Sentinels = append(c.Sentinels, defaultStr(str(x["host"]), "127.0.0.1")+":"+defaultStr(str(x["port"]), "26379"))
+		default:
+			return fmt.Errorf("sentinel must be a string or a map, %T given", v)
+		}
+	}
+	if len(c.Sentinels) == 0 {
+		return fmt.Errorf("sentinel replication needs a sentinels list")
+	}
+	c.Service = defaultStr(str(merged["service"]), "mymaster")
+	c.SentinelUsername = str(merged["sentinel_username"])
+	c.SentinelPassword = str(merged["sentinel_password"])
+	return nil
+}
+
+// ParseClusterConfig resolves one entry of the "clusters" key: a list of
+// nodes (maps or URLs), or a map of them that may hold the cluster's own
+// "options". shared are the top-level options, clusterOpts the
+// clusters.options.
+func ParseClusterConfig(name string, raw any, shared, clusterOpts map[string]any) (ClusterConfig, error) {
+	var nodes []any
+	var own map[string]any
+	switch x := raw.(type) {
+	case []any:
+		nodes = x
+	case map[string]any:
+		own, _ = x["options"].(map[string]any)
+		keys := make([]string, 0, len(x))
+		for k := range x {
+			if k != "options" {
+				keys = append(keys, k)
+			}
+		}
+		slices.Sort(keys)
+		for _, k := range keys {
+			nodes = append(nodes, x[k])
+		}
+	default:
+		return ClusterConfig{}, fmt.Errorf("redis: cluster [%s] must be a list of nodes, %T given", name, raw)
+	}
+	if len(nodes) == 0 {
+		return ClusterConfig{}, fmt.Errorf("redis: cluster [%s] has no nodes", name)
+	}
+	cc := ClusterConfig{Name: name}
+	var first map[string]any
+	for i, n := range nodes {
+		var m map[string]any
+		switch x := n.(type) {
+		case map[string]any:
+			m = x
+		case string:
+			if !strings.Contains(x, "://") {
+				x = "tcp://" + x // host:port
+			}
+			m = map[string]any{"url": x}
+		default:
+			return ClusterConfig{}, fmt.Errorf("redis: cluster [%s] node %d must be a map, %T given", name, i, n)
+		}
+		node, err := ParseConnectionConfig(name, m, nil)
+		if err != nil {
+			return ClusterConfig{}, err
+		}
+		if i == 0 {
+			first = m
+		}
+		cc.Nodes = append(cc.Nodes, node)
+		cc.Addrs = append(cc.Addrs, node.Addr())
+	}
+	// options, then clusters.options, then the cluster's own options.
+	opts := map[string]any{}
+	for k, v := range shared {
+		if k != "parameters" && k != "cluster" {
+			opts[k] = v
+		}
+	}
+	maps.Copy(opts, clusterOpts)
+	maps.Copy(opts, own)
+	client, err := ParseConnectionConfig(name, first, opts)
+	if err != nil {
+		return ClusterConfig{}, err
+	}
+	cc.Client = client
+	return cc, nil
+}
+
+func defaultStr(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return s
 }
 
 // parseURL reads redis://user:pass@host:port/db?opt=v (and rediss://,

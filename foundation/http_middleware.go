@@ -52,6 +52,7 @@ type Middleware struct {
 	cors             *middleware.CORSOptions
 	maintenanceExcpt []string
 	throttleAPI      string
+	throttleRedis    bool
 }
 
 func newMiddleware() *Middleware {
@@ -178,6 +179,14 @@ func (m *Middleware) ThrottleAPI(limiter ...string) *Middleware {
 	return m
 }
 
+// ThrottleWithRedis makes the "throttle" middleware count in Redis with
+// the DurationLimiter scripts on the default connection, the source
+// framework's throttleWithRedis.
+func (m *Middleware) ThrottleWithRedis() *Middleware {
+	m.throttleRedis = true
+	return m
+}
+
 // WithMiddleware configures the HTTP middleware stack; see Middleware.
 func (b *Builder) WithMiddleware(fns ...func(m *Middleware)) *Builder {
 	b.middleware = append(b.middleware, fns...)
@@ -223,7 +232,7 @@ func (a *App) registerHTTPServices() error {
 	a.sessions = session.NewManager(session.ConfigFromRepository(a.config), a.encrypter)
 	container.Instance(c, a.sessions)
 
-	a.limiter = ratelimit.New(ratelimit.NewMemoryStore())
+	a.limiter = ratelimit.New(ratelimit.Lazy(a.rateLimitStore))
 	container.Instance(c, a.limiter)
 
 	opts := []routing.URLOption{
@@ -308,7 +317,7 @@ func (b *Builder) installMiddleware(a *App) error {
 		"cache.headers":                 middleware.CacheHeadersFactory(),
 		routing.MiddlewarePrecognitive:  routing.Simple(middleware.HandlePrecognitiveRequests()),
 		"signed":                        middleware.ValidateSignatureFactory(r.URL()),
-		routing.MiddlewareThrottle:      middleware.NewThrottle(a.limiter).Factory,
+		routing.MiddlewareThrottle:      a.throttle(m.throttleRedis).Factory,
 		routing.MiddlewareBindings:      routing.Simple(routing.SubstituteBindings(r)),
 		routing.MiddlewareQueuedCookies: routing.Simple(func(next http.Handler) http.Handler { return next }),
 		routing.MiddlewareShareErrors:   routing.Simple(middleware.ShareErrorsFromSession()),

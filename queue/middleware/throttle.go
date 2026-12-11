@@ -22,6 +22,8 @@ type Throttle struct {
 	deleteWhen  []func(err error) bool
 	failWhen    []func(err error) bool
 	prefix      string
+	redis       bool   // ThrottlesExceptionsWithRedis
+	connection  string // its Redis connection
 }
 
 // ThrottlesExceptions returns the middleware allowing maxAttempts errors
@@ -120,6 +122,9 @@ func anyMatch(fns []func(error) bool, err error) bool {
 
 // Handle runs the job unless its errors are throttled.
 func (t *Throttle) Handle(ctx context.Context, job *queue.Job, next func(ctx context.Context) error) error {
+	if t.redis {
+		return t.handleRedis(ctx, job, next)
+	}
 	rl, err := limiterFor(job)
 	if err != nil {
 		return err

@@ -43,6 +43,7 @@ type Throttle struct {
 	limiter *ratelimit.Limiter
 	hash    bool
 	user    func(c *http.Ctx) (string, bool)
+	redis   RedisResolver
 }
 
 // ThrottleOption configures a Throttle.
@@ -244,6 +245,9 @@ func (t *Throttle) handle(c *http.Ctx, next http.Handler, limits []ratelimit.Lim
 }
 
 func (t *Throttle) run(c *http.Ctx, next http.Handler, s *throttleState) error {
+	if t.redis != nil {
+		return t.runRedis(c, next, s)
+	}
 	limits, remaining := s.limits, s.remaining
 	for i := range limits {
 		lim := &limits[i]
@@ -317,7 +321,12 @@ func (t *Throttle) tooMany(c *http.Ctx, lim *ratelimit.Limit) error {
 	if err != nil {
 		return err
 	}
-	secs := int64(retry / time.Second)
+	return tooManyIn(c, lim, int64(retry/time.Second))
+}
+
+// tooManyIn is the response for a limited request that may retry in secs
+// seconds.
+func tooManyIn(c *http.Ctx, lim *ratelimit.Limit, secs int64) error {
 	headers := stdhttp.Header{}
 	headers.Set(hdrLimit, strconv.Itoa(lim.MaxAttempts))
 	headers.Set(hdrRemaining, "0")

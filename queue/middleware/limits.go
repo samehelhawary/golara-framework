@@ -4,73 +4,12 @@ import (
 	"context"
 	"crypto/md5" //nolint:gosec // the source framework's key hash, not for security
 	"encoding/hex"
-	"strconv"
 	"sync"
 	"time"
 
-	"github.com/samehelhawary/golara-framework/cache"
 	"github.com/samehelhawary/golara-framework/cache/ratelimit"
 	"github.com/samehelhawary/golara-framework/queue"
-	"github.com/samehelhawary/golara-framework/support/chrono"
 )
-
-// cacheCounters counts rate limit hits in a cache store the way the
-// source framework's RateLimiter does: the hits under key and the end of
-// the window under key+":timer", both expiring with the window, so that
-// workers sharing the store share the counters.
-type cacheCounters struct{ s cache.Store }
-
-func (c cacheCounters) Increment(ctx context.Context, key string, amount int, decay time.Duration) (int, time.Time, error) {
-	reset := chrono.Now(ctx).Add(decay)
-	if _, err := c.s.Add(ctx, key+":timer", []byte(strconv.FormatInt(reset.Unix(), 10)), decay); err != nil {
-		return 0, time.Time{}, err
-	}
-	if _, err := c.s.Add(ctx, key, []byte("0"), decay); err != nil {
-		return 0, time.Time{}, err
-	}
-	n, err := c.s.Increment(ctx, key, int64(amount))
-	if err != nil {
-		return 0, time.Time{}, err
-	}
-	_, at, err := c.timer(ctx, key)
-	return int(n), at, err
-}
-
-func (c cacheCounters) timer(ctx context.Context, key string) (bool, time.Time, error) {
-	v, ok, err := c.s.Get(ctx, key+":timer")
-	if err != nil || !ok {
-		return false, time.Time{}, err
-	}
-	sec, err := strconv.ParseInt(string(v), 10, 64)
-	if err != nil {
-		return false, time.Time{}, nil //nolint:nilerr // a foreign value is no window
-	}
-	return true, time.Unix(sec, 0), nil
-}
-
-func (c cacheCounters) Get(ctx context.Context, key string) (int, time.Time, error) {
-	live, at, err := c.timer(ctx, key)
-	if err != nil || !live {
-		return 0, time.Time{}, err
-	}
-	v, ok, err := c.s.Get(ctx, key)
-	if err != nil || !ok {
-		return 0, at, err
-	}
-	n, err := strconv.Atoi(string(v))
-	if err != nil {
-		return 0, at, nil //nolint:nilerr // a foreign value counts as none
-	}
-	return n, at, nil
-}
-
-func (c cacheCounters) Forget(ctx context.Context, key string) error {
-	if _, err := c.s.Forget(ctx, key); err != nil {
-		return err
-	}
-	_, err := c.s.Forget(ctx, key+":timer")
-	return err
-}
 
 // limiterFor returns a rate limiter counting in the job manager's cache.
 func limiterFor(job *queue.Job) (*ratelimit.Limiter, error) {
@@ -78,7 +17,13 @@ func limiterFor(job *queue.Job) (*ratelimit.Limiter, error) {
 	if err != nil {
 		return nil, err
 	}
-	return ratelimit.New(cacheCounters{s: s}), nil
+	return ratelimit.New(ratelimit.NewCacheStore(s)), nil
+}
+
+// keyedLimit is a limit with its counter key.
+type keyedLimit struct {
+	key   string
+	limit ratelimit.Limit
 }
 
 // JobLimiter returns the limits that apply to a job, for RateLimited;
@@ -120,6 +65,8 @@ type Limited struct {
 	name         string
 	releaseAfter time.Duration
 	release      bool
+	redis        bool   // RateLimitedWithRedis
+	connection   string // its Redis connection
 }
 
 // RateLimited returns the middleware for the named limiter (For). A name
@@ -146,24 +93,23 @@ func (l *Limited) Handle(ctx context.Context, job *queue.Job, next func(ctx cont
 		return next(ctx)
 	}
 	limits := fn(ctx, job.Instance())
-	rl, err := limiterFor(job)
-	if err != nil {
-		return err
-	}
-	type keyed struct {
-		key   string
-		limit ratelimit.Limit
-	}
-	var ks []keyed
+	var ks []keyedLimit
 	for _, lim := range limits {
 		if lim.Unlimited() {
 			continue
 		}
 		sum := md5.Sum([]byte(l.name + lim.Key)) //nolint:gosec // the source's key hash
-		ks = append(ks, keyed{hex.EncodeToString(sum[:]), lim})
+		ks = append(ks, keyedLimit{hex.EncodeToString(sum[:]), lim})
 	}
 	if len(ks) == 0 {
 		return next(ctx)
+	}
+	if l.redis {
+		return l.handleRedis(ctx, job, next, ks)
+	}
+	rl, err := limiterFor(job)
+	if err != nil {
+		return err
 	}
 	for _, k := range ks {
 		over, err := rl.TooManyAttempts(ctx, k.key, k.limit.MaxAttempts)
