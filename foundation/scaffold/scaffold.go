@@ -3,6 +3,7 @@ package scaffold
 import (
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"go/format"
 	"go/parser"
@@ -344,9 +345,10 @@ func (r *run) put(typ, file, content string, force bool) error {
 	return nil
 }
 
-// errExists is returned when a file exists; commands turn it into exit
-// code 1.
-var errExists = console.Exit(1)
+// errExists is returned when a file exists. The command has printed the
+// error and, as in the source framework (whose generators return false),
+// exits with code 0.
+var errExists = errors.New("scaffold: the file already exists")
 
 // call runs another generator.
 func (r *run) call(name string, args ...string) error {

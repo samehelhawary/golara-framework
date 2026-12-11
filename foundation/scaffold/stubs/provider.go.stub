@@ -6,7 +6,8 @@ import (
 	"github.com/samehelhawary/golara-framework/foundation"
 )
 
-// {{ class }} registers and boots services. Add it with
+// {{ class }} registers and boots services. make:provider lists it in
+// bootstrap/providers.go; otherwise add it with
 // Builder.WithProviders({{ package }}.{{ class }}{}).
 type {{ class }} struct{}
 

@@ -52,7 +52,8 @@ func makeFactory(r *run) error {
 	dir := r.t.DatabasePath(append([]string{"factories"}, n.Dirs...)...)
 	file := filepath.Join(dir, str.Snake(factoryName+"Factory")+".go")
 	if exists(file) {
-		return console.Fail("Factory already exists.")
+		r.io.Components().Error("Factory already exists.")
+		return errExists
 	}
 	content := populate(r.t.stub("factory.go.stub"), map[string]string{
 		"package":         packageName(dir),
@@ -90,7 +91,8 @@ func makeSeeder(r *run) error {
 	}
 	file := filepath.Join(dir, fileName(n.Class))
 	if exists(file) {
-		return console.Fail("Seeder already exists.")
+		r.io.Components().Error("Seeder already exists.")
+		return errExists
 	}
 	content := populate(r.t.stub("seeder.go.stub"), map[string]string{
 		"package": filepath.Base(dir), "class": n.Class, "name": n.Class,
@@ -159,12 +161,12 @@ func makeResource(r *run) error {
 		return err
 	}
 	collection := r.io.OptionBool("collection") || strings.HasSuffix(n.Class, "Collection")
-	if r.io.OptionBool("json-api") && !collection {
-		return console.Fail("JSON:API resources are not supported yet.")
-	}
 	typ, stub := "Resource", "resource.go.stub"
-	if collection {
+	switch {
+	case collection:
 		typ, stub = "Resource collection", "resource-collection.go.stub"
+	case r.io.OptionBool("json-api"):
+		stub = "resource-json-api.go.stub"
 	}
 	dir := r.t.Path(append([]string{"app", "http", "resources"}, n.Dirs...)...)
 	file := filepath.Join(dir, fileName(n.Class))

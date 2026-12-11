@@ -26,6 +26,8 @@ type class struct {
 	extra func(r *run, n name, dir string) (map[string]string, error)
 	// test is set for generators that create a matching test.
 	test bool
+	// after runs once the file is written.
+	after func(r *run, n name, dir string) error
 }
 
 func fixed(dir string) func(Target) string { return func(Target) string { return dir } }
@@ -69,6 +71,11 @@ func (c class) write(r *run) (string, error) {
 	force := r.io.OptionBool("force")
 	if err := r.put(c.typ, file, populate(r.t.stub(c.stub(r)), repl), force); err != nil {
 		return "", err
+	}
+	if c.after != nil {
+		if err := c.after(r, n, dir); err != nil {
+			return file, err
+		}
 	}
 	if c.test {
 		return file, r.makeTest(r.t.Path("app"), file, force)
@@ -280,6 +287,12 @@ func simpleCommands(b base) []*gen {
 			typ:         "Provider",
 			dir:         fixed("app/providers"),
 			stub:        stubFile("provider.go.stub"),
+			// As the source framework adds the provider to
+			// bootstrap/providers.php.
+			after: func(r *run, n name, dir string) error {
+				_, err := AddProviderToBootstrapFile(r.t.Path(filepath.FromSlash(ProvidersFile)), r.t.importPath(dir), n.Class)
+				return err
+			},
 		}),
 		newClass(b, class{
 			signature: `make:request

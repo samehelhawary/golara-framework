@@ -93,9 +93,11 @@ func TestMakeFactory(t *testing.T) {
 	}
 	typeCheck(t, got, "app/app/models")
 
+	// As in the source framework, an existing file is an error message
+	// with exit code 0.
 	out, code = call(t, app, "make:factory PostFactory")
-	if code == 0 {
-		t.Error("existing: exit 0")
+	if code != 0 {
+		t.Errorf("existing: exit %d", code)
 	}
 	wantContains(t, out, "Factory already exists.")
 

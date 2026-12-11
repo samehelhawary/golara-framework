@@ -1,0 +1,17 @@
+package {{ package }}
+
+import (
+	"github.com/samehelhawary/golara-framework/http/resource"
+)
+
+// {{ class }} transforms values into JSON:API resource objects. Without
+// an attributes function it writes a model's serialized attributes;
+// replace any with the model type, then name the attributes and the
+// relationships a request may include:
+//
+//	var {{ class }} = resource.JSONAPI[models.Post](nil).AttributeNames("title", "content")
+//
+//	func init() {
+//		{{ class }}.Relationships(resource.Rel(models.PostRel.Author))
+//	}
+var {{ class }} = resource.JSONAPI[any](nil)

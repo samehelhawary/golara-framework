@@ -351,7 +351,7 @@ func TestControllerMakeAlreadyExists(t *testing.T) {
 	e := newEnv(t)
 	e.ok("make:controller", "FooController")
 	out, code := e.run("make:controller", "FooController")
-	if code != 1 || !strings.Contains(out, "Controller already exists.") {
+	if code != 0 || !strings.Contains(out, "Controller already exists.") {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
 	e.ok("make:controller", "FooController", "--force", "--resource")
@@ -844,7 +844,7 @@ func TestModelMakeExistsWithoutInteraction(t *testing.T) {
 	e := newEnv(t)
 	e.ok("make:model", "Foo")
 	out, code := e.run("make:model", "Foo")
-	if code != 1 || !strings.Contains(out, "Model already exists.") {
+	if code != 0 || !strings.Contains(out, "Model already exists.") {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
 }
@@ -939,6 +939,56 @@ func TestProviderMake(t *testing.T) {
 	e.ok("make:provider", "FooServiceProvider")
 	e.has("app/providers/foo_service_provider.go", "package providers", "Register(app *foundation.App) error",
 		"Boot(ctx context.Context, app *foundation.App) error")
+	// Without bootstrap/providers.go nothing else is written.
+	if _, err := os.Stat(filepath.Join(e.base, "bootstrap")); err == nil {
+		t.Error("make:provider created bootstrap/")
+	}
+}
+
+// Source: ServiceProvider::addProviderToBootstrapFile through
+// make:provider: the provider joins the sorted list, imported once.
+func TestProviderMakeAddsToBootstrapFile(t *testing.T) {
+	e := newEnv(t)
+	e.write("bootstrap/providers.go", `package bootstrap
+
+import (
+	"github.com/samehelhawary/golara-framework/foundation"
+)
+
+// Providers lists the application's service providers.
+func Providers() []foundation.Provider {
+	return []foundation.Provider{}
+}
+`)
+	e.ok("make:provider", "RouteServiceProvider")
+	e.ok("make:provider", "AppServiceProvider")
+	e.ok("make:provider", "Admin/PanelProvider")
+	e.ok("make:provider", "AppServiceProvider", "--force")
+	got := e.has("bootstrap/providers.go",
+		`"example.com/shop/app/providers"`, `"example.com/shop/app/providers/admin"`,
+		"// Providers lists the application's service providers.")
+	want := "\t\tadmin.PanelProvider{},\n\t\tproviders.AppServiceProvider{},\n\t\tproviders.RouteServiceProvider{},\n\t}"
+	if !strings.Contains(got, want) {
+		t.Errorf("providers.go:\n%s", got)
+	}
+	if strings.Count(got, `"example.com/shop/app/providers"`) != 1 {
+		t.Errorf("imported twice:\n%s", got)
+	}
+
+	file := filepath.Join(e.base, "bootstrap", "providers.go")
+	if ok, err := scaffold.RemoveProviderFromBootstrapFile(file, "example.com/shop/app/providers", "RouteServiceProvider"); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if got := e.has("bootstrap/providers.go", "providers.AppServiceProvider{}"); strings.Contains(got, "RouteServiceProvider") {
+		t.Errorf("not removed:\n%s", got)
+	}
+	if ok, err := scaffold.AddProviderToBootstrapFile(filepath.Join(e.base, "missing.go"), "x", "Y"); ok || err != nil {
+		t.Errorf("missing file = %v, %v", ok, err)
+	}
+	e.write("bootstrap/bad.go", "package bootstrap\n\nfunc Other() {}\n")
+	if _, err := scaffold.AddProviderToBootstrapFile(filepath.Join(e.base, "bootstrap", "bad.go"), "x", "Y"); err == nil {
+		t.Error("a file without Providers should fail")
+	}
 }
 
 // --- RequestMakeCommandTest ------------------------------------------------------
@@ -964,12 +1014,13 @@ func TestResourceMakeCollection(t *testing.T) {
 	e.has("app/http/resources/foo_resource_collection.go", "FooResourceCollection")
 }
 
+// Source: ResourceMakeCommandTest::testItCanGenerateJsonApiResourceFile
 func TestResourceMakeJSONAPI(t *testing.T) {
 	e := newEnv(t)
-	out, code := e.run("make:resource", "FooJsonResource", "--json-api")
-	if code == 0 || !strings.Contains(out, "JSON:API resources are not supported yet.") {
-		t.Fatalf("exit %d:\n%s", code, out)
-	}
+	e.ok("make:resource", "FooResource", "--json-api")
+	e.has("app/http/resources/foo_resource.go", "package resources",
+		`"github.com/samehelhawary/golara-framework/http/resource"`, "var FooResource = resource.JSONAPI[any](nil)")
+	e.lacks("app/http/resources/foo_resource.go", "net/http")
 }
 
 // --- RuleMakeCommandTest ---------------------------------------------------------
@@ -1125,7 +1176,7 @@ func TestAlreadyExistsAndForce(t *testing.T) {
 	e := newEnv(t)
 	e.ok("make:rule", "Foo")
 	out, code := e.run("make:rule", "Foo")
-	if code != 1 || !strings.Contains(out, "Rule already exists.") {
+	if code != 0 || !strings.Contains(out, "Rule already exists.") {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
 	e.ok("make:rule", "Foo", "--implicit", "--force")

@@ -39,9 +39,15 @@ func TestMakeCommandsRunWithoutAnApp(t *testing.T) {
 		}
 	}
 
-	// A failure is an error; the output says why.
+	// An existing file is reported with exit code 0, as in the source
+	// framework.
 	out, err = runCLI(t, "make:controller", "PostController")
-	if !errors.Is(err, errGenerator) || !strings.Contains(out, "already exists") {
+	if err != nil || !strings.Contains(out, "already exists") {
+		t.Fatalf("out=%q err=%v", out, err)
+	}
+	// A failure is an error; the output says why.
+	out, err = runCLI(t, "make:controller", "func")
+	if !errors.Is(err, errGenerator) || !strings.Contains(out, "reserved") {
 		t.Fatalf("out=%q err=%v", out, err)
 	}
 

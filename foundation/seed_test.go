@@ -170,7 +170,7 @@ func TestMakeSeeder(t *testing.T) {
 	}
 
 	out, code = call(t, app, "make:seeder UserSeeder.go")
-	if code != 1 {
+	if code != 0 {
 		t.Errorf("existing: exit %d", code)
 	}
 	wantContains(t, out, "Seeder already exists.")

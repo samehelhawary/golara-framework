@@ -37,7 +37,7 @@ func TestMakeResource(t *testing.T) {
 	}
 
 	out, code = call(t, app, "make:resource UserResource")
-	if code != 1 {
+	if code != 0 {
 		t.Errorf("existing: exit %d", code)
 	}
 	wantContains(t, out, "Resource already exists.")
@@ -60,7 +60,7 @@ func TestMakeResource(t *testing.T) {
 		}
 	}
 	out, code = call(t, app, "make:resource UserCollection")
-	if code != 1 {
+	if code != 0 {
 		t.Errorf("existing collection: exit %d", code)
 	}
 	wantContains(t, out, "Resource collection already exists.")
@@ -73,10 +73,15 @@ func TestMakeResource(t *testing.T) {
 		t.Errorf("custom stub = %q", got)
 	}
 
+	if out, code := call(t, app, "make:resource Item --json-api"); code != 0 {
+		t.Errorf("--json-api: exit %d: %s", code, out)
+	} else if got := read("item.go"); !strings.Contains(got, "resource.JSONAPI[any](nil)") {
+		t.Errorf("--json-api = %s", got)
+	}
+
 	for line, want := range map[string]string{
-		"make:resource func":            `The name "func" is reserved by Go.`,
-		"make:resource 9Bad":            `The name "9Bad" is not a valid Go type name.`,
-		"make:resource Item --json-api": "JSON:API resources are not supported yet.",
+		"make:resource func": `The name "func" is reserved by Go.`,
+		"make:resource 9Bad": `The name "9Bad" is not a valid Go type name.`,
 	} {
 		out, code := call(t, app, line)
 		if code == 0 {

@@ -2,6 +2,7 @@ package scaffold
 
 import (
 	"context"
+	"errors"
 
 	"github.com/samehelhawary/golara-framework/console"
 )
@@ -38,7 +39,10 @@ func (g *gen) MissingArgumentQuestions() map[string]string {
 
 // Handle implements console.Command.
 func (g *gen) Handle(ctx context.Context, io *console.IO) error {
-	return g.handle(g.run(ctx, io))
+	if err := g.handle(g.run(ctx, io)); !errors.Is(err, errExists) {
+		return err
+	}
+	return nil
 }
 
 // genAfter is a generator that asks more when its name was asked for (the

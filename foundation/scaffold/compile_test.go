@@ -32,6 +32,8 @@ func TestGeneratedCodeCompiles(t *testing.T) {
 	// The starter application's bootstrap package, which feature tests use.
 	e.write("bootstrap/app.go", "package bootstrap\n\nimport \"github.com/samehelhawary/golara-framework/foundation\"\n\n"+
 		"// App configures the application.\nfunc App() *foundation.Builder { return foundation.Configure() }\n")
+	e.write("bootstrap/providers.go", "package bootstrap\n\nimport \"github.com/samehelhawary/golara-framework/foundation\"\n\n"+
+		"// Providers lists the application's service providers.\nfunc Providers() []foundation.Provider {\n\treturn []foundation.Provider{}\n}\n")
 	e.write("app/http/controllers/controller.go", "package controllers\n\n// Controller is the base controller.\ntype Controller struct{}\n")
 	e.write("app/models/user.go", "package models\n\nimport \"github.com/samehelhawary/golara-framework/database/strata\"\n\n"+
 		"// User is a user.\n//\n//golara:model\ntype User struct{ strata.IDModel }\n")
@@ -61,7 +63,7 @@ func TestGeneratedCodeCompiles(t *testing.T) {
 		{"make:observer", "PostObserver", "--model=Post"}, {"make:observer", "PlainObserver"},
 		{"make:policy", "PlainPolicy"},
 		{"make:provider", "BillingServiceProvider"},
-		{"make:resource", "PostResource"}, {"make:resource", "PostCollection"},
+		{"make:resource", "PostResource"}, {"make:resource", "PostCollection"}, {"make:resource", "PostAPIResource", "--json-api"},
 		{"make:rule", "Uppercase"}, {"make:rule", "Required", "--implicit"},
 		{"make:scope", "Published"},
 		{"make:test", "CheckoutTest"}, {"make:test", "MathTest", "--unit"},

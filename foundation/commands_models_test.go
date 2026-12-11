@@ -125,7 +125,7 @@ func TestMakeObserver(t *testing.T) {
 	}
 
 	out, code = call(t, app, "make:observer PostObserver")
-	if code != 1 {
+	if code != 0 {
 		t.Errorf("existing: exit %d", code)
 	}
 	wantContains(t, out, "Observer already exists.")
