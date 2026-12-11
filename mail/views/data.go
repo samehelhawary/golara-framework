@@ -51,6 +51,17 @@ func WithApp(ctx context.Context, a App) context.Context {
 	return context.WithValue(ctx, appKey{}, a)
 }
 
+// AppFrom returns the application details ctx carries (see WithApp),
+// with "Golara" as the name when none is set: what other framework mail
+// views (such as the notifications email) show.
+func AppFrom(ctx context.Context) App {
+	a, _ := ctx.Value(appKey{}).(App)
+	if a.Name == "" {
+		a.Name = "Golara"
+	}
+	return a
+}
+
 func appOf(w *katana.Writer) App {
 	a, _ := w.Context().Value(appKey{}).(App)
 	if a.Name == "" {

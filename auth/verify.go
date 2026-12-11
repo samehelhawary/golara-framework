@@ -41,8 +41,10 @@ type VerificationSender func(ctx context.Context, user MustVerifyEmail) error
 var verificationSender atomic.Pointer[VerificationSender]
 
 // SendVerificationUsing sets the sender of verification notices for users
-// that do not send their own. Until notifications ship nothing is sent
-// without one. It is a package setting, not for parallel tests.
+// that do not send their own; the application installs the VerifyEmail
+// notification (auth/notifications) at boot, and a provider may replace
+// it. Without one nothing is sent. It is a package setting, not for
+// parallel tests.
 func SendVerificationUsing(fn VerificationSender) {
 	if fn == nil {
 		verificationSender.Store(nil)

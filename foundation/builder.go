@@ -442,6 +442,7 @@ func (b *Builder) registerProviders(_ context.Context, a *App) error {
 	a.registerSessionDrivers()
 	a.registerAuth()
 	a.registerBroadcasting()
+	a.registerNotifications()
 	a.registerSchedule()
 
 	for _, fn := range b.bindings {

@@ -51,8 +51,9 @@ type Sender func(ctx context.Context, user CanResetPassword, token string) error
 var sender atomic.Pointer[Sender]
 
 // SendUsing sets the sender of reset links for users that do not send
-// their own. Until notifications ship nothing is sent without one. It is
-// a package setting, not for parallel tests.
+// their own; the application installs the ResetPassword notification
+// (auth/notifications) at boot, and a provider may replace it. Without
+// one nothing is sent. It is a package setting, not for parallel tests.
 func SendUsing(fn Sender) {
 	if fn == nil {
 		sender.Store(nil)
