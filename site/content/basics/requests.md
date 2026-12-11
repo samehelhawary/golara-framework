@@ -91,7 +91,7 @@ To validate at the same time, use a [form request](validation.md#form-requests).
 
 ### Old input
 
-After a failed validation the input is flashed to the session, so a form can be filled again. `c.Old("email")` reads it; in templates, use `katana.Old(w, "email")`.
+After a failed validation the input is flashed to the session, so a form can be filled again. `c.Old("email")` reads it; in templates, use `old("email")`.
 
 ## Cookies
 

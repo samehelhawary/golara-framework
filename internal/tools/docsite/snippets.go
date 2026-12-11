@@ -131,6 +131,7 @@ var stdTable = map[string]string{
 	"httptest": "net/http/httptest", "url": "net/url", "signal": "os/signal", "syscall": "syscall",
 	"cmp": "cmp", "iter": "iter", "math": "math", "regexp": "regexp", "bufio": "bufio", "sort": "sort",
 	"base64": "encoding/base64", "rand": "math/rand/v2", "atomic": "sync/atomic", "exec": "os/exec",
+	"driver": "database/sql/driver",
 }
 
 const module = "github.com/samehelhawary/golara-framework"

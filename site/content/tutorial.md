@@ -222,11 +222,11 @@ Create `resources/views/posts/index.katana.html`:
     @endsession
     <h1>Posts</h1>
     @auth
-        <a href="{{ route(w, "posts.create") }}">New post</a>
+        <a href="{{ route("posts.create") }}">New post</a>
     @endauth
     @forelse(posts as post)
         <article>
-            <h2><a href="{{ route(w, "posts.show", post.ID) }}">{{ post.Title }}</a></h2>
+            <h2><a href="{{ route("posts.show", post.ID) }}">{{ post.Title }}</a></h2>
         </article>
     @empty
         <p>No posts yet.</p>
@@ -249,8 +249,8 @@ Create `resources/views/posts/index.katana.html`:
     <h1>{{ post.Title }}</h1>
     <p>{{ post.Body }}</p>
     @can("update", &post)
-        <a href="{{ route(w, "posts.edit", post.ID) }}">Edit</a>
-        <form method="POST" action="{{ route(w, "posts.destroy", post.ID) }}">
+        <a href="{{ route("posts.edit", post.ID) }}">Edit</a>
+        <form method="POST" action="{{ route("posts.destroy", post.ID) }}">
             @csrf
             @method("DELETE")
             <button>Delete</button>
@@ -272,11 +272,11 @@ Create `resources/views/posts/index.katana.html`:
         @csrf
         @method(method)
         <label>Title
-            <input name="title" value="{{ katana.Old(w, "title", post.Title) }}">
+            <input name="title" value="{{ old("title", post.Title) }}">
         </label>
         @error("title")<p class="error">{{ message }}</p>@enderror
         <label>Body
-            <textarea name="body">{{ katana.Old(w, "body", post.Body) }}</textarea>
+            <textarea name="body">{{ old("body", post.Body) }}</textarea>
         </label>
         @error("body")<p class="error">{{ message }}</p>@enderror
         <button>Save</button>
@@ -285,7 +285,7 @@ Create `resources/views/posts/index.katana.html`:
 @endsection
 ```
 
-`route(w, ...)` is a helper of the starter's `resources/views/views.go`. Compile the views:
+`route()` and `old()` are the source framework's view helpers; see [views](basics/views.md#helpers). Compile the views:
 
 <!-- tutorial-step -->
 ```sh

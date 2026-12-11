@@ -29,7 +29,7 @@ A callback whose user or argument has another type does not decide, and an undec
 
 ### The user's type
 
-The gate passes the user the guard returned, an `auth.Authenticatable`. With the default Strata user provider, a model that does not implement `auth.Authenticatable` itself is wrapped in `*authprovider.User[models.User]` (its `Model` field is the model). The `User` model of a new application (`golara new`) implements the interface, so it receives `*models.User`. For other models, type the user parameter of callbacks and policy methods as the wrapper, or implement the `auth.Authenticatable` methods (`AuthIdentifierName`, `AuthIdentifier`, `AuthPasswordName`, `AuthPassword`, `RememberToken`, `SetRememberToken`, `RememberTokenName`) on `*models.User` so that the model itself is the user.
+The gate passes the user the guard returned, an `auth.Authenticatable`. With the default Strata user provider, a model that does not implement `auth.Authenticatable` itself is wrapped in `*authprovider.User[models.User]`. Abilities and policy methods still receive the model: a user parameter typed `*models.User` matches either the model or the wrapper around it. The `User` model of a new application (`golara new`) implements the interface itself.
 
 ## Policies
 

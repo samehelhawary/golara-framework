@@ -64,7 +64,7 @@ The time is {{ time.Now().Format("15:04") }}.
 <script>const app = @json(data);</script>
 ```
 
-Expressions are Go: fields are `post.Title`, string concatenation is `+`, and `w` (the `*katana.Writer`) is in scope for helpers such as `katana.Old(w, "email")`.
+Expressions are Go: fields are `post.Title`, string concatenation is `+`, and the source framework's helpers, such as `route("posts.show", post.ID)` and `old("email")`, work as they are (see [helpers](#helpers)). `w`, the `*katana.Writer`, is also in scope.
 
 ## Control structures
 
@@ -177,6 +177,30 @@ A view under `components/` is a component, used as an HTML tag:
 
 Attributes named like a prop set it (`:title` binds a Go expression; a plain attribute is text). The others go into `attributes`, which the component prints. The tag's body is `slot`; `<x-slot:footer>` fills a prop named `footer`.
 
+## Helpers
+
+Templates call the source framework's view helpers by name. The compiler turns each call into a call of the Go function that does the work:
+
+| Helper | Returns |
+|---|---|
+| `route("posts.show", post.ID)` | the URL of a named route; an unknown name fails the render |
+| `url("about")`, `asset("css/app.css")`, `secure_asset(...)` | absolute URLs |
+| `old("title", post.Title)` | the flashed input, or the default |
+| `session("status")`, `config("app.name", "Golara")` | a session or configuration value, or the default |
+| `csrf_token()`, `csrf_field()`, `method_field("PUT")` | the CSRF token, and the hidden form fields |
+| `__("auth.failed")`, `trans(...)`, `trans_choice("apples", n)` | translations |
+
+The helpers work in mail and notification views too, where there is no request: URLs then come from the application's router and `APP_URL`.
+
+A function of the views package with the same name takes precedence, so an application can replace a helper. Other helpers are ordinary Go functions in the views package that take `w`:
+
+```go
+// In resources/views/views.go: {{ pageTitle("Posts") }}
+func pageTitle(w *katana.Writer, title string) string {
+	return title + " | " + fmt.Sprint(katana.Config(w, "app.name", "Golara"))
+}
+```
+
 ## Forms
 
 ```html
@@ -184,7 +208,7 @@ Attributes named like a prop set it (`:title` binds a Go expression; a plain att
     @csrf
     @method("PUT")
 
-    <input name="title" value="{{ katana.Old(w, "title", post.Title) }}"
+    <input name="title" value="{{ old("title", post.Title) }}"
            class="@error("title") is-invalid @enderror">
     @error("title")
         <div class="error">{{ message }}</div>

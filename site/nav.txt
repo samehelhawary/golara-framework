@@ -33,15 +33,23 @@ deeper/container.md
 deeper/context.md
 deeper/filesystem.md
 deeper/http-client.md
+deeper/processes.md
 deeper/queues.md
 deeper/rate-limiting.md
+deeper/scheduling.md
 ## Security
 security/authentication.md
 security/authorization.md
+security/encryption.md
+security/hashing.md
 ## Database
+database/queries.md
+database/pagination.md
 database/migrations.md
 ## Strata ORM
 strata/models.md
+strata/relationships.md
+strata/casts.md
 strata/serialization.md
 ## Testing
 testing/getting-started.md

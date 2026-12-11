@@ -126,7 +126,7 @@ func relations(ctx context.Context, user *User) error {
 }
 ```
 
-Relation kinds: `belongsTo` and `hasOne` (`*Related` fields), `hasMany` and `belongsToMany` (`[]Related`), with options such as `foreignKey=`, `table=` and `withPivot=`. `WithCount("posts")`, `WhereHas` and `Has` work as in the source framework.
+Relation kinds: `belongsTo` and `hasOne` (`*Related` fields), `hasMany` and `belongsToMany` (`[]Related`), with options such as `foreignKey=`, `table=` and `withPivot=`. `WithCount("posts")`, `WhereHas` and `Has` work as in the source framework. See [relationships](relationships.md) for every kind, eager loading and pivot tables, and [mutators and casts](casts.md) for field types.
 
 ## Events
 
