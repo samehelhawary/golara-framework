@@ -298,9 +298,15 @@ func (m *Manager) Guard(c *http.Ctx, name ...string) (Guard, error) {
 	}
 	st.guards[n] = g
 	if st.acting != nil {
-		if u, ok := st.acting.users[n]; ok {
+		if u, ok := st.acting.users[n]; ok && u != nil {
 			if err := g.SetUser(u); err != nil {
 				return nil, err
+			}
+			if fn, ok := c.Context().Value(actingObserverKey{}).(func(string, Authenticatable)); ok && fn != nil {
+				c.AfterResponse(func(*http.Ctx) {
+					u, _ := g.User()
+					fn(n, u)
+				})
 			}
 		}
 	}
@@ -442,7 +448,8 @@ type actingKey struct{}
 // user on the named guard, which also becomes their default guard: the
 // request-scoped form of ActingAs that test clients put in each request's
 // context (the source framework's actingAs in HTTP tests). guard must be
-// a guard name, not "". Calls stack: each guard keeps its latest user.
+// a guard name, not "". Calls stack: each guard keeps its latest user. A
+// nil user only makes guard the default: it authenticates as usual.
 func WithActingAs(ctx context.Context, user Authenticatable, guard string) context.Context {
 	next := &acting{users: map[string]Authenticatable{}, def: guard}
 	if prev, ok := ctx.Value(actingKey{}).(*acting); ok {
@@ -450,4 +457,16 @@ func WithActingAs(ctx context.Context, user Authenticatable, guard string) conte
 	}
 	next.users[guard] = user
 	return context.WithValue(ctx, actingKey{}, next)
+}
+
+type actingObserverKey struct{}
+
+// WithActingAsObserver returns a copy of ctx whose requests tell fn, after
+// the response, the user each guard given a WithActingAs user ended the
+// request with: nil when the request logged it out, another user when it
+// logged one in. Test clients use it to carry that into later requests,
+// as the source framework's test application keeps its guards between
+// requests.
+func WithActingAsObserver(ctx context.Context, fn func(guard string, user Authenticatable)) context.Context {
+	return context.WithValue(ctx, actingObserverKey{}, fn)
 }

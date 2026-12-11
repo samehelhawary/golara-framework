@@ -27,6 +27,8 @@ import (
 // clientState is what the source framework's MakesHttpRequests keeps
 // between requests in one test.
 type clientState struct {
+	acting            []actingUser // ActingAs users; the last guard is the default
+	actingInstalled   bool
 	headers           map[string]string
 	cookies           map[string]string // encrypted when sent
 	plainCookies      map[string]string

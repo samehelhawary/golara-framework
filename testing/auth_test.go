@@ -173,3 +173,27 @@ func TestSessionLoginThroughTheClient(t *stdtesting.T) {
 	})
 	f.expectFail(t, "resolve the auth guard", func() { app.AssertCredentials(auth.Credentials{}, "nope") })
 }
+
+// As the source framework's guards outlive a request, logging out after
+// actingAs leaves the test a guest (Breeze's AuthenticationTest::
+// test_users_can_logout).
+func TestActingAsFollowsLogout(t *stdtesting.T) {
+	app, users := authTestApp(t)
+	app.ActingAs(users.users[0])
+	app.Get("/me").AssertContent("1")
+	app.Post("/logout", nil).AssertOk()
+	app.AssertGuest()
+	app.Get("/me").AssertContent("guest")
+
+	// A guard that is not touched keeps its user.
+	app.ActingAs(users.users[1], "api")
+	app.ActingAs(users.users[0])
+	app.Post("/logout", nil).AssertOk()
+	app.Get("/me").AssertContent("guest")
+	app.Get("/api/me").AssertContent("2")
+
+	// Logging another user in replaces the acting user.
+	app.ActingAs(users.users[1])
+	app.Post("/login", map[string]any{"email": "taylor@example.com", "password": "secret"}).AssertOk()
+	app.Get("/me").AssertContent("1")
+}

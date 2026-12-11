@@ -5,6 +5,7 @@ import (
 	"fmt"
 	stdhttp "net/http"
 	"net/http/httptest"
+	"slices"
 
 	"github.com/samehelhawary/golara-framework/auth"
 	"github.com/samehelhawary/golara-framework/http"
@@ -21,13 +22,43 @@ func (a *App) guardName(guard []string) string {
 // ActingAs authenticates the test's later requests as user on the guard
 // (the default guard when omitted), which becomes their default guard:
 // the source framework's actingAs. The user is not written to the
-// session; each request sets it on its guard.
+// session; each request sets it on its guard. As the source framework's
+// guards outlive a request, a request that logs the user out (or logs
+// another one in) changes the user later requests are authenticated as.
 func (a *App) ActingAs(user auth.Authenticatable, guard ...string) *App {
 	name := a.guardName(guard)
-	a.client.ctxFns = append(a.client.ctxFns, func(ctx context.Context) context.Context {
-		return auth.WithActingAs(ctx, user, name)
-	})
+	a.client.acting = slices.DeleteFunc(a.client.acting, func(u actingUser) bool { return u.guard == name })
+	a.client.acting = append(a.client.acting, actingUser{guard: name, user: user})
+	if !a.client.actingInstalled {
+		a.client.actingInstalled = true
+		a.client.ctxFns = append(a.client.ctxFns, a.actingContext)
+	}
 	return a
+}
+
+// actingUser is a user ActingAs gave a guard.
+type actingUser struct {
+	guard string
+	user  auth.Authenticatable
+}
+
+// actingContext authenticates a request as the ActingAs users, the latest
+// guard being the default, and keeps what the request changes.
+func (a *App) actingContext(ctx context.Context) context.Context {
+	for _, u := range a.client.acting {
+		ctx = auth.WithActingAs(ctx, u.user, u.guard)
+	}
+	return auth.WithActingAsObserver(ctx, func(guard string, user auth.Authenticatable) {
+		for i, u := range a.client.acting {
+			if u.guard != guard {
+				continue
+			}
+			// A logged-out guard stays the default guard and
+			// authenticates from the session from now on.
+			a.client.acting[i].user = user
+			return
+		}
+	})
 }
 
 // Be is an alias of ActingAs.
