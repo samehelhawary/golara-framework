@@ -21,3 +21,6 @@ bench-*.txt
 # Go workspaces are per-developer
 go.work
 go.work.sum
+
+# Packages container/gen tests create while they run
+/container/gen/internal/zz_compile_*/
