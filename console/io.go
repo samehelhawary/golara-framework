@@ -144,6 +144,15 @@ func (io *IO) NewLine(n ...int) {
 
 // Table writes a table in the source framework's default (ASCII box) style.
 func (io *IO) Table(headers []string, rows [][]string) {
+	for _, l := range TableLines(headers, rows, true) {
+		io.Writeln(l)
+	}
+}
+
+// TableLines returns the lines Table writes for headers and rows. With
+// styled, header cells carry <info> tags for the output formatter; without
+// it the lines are plain text, as the table reads once printed.
+func TableLines(headers []string, rows [][]string, styled bool) []string {
 	cols := len(headers)
 	for _, r := range rows {
 		cols = max(cols, len(r))
@@ -171,22 +180,21 @@ func (io *IO) Table(headers []string, rows [][]string) {
 				cell = r[i]
 			}
 			pad := strings.Repeat(" ", widths[i]-Width(cell))
-			if style != "" && cell != "" {
+			if styled && style != "" && cell != "" {
 				cell = "<" + style + ">" + cell + "</" + style + ">"
 			}
 			b.WriteString(" " + cell + pad + " |")
 		}
 		return b.String()
 	}
-	io.Writeln(border)
+	lines := []string{border}
 	if len(headers) > 0 {
-		io.Writeln(row(headers, "info"))
-		io.Writeln(border)
+		lines = append(lines, row(headers, "info"), border)
 	}
 	for _, r := range rows {
-		io.Writeln(row(r, ""))
+		lines = append(lines, row(r, ""))
 	}
-	io.Writeln(border)
+	return append(lines, border)
 }
 
 // Components returns the output components: Info, Warn, Error, Success,

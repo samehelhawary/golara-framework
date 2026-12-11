@@ -2,6 +2,7 @@ package console
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"slices"
@@ -209,5 +210,34 @@ func TestFakePrompter(t *testing.T) {
 	g := NewFakePrompter().ExpectChoice("Color?", "red", "red", "blue")
 	if _, err := g.Choice("Color?", []string{"red"}, ""); err == nil || !strings.Contains(err.Error(), "offered options") {
 		t.Errorf("option mismatch err = %v", err)
+	}
+}
+
+func TestWithPrompterOverridesTheApplicationPrompter(t *testing.T) {
+	app := New("test", "1")
+	app.SetPrompter(NewFakePrompter().ExpectQuestion("Name?", "app"))
+	_ = app.Register(NewClosure("greet", func(_ context.Context, io *IO) error {
+		name, err := io.Ask("Name?", "")
+		io.Line("hi " + name)
+		return err
+	}))
+	ctx := WithPrompter(context.Background(), NewFakePrompter().ExpectQuestion("Name?", "ctx"))
+	var out bytes.Buffer
+	if code := app.Run(ctx, []string{"greet"}, strings.NewReader(""), &out, &out); code != 0 || out.String() != "hi ctx\n" {
+		t.Errorf("Run = %d %q", code, out.String())
+	}
+	if PrompterFrom(context.Background()) != nil {
+		t.Errorf("PrompterFrom on an empty context")
+	}
+}
+
+func TestTableLines(t *testing.T) {
+	plain := TableLines([]string{"A"}, [][]string{{"x", "yy"}}, false)
+	want := []string{"+---+----+", "| A |    |", "+---+----+", "| x | yy |", "+---+----+"}
+	if strings.Join(plain, "\n") != strings.Join(want, "\n") {
+		t.Errorf("TableLines = %q", plain)
+	}
+	if styled := TableLines([]string{"A"}, nil, true); styled[1] != "| <info>A</info> |" {
+		t.Errorf("styled = %q", styled)
 	}
 }

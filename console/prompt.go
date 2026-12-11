@@ -2,6 +2,7 @@ package console
 
 import (
 	"bufio"
+	"context"
 	stderrors "errors"
 	"fmt"
 	"io"
@@ -356,4 +357,20 @@ func (f *FakePrompter) Verify() error {
 		return fmt.Errorf("console: expected prompts were not asked: %s", strings.Join(missing, ", "))
 	}
 	return nil
+}
+
+type prompterKey struct{}
+
+// WithPrompter returns a copy of ctx whose commands use p for their
+// prompts, ahead of the application's prompter: per-run answers for
+// tests (the testing package's expectsQuestion) without changing the
+// shared Application.
+func WithPrompter(ctx context.Context, p Prompter) context.Context {
+	return context.WithValue(ctx, prompterKey{}, p)
+}
+
+// PrompterFrom returns the prompter WithPrompter put in ctx, or nil.
+func PrompterFrom(ctx context.Context) Prompter {
+	p, _ := ctx.Value(prompterKey{}).(Prompter)
+	return p
 }

@@ -311,6 +311,9 @@ func (a *Application) execute(ctx context.Context, r *registered, argv []string,
 	}
 
 	p := env.prompter
+	if cp := PrompterFrom(ctx); cp != nil {
+		p = cp
+	}
 	if p == nil {
 		p = NewLinePrompter(env.stdin, env.out, interactive)
 	}
