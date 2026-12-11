@@ -67,6 +67,31 @@ services:
     command: server -s3 -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=64
     ports: ["8333:8333"]
 
+  # SFTP for contrib/sftp: user golara, password golara-secret or the test
+  # keys of contrib/sftp/testdata; the writable directory is upload/.
+  #   GOLARA_SFTP_HOST=localhost:2222 go test ./...   (contrib/sftp)
+  sftp:
+    image: atmoz/sftp:alpine
+    command: golara:golara-secret:::upload
+    volumes:
+      - ./contrib/sftp/testdata/id_ed25519.pub:/home/golara/.ssh/keys/id_ed25519.pub:ro
+      - ./contrib/sftp/testdata/id_ed25519_enc.pub:/home/golara/.ssh/keys/id_enc.pub:ro
+    ports: ["2222:22"]
+
+  # FTP for contrib/ftp (user golara, password golara-secret). Docker
+  # Desktop's port forwarding truncates passive transfers, so run the
+  # tests on the compose network:
+  #   docker run --rm --network golang-framework_default -e GOLARA_FTP_HOST=ftp:21 \
+  #     -v "$PWD:/src" -w /src/contrib/ftp golang:1.27 go test ./...
+  ftp:
+    image: stilliard/pure-ftpd:latest
+    environment:
+      PUBLICHOST: ftp
+      FTP_USER_NAME: golara
+      FTP_USER_PASS: golara-secret
+      FTP_USER_HOME: /home/golara
+    ports: ["2121:21", "30000-30009:30000-30009"]
+
   mailpit:
     image: axllent/mailpit:latest
     ports: ["1025:1025", "8025:8025"]
