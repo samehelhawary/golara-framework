@@ -56,8 +56,8 @@ func TestIntegrationBelongsToMany(t *testing.T) {
 			}
 
 			parents := []*pvUser{&users[0], &users[1], &users[2]}
-			q := pvUserRoles.belongsToManyBase(ctx).OrderBy("pv_roles.id")
-			must(t, pvUserRoles.belongsToManyEager(ctx, parents, q))
+			q := relBelongsToManyBase(ctx, pvUserRoles).OrderBy("pv_roles.id")
+			must(t, relBelongsToManyEager(ctx, pvUserRoles, parents, q))
 			if !slices.Equal(roleNames(users[0].Roles), []string{"admin", "editor"}) ||
 				!slices.Equal(roleNames(users[1].Roles), []string{"admin", "viewer"}) || users[2].Roles != nil {
 				t.Errorf("roles %v / %v / %v", roleNames(users[0].Roles), roleNames(users[1].Roles), roleNames(users[2].Roles))
@@ -71,7 +71,7 @@ func TestIntegrationBelongsToMany(t *testing.T) {
 			if IsDirty(&users[0].Roles[0]) {
 				t.Errorf("dirty %v", GetDirty(&users[0].Roles[0]))
 			}
-			got, err := pvUserRoles.belongsToManyQuery(ctx, &users[1]).WherePivot("expires", "later").Get(ctx)
+			got, err := relBelongsToManyQuery(ctx, pvUserRoles, &users[1]).WherePivot("expires", "later").Get(ctx)
 			must(t, err)
 			if len(got) != 1 || got[0].Name != "viewer" {
 				t.Errorf("wherePivot = %v", roleNames(got))
@@ -96,7 +96,7 @@ func TestIntegrationBelongsToMany(t *testing.T) {
 			pvUserRoles.Touch = true
 			defer func() { pvUserRoles.Touch = false }()
 			clock.Travel(time.Hour)
-			must(t, pvUserRoles.touchBelongsToMany(ctx, &users[0]))
+			must(t, relTouchBelongsToMany(ctx, pvUserRoles, &users[0]))
 			r0, err := FindOrFail[pvRole](ctx, roles[0].ID)
 			must(t, err)
 			if !r0.UpdatedAt.Equal(clock.Now().Truncate(time.Second)) {

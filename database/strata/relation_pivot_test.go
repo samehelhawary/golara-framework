@@ -132,7 +132,7 @@ func TestBelongsToManyQueryHydratesPivot(t *testing.T) {
 	users, roles := pvSeed(ctx, t)
 	must(t, pvUserRoles.Attach(ctx, &users[0], []pvRole{roles[0], roles[1]}, map[string]any{"expires": "2027-01-01"}))
 
-	q := pvUserRoles.belongsToManyQuery(ctx, &users[0])
+	q := relBelongsToManyQuery(ctx, pvUserRoles, &users[0])
 	sql, err := q.ToSQL()
 	must(t, err)
 	want := `select "pv_roles".*, "pv_role_pv_user"."pv_user_id" as "pivot_pv_user_id", "pv_role_pv_user"."pv_role_id" as "pivot_pv_role_id", ` +
@@ -151,7 +151,7 @@ func TestBelongsToManyQueryHydratesPivot(t *testing.T) {
 	if n, _ := asInt(piv["pv_user_id"]); n != users[0].ID || piv["expires"] != "2027-01-01" || piv["created_at"] == nil {
 		t.Errorf("pivot = %v", piv)
 	}
-	if pr, _ := pvUserRoles.pivot(); pr.scan.Value(&got[0], 6) != "2027-01-01" || pr.scan.Value(&got[0], 1) != "admin" {
+	if pr, _ := relPivot(pvUserRoles); pr.scan.Value(&got[0], 6) != "2027-01-01" || pr.scan.Value(&got[0], 1) != "admin" {
 		t.Errorf("scan meta values %v %v", pr.scan.Value(&got[0], 6), pr.scan.Value(&got[0], 1))
 	}
 	if IsDirty(&got[0]) || !Exists(&got[0]) {
@@ -182,12 +182,12 @@ func TestBelongsToManyQueryHydratesPivot(t *testing.T) {
 
 	// First and Count work on the relation query; the user's own select
 	// keeps the pivot columns when added with AddSelect.
-	first, ok, err := pvUserRoles.belongsToManyQuery(ctx, &users[0]).OrderByDesc("pv_roles.id").First(ctx)
+	first, ok, err := relBelongsToManyQuery(ctx, pvUserRoles, &users[0]).OrderByDesc("pv_roles.id").First(ctx)
 	must(t, err)
 	if !ok || first.Name != "editor" || PivotOf(&first)["expires"] != "2027-01-01" {
 		t.Errorf("first = %+v %v", first, PivotOf(&first))
 	}
-	n, err := pvUserRoles.belongsToManyQuery(ctx, &users[0]).Count(ctx)
+	n, err := relBelongsToManyQuery(ctx, pvUserRoles, &users[0]).Count(ctx)
 	if err != nil || n != 2 {
 		t.Errorf("count = %d, %v", n, err)
 	}
@@ -203,8 +203,8 @@ func TestBelongsToManyEager(t *testing.T) {
 
 	parents := []*pvUser{&users[0], &users[1], &users[2], &users[0]}
 	*log = nil
-	q := pvUserRoles.belongsToManyBase(ctx).WherePivotNull("expires").OrderBy("pv_roles.id")
-	must(t, pvUserRoles.belongsToManyEager(ctx, parents, q))
+	q := relBelongsToManyBase(ctx, pvUserRoles).WherePivotNull("expires").OrderBy("pv_roles.id")
+	must(t, relBelongsToManyEager(ctx, pvUserRoles, parents, q))
 	if len(*log) != 1 {
 		t.Fatalf("queries = %v", *log)
 	}
@@ -222,20 +222,20 @@ func TestBelongsToManyEager(t *testing.T) {
 	// keys run no query.
 	*log = nil
 	fresh := []pvUser{{Name: "new"}}
-	must(t, pvUserRoles.belongsToManyEager(ctx, []*pvUser{&fresh[0]}, Query[pvRole](ctx)))
+	must(t, relBelongsToManyEager(ctx, pvUserRoles, []*pvUser{&fresh[0]}, Query[pvRole](ctx)))
 	if len(*log) != 0 || fresh[0].Roles != nil {
 		t.Errorf("unsaved parent: %v %v", *log, fresh[0].Roles)
 	}
 	again := users[1]
 	again.Roles = nil
-	must(t, pvUserRoles.belongsToManyEager(ctx, []*pvUser{&again}, Query[pvRole](ctx)))
+	must(t, relBelongsToManyEager(ctx, pvUserRoles, []*pvUser{&again}, Query[pvRole](ctx)))
 	if len(again.Roles) != 1 {
 		t.Errorf("roles = %v", again.Roles)
 	}
 	// Errors of the query are returned.
 	bad := Query[pvRole](ctx)
 	bad.b.WhereRaw("no_such_function(1)")
-	if err := pvUserRoles.belongsToManyEager(ctx, []*pvUser{&users[0]}, bad); err == nil {
+	if err := relBelongsToManyEager(ctx, pvUserRoles, []*pvUser{&users[0]}, bad); err == nil {
 		t.Error("expected an error")
 	}
 }
@@ -251,7 +251,7 @@ func TestBelongsToManyPivotConstraints(t *testing.T) {
 
 	run := func(fn func(q *Q[pvRole]) *Q[pvRole]) []string {
 		t.Helper()
-		got, err := fn(pvUserRoles.belongsToManyQuery(ctx, &users[0])).Get(ctx)
+		got, err := fn(relBelongsToManyQuery(ctx, pvUserRoles, &users[0])).Get(ctx)
 		must(t, err)
 		return roleNames(got)
 	}
@@ -351,7 +351,7 @@ func TestBelongsToManyAttachDetach(t *testing.T) {
 	// Attributes may override the timestamps.
 	when := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
 	must(t, pvUserRoles.Attach(ctx, &users[1], []*pvRole{&roles[0]}, map[string]any{"created_at": when}, map[string]any{"expires": "y"}))
-	got, err := pvUserRoles.belongsToManyQuery(ctx, &users[1]).Get(ctx)
+	got, err := relBelongsToManyQuery(ctx, pvUserRoles, &users[1]).Get(ctx)
 	must(t, err)
 	if ct, _ := asTime(PivotOf(&got[0])["created_at"]); !ct.Equal(when) || PivotOf(&got[0])["expires"] != "y" {
 		t.Errorf("pivot = %v", PivotOf(&got[0]))
@@ -364,7 +364,7 @@ func TestBelongsToManyAttachDetach(t *testing.T) {
 	if n != 1 {
 		t.Errorf("updated = %d", n)
 	}
-	got, err = pvUserRoles.belongsToManyQuery(ctx, u).WherePivot("pv_role_id", roles[0].ID).Get(ctx)
+	got, err = relBelongsToManyQuery(ctx, pvUserRoles, u).WherePivot("pv_role_id", roles[0].ID).Get(ctx)
 	must(t, err)
 	piv := PivotOf(&got[0])
 	ca, _ := asTime(piv["created_at"])
@@ -432,7 +432,7 @@ func TestBelongsToManySyncAndToggle(t *testing.T) {
 	ch, err = pvUserRoles.SyncWithPivotValues(ctx, u, []int64{r1, r2}, map[string]any{"expires": "v"}, true)
 	must(t, err)
 	assertChanges(t, "with pivot values", ch, nil, []any{r3}, []any{r1, r2})
-	got, err := pvUserRoles.belongsToManyQuery(ctx, u).Get(ctx)
+	got, err := relBelongsToManyQuery(ctx, pvUserRoles, u).Get(ctx)
 	must(t, err)
 	for i := range got {
 		if PivotOf(&got[i])["expires"] != "v" {
@@ -467,7 +467,7 @@ func TestBelongsToManySyncAndToggle(t *testing.T) {
 	ch, err = pvUserTags.Sync(ctx, u, tags[1:])
 	must(t, err)
 	assertChanges(t, "tags again", ch, nil, []any{"go"}, nil)
-	loaded, err := pvUserTags.belongsToManyQuery(ctx, u).Get(ctx)
+	loaded, err := relBelongsToManyQuery(ctx, pvUserTags, u).Get(ctx)
 	must(t, err)
 	if len(loaded) != 1 || loaded[0].Slug != "php" || PivotOf(&loaded[0])["tag_slug"] != "php" {
 		t.Errorf("tags = %+v", loaded)
@@ -515,7 +515,7 @@ func TestBelongsToManyTouch(t *testing.T) {
 	pvUserRoles.Touch = true
 	t.Cleanup(func() { pvUserRoles.Touch = false })
 	clock.Travel(time.Hour)
-	must(t, pvUserRoles.touchBelongsToMany(ctx, u))
+	must(t, relTouchBelongsToMany(ctx, pvUserRoles, u))
 	r0, err := FindOrFail[pvRole](ctx, roles[0].ID)
 	must(t, err)
 	r2, err := FindOrFail[pvRole](ctx, roles[2].ID)
@@ -540,8 +540,8 @@ func TestBelongsToManyTouch(t *testing.T) {
 	// rows touches nothing.
 	pvUserTags.Touch = true
 	t.Cleanup(func() { pvUserTags.Touch = false })
-	must(t, pvUserTags.touchBelongsToMany(ctx, u))
-	must(t, pvUserRoles.touchBelongsToMany(ctx, &users[2]))
+	must(t, relTouchBelongsToMany(ctx, pvUserTags, u))
+	must(t, relTouchBelongsToMany(ctx, pvUserRoles, &users[2]))
 }
 
 // Source: BelongsToMany::save / create.
@@ -549,11 +549,11 @@ func TestBelongsToManySave(t *testing.T) {
 	ctx, _, _ := pvSetup(t)
 	users, _ := pvSeed(ctx, t)
 	role := pvRole{Name: "owner"}
-	must(t, pvUserRoles.belongsToManySave(ctx, &users[0], &role, map[string]any{"expires": "s"}))
+	must(t, relBelongsToManySave(ctx, pvUserRoles, &users[0], &role, map[string]any{"expires": "s"}))
 	if !Exists(&role) {
 		t.Fatal("role not saved")
 	}
-	got, err := pvUserRoles.belongsToManyQuery(ctx, &users[0]).Get(ctx)
+	got, err := relBelongsToManyQuery(ctx, pvUserRoles, &users[0]).Get(ctx)
 	must(t, err)
 	if len(got) != 1 || got[0].ID != role.ID || PivotOf(&got[0])["expires"] != "s" {
 		t.Errorf("got %+v", got)
@@ -572,10 +572,10 @@ func TestBelongsToManyErrors(t *testing.T) {
 	u := &users[0]
 
 	wrong := &Relation[pvUser, pvRole]{Name: "role", Kind: HasMany}
-	if q := wrong.belongsToManyQuery(ctx, u); q.Err() == nil || !strings.Contains(q.Err().Error(), "hasMany relation, not belongsToMany") {
+	if q := relBelongsToManyQuery(ctx, wrong, u); q.Err() == nil || !strings.Contains(q.Err().Error(), "hasMany relation, not belongsToMany") {
 		t.Errorf("err = %v", q.Err())
 	}
-	if err := wrong.belongsToManyEager(ctx, nil, Query[pvRole](ctx)); err == nil {
+	if err := relBelongsToManyEager(ctx, wrong, nil, Query[pvRole](ctx)); err == nil {
 		t.Error("eager on hasMany")
 	}
 	checks := []func() error{
@@ -585,8 +585,8 @@ func TestBelongsToManyErrors(t *testing.T) {
 		func() error { _, err := wrong.AllRelatedIDs(ctx, u); return err },
 		func() error { _, err := wrong.Sync(ctx, u, 1); return err },
 		func() error { _, err := wrong.Toggle(ctx, u, 1); return err },
-		func() error { return wrong.touchBelongsToMany(ctx, u) },
-		func() error { return wrong.belongsToManySave(ctx, u, &roles[0], nil) },
+		func() error { return relTouchBelongsToMany(ctx, wrong, u) },
+		func() error { return relBelongsToManySave(ctx, wrong, u, &roles[0], nil) },
 	}
 	for i, fn := range checks {
 		if err := fn(); err == nil {
@@ -605,10 +605,10 @@ func TestBelongsToManyErrors(t *testing.T) {
 
 	// Key columns the models do not have.
 	badParent := &Relation[pvUser, pvRole]{Name: "bp", Kind: BelongsToMany, ParentKey: "nope", Many: pvRoles}
-	if q := badParent.belongsToManyQuery(ctx, u); q.Err() == nil {
+	if q := relBelongsToManyQuery(ctx, badParent, u); q.Err() == nil {
 		t.Error("missing parent key column")
 	}
-	if err := badParent.belongsToManyEager(ctx, []*pvUser{u}, Query[pvRole](ctx)); err == nil {
+	if err := relBelongsToManyEager(ctx, badParent, []*pvUser{u}, Query[pvRole](ctx)); err == nil {
 		t.Error("eager with a missing parent key column")
 	}
 	if err := badParent.Attach(ctx, u, 1); err == nil {
@@ -623,7 +623,7 @@ func TestBelongsToManyErrors(t *testing.T) {
 			t.Errorf("%T: missing related key column", ids)
 		}
 	}
-	if err := badRelated.belongsToManySave(ctx, u, &pvRole{Name: "n"}, nil); err == nil {
+	if err := relBelongsToManySave(ctx, badRelated, u, &pvRole{Name: "n"}, nil); err == nil {
 		t.Error("save with a missing related key column")
 	}
 	if _, err := badRelated.Sync(ctx, u, &roles[0]); err == nil {
@@ -646,8 +646,8 @@ func TestBelongsToManyErrors(t *testing.T) {
 		func() error { _, err := noTable.Sync(ctx, u, roles[0].ID); return err },
 		func() error { _, err := noTable.Toggle(ctx, u, roles[0].ID); return err },
 		func() error { _, err := noTable.UpdateExistingPivot(ctx, u, roles[0].ID, nil); return err },
-		func() error { return noTable.touchBelongsToMany(ctx, u) },
-		func() error { return noTable.belongsToManySave(ctx, u, &pvRole{Name: "n"}, nil) },
+		func() error { return relTouchBelongsToMany(ctx, noTable, u) },
+		func() error { return relBelongsToManySave(ctx, noTable, u, &pvRole{Name: "n"}, nil) },
 	} {
 		if err := fn(); err == nil {
 			t.Errorf("missing table %d: expected an error", i)
@@ -675,10 +675,10 @@ func TestBelongsToManyErrors(t *testing.T) {
 	if _, err := pvUserRoles.Detach(ctx, u); err == nil {
 		t.Error("detach without a manager")
 	}
-	if q := pvUserRoles.belongsToManyBase(ctx); q.Err() == nil {
+	if q := relBelongsToManyBase(ctx, pvUserRoles); q.Err() == nil {
 		t.Error("query without a manager")
 	}
-	if err := pvUserRoles.touchBelongsToMany(ctx, u); err == nil {
+	if err := relTouchBelongsToMany(ctx, pvUserRoles, u); err == nil {
 		t.Error("touch without a manager")
 	}
 }
@@ -689,7 +689,7 @@ func TestBelongsToManyErrors(t *testing.T) {
 func TestBelongsToManyDefaults(t *testing.T) {
 	pu, _ := MetaOf[pvUser]()
 	pr, _ := MetaOf[pvRole]()
-	ur, err := pvUserRoles.pivot()
+	ur, err := relPivot(pvUserRoles)
 	must(t, err)
 	k := ur.keys
 	if k.table != "pv_role_pv_user" || k.foreignPivotKey != "pv_user_id" || k.relatedPivotKey != "pv_role_id" ||
@@ -699,7 +699,7 @@ func TestBelongsToManyDefaults(t *testing.T) {
 	if !slices.Equal(k.columns, []string{"pv_user_id", "pv_role_id", "expires", "created_at", "updated_at"}) {
 		t.Errorf("columns = %v", k.columns)
 	}
-	ru, err := pvRoleUsers.pivot()
+	ru, err := relPivot(pvRoleUsers)
 	must(t, err)
 	inv := ru.keys
 	if inv.table != "pv_role_pv_user" || inv.foreignPivotKey != "pv_role_id" || inv.relatedPivotKey != "pv_user_id" {
@@ -708,7 +708,7 @@ func TestBelongsToManyDefaults(t *testing.T) {
 	// Parents without timestamp columns still name the pivot timestamps.
 	tm, _ := MetaOf[testTag]()
 	tagUsers := &Relation[testTag, pvUser]{Name: "users", Kind: BelongsToMany, PivotTimestamps: true, Many: func(*testTag) *[]pvUser { return new([]pvUser) }}
-	tr, err := tagUsers.pivot()
+	tr, err := relPivot(tagUsers)
 	must(t, err)
 	tk := tr.keys
 	if tk.table != "pv_user_tag" || tk.foreignPivotKey != "tag_slug" || tk.createdAt != "created_at" || tk.updatedAt != "updated_at" {
@@ -818,8 +818,8 @@ func TestBelongsToManyJoin(t *testing.T) {
 	ctx, _, _ := pvSetup(t)
 	users, roles := pvSeed(ctx, t)
 	must(t, pvUserRoles.Attach(ctx, &users[0], roles[0].ID, map[string]any{"expires": "j"}))
-	q := pvUserRoles.belongsToManyJoin(Query[pvRole](ctx)).WherePivot("expires", "j")
-	if again := pvUserRoles.belongsToManyJoin(q); again != q {
+	q := relBelongsToManyJoin(pvUserRoles, Query[pvRole](ctx)).WherePivot("expires", "j")
+	if again := relBelongsToManyJoin(pvUserRoles, q); again != q {
 		t.Error("a turned query was turned again")
 	}
 	got, err := q.Get(ctx)
@@ -828,13 +828,13 @@ func TestBelongsToManyJoin(t *testing.T) {
 		t.Errorf("got %+v", got)
 	}
 	wrong := &Relation[pvUser, pvRole]{Name: "w", Kind: HasMany}
-	if err := wrong.belongsToManyJoin(Query[pvRole](ctx)).Err(); err == nil {
+	if err := relBelongsToManyJoin(wrong, Query[pvRole](ctx)).Err(); err == nil {
 		t.Error("expected an error")
 	}
 	sentinel := errors.New("earlier")
 	failed := Query[pvRole](ctx)
 	failed.err = sentinel
-	if err := wrong.belongsToManyJoin(failed).Err(); !errors.Is(err, sentinel) {
+	if err := relBelongsToManyJoin(wrong, failed).Err(); !errors.Is(err, sentinel) {
 		t.Errorf("err = %v", err)
 	}
 }

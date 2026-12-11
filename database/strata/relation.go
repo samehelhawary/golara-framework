@@ -296,16 +296,16 @@ func (r *Relation[P, R]) touches() bool { return r.Touch }
 // relation, and it is safe to call concurrently. The exported fields
 // must not be changed afterwards.
 func (r *Relation[P, R]) Resolve() error {
-	r.once.Do(func() { r.err = r.resolve() })
+	r.once.Do(func() { r.err = relResolve(r) })
 	return r.err
 }
 
-func (r *Relation[P, R]) resolve() error {
+func relResolve[P, R any](r *Relation[P, R]) error {
 	switch {
 	case r.Kind.morph():
-		return r.resolveMorph()
+		return relResolveMorph(r)
 	case r.Kind.through():
-		return r.resolveThrough()
+		return relResolveThrough(r)
 	}
 	pm, err := MetaOf[P]()
 	if err != nil {
@@ -381,7 +381,7 @@ func (r *Relation[P, R]) resolve() error {
 	if r.rCol, ok = rm.column(rName); !ok {
 		return fail("%s has no column %q", rm.Name, rName)
 	}
-	return r.resolveOfMany()
+	return relResolveOfMany(r)
 }
 
 // snakeName is the Go-style snake case of the generator's column names:
@@ -404,7 +404,7 @@ func snakeName(s string) string {
 }
 
 // need returns an error unless the relation is of one of the kinds.
-func (r *Relation[P, R]) need(op string, kinds ...RelKind) error {
+func relNeed[P, R any](r *Relation[P, R], op string, kinds ...RelKind) error {
 	if err := r.Resolve(); err != nil {
 		return err
 	}
@@ -420,29 +420,29 @@ func errQ[T any](err error) *Q[T] {
 }
 
 // parentConn returns the connection of the parent model in ctx.
-func (r *Relation[P, R]) parentConn(ctx context.Context) (*database.Connection, error) {
+func relParentConn[P, R any](ctx context.Context, r *Relation[P, R]) (*database.Connection, error) {
 	return r.pm.conn(ctx)
 }
 
 // relatedQ starts a query for R: on R's own connection when it names one,
 // else on the parent's connection conn (the source framework gives a
 // related model without a connection its parent's connection).
-func (r *Relation[P, R]) relatedQ(ctx context.Context, conn *database.Connection) *Q[R] {
+func relRelatedQ[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection) *Q[R] {
 	var q *Q[R]
 	if r.rm.Connection != "" {
 		q = Query[R](ctx)
 	} else {
 		q = newQ(r.rm, conn)
 	}
-	return r.attributeConditions(q, r.rm.Table)
+	return relAttributeConditions(r, q, r.rm.Table)
 }
 
 // relatedConn returns the connection writes of R use, as relatedQ.
-func (r *Relation[P, R]) relatedConn(ctx context.Context) (*database.Connection, error) {
+func relRelatedConn[P, R any](ctx context.Context, r *Relation[P, R]) (*database.Connection, error) {
 	if r.rm.Connection != "" {
 		return r.rm.conn(ctx)
 	}
-	return r.parentConn(ctx)
+	return relParentConn(ctx, r)
 }
 
 // Query returns the query for the models related to p (the source
@@ -456,28 +456,28 @@ func (r *Relation[P, R]) Query(ctx context.Context, p *P) *Q[R] {
 	}
 	switch {
 	case r.Kind.morph():
-		return r.morphQuery(ctx, p)
+		return relMorphQuery(ctx, r, p)
 	case r.Kind.through():
-		return r.throughQuery(ctx, p)
+		return relThroughQuery(ctx, r, p)
 	case r.Kind.pivoted():
-		return r.belongsToManyQuery(ctx, p)
+		return relBelongsToManyQuery(ctx, r, p)
 	}
-	conn, err := r.parentConn(ctx)
+	conn, err := relParentConn(ctx, r)
 	if err != nil {
 		return errQ[R](err)
 	}
-	q := r.relatedQ(ctx, conn)
+	q := relRelatedQ(ctx, r, conn)
 	if r.Kind == BelongsTo {
 		return q.Where(r.rm.qualify(r.OwnerKey), "=", r.pm.Value(p, r.pCol))
 	}
 	fk := r.rm.qualify(r.ForeignKey)
 	key := r.pm.Value(p, r.pCol)
-	if r.isOneOfMany() {
-		q = r.applyOneOfMany(ctx, conn, q, []string{r.ForeignKey}, func(sub *Q[R]) {
+	if relIsOneOfMany(r) {
+		q = relApplyOneOfMany(ctx, r, conn, q, []string{r.ForeignKey}, func(sub *Q[R]) {
 			sub.Where(fk, "=", key).WhereNotNull(fk)
 		})
 	}
-	return r.inverseAfterQuery(q.Where(fk, "=", key).WhereNotNull(fk), p)
+	return relInverseAfterQuery(r, q.Where(fk, "=", key).WhereNotNull(fk), p)
 }
 
 // Get runs the relation's query for p and returns the related models.
@@ -520,7 +520,7 @@ func (r *Relation[P, R]) Set(p *P, related ...R) error {
 		}
 		*r.Many(p) = related
 	}
-	r.markLoaded(p)
+	relMarkLoaded(r, p)
 	return nil
 }
 
@@ -542,7 +542,7 @@ func (r *Relation[P, R]) unset(p *P) {
 	}
 }
 
-func (r *Relation[P, R]) markLoaded(p *P) {
+func relMarkLoaded[P, R any](r *Relation[P, R], p *P) {
 	if r.index >= 0 {
 		r.pm.State(p).setRelationLoaded(r.index, true)
 	}

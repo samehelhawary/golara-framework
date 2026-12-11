@@ -315,7 +315,7 @@ func TestThroughKeyText(t *testing.T) {
 	thCountryRel.Posts.rm.State(&posts[1]).more().throughKey = "nope"
 	_ = (&throughKeyDest{st: thCountryRel.Posts.rm.State(&posts[2])}).Scan([]byte("1"))
 	parents := []*thCountry{{ID: 1}}
-	thCountryRel.Posts.matchThrough(parents, posts)
+	relMatchThrough(thCountryRel.Posts, parents, posts)
 	if got := thTitles(parents[0].Posts); got != "x,z" {
 		t.Errorf("matched %s", got)
 	}
@@ -323,7 +323,7 @@ func TestThroughKeyText(t *testing.T) {
 		t.Errorf("through key value = %v", v)
 	}
 	var st State
-	if st.throughKeyValue() != nil || thCountryRel.Posts.intParentKeys([]*thCountry{{}}) {
+	if st.throughKeyValue() != nil || relIntParentKeys(thCountryRel.Posts, []*thCountry{{}}) {
 		t.Errorf("empty state")
 	}
 	_ = ctx
@@ -355,7 +355,7 @@ func TestThroughResolveErrors(t *testing.T) {
 		t.Errorf("through save succeeded")
 	}
 	// A through relation on a broken query keeps the error.
-	if q := thCountryRel.Posts.throughJoin(errQ[thPost](ErrModelNotFound)); q.Err() == nil {
+	if q := relThroughJoin(thCountryRel.Posts, errQ[thPost](ErrModelNotFound)); q.Err() == nil {
 		t.Errorf("error lost")
 	}
 }
@@ -456,12 +456,12 @@ func TestAggregateColumn(t *testing.T) {
 	// An erroring query passes its error on. applyOneOfMany is internal:
 	// resolve the relation as its public callers do.
 	must(t, thUserRel.LatestLogin.Resolve())
-	if q := thUserRel.LatestLogin.applyOneOfMany(ctx, conn, errQ[thLogin](ErrModelNotFound), []string{"user_id"}, nil); q.Err() == nil {
+	if q := relApplyOneOfMany(ctx, thUserRel.LatestLogin, conn, errQ[thLogin](ErrModelNotFound), []string{"user_id"}, nil); q.Err() == nil {
 		t.Errorf("error lost")
 	}
 	r := &Relation[thUser, thLogin]{Name: "y", Kind: HasOne, OfMany: "max", OfManyColumn: "at", One: func(m *thUser) **thLogin { return &m.LatestLogin }}
 	must(t, r.Resolve())
-	if q := r.applyOneOfMany(ctx, conn, Query[thLogin](ctx), []string{"user_id"}, func(sub *Q[thLogin]) { sub.err = ErrModelNotFound }); q.Err() == nil {
+	if q := relApplyOneOfMany(ctx, r, conn, Query[thLogin](ctx), []string{"user_id"}, func(sub *Q[thLogin]) { sub.err = ErrModelNotFound }); q.Err() == nil {
 		t.Errorf("sub error lost")
 	}
 }

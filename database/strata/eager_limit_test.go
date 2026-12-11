@@ -237,7 +237,7 @@ func TestEagerLimitSQL(t *testing.T) {
 	}
 	// An offset alone stays a plain offset, as in the source.
 	rq := Query[elPost](ctx).Offset(1)
-	elUserRel.Posts.eagerLimit(rq)
+	relEagerLimit(elUserRel.Posts, rq)
 	if cl := rq.Builder().Clauses(); cl.GroupLimit != nil || !cl.HasOffset {
 		t.Errorf("offset alone: group limit %v, offset %v", cl.GroupLimit, cl.HasOffset)
 	}
@@ -277,9 +277,9 @@ func TestEagerLimitLegacyColumn(t *testing.T) {
 			qc = legacyConn{conn}
 		}
 		b := func() *query.Builder { return query.NewBuilder(qc, query.MySQLGrammar{}, nil) }
-		posts, _ := elUserRel.Posts.groupLimitColumn(&Q[elPost]{b: b()})
-		roles, _ := elUserRel.Roles.groupLimitColumn(&Q[elRole]{b: b()})
-		comments, _ := elUserRel.Comments.groupLimitColumn(&Q[elComment]{b: b()})
+		posts, _ := relGroupLimitColumn(elUserRel.Posts, &Q[elPost]{b: b()})
+		roles, _ := relGroupLimitColumn(elUserRel.Roles, &Q[elRole]{b: b()})
+		comments, _ := relGroupLimitColumn(elUserRel.Comments, &Q[elComment]{b: b()})
 		got := posts + "," + roles + "," + comments
 		want := "el_posts.user_id,el_role_user.user_id,el_posts.user_id"
 		if legacy {
@@ -292,7 +292,7 @@ func TestEagerLimitLegacyColumn(t *testing.T) {
 	// Kinds without a per-parent limit keep the plain limit.
 	bt := &Relation[elPost, elUser]{Name: "user", Kind: BelongsTo, One: func(*elPost) **elUser { return nil }}
 	must(t, bt.Resolve())
-	if _, ok := bt.groupLimitColumn(&Q[elUser]{b: query.NewBuilder(conn, query.SQLiteGrammar{}, nil)}); ok {
+	if _, ok := relGroupLimitColumn(bt, &Q[elUser]{b: query.NewBuilder(conn, query.SQLiteGrammar{}, nil)}); ok {
 		t.Error("belongsTo has a group limit column")
 	}
 }

@@ -328,7 +328,7 @@ func TestInverseSelfRelation(t *testing.T) {
 	if len(replies) != 1 || replies[0].Parent != &first {
 		t.Errorf("replies = %+v", replies)
 	}
-	if got := ivPostRel.Replies.possibleInverses(); strings.Join(got, ",") != "parent,post,owner" {
+	if got := relPossibleInverses(ivPostRel.Replies); strings.Join(got, ",") != "parent,post,owner" {
 		t.Errorf("possible inverses = %v", got)
 	}
 }
@@ -338,24 +338,24 @@ func TestInverseSelfRelation(t *testing.T) {
 func TestInverseResolution(t *testing.T) {
 	ivSetup(t)
 	must(t, ivUserRel.Posts.Resolve())
-	if got := ivUserRel.Posts.possibleInverses(); strings.Join(got, ",") != "user,owner" {
+	if got := relPossibleInverses(ivUserRel.Posts); strings.Join(got, ",") != "user,owner" {
 		t.Errorf("possible inverses = %v", got)
 	}
 	missing := &Relation[ivUser, ivPost]{Name: "x", Kind: HasMany, Inverse: "nope", Many: func(m *ivUser) *[]ivPost { return &m.Posts }}
 	var rnf *RelationNotFoundError
-	if _, err := missing.inverse(); !errors.As(err, &rnf) || rnf.Relation != "nope" {
+	if _, err := relInverse(missing); !errors.As(err, &rnf) || rnf.Relation != "nope" {
 		t.Errorf("missing inverse err = %v", err)
 	}
 	if err := missing.Query(context.Background(), &ivUser{}).Err(); !errors.As(err, &rnf) {
 		t.Errorf("query with a missing inverse err = %v", err)
 	}
 	unguessable := &Relation[ivTag, ivPost]{Name: "x", Kind: HasMany, ForeignKey: "user_id", Chaperone: true, Many: func(*ivTag) *[]ivPost { return nil }}
-	if _, err := unguessable.inverse(); !errors.As(err, &rnf) || rnf.Relation != "null" {
+	if _, err := relInverse(unguessable); !errors.As(err, &rnf) || rnf.Relation != "null" {
 		t.Errorf("unguessable inverse err = %v", err)
 	}
 	// Kinds without an inverse ignore the option.
 	bt := &Relation[ivPost, ivUser]{Name: "y", Kind: BelongsTo, Chaperone: true}
-	if set, err := bt.inverse(); set != nil || err != nil {
+	if set, err := relInverse(bt); set != nil || err != nil {
 		t.Error("belongsTo has an inverse")
 	}
 	if camelName("blog_post_") != "blogPost" || beforeLast("user_id", "id") != "user_" || beforeLast("x", "") != "x" || beforeLast("abc", "z") != "abc" {

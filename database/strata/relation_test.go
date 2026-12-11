@@ -305,7 +305,7 @@ func TestEagerLoadGroupsUnorderedResults(t *testing.T) {
 	must(t, Create(ctx, &rlPost{Title: "nobody"}))
 	posts, err := Query[rlPost](ctx).OrderBy("id").Get(ctx)
 	must(t, err)
-	rlUserRel.Posts.assignMany([]*rlUser{&users[0]}, posts)
+	relAssignMany(rlUserRel.Posts, []*rlUser{&users[0]}, posts)
 	if len(users[0].Posts) != 3 {
 		t.Errorf("grouped %d", len(users[0].Posts))
 	}
@@ -573,7 +573,7 @@ func TestRelationWrites(t *testing.T) {
 		t.Error("create or first without a match hid the violation")
 	}
 	// In a transaction the insert runs in a savepoint.
-	conn, _ := rlUserRel.Profile.relatedConn(ctx)
+	conn, _ := relRelatedConn(ctx, rlUserRel.Profile)
 	must(t, conn.Transaction(ctx, func(ctx context.Context) error {
 		d, err := rlUserRel.Profile.CreateOrFirst(ctx, u, map[string]any{"bio": "one"}, nil)
 		if err == nil && d.ID != prof.ID {

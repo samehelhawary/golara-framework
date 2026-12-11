@@ -3,11 +3,11 @@ package strata
 // isMorph is Is for a MorphTo relation: m points at the model p's type
 // and id columns name (the source's MorphTo::is, which compares the
 // type as well as the key).
-func (r *Relation[P, R]) isMorph(p *P, m *Morph) bool {
+func relIsMorph[P, R any](r *Relation[P, R], p *P, m *Morph) bool {
 	if m == nil || m.Model == nil {
 		return false
 	}
-	typ, err := r.morphTypeOf(p)
+	typ, err := relMorphTypeOf(r, p)
 	if err != nil || typ == "" || typ != m.Type {
 		return false
 	}

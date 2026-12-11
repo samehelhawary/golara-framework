@@ -93,7 +93,7 @@ var (
 // pivot returns the resolved runtime state of the relation. The key names
 // come from Resolve, which fills the empty ones with the source
 // framework's defaults.
-func (r *Relation[P, R]) pivot() (*pivotRelation[P, R], error) {
+func relPivot[P, R any](r *Relation[P, R]) (*pivotRelation[P, R], error) {
 	if v, ok := pivotRelations.Load(r); ok {
 		return v.(*pivotRelation[P, R]), nil
 	}
@@ -106,11 +106,11 @@ func (r *Relation[P, R]) pivot() (*pivotRelation[P, R], error) {
 	var class string
 	if r.Kind.morph() {
 		var err error
-		if class, err = r.morphClass(); err != nil {
+		if class, err = relMorphClass(r); err != nil {
 			return nil, err
 		}
 	}
-	pr := &pivotRelation[P, R]{keys: r.pivotKeys(r.pm, class), parent: r.pm, related: r.rm, pCol: r.pCol, rCol: r.rCol, conn: r.relatedConn}
+	pr := &pivotRelation[P, R]{keys: relPivotKeys(r, r.pm, class), parent: r.pm, related: r.rm, pCol: r.pCol, rCol: r.rCol, conn: func(ctx context.Context) (*database.Connection, error) { return relRelatedConn(ctx, r) }}
 	pr.scan = pivotScanMeta(r.rm, &pr.keys)
 	actual, _ := pivotRelations.LoadOrStore(r, pr)
 	pr = actual.(*pivotRelation[P, R])
@@ -125,7 +125,7 @@ func (r *Relation[P, R]) pivot() (*pivotRelation[P, R], error) {
 // class is the morph alias of a MorphToMany or MorphedByMany relation,
 // whose type column is selected with the keys (the source's
 // MorphToMany::aliasedPivotColumns).
-func (r *Relation[P, R]) pivotKeys(parent *Meta[P], class string) pivotKeys {
+func relPivotKeys[P, R any](r *Relation[P, R], parent *Meta[P], class string) pivotKeys {
 	k := pivotKeys{
 		table: r.Table, foreignPivotKey: r.ForeignPivotKey, relatedPivotKey: r.RelatedPivotKey,
 		relatedKey: r.RelatedKey, createdAt: parent.CreatedAt, updatedAt: parent.UpdatedAt,
@@ -277,22 +277,22 @@ func (pr *pivotRelation[P, R]) parentKey(p *P) any { return pr.parent.Value(p, p
 // columns, on the parent's connection (or R's own). Eager loading should
 // start from it (or turn its query with belongsToManyJoin) so that
 // constraints may use the pivot (WherePivot...).
-func (r *Relation[P, R]) belongsToManyBase(ctx context.Context) *Q[R] {
-	pr, err := r.pivot()
+func relBelongsToManyBase[P, R any](ctx context.Context, r *Relation[P, R]) *Q[R] {
+	pr, err := relPivot(r)
 	if err != nil {
 		return errQ[R](err)
 	}
-	conn, err := r.parentConn(ctx)
+	conn, err := relParentConn(ctx, r)
 	if err != nil {
 		return errQ[R](err)
 	}
-	return pr.pivotQuery(r.relatedQ(ctx, conn))
+	return pr.pivotQuery(relRelatedQ(ctx, r, conn))
 }
 
 // belongsToManyJoin turns a query for R into the relation's pivot query
 // (see belongsToManyBase); errors are recorded on the query.
-func (r *Relation[P, R]) belongsToManyJoin(q *Q[R]) *Q[R] {
-	pr, err := r.pivot()
+func relBelongsToManyJoin[P, R any](r *Relation[P, R], q *Q[R]) *Q[R] {
+	pr, err := relPivot(r)
 	if err != nil {
 		if q.err == nil {
 			q.err = err
@@ -307,12 +307,12 @@ func (r *Relation[P, R]) belongsToManyJoin(q *Q[R]) *Q[R] {
 // selecting R's columns and the pivot columns (read them with PivotOf).
 // Selecting other columns with Select drops the pivot columns; add
 // columns with AddSelect instead.
-func (r *Relation[P, R]) belongsToManyQuery(ctx context.Context, p *P) *Q[R] {
-	q := r.belongsToManyBase(ctx)
+func relBelongsToManyQuery[P, R any](ctx context.Context, r *Relation[P, R], p *P) *Q[R] {
+	q := relBelongsToManyBase(ctx, r)
 	if q.err != nil {
 		return q
 	}
-	pr, _ := r.pivot()
+	pr, _ := relPivot(r)
 	q.b.Where(pr.keys.qualify(pr.keys.foreignPivotKey), "=", pr.parentKey(p))
 	return q
 }
@@ -322,8 +322,8 @@ func (r *Relation[P, R]) belongsToManyQuery(ctx context.Context, p *P) *Q[R] {
 // loads already applied (normally started from belongsToManyBase). Each
 // parent receives its models, in query order, in r.Many (nil when it has
 // none); the caller marks the relation loaded.
-func (r *Relation[P, R]) belongsToManyEager(ctx context.Context, parents []*P, q *Q[R]) error {
-	pr, err := r.pivot()
+func relBelongsToManyEager[P, R any](ctx context.Context, r *Relation[P, R], parents []*P, q *Q[R]) error {
+	pr, err := relPivot(r)
 	if err != nil {
 		return err
 	}
@@ -733,7 +733,7 @@ func (pr *pivotRelation[P, R]) insert(ctx context.Context, rows []map[string]any
 // models or PivotRecords), with the attributes, and touches as the
 // source's attach does.
 func (r *Relation[P, R]) Attach(ctx context.Context, p *P, ids any, attrs ...map[string]any) error {
-	pr, err := r.pivot()
+	pr, err := relPivot(r)
 	if err != nil {
 		return err
 	}
@@ -741,13 +741,13 @@ func (r *Relation[P, R]) Attach(ctx context.Context, p *P, ids any, attrs ...map
 	if err != nil {
 		return err
 	}
-	if err := r.attach(ctx, pr, p, recs); err != nil {
+	if err := relAttach(ctx, r, pr, p, recs); err != nil {
 		return err
 	}
-	return r.touchIfTouching(ctx, pr, p)
+	return relTouchIfTouching(ctx, r, pr, p)
 }
 
-func (r *Relation[P, R]) attach(ctx context.Context, pr *pivotRelation[P, R], p *P, recs []PivotRecord) error {
+func relAttach[P, R any](ctx context.Context, r *Relation[P, R], pr *pivotRelation[P, R], p *P, recs []PivotRecord) error {
 	if len(recs) == 0 {
 		return nil
 	}
@@ -779,18 +779,18 @@ func mergeAttrs(attrs []map[string]any) map[string]any {
 // slice of them), or all of p's pivot rows when no ids are given, and
 // returns the number deleted.
 func (r *Relation[P, R]) Detach(ctx context.Context, p *P, ids ...any) (int64, error) {
-	pr, err := r.pivot()
+	pr, err := relPivot(r)
 	if err != nil {
 		return 0, err
 	}
-	n, err := r.detach(ctx, pr, p, ids, len(ids) == 0)
+	n, err := relDetach(ctx, r, pr, p, ids, len(ids) == 0)
 	if err != nil {
 		return 0, err
 	}
-	return n, r.touchIfTouching(ctx, pr, p)
+	return n, relTouchIfTouching(ctx, r, pr, p)
 }
 
-func (r *Relation[P, R]) detach(ctx context.Context, pr *pivotRelation[P, R], p *P, ids []any, all bool) (int64, error) {
+func relDetach[P, R any](ctx context.Context, r *Relation[P, R], pr *pivotRelation[P, R], p *P, ids []any, all bool) (int64, error) {
 	b, err := pr.newPivotQuery(ctx, p)
 	if err != nil {
 		return 0, err
@@ -816,18 +816,18 @@ func (r *Relation[P, R]) detach(ctx context.Context, pr *pivotRelation[P, R], p 
 // (and the pivot updated_at with timestamps) and returns the number of
 // rows updated.
 func (r *Relation[P, R]) UpdateExistingPivot(ctx context.Context, p *P, id any, attrs map[string]any) (int64, error) {
-	pr, err := r.pivot()
+	pr, err := relPivot(r)
 	if err != nil {
 		return 0, err
 	}
-	n, err := r.updateExisting(ctx, pr, p, id, attrs)
+	n, err := relUpdateExisting(ctx, r, pr, p, id, attrs)
 	if err != nil {
 		return 0, err
 	}
-	return n, r.touchIfTouching(ctx, pr, p)
+	return n, relTouchIfTouching(ctx, r, pr, p)
 }
 
-func (r *Relation[P, R]) updateExisting(ctx context.Context, pr *pivotRelation[P, R], p *P, id any, attrs map[string]any) (int64, error) {
+func relUpdateExisting[P, R any](ctx context.Context, r *Relation[P, R], pr *pivotRelation[P, R], p *P, id any, attrs map[string]any) (int64, error) {
 	recs, err := pr.records(id, nil)
 	if err != nil {
 		return 0, err
@@ -854,14 +854,14 @@ func (r *Relation[P, R]) updateExisting(ctx context.Context, pr *pivotRelation[P
 
 // AllRelatedIDs returns the related keys of p's pivot rows.
 func (r *Relation[P, R]) AllRelatedIDs(ctx context.Context, p *P) ([]any, error) {
-	pr, err := r.pivot()
+	pr, err := relPivot(r)
 	if err != nil {
 		return nil, err
 	}
-	return r.allRelatedIDs(ctx, pr, p)
+	return relAllRelatedIDs(ctx, r, pr, p)
 }
 
-func (r *Relation[P, R]) allRelatedIDs(ctx context.Context, pr *pivotRelation[P, R], p *P) ([]any, error) {
+func relAllRelatedIDs[P, R any](ctx context.Context, r *Relation[P, R], pr *pivotRelation[P, R], p *P) ([]any, error) {
 	b, err := pr.newPivotQuery(ctx, p)
 	if err != nil {
 		return nil, err
@@ -873,22 +873,22 @@ func (r *Relation[P, R]) allRelatedIDs(ctx context.Context, pr *pivotRelation[P,
 // attaches the missing ones and updates the attributes of the existing
 // ones given with attributes (the source's sync).
 func (r *Relation[P, R]) Sync(ctx context.Context, p *P, ids any) (SyncChanges, error) {
-	return r.sync(ctx, p, ids, nil, true)
+	return relSync(ctx, r, p, ids, nil, true)
 }
 
 // SyncWithoutDetaching is Sync without detaching the models not in ids.
 func (r *Relation[P, R]) SyncWithoutDetaching(ctx context.Context, p *P, ids any) (SyncChanges, error) {
-	return r.sync(ctx, p, ids, nil, false)
+	return relSync(ctx, r, p, ids, nil, false)
 }
 
 // SyncWithPivotValues is Sync with the same pivot attributes for every id.
 func (r *Relation[P, R]) SyncWithPivotValues(ctx context.Context, p *P, ids any, values map[string]any, detaching bool) (SyncChanges, error) {
-	return r.sync(ctx, p, ids, values, detaching)
+	return relSync(ctx, r, p, ids, values, detaching)
 }
 
-func (r *Relation[P, R]) sync(ctx context.Context, p *P, ids any, values map[string]any, detaching bool) (SyncChanges, error) {
+func relSync[P, R any](ctx context.Context, r *Relation[P, R], p *P, ids any, values map[string]any, detaching bool) (SyncChanges, error) {
 	changes := SyncChanges{Attached: []any{}, Detached: []any{}, Updated: []any{}}
-	pr, err := r.pivot()
+	pr, err := relPivot(r)
 	if err != nil {
 		return changes, err
 	}
@@ -901,7 +901,7 @@ func (r *Relation[P, R]) sync(ctx context.Context, p *P, ids any, values map[str
 			recs[i].Attrs = mergeAttrs([]map[string]any{recs[i].Attrs, values})
 		}
 	}
-	currentIDs, err := r.allRelatedIDs(ctx, pr, p)
+	currentIDs, err := relAllRelatedIDs(ctx, r, pr, p)
 	if err != nil {
 		return changes, err
 	}
@@ -922,7 +922,7 @@ func (r *Relation[P, R]) sync(ctx context.Context, p *P, ids any, values map[str
 			}
 		}
 		if len(detach) > 0 {
-			if _, err := r.detach(ctx, pr, p, detach, false); err != nil {
+			if _, err := relDetach(ctx, r, pr, p, detach, false); err != nil {
 				return changes, err
 			}
 		}
@@ -940,7 +940,7 @@ func (r *Relation[P, R]) sync(ctx context.Context, p *P, ids any, values map[str
 			attach = append(attach, rec)
 			changes.Attached = append(changes.Attached, k)
 		case len(rec.Attrs) > 0:
-			n, err := r.updateExisting(ctx, pr, p, rec.ID, rec.Attrs)
+			n, err := relUpdateExisting(ctx, r, pr, p, rec.ID, rec.Attrs)
 			if err != nil {
 				return changes, err
 			}
@@ -949,11 +949,11 @@ func (r *Relation[P, R]) sync(ctx context.Context, p *P, ids any, values map[str
 			}
 		}
 	}
-	if err := r.attach(ctx, pr, p, attach); err != nil {
+	if err := relAttach(ctx, r, pr, p, attach); err != nil {
 		return changes, err
 	}
 	if len(changes.Attached)+len(changes.Updated)+len(changes.Detached) > 0 {
-		if err := r.touchIfTouching(ctx, pr, p); err != nil {
+		if err := relTouchIfTouching(ctx, r, pr, p); err != nil {
 			return changes, err
 		}
 	}
@@ -964,7 +964,7 @@ func (r *Relation[P, R]) sync(ctx context.Context, p *P, ids any, values map[str
 // (the source's toggle).
 func (r *Relation[P, R]) Toggle(ctx context.Context, p *P, ids any, attrs ...map[string]any) (SyncChanges, error) {
 	changes := SyncChanges{Attached: []any{}, Detached: []any{}, Updated: []any{}}
-	pr, err := r.pivot()
+	pr, err := relPivot(r)
 	if err != nil {
 		return changes, err
 	}
@@ -972,7 +972,7 @@ func (r *Relation[P, R]) Toggle(ctx context.Context, p *P, ids any, attrs ...map
 	if err != nil {
 		return changes, err
 	}
-	currentIDs, err := r.allRelatedIDs(ctx, pr, p)
+	currentIDs, err := relAllRelatedIDs(ctx, r, pr, p)
 	if err != nil {
 		return changes, err
 	}
@@ -998,15 +998,15 @@ func (r *Relation[P, R]) Toggle(ctx context.Context, p *P, ids any, attrs ...map
 		}
 	}
 	if len(detach) > 0 {
-		if _, err := r.detach(ctx, pr, p, detach, false); err != nil {
+		if _, err := relDetach(ctx, r, pr, p, detach, false); err != nil {
 			return changes, err
 		}
 	}
-	if err := r.attach(ctx, pr, p, attach); err != nil {
+	if err := relAttach(ctx, r, pr, p, attach); err != nil {
 		return changes, err
 	}
 	if len(changes.Attached)+len(changes.Detached) > 0 {
-		if err := r.touchIfTouching(ctx, pr, p); err != nil {
+		if err := relTouchIfTouching(ctx, r, pr, p); err != nil {
 			return changes, err
 		}
 	}
@@ -1017,18 +1017,18 @@ func (r *Relation[P, R]) Toggle(ctx context.Context, p *P, ids any, attrs ...map
 // attributes (the source's BelongsToMany::save; create is the same for a
 // new m). The generic relation Save/Create dispatch here for
 // BelongsToMany relations.
-func (r *Relation[P, R]) belongsToManySave(ctx context.Context, p *P, m *R, joining map[string]any) error {
-	pr, err := r.pivot()
+func relBelongsToManySave[P, R any](ctx context.Context, r *Relation[P, R], p *P, m *R, joining map[string]any) error {
+	pr, err := relPivot(r)
 	if err != nil {
 		return err
 	}
-	if err := r.saveRelated(ctx, m); err != nil {
+	if err := relSaveRelated(ctx, r, m); err != nil {
 		return err
 	}
-	if err := r.attach(ctx, pr, p, []PivotRecord{{ID: pr.relatedKeyOf(m), Attrs: joining}}); err != nil {
+	if err := relAttach(ctx, r, pr, p, []PivotRecord{{ID: pr.relatedKeyOf(m), Attrs: joining}}); err != nil {
 		return err
 	}
-	return r.touchIfTouching(ctx, pr, p)
+	return relTouchIfTouching(ctx, r, pr, p)
 }
 
 // --- touching ------------------------------------------------------------------------
@@ -1036,7 +1036,7 @@ func (r *Relation[P, R]) belongsToManySave(ctx context.Context, p *P, m *R, join
 // touchIfTouching touches p when the related model touches its inverse
 // relation, and the related models when the relation touches (the
 // source's touchIfTouching).
-func (r *Relation[P, R]) touchIfTouching(ctx context.Context, pr *pivotRelation[P, R], p *P) error {
+func relTouchIfTouching[P, R any](ctx context.Context, r *Relation[P, R], pr *pivotRelation[P, R], p *P) error {
 	if pr.touchingParent() {
 		if err := Touch(ctx, p); err != nil {
 			return err
@@ -1065,8 +1065,8 @@ func (pr *pivotRelation[P, R]) touchingParent() bool {
 // touchBelongsToMany updates the update timestamp of the models related
 // to p (the source's BelongsToMany::touch). Saving or deleting p calls it
 // for relations with Touch.
-func (r *Relation[P, R]) touchBelongsToMany(ctx context.Context, p *P) error {
-	pr, err := r.pivot()
+func relTouchBelongsToMany[P, R any](ctx context.Context, r *Relation[P, R], p *P) error {
+	pr, err := relPivot(r)
 	if err != nil {
 		return err
 	}
@@ -1077,7 +1077,7 @@ func (r *Relation[P, R]) touch(ctx context.Context, pr *pivotRelation[P, R], p *
 	if !pr.related.Timestamps || pr.related.UpdatedAt == "" {
 		return nil
 	}
-	ids, err := r.allRelatedIDs(ctx, pr, p)
+	ids, err := relAllRelatedIDs(ctx, r, pr, p)
 	if err != nil || len(ids) == 0 {
 		return err
 	}

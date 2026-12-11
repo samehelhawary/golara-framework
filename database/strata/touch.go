@@ -97,9 +97,9 @@ func (r *Relation[P, R]) touchRelated(ctx context.Context, p *P, seen map[touchK
 	switch r.Kind {
 	case BelongsTo:
 	case MorphTo:
-		return r.touchMorphTo(ctx, p, seen)
+		return relTouchMorphTo(ctx, r, p, seen)
 	case BelongsToMany, MorphToMany, MorphedByMany:
-		return r.touchBelongsToManyRelated(ctx, p, seen)
+		return relTouchBelongsToManyRelated(ctx, r, p, seen)
 	default:
 		return nil
 	}
@@ -110,7 +110,7 @@ func (r *Relation[P, R]) touchRelated(ctx context.Context, p *P, seen map[touchK
 	if !ok {
 		return nil
 	}
-	conn, err := r.relatedConn(ctx)
+	conn, err := relRelatedConn(ctx, r)
 	if err != nil {
 		return err
 	}
@@ -129,7 +129,7 @@ func (r *Relation[P, R]) touchRelated(ctx context.Context, p *P, seen map[touchK
 		}
 		owner = &m
 		*r.One(p) = owner
-		r.markLoaded(p)
+		relMarkLoaded(r, p)
 	}
 	if err := fire(ctx, Saved, owner); err != nil {
 		return err
@@ -141,11 +141,11 @@ func (r *Relation[P, R]) touchRelated(ctx context.Context, p *P, seen map[touchK
 // BelongsToMany relation with the touch option (the update itself is the
 // BelongsToMany code's touchBelongsToMany), then touches their owners in
 // turn, as the source framework's touchOwners does for a collection.
-func (r *Relation[P, R]) touchBelongsToManyRelated(ctx context.Context, p *P, seen map[touchKey]bool) error {
+func relTouchBelongsToManyRelated[P, R any](ctx context.Context, r *Relation[P, R], p *P, seen map[touchKey]bool) error {
 	if isIgnoringTouch(ctx, r.rm) {
 		return nil
 	}
-	if err := r.touchBelongsToMany(ctx, p); err != nil {
+	if err := relTouchBelongsToMany(ctx, r, p); err != nil {
 		return err
 	}
 	if !r.rm.hasTouches() {
@@ -157,7 +157,7 @@ func (r *Relation[P, R]) touchBelongsToManyRelated(ctx context.Context, p *P, se
 			return err
 		}
 		*r.Many(p) = related
-		r.markLoaded(p)
+		relMarkLoaded(r, p)
 	}
 	related := *r.Many(p)
 	for i := range related {

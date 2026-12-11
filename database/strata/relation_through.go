@@ -66,7 +66,7 @@ const throughSoftDeleteScope = "SoftDeletableHasManyThrough"
 // the source framework's defaults: FirstKey = snake(P) + "_" + P's key
 // on M, SecondKey = snake(M) + "_" + M's key on R, LocalKey = P's key,
 // SecondLocalKey = M's key.
-func (r *Relation[P, R]) resolveThrough() error {
+func relResolveThrough[P, R any](r *Relation[P, R]) error {
 	pm, err := MetaOf[P]()
 	if err != nil {
 		return err
@@ -117,7 +117,7 @@ func (r *Relation[P, R]) resolveThrough() error {
 	}
 	r.tm = tm
 	r.tscan = throughScanMeta(rm)
-	return r.resolveOfMany()
+	return relResolveOfMany(r)
 }
 
 // relationIndex returns the position of r in pm.Relations, or -1.
@@ -182,20 +182,20 @@ func (s *State) throughKeyValue() any {
 }
 
 // throughSelect returns the through key select expression.
-func (r *Relation[P, R]) throughSelect() string {
+func relThroughSelect[P, R any](r *Relation[P, R]) string {
 	return r.tm.qualify(r.FirstKey) + " as " + throughKeyAlias
 }
 
 // throughBase returns R's query on the through scan Meta, joined to the
 // intermediate table, leaving out trashed intermediate rows, selecting
 // R's columns and the through key.
-func (r *Relation[P, R]) throughBase(ctx context.Context, conn *database.Connection) *Q[R] {
-	return r.throughJoin(r.relatedQ(ctx, conn))
+func relThroughBase[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection) *Q[R] {
+	return relThroughJoin(r, relRelatedQ(ctx, r, conn))
 }
 
 // throughJoin turns q (a query for R) into the through query; the select
 // list is set when q has none.
-func (r *Relation[P, R]) throughJoin(q *Q[R]) *Q[R] {
+func relThroughJoin[P, R any](r *Relation[P, R], q *Q[R]) *Q[R] {
 	if q.err != nil {
 		return q
 	}
@@ -206,13 +206,13 @@ func (r *Relation[P, R]) throughJoin(q *Q[R]) *Q[R] {
 		col := r.tm.qualify(r.tm.SoftDelete)
 		nq.WithGlobalScope(throughSoftDeleteScope, func(q *Q[R]) { q.WhereNull(col) })
 	}
-	return r.throughColumns(&nq)
+	return relThroughColumns(r, &nq)
 }
 
 // throughSubJoin joins the intermediate table to sub, a one-of-many
 // aggregate subquery, leaving out trashed intermediate rows (the source
 // framework's performJoin on the one-of-many subqueries).
-func (r *Relation[P, R]) throughSubJoin(sub *Q[R]) {
+func relThroughSubJoin[P, R any](r *Relation[P, R], sub *Q[R]) {
 	sub.b.Join(r.tm.Table, r.tm.qualify(r.SecondLocalKey), "=", r.rm.qualify(r.SecondKey))
 	if r.tm.SoftDelete != "" {
 		col := r.tm.qualify(r.tm.SoftDelete)
@@ -223,8 +223,8 @@ func (r *Relation[P, R]) throughSubJoin(sub *Q[R]) {
 // throughColumns selects R's columns and the through key when q selects
 // nothing, and adds the through key when a select list lacks it (the
 // source framework's shouldSelect).
-func (r *Relation[P, R]) throughColumns(q *Q[R]) *Q[R] {
-	sel := r.throughSelect()
+func relThroughColumns[P, R any](r *Relation[P, R], q *Q[R]) *Q[R] {
+	sel := relThroughSelect(r)
 	cols := q.b.Clauses().Columns
 	if cols == nil {
 		q.b.Select(r.rm.qualify("*"), sel)
@@ -246,54 +246,54 @@ func (q *Q[T]) WithTrashedParents() *Q[T] { return q.WithoutGlobalScope(throughS
 
 // throughQuery returns R joined to the intermediate table, constrained
 // to p (the source framework's HasOneOrManyThrough::addConstraints).
-func (r *Relation[P, R]) throughQuery(ctx context.Context, p *P) *Q[R] {
-	conn, err := r.parentConn(ctx)
+func relThroughQuery[P, R any](ctx context.Context, r *Relation[P, R], p *P) *Q[R] {
+	conn, err := relParentConn(ctx, r)
 	if err != nil {
 		return errQ[R](err)
 	}
 	fk, key := r.tm.qualify(r.FirstKey), r.pm.Value(p, r.pCol)
-	q := r.throughBase(ctx, conn)
-	if r.isOneOfMany() {
-		q = r.throughOneOfMany(ctx, conn, q, fk, "", func(sub *Q[R]) { sub.Where(fk, "=", key) })
+	q := relThroughBase(ctx, r, conn)
+	if relIsOneOfMany(r) {
+		q = relThroughOneOfMany(ctx, r, conn, q, fk, "", func(sub *Q[R]) { sub.Where(fk, "=", key) })
 	}
 	return q.Where(fk, "=", key)
 }
 
 // throughEager loads the relation for all parents with one query,
 // matching the related models by their through key.
-func (r *Relation[P, R]) throughEager(ctx context.Context, conn *database.Connection, parents []*P, n *eagerNode[P]) error {
-	rq := r.throughJoin(r.eagerQuery(ctx, conn, n))
-	r.initRelation(parents)
+func relThroughEager[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection, parents []*P, n *eagerNode[P]) error {
+	rq := relThroughJoin(r, relEagerQuery(ctx, r, conn, n))
+	relInitRelation(r, parents)
 	keys := keysOf(r.pm, parents, r.pCol)
 	if len(keys) == 0 {
-		r.matchDefaults(parents)
-		r.markAll(parents)
+		relMatchDefaults(r, parents)
+		relMarkAll(r, parents)
 		return nil
 	}
 	fk := r.tm.qualify(r.FirstKey)
-	if r.isOneOfMany() {
+	if relIsOneOfMany(r) {
 		// The parent constraint goes into the aggregate subquery.
-		rq = r.throughOneOfMany(ctx, conn, rq, fk, "", func(sub *Q[R]) { sub.WhereIn(fk, keys) })
+		rq = relThroughOneOfMany(ctx, r, conn, rq, fk, "", func(sub *Q[R]) { sub.WhereIn(fk, keys) })
 	} else {
 		rq.WhereIn(fk, keys)
 	}
-	if err := r.constrainEager(rq, n); err != nil {
+	if err := relConstrainEager(r, rq, n); err != nil {
 		return err
 	}
-	results, err := r.throughColumns(rq).Get(ctx)
+	results, err := relThroughColumns(r, rq).Get(ctx)
 	if err != nil {
 		return err
 	}
-	r.matchThrough(parents, results)
-	r.markAll(parents)
+	relMatchThrough(r, parents, results)
+	relMarkAll(r, parents)
 	return nil
 }
 
 // matchThrough assigns the results to their parents by through key: the
 // first result of a key for HasOneThrough, all of them in order for
 // HasManyThrough.
-func (r *Relation[P, R]) matchThrough(parents []*P, results []R) {
-	intKeys := r.intParentKeys(parents)
+func relMatchThrough[P, R any](r *Relation[P, R], parents []*P, results []R) {
+	intKeys := relIntParentKeys(r, parents)
 	key := func(m *R) (any, bool) {
 		v := r.rm.State(m).throughKeyValue()
 		if intKeys {
@@ -317,7 +317,7 @@ func (r *Relation[P, R]) matchThrough(parents []*P, results []R) {
 				}
 			}
 		}
-		r.assignOne(parents, results, dict)
+		relAssignOne(r, parents, results, dict)
 		return
 	}
 	groups := make(map[any][]R, len(parents))
@@ -337,7 +337,7 @@ func (r *Relation[P, R]) matchThrough(parents []*P, results []R) {
 
 // intParentKeys reports whether the parents' keys are integers, so a
 // through key a driver returned as text is matched as an integer.
-func (r *Relation[P, R]) intParentKeys(parents []*P) bool {
+func relIntParentKeys[P, R any](r *Relation[P, R], parents []*P) bool {
 	for _, p := range parents {
 		if k, _, ok := matchKey(r.pm.Value(p, r.pCol)); ok {
 			_, isInt := k.(int64)

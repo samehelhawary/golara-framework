@@ -69,7 +69,7 @@ func sortedKeys(m map[string]any) []string {
 // conditions on a query for R selecting from table (R's table, or the
 // alias of a self-relation subquery), and records them as the query's
 // pending attributes.
-func (r *Relation[P, R]) attributeConditions(q *Q[R], table string) *Q[R] {
+func relAttributeConditions[P, R any](r *Relation[P, R], q *Q[R], table string) *Q[R] {
 	if len(r.Attributes) == 0 {
 		return q
 	}
@@ -86,7 +86,7 @@ func (r *Relation[P, R]) attributeConditions(q *Q[R], table string) *Q[R] {
 // provided is nil (Save of a model built elsewhere), those whose field
 // is still zero. They are set directly, outside the mass-assignment
 // rules, as the source's setAttribute.
-func (r *Relation[P, R]) applyPending(m *R, provided map[string]any) error {
+func relApplyPending[P, R any](r *Relation[P, R], m *R, provided map[string]any) error {
 	if len(r.Attributes) == 0 {
 		return nil
 	}

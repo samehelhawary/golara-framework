@@ -568,7 +568,7 @@ func TestMarshalDateFormatAndErrors(t *testing.T) {
 	us := srTaylor()
 	must(t, srUserRel.Posts.Set(&us, srPost{ID: 1}))
 	us.Posts[0].Author = &u
-	srPostRel.Author.markLoaded(&us.Posts[0])
+	relMarkLoaded(srPostRel.Author, &us.Posts[0])
 	if _, err := MarshalJSON(&us); err == nil {
 		t.Error("failing nested model")
 	}
@@ -814,7 +814,7 @@ func TestToMapErrors(t *testing.T) {
 	// A failing nested many relation fails ToMap: an unknown morph type.
 	c := mpComment{Commentable: &Morph{Type: "nope", Model: &mpUser{}}}
 	must(t, mpCommentable.Resolve())
-	mpCommentable.markLoaded(&c)
+	relMarkLoaded(mpCommentable, &c)
 	if _, err := ToMaps([]mpComment{c}); err == nil {
 		t.Error("ToMaps nested error")
 	}

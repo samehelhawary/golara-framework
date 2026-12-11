@@ -145,7 +145,7 @@ func aggregateAlias(name, fn, column string) string {
 // of column, or column itself when fn is empty, over the related rows
 // matching constrain.
 func (r *Relation[P, R]) aggregateQuery(conn *database.Connection, p parentRef, column any, fn string, constrain any) (*query.Builder, error) {
-	q, rt, err := r.existenceQuery(conn, p)
+	q, rt, err := relExistenceQuery(r, conn, p)
 	if err != nil {
 		return nil, err
 	}

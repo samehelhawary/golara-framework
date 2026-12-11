@@ -177,21 +177,21 @@ func TestThroughOfManyResolve(t *testing.T) {
 	// The alias is the relation name; a relation named like R's table
 	// gets the _of_many suffix.
 	must(t, otUserRel.LatestLogin.Resolve())
-	if a := otUserRel.LatestLogin.ofManyAlias(); a != "latest_login" {
+	if a := relOfManyAlias(otUserRel.LatestLogin); a != "latest_login" {
 		t.Errorf("alias = %s", a)
 	}
 	same := otThrough("ot_logins", "max", "", nil, func(m *otUser) **otLogin { return &m.LatestLogin })
 	must(t, same.Resolve())
-	if a := same.ofManyAlias(); a != "ot_logins_of_many" {
+	if a := relOfManyAlias(same); a != "ot_logins_of_many" {
 		t.Errorf("table alias = %s", a)
 	}
 	// The key is added after the listed columns unless listed.
 	must(t, otUserRel.PriceWithoutKey.Resolve())
 	must(t, otUserRel.LatestUpdCreated.Resolve())
-	if got := strings.Join(otUserRel.PriceWithoutKey.ofManyColumns(), ","); got != "published_at,id" {
+	if got := strings.Join(relOfManyColumns(otUserRel.PriceWithoutKey), ","); got != "published_at,id" {
 		t.Errorf("columns = %s", got)
 	}
-	if got := strings.Join(otUserRel.LatestUpdCreated.ofManyColumns(), ","); got != "updated_at,created_at,id" {
+	if got := strings.Join(relOfManyColumns(otUserRel.LatestUpdCreated), ","); got != "updated_at,created_at,id" {
 		t.Errorf("columns = %s", got)
 	}
 }
@@ -543,13 +543,13 @@ func TestThroughOfManySelfExistence(t *testing.T) {
 	must(t, err)
 	r := otUserRel.LatestLogin
 	must(t, r.Resolve())
-	q, rt := r.throughExistence(conn, parentRef{from: "ot_intermediates"})
+	q, rt := relThroughExistence(r, conn, parentRef{from: "ot_intermediates"})
 	sql, err := q.ToSQL()
 	must(t, err)
 	if rt != "ot_logins" || !strings.Contains(sql, `as "latest_login" on "latest_login"."id_aggregate" = "ot_logins"."id" and "latest_login"."user_id" = "laravel_reserved_`) {
 		t.Errorf("intermediate self sql = %s", sql)
 	}
-	q, rt = r.throughExistence(conn, parentRef{from: "ot_logins"})
+	q, rt = relThroughExistence(r, conn, parentRef{from: "ot_logins"})
 	sql, err = q.ToSQL()
 	must(t, err)
 	if !strings.HasPrefix(rt, "laravel_reserved_") || !strings.Contains(sql, `"latest_login"."id_aggregate" = "`+rt+`"."id" and "latest_login"."user_id" = "ot_intermediates"."user_id"`) {

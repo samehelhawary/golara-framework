@@ -223,17 +223,17 @@ func finishHas[R any](q *Q[R], s hasSpec) (*query.Builder, error) {
 // existenceQuery returns the relation's existence query for a parent
 // query selecting from from (the source's getRelationExistenceQuery),
 // selecting "*", and the table or alias R is selected as.
-func (r *Relation[P, R]) existenceQuery(conn *database.Connection, p parentRef) (*Q[R], string, error) {
-	q, rt, err := r.existenceBase(conn, p)
+func relExistenceQuery[P, R any](r *Relation[P, R], conn *database.Connection, p parentRef) (*Q[R], string, error) {
+	q, rt, err := relExistenceBase(r, conn, p)
 	if err != nil {
 		return nil, "", err
 	}
-	return r.attributeConditions(q, rt), rt, nil
+	return relAttributeConditions(r, q, rt), rt, nil
 }
 
 // existenceBase is existenceQuery without the relation's pending
 // attribute conditions.
-func (r *Relation[P, R]) existenceBase(conn *database.Connection, p parentRef) (*Q[R], string, error) {
+func relExistenceBase[P, R any](r *Relation[P, R], conn *database.Connection, p parentRef) (*Q[R], string, error) {
 	if err := r.Resolve(); err != nil {
 		return nil, "", err
 	}
@@ -244,15 +244,15 @@ func (r *Relation[P, R]) existenceBase(conn *database.Connection, p parentRef) (
 		q, rt := belongsToExistence(r.rm, conn, p.from, p.qualify(r.ForeignKey), r.OwnerKey)
 		return q, rt, nil
 	case r.Kind.through():
-		q, rt := r.throughExistence(conn, p)
+		q, rt := relThroughExistence(r, conn, p)
 		if err := q.Err(); err != nil {
 			return nil, "", err
 		}
 		return q, rt, nil
 	case r.Kind.pivoted():
-		return r.pivotExistence(conn, p)
+		return relPivotExistence(r, conn, p)
 	}
-	return r.hasOneOrManyExistence(conn, p)
+	return relHasOneOrManyExistence(r, conn, p)
 }
 
 // hasOneOrManyExistence is the existence query of HasOne, HasMany,
@@ -260,7 +260,7 @@ func (r *Relation[P, R]) existenceBase(conn *database.Connection, p parentRef) (
 // key, and for the morph kinds R's type column is the parent's alias. A
 // one-of-many relation also joins its aggregate subquery, without a
 // parent constraint (the source's mergeOneOfManyJoinsTo).
-func (r *Relation[P, R]) hasOneOrManyExistence(conn *database.Connection, p parentRef) (*Q[R], string, error) {
+func relHasOneOrManyExistence[P, R any](r *Relation[P, R], conn *database.Connection, p parentRef) (*Q[R], string, error) {
 	alias, rt := "", r.rm.Table
 	if p.from == r.rm.Table {
 		alias = relationCountHash(true)
@@ -274,15 +274,15 @@ func (r *Relation[P, R]) hasOneOrManyExistence(conn *database.Connection, p pare
 	q.b.WhereColumn(p.qualify(r.LocalKey), "=", rt+"."+fk)
 	group := []string{fk}
 	if r.Kind.morph() {
-		class, err := r.morphClass()
+		class, err := relMorphClass(r)
 		if err != nil {
 			return nil, "", err
 		}
 		q.b.Where(rt+"."+r.MorphType, "=", class)
 		group = append(group, r.MorphType)
 	}
-	if r.isOneOfMany() {
-		q = r.applyOneOfMany(context.Background(), conn, q, group, nil)
+	if relIsOneOfMany(r) {
+		q = relApplyOneOfMany(context.Background(), r, conn, q, group, nil)
 		if err := q.Err(); err != nil {
 			return nil, "", err
 		}
@@ -295,8 +295,8 @@ func (r *Relation[P, R]) hasOneOrManyExistence(conn *database.Connection, p pare
 // foreign key is the parent's key (and the pivot's type column is the
 // morph alias). Outside a self-relation the query is a pivot query, so
 // its constraints may use WherePivot.
-func (r *Relation[P, R]) pivotExistence(conn *database.Connection, p parentRef) (*Q[R], string, error) {
-	pr, err := r.pivot()
+func relPivotExistence[P, R any](r *Relation[P, R], conn *database.Connection, p parentRef) (*Q[R], string, error) {
+	pr, err := relPivot(r)
 	if err != nil {
 		return nil, "", err
 	}
@@ -327,17 +327,17 @@ func (r *Relation[P, R]) pivotExistence(conn *database.Connection, p parentRef) 
 // A one-of-many HasOneThrough also joins its aggregate subquery, matched
 // to the (possibly aliased) intermediate table's first key, as the
 // source's qualifyOneOfManyJoinWithThroughParentAlias.
-func (r *Relation[P, R]) throughExistence(conn *database.Connection, p parentRef) (*Q[R], string) {
-	q, rt, firstKey := r.throughExistenceBase(conn, p)
-	if r.isOneOfMany() {
-		q = r.throughOneOfMany(context.Background(), conn, q, firstKey, rt, nil)
+func relThroughExistence[P, R any](r *Relation[P, R], conn *database.Connection, p parentRef) (*Q[R], string) {
+	q, rt, firstKey := relThroughExistenceBase(r, conn, p)
+	if relIsOneOfMany(r) {
+		q = relThroughOneOfMany(context.Background(), r, conn, q, firstKey, rt, nil)
 	}
 	return q, rt
 }
 
 // throughExistenceBase is throughExistence without the one-of-many join;
 // it also returns the qualified first key of the intermediate table.
-func (r *Relation[P, R]) throughExistenceBase(conn *database.Connection, p parentRef) (*Q[R], string, string) {
+func relThroughExistenceBase[P, R any](r *Relation[P, R], conn *database.Connection, p parentRef) (*Q[R], string, string) {
 	tm := r.tm
 	from := p.from
 	switch from {
@@ -373,7 +373,7 @@ func (r *Relation[P, R]) throughExistenceBase(conn *database.Connection, p paren
 // hasQuery returns the subquery of a has check of the relation for the
 // parent query p.
 func (r *Relation[P, R]) hasQuery(conn *database.Connection, p parentRef, s hasSpec) (*query.Builder, error) {
-	q, _, err := r.existenceQuery(conn, p)
+	q, _, err := relExistenceQuery(r, conn, p)
 	if err != nil {
 		return nil, err
 	}
@@ -466,7 +466,7 @@ func (r *Relation[P, R]) morphValue(p *P) *Morph {
 	if r.Kind != MorphTo || r.One == nil {
 		return nil
 	}
-	return r.morphField(p)
+	return relMorphField(r, p)
 }
 
 // eagerConstraint returns fn as the eager-load constraint of the

@@ -54,7 +54,7 @@ import (
 // relation: OfMany must be "max" or "min" (any case) and OfManyColumn,
 // R's key by default, columns of R separated by "|". Only HasOne,
 // MorphOne and HasOneThrough relations may be one of many.
-func (r *Relation[P, R]) resolveOfMany() error {
+func relResolveOfMany[P, R any](r *Relation[P, R]) error {
 	if r.OfMany == "" {
 		if r.OfManyColumn != "" {
 			return fmt.Errorf("strata: relation %s.%s: OfManyColumn is set without OfMany", r.pm.Name, r.Name)
@@ -82,7 +82,7 @@ func (r *Relation[P, R]) resolveOfMany() error {
 
 // ofManyColumns returns the aggregated columns, innermost level first:
 // OfManyColumn's columns, then R's key unless listed.
-func (r *Relation[P, R]) ofManyColumns() []string {
+func relOfManyColumns[P, R any](r *Relation[P, R]) []string {
 	columns := strings.Split(r.OfManyColumn, "|")
 	if !slices.Contains(columns, r.rm.PrimaryKey) {
 		columns = append(columns, r.rm.PrimaryKey)
@@ -91,12 +91,12 @@ func (r *Relation[P, R]) ofManyColumns() []string {
 }
 
 // isOneOfMany reports whether the relation is one of many.
-func (r *Relation[P, R]) isOneOfMany() bool { return r.OfMany != "" }
+func relIsOneOfMany[P, R any](r *Relation[P, R]) bool { return r.OfMany != "" }
 
 // ofManyAlias is the alias of the aggregate subquery: the relation name,
 // or name + "_of_many" when it equals R's table (the source framework's
 // getDefaultOneOfManyJoinAlias).
-func (r *Relation[P, R]) ofManyAlias() string {
+func relOfManyAlias[P, R any](r *Relation[P, R]) string {
 	if r.Name == r.rm.Table {
 		return r.Name + "_of_many"
 	}
@@ -139,27 +139,27 @@ type ofManySpec[R any] struct {
 // innermost subquery, as the source framework's getRelationQuery. The
 // subqueries keep R's global scopes, except those removed from q. q
 // selects R's columns when it selects nothing.
-func (r *Relation[P, R]) applyOneOfMany(ctx context.Context, conn *database.Connection, q *Q[R], group []string, constrain func(sub *Q[R])) *Q[R] {
+func relApplyOneOfMany[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection, q *Q[R], group []string, constrain func(sub *Q[R])) *Q[R] {
 	gs := make([]ofManyGroup, len(group))
 	for i, g := range group {
 		gs[i] = ofManyGroup{sel: r.rm.qualify(g), name: g, outer: r.rm.qualify(g)}
 	}
-	return r.oneOfMany(ctx, conn, q, ofManySpec[R]{group: gs}, constrain)
+	return relOneOfMany(ctx, r, conn, q, ofManySpec[R]{group: gs}, constrain)
 }
 
 // throughOneOfMany is applyOneOfMany for a HasOneThrough relation: the
 // subqueries join the intermediate table and group by its first key,
 // matched to outerFirstKey; related is the table or alias of R in q.
-func (r *Relation[P, R]) throughOneOfMany(ctx context.Context, conn *database.Connection, q *Q[R], outerFirstKey, related string, constrain func(sub *Q[R])) *Q[R] {
-	return r.oneOfMany(ctx, conn, q, ofManySpec[R]{
+func relThroughOneOfMany[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection, q *Q[R], outerFirstKey, related string, constrain func(sub *Q[R])) *Q[R] {
+	return relOneOfMany(ctx, r, conn, q, ofManySpec[R]{
 		group:   []ofManyGroup{{sel: r.tm.qualify(r.FirstKey), name: r.FirstKey, outer: outerFirstKey}},
 		related: related,
-		prep:    r.throughSubJoin,
+		prep:    func(sub *Q[R]) { relThroughSubJoin(r, sub) },
 	}, constrain)
 }
 
 // oneOfMany implements applyOneOfMany for any spec.
-func (r *Relation[P, R]) oneOfMany(ctx context.Context, conn *database.Connection, q *Q[R], spec ofManySpec[R], constrain func(sub *Q[R])) *Q[R] {
+func relOneOfMany[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection, q *Q[R], spec ofManySpec[R], constrain func(sub *Q[R])) *Q[R] {
 	if q.err != nil {
 		return q
 	}
@@ -168,8 +168,8 @@ func (r *Relation[P, R]) oneOfMany(ctx context.Context, conn *database.Connectio
 		sub    *Q[R]
 		cols   []string // the aggregated columns of the level, newest first
 	}
-	columns := r.ofManyColumns()
-	alias := r.ofManyAlias()
+	columns := relOfManyColumns(r)
+	alias := relOfManyAlias(r)
 	prefix := conn.TablePrefix()
 	related := spec.related
 	if related == "" {
@@ -195,7 +195,7 @@ func (r *Relation[P, R]) oneOfMany(ctx context.Context, conn *database.Connectio
 	}
 	var prev *level
 	for i, column := range columns {
-		sub := r.relatedQ(ctx, conn)
+		sub := relRelatedQ(ctx, r, conn)
 		sub.removed, sub.removeAll = slices.Clone(q.removed), q.removeAll
 		cols := []string{column}
 		if prev != nil {
@@ -256,7 +256,7 @@ func (r *Relation[P, R]) IsCurrent(ctx context.Context, p *P, m *R) (bool, error
 		if _, _, ok := matchKey(r.pm.Value(p, r.pCol)); !ok {
 			return false, nil
 		}
-	case !r.isOneOfMany() || !r.Is(p, m):
+	case !relIsOneOfMany(r) || !r.Is(p, m):
 		return r.Is(p, m), nil
 	}
 	return r.Query(ctx, p).WhereKey(r.rm.key(m)).Exists(ctx)

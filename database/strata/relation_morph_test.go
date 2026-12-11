@@ -161,7 +161,7 @@ func TestMorphManyQueryAndEager(t *testing.T) {
 	if _, err := Query[mpOrphan](ctx).With("comments").Get(ctx); !errors.As(err, &cmv) {
 		t.Errorf("orphan eager err = %v", err)
 	}
-	if err := mpOrphanNotes.setForeign(&o, &mpComment{}); !errors.As(err, &cmv) {
+	if err := relSetForeign(mpOrphanNotes, &o, &mpComment{}); !errors.As(err, &cmv) {
 		t.Errorf("orphan setForeign err = %v", err)
 	}
 }
@@ -193,7 +193,7 @@ func TestMorphSetForeignAndSave(t *testing.T) {
 	w := mpSeed(ctx, t)
 	c := mpComment{Body: "new"}
 	must(t, mpVideoComments.Resolve())
-	must(t, mpVideoComments.setForeign(&w.video2, &c))
+	must(t, relSetForeign(mpVideoComments, &w.video2, &c))
 	if c.CommentableID != w.video2.ID || c.CommentableType != "video" {
 		t.Fatalf("comment = %+v", c)
 	}
@@ -457,7 +457,7 @@ func TestMorphToTouch(t *testing.T) {
 	c, err := Query[mpComment](ctx).Where("body", "v1-a").FirstOrFail(ctx)
 	must(t, err)
 	clock.Travel(time.Hour)
-	must(t, mpCommentable.touchMorphTo(ctx, &c, map[touchKey]bool{}))
+	must(t, relTouchMorphTo(ctx, mpCommentable, &c, map[touchKey]bool{}))
 	v, err := FindOrFail[mpVideo](ctx, w.video1.ID)
 	must(t, err)
 	if !v.UpdatedAt.Equal(clock.Now().Truncate(time.Second)) {
@@ -469,20 +469,20 @@ func TestMorphToTouch(t *testing.T) {
 	t.Cleanup(func() { FlushEventListeners[mpVideo]() })
 	must(t, Load(ctx, &c, "commentable"))
 	clock.Travel(time.Hour)
-	must(t, mpCommentable.touchMorphTo(ctx, &c, map[touchKey]bool{}))
+	must(t, relTouchMorphTo(ctx, mpCommentable, &c, map[touchKey]bool{}))
 	if saved != 1 {
 		t.Errorf("saved fired %d times", saved)
 	}
 	// No type, unknown type, ignored touches.
 	none := mpComment{}
-	must(t, mpCommentable.touchMorphTo(ctx, &none, nil))
+	must(t, relTouchMorphTo(ctx, mpCommentable, &none, nil))
 	bad := mpComment{CommentableType: "podcast", CommentableID: 1}
-	if err := mpCommentable.touchMorphTo(ctx, &bad, nil); err == nil {
+	if err := relTouchMorphTo(ctx, mpCommentable, &bad, nil); err == nil {
 		t.Error("unknown type touched")
 	}
 	noKey := mpComment{CommentableType: "post"}
-	must(t, mpCommentable.touchMorphTo(ctx, &noKey, nil))
-	must(t, mpCommentable.touchMorphTo(WithoutTouching(ctx), &c, nil))
+	must(t, relTouchMorphTo(ctx, mpCommentable, &noKey, nil))
+	must(t, relTouchMorphTo(WithoutTouching(ctx), mpCommentable, &c, nil))
 }
 
 // Source: DatabaseEloquentMorphToManyTest / EloquentMorphToManyTest.
@@ -630,7 +630,7 @@ func TestMorphToTextIDsAndOwnerKey(t *testing.T) {
 	if err := AssociateMorph(bad, &c, &w.post1); err == nil {
 		t.Error("bad owner key associated")
 	}
-	if err := bad.touchMorphTo(ctx, &got[0], nil); err == nil {
+	if err := relTouchMorphTo(ctx, bad, &got[0], nil); err == nil {
 		t.Error("bad owner key touched")
 	}
 	if _, err := MorphQuery[mpPost](ctx, bad, &got[0]).Get(ctx); err == nil {

@@ -300,8 +300,8 @@ func eagerLoadModels[T any](ctx context.Context, conn *database.Connection, mode
 
 // eagerQuery builds the related query of an eager load: R's query with
 // the nested loads and removals.
-func (r *Relation[P, R]) eagerQuery(ctx context.Context, conn *database.Connection, n *eagerNode[P]) *Q[R] {
-	rq := r.relatedQ(ctx, conn)
+func relEagerQuery[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection, n *eagerNode[P]) *Q[R] {
+	rq := relRelatedQ(ctx, r, conn)
 	if len(n.nested) > 0 {
 		rq.With(n.nested...)
 	}
@@ -313,10 +313,10 @@ func (r *Relation[P, R]) eagerQuery(ctx context.Context, conn *database.Connecti
 
 // constrainEager applies the node's columns and constraint to rq, after
 // the eager constraints, in the source framework's order.
-func (r *Relation[P, R]) constrainEager(rq *Q[R], n *eagerNode[P]) error {
+func relConstrainEager[P, R any](r *Relation[P, R], rq *Q[R], n *eagerNode[P]) error {
 	if len(n.columns) > 0 {
 		cols := n.columns
-		if r.Kind.pivoted() || r.Kind.through() || r.isOneOfMany() {
+		if r.Kind.pivoted() || r.Kind.through() || relIsOneOfMany(r) {
 			cols = make([]any, len(n.columns))
 			for i, c := range n.columns {
 				if s, ok := c.(string); ok {
@@ -334,7 +334,7 @@ func (r *Relation[P, R]) constrainEager(rq *Q[R], n *eagerNode[P]) error {
 		}
 		fn(rq)
 	}
-	r.eagerLimit(rq)
+	relEagerLimit(r, rq)
 	return nil
 }
 
@@ -344,12 +344,12 @@ func (r *Relation[P, R]) constrainEager(rq *Q[R], n *eagerNode[P]) error {
 // numbers the related rows of each parent with row_number() and keeps
 // the first n, after the offset if one is set. Other kinds keep a plain
 // limit, as in the source.
-func (r *Relation[P, R]) eagerLimit(rq *Q[R]) {
+func relEagerLimit[P, R any](r *Relation[P, R], rq *Q[R]) {
 	cl := rq.b.Clauses()
 	if !cl.HasLimit {
 		return
 	}
-	col, ok := r.groupLimitColumn(rq)
+	col, ok := relGroupLimitColumn(r, rq)
 	if !ok {
 		return
 	}
@@ -360,7 +360,7 @@ func (r *Relation[P, R]) eagerLimit(rq *Q[R]) {
 // groupLimitColumn returns the column that groups the related rows by
 // parent (the source's getExistenceCompareKey), or the alias the legacy
 // MySQL group limit (before 8.0.11) partitions the derived table by.
-func (r *Relation[P, R]) groupLimitColumn(rq *Q[R]) (string, bool) {
+func relGroupLimitColumn[P, R any](r *Relation[P, R], rq *Q[R]) (string, bool) {
 	legacy := false
 	if l, ok := rq.b.Grammar().(interface{ UseLegacyGroupLimit(*query.Builder) bool }); ok {
 		legacy = l.UseLegacyGroupLimit(rq.b)
@@ -369,7 +369,7 @@ func (r *Relation[P, R]) groupLimitColumn(rq *Q[R]) (string, bool) {
 	case r.Kind == HasOne || r.Kind == HasMany || r.Kind == MorphOne || r.Kind == MorphMany:
 		return r.rm.qualify(r.rm.Columns[r.rCol]), true
 	case r.Kind.pivoted():
-		pr, err := r.pivot()
+		pr, err := relPivot(r)
 		if err != nil {
 			return "", false
 		}
@@ -390,14 +390,14 @@ func (r *Relation[P, R]) groupLimitColumn(rq *Q[R]) (string, bool) {
 // source framework's eagerLoadRelation: addEagerConstraints, the
 // constraint, getEager and match).
 func (r *Relation[P, R]) eagerLoad(ctx context.Context, conn *database.Connection, parents []*P, n *eagerNode[P]) error {
-	if err := r.eagerLoadRelation(ctx, conn, parents, n); err != nil {
+	if err := relEagerLoadRelation(ctx, r, conn, parents, n); err != nil {
 		return err
 	}
-	return r.applyInverse(parents)
+	return relApplyInverse(r, parents)
 }
 
 // eagerLoadRelation is eagerLoad before the inverse relation is applied.
-func (r *Relation[P, R]) eagerLoadRelation(ctx context.Context, conn *database.Connection, parents []*P, n *eagerNode[P]) error {
+func relEagerLoadRelation[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection, parents []*P, n *eagerNode[P]) error {
 	if err := r.Resolve(); err != nil {
 		return err
 	}
@@ -406,55 +406,55 @@ func (r *Relation[P, R]) eagerLoadRelation(ctx context.Context, conn *database.C
 	}
 	switch {
 	case r.Kind.morph():
-		return r.morphEager(ctx, conn, parents, n)
+		return relMorphEager(ctx, r, conn, parents, n)
 	case r.Kind.through():
-		return r.throughEager(ctx, conn, parents, n)
+		return relThroughEager(ctx, r, conn, parents, n)
 	}
-	rq := r.eagerQuery(ctx, conn, n)
-	r.initRelation(parents)
+	rq := relEagerQuery(ctx, r, conn, n)
+	relInitRelation(r, parents)
 	if r.Kind.pivoted() {
 		// Join the pivot first, so pivot clauses in the constraint
 		// (WherePivot, OrderByPivot) see it.
-		rq = r.belongsToManyJoin(rq)
-		if err := r.constrainEager(rq, n); err != nil {
+		rq = relBelongsToManyJoin(r, rq)
+		if err := relConstrainEager(r, rq, n); err != nil {
 			return err
 		}
-		if err := r.belongsToManyEager(ctx, parents, rq); err != nil {
+		if err := relBelongsToManyEager(ctx, r, parents, rq); err != nil {
 			return err
 		}
-		r.markAll(parents)
+		relMarkAll(r, parents)
 		return nil
 	}
 	keys := keysOf(r.pm, parents, r.pCol)
 	if len(keys) == 0 {
 		// The source framework skips the query when no key was found.
-		r.matchDefaults(parents)
-		r.markAll(parents)
+		relMatchDefaults(r, parents)
+		relMarkAll(r, parents)
 		return nil
 	}
 	col := r.rm.qualify(r.rm.Columns[r.rCol])
-	if r.isOneOfMany() {
+	if relIsOneOfMany(r) {
 		// The parent constraint goes into the aggregate subquery, as the
 		// source framework's getRelationQuery.
-		rq = r.applyOneOfMany(ctx, conn, rq, []string{r.rm.Columns[r.rCol]}, func(sub *Q[R]) { sub.WhereIn(col, keys) })
+		rq = relApplyOneOfMany(ctx, r, conn, rq, []string{r.rm.Columns[r.rCol]}, func(sub *Q[R]) { sub.WhereIn(col, keys) })
 	} else {
 		rq.WhereIn(col, keys)
 	}
-	if err := r.constrainEager(rq, n); err != nil {
+	if err := relConstrainEager(r, rq, n); err != nil {
 		return err
 	}
 	results, err := rq.Get(ctx)
 	if err != nil {
 		return err
 	}
-	r.match(parents, results)
-	r.markAll(parents)
+	relMatch(r, parents, results)
+	relMarkAll(r, parents)
 	return nil
 }
 
 // initRelation empties the field on every parent (the source framework's
 // initRelation): nil for one relations, an empty slice for many.
-func (r *Relation[P, R]) initRelation(parents []*P) {
+func relInitRelation[P, R any](r *Relation[P, R], parents []*P) {
 	for _, p := range parents {
 		if r.Kind.one() {
 			*r.One(p) = nil
@@ -464,7 +464,7 @@ func (r *Relation[P, R]) initRelation(parents []*P) {
 	}
 }
 
-func (r *Relation[P, R]) markAll(parents []*P) {
+func relMarkAll[P, R any](r *Relation[P, R], parents []*P) {
 	if r.index < 0 {
 		return
 	}
@@ -474,18 +474,18 @@ func (r *Relation[P, R]) markAll(parents []*P) {
 }
 
 // matchDefaults gives one relations with WithDefault their default model.
-func (r *Relation[P, R]) matchDefaults(parents []*P) {
+func relMatchDefaults[P, R any](r *Relation[P, R], parents []*P) {
 	if !r.WithDefault || !r.Kind.one() {
 		return
 	}
 	for _, p := range parents {
-		*r.One(p) = r.defaultModel(p)
+		*r.One(p) = relDefaultModel(r, p)
 	}
 }
 
 // defaultModel is the withDefault model: a new R, with the foreign key
 // set for HasOne as in the source framework.
-func (r *Relation[P, R]) defaultModel(p *P) *R {
+func relDefaultModel[P, R any](r *Relation[P, R], p *P) *R {
 	m := new(R)
 	if r.Kind == HasOne {
 		_ = r.rm.set(m, r.rCol, r.pm.Value(p, r.pCol))
@@ -494,7 +494,7 @@ func (r *Relation[P, R]) defaultModel(p *P) *R {
 }
 
 // match assigns the results to their parents.
-func (r *Relation[P, R]) match(parents []*P, results []R) {
+func relMatch[P, R any](r *Relation[P, R], parents []*P, results []R) {
 	switch r.Kind {
 	case BelongsTo:
 		// The last result of a key wins, as the source's dictionary.
@@ -504,7 +504,7 @@ func (r *Relation[P, R]) match(parents []*P, results []R) {
 				dict[k] = i
 			}
 		}
-		r.assignOne(parents, results, dict)
+		relAssignOne(r, parents, results, dict)
 	case HasOne:
 		// The first result of a key wins.
 		dict := make(map[any]int, len(results))
@@ -515,13 +515,13 @@ func (r *Relation[P, R]) match(parents []*P, results []R) {
 				}
 			}
 		}
-		r.assignOne(parents, results, dict)
+		relAssignOne(r, parents, results, dict)
 	case HasMany:
-		r.assignMany(parents, results)
+		relAssignMany(r, parents, results)
 	}
 }
 
-func (r *Relation[P, R]) assignOne(parents []*P, results []R, dict map[any]int) {
+func relAssignOne[P, R any](r *Relation[P, R], parents []*P, results []R, dict map[any]int) {
 	for _, p := range parents {
 		if k, _, ok := matchKey(r.pm.Value(p, r.pCol)); ok {
 			if i, found := dict[k]; found {
@@ -530,7 +530,7 @@ func (r *Relation[P, R]) assignOne(parents []*P, results []R, dict map[any]int) 
 			}
 		}
 		if r.WithDefault {
-			*r.One(p) = r.defaultModel(p)
+			*r.One(p) = relDefaultModel(r, p)
 		}
 	}
 }
@@ -538,7 +538,7 @@ func (r *Relation[P, R]) assignOne(parents []*P, results []R, dict map[any]int) 
 // assignMany groups the results by foreign key and gives every parent
 // its group as a sub-slice of one backing array (capped, so appending to
 // one parent's slice cannot overwrite another's).
-func (r *Relation[P, R]) assignMany(parents []*P, results []R) {
+func relAssignMany[P, R any](r *Relation[P, R], parents []*P, results []R) {
 	groups := make(map[any]int, len(parents))
 	gid := make([]int, len(results))
 	var counts []int
@@ -603,7 +603,7 @@ func (r *Relation[P, R]) loadMissing(ctx context.Context, conn *database.Connect
 		return err
 	}
 	if r.Kind == MorphTo {
-		return r.morphToLoadMissing(ctx, conn, parents, n)
+		return relMorphToLoadMissing(ctx, r, conn, parents, n)
 	}
 	var need, have []*P
 	for _, p := range parents {
@@ -621,7 +621,7 @@ func (r *Relation[P, R]) loadMissing(ctx context.Context, conn *database.Connect
 	if len(have) == 0 || len(n.nested) == 0 {
 		return nil
 	}
-	children := r.children(have)
+	children := relChildren(r, have)
 	if len(children) == 0 {
 		return nil
 	}
@@ -644,7 +644,7 @@ func (r *Relation[P, R]) loadMissing(ctx context.Context, conn *database.Connect
 }
 
 // children returns the distinct related models loaded into parents.
-func (r *Relation[P, R]) children(parents []*P) []*R {
+func relChildren[P, R any](r *Relation[P, R], parents []*P) []*R {
 	var out []*R
 	seen := map[*R]bool{}
 	add := func(c *R) {
