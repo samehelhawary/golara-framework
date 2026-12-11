@@ -5,7 +5,7 @@ import (
 )
 
 // {{ class }} observes {{ model }} models. Register it at boot with
-// strata.Observe[{{ model }}]({{ class }}{}).
+// strata.Observe[*{{ model }}]({{ class }}{}).
 type {{ class }} struct{}
 
 // Created handles the {{ model }} "created" event.

@@ -155,14 +155,14 @@ func (e *IdentificationError) Error() string {
 // Configure relationships in an init function when resources refer to
 // each other, so their package variables do not depend on one another.
 type JSONAPIResource[T any] struct {
-	attrs     func(c *http.Ctx, m *T) Map
+	attrs     func(c *http.Ctx, m T) Map
 	attrNames []string
 	typ       string
-	typeFn    func(c *http.Ctx, m *T) string
-	idFn      func(c *http.Ctx, m *T) string
+	typeFn    func(c *http.Ctx, m T) string
+	idFn      func(c *http.Ctx, m T) string
 	rels      []JSONAPIRelationship[T]
-	links     func(c *http.Ctx, m *T) Map
-	meta      func(c *http.Ctx, m *T) Map
+	links     func(c *http.Ctx, m T) Map
+	meta      func(c *http.Ctx, m T) Map
 }
 
 // JSONAPI returns a JSON:API resource whose attributes are those attrs
@@ -171,7 +171,7 @@ type JSONAPIResource[T any] struct {
 // encoding for other types. Values in the Map may be Missing, merges,
 // and func() any or func(*http.Ctx) any, called only when their field is
 // in the fieldset.
-func JSONAPI[T any](attrs func(c *http.Ctx, m *T) Map) *JSONAPIResource[T] {
+func JSONAPI[T any](attrs func(c *http.Ctx, m T) Map) *JSONAPIResource[T] {
 	return &JSONAPIResource[T]{attrs: attrs}
 }
 
@@ -188,14 +188,14 @@ func (r *JSONAPIResource[T]) AttributeNames(names ...string) *JSONAPIResource[T]
 func (r *JSONAPIResource[T]) Type(t string) *JSONAPIResource[T] { r.typ = t; return r }
 
 // TypeFunc computes the type of each resource object.
-func (r *JSONAPIResource[T]) TypeFunc(fn func(c *http.Ctx, m *T) string) *JSONAPIResource[T] {
+func (r *JSONAPIResource[T]) TypeFunc(fn func(c *http.Ctx, m T) string) *JSONAPIResource[T] {
 	r.typeFn = fn
 	return r
 }
 
 // ID sets how each resource object's ID is computed (the source
 // framework's toId); without it, a model's ID is its key.
-func (r *JSONAPIResource[T]) ID(fn func(c *http.Ctx, m *T) string) *JSONAPIResource[T] {
+func (r *JSONAPIResource[T]) ID(fn func(c *http.Ctx, m T) string) *JSONAPIResource[T] {
 	r.idFn = fn
 	return r
 }
@@ -209,26 +209,20 @@ func (r *JSONAPIResource[T]) Relationships(rels ...JSONAPIRelationship[T]) *JSON
 
 // Links sets each resource object's links (the source framework's
 // toLinks).
-func (r *JSONAPIResource[T]) Links(fn func(c *http.Ctx, m *T) Map) *JSONAPIResource[T] {
+func (r *JSONAPIResource[T]) Links(fn func(c *http.Ctx, m T) Map) *JSONAPIResource[T] {
 	r.links = fn
 	return r
 }
 
 // Meta sets each resource object's meta information (the source
 // framework's toMeta).
-func (r *JSONAPIResource[T]) Meta(fn func(c *http.Ctx, m *T) Map) *JSONAPIResource[T] {
+func (r *JSONAPIResource[T]) Meta(fn func(c *http.Ctx, m T) Map) *JSONAPIResource[T] {
 	r.meta = fn
 	return r
 }
 
 // Make returns the resource for m, ready to respond.
 func (r *JSONAPIResource[T]) Make(m T) *JSONAPIItem[T] {
-	return &JSONAPIItem[T]{r: r, m: &m, usesQuery: true}
-}
-
-// MakePtr returns the resource for *m, keeping m's identity; a nil m is
-// written as null data.
-func (r *JSONAPIResource[T]) MakePtr(m *T) *JSONAPIItem[T] {
 	return &JSONAPIItem[T]{r: r, m: m, usesQuery: true}
 }
 
@@ -268,8 +262,8 @@ type Relationship[P, R any] struct {
 	name   string
 	rel    *strata.Relation[P, R]
 	res    *JSONAPIResource[R]
-	many   func(c *http.Ctx, p *P) []*R
-	one    func(c *http.Ctx, p *P) *R
+	many   func(c *http.Ctx, p P) []R
+	one    func(c *http.Ctx, p P) R
 	unique bool
 }
 
@@ -286,13 +280,13 @@ func Rel[P, R any](rel *strata.Relation[P, R], res ...*JSONAPIResource[R]) *Rela
 
 // RelMany returns a to-many relationship whose related values fn returns.
 // Pointers into the model's loaded relation keep their identity.
-func RelMany[P, R any](name string, res *JSONAPIResource[R], fn func(c *http.Ctx, p *P) []*R) *Relationship[P, R] {
+func RelMany[P, R any](name string, res *JSONAPIResource[R], fn func(c *http.Ctx, p P) []R) *Relationship[P, R] {
 	return &Relationship[P, R]{name: name, res: res, many: fn, unique: true}
 }
 
 // RelOne returns a to-one relationship whose related value fn returns
 // (nil for none).
-func RelOne[P, R any](name string, res *JSONAPIResource[R], fn func(c *http.Ctx, p *P) *R) *Relationship[P, R] {
+func RelOne[P, R any](name string, res *JSONAPIResource[R], fn func(c *http.Ctx, p P) R) *Relationship[P, R] {
 	return &Relationship[P, R]{name: name, res: res, one: fn, unique: true}
 }
 
@@ -302,13 +296,13 @@ func (rl *Relationship[P, R]) As(name string) *Relationship[P, R] { rl.name = na
 // Using makes a to-many relationship of a Strata relation return what fn
 // returns, after the relation is loaded (the source framework's closure
 // relationships): to filter the related models, for one.
-func (rl *Relationship[P, R]) Using(fn func(c *http.Ctx, p *P) []*R) *Relationship[P, R] {
+func (rl *Relationship[P, R]) Using(fn func(c *http.Ctx, p P) []R) *Relationship[P, R] {
 	rl.many, rl.one = fn, nil
 	return rl
 }
 
 // UsingOne is Using for a to-one relationship.
-func (rl *Relationship[P, R]) UsingOne(fn func(c *http.Ctx, p *P) *R) *Relationship[P, R] {
+func (rl *Relationship[P, R]) UsingOne(fn func(c *http.Ctx, p P) R) *Relationship[P, R] {
 	rl.one, rl.many = fn, nil
 	return rl
 }
@@ -369,30 +363,25 @@ func relationPaths[T any](res *JSONAPIResource[T], r *JSONAPIRequest, nested []s
 
 // related returns the related values: many is set for a to-many
 // relationship.
-func (rl *Relationship[P, R]) related(c *http.Ctx, p *P) (items []*R, one *R, many bool) {
+func (rl *Relationship[P, R]) related(c *http.Ctx, p P) (items []R, one R, many bool) {
 	switch {
 	case rl.many != nil:
-		return rl.many(c, p), nil, true
+		return rl.many(c, p), one, true
 	case rl.one != nil:
 		return nil, rl.one(c, p), false
 	case rl.rel.Many != nil:
-		s := *rl.rel.Many(p)
-		items = make([]*R, len(s))
-		for i := range s {
-			items[i] = &s[i]
-		}
-		return items, nil, true
+		return *rl.rel.Many(p), one, true
 	case rl.rel.One != nil:
 		return nil, *rl.rel.One(p), false
 	}
-	return nil, nil, false
+	return nil, one, false
 }
 
 func (rl *Relationship[P, R]) resolve(n *apiNode[P], r *JSONAPIRequest) (object, error) {
 	nested := n.requestedRelationships(r, rl.name)
 	res := rl.resource()
 	items, one, many := rl.related(r.c, n.m)
-	identify := func(m *R) (object, error) {
+	identify := func(m R) (object, error) {
 		child := newNode(res, m)
 		child.requested, child.requestedSet = nested, true
 		if len(nested) > 0 {
@@ -415,7 +404,7 @@ func (rl *Relationship[P, R]) resolve(n *apiNode[P], r *JSONAPIRequest) (object,
 	if many {
 		ids := make(list, 0, len(items))
 		for _, m := range items {
-			if m == nil {
+			if isNilValue(m) {
 				continue
 			}
 			o, err := identify(m)
@@ -426,7 +415,7 @@ func (rl *Relationship[P, R]) resolve(n *apiNode[P], r *JSONAPIRequest) (object,
 		}
 		return object{{"data", ids}}, nil
 	}
-	if one == nil {
+	if isNilValue(one) {
 		return object{{"data", nil}}, nil
 	}
 	o, err := identify(one)
@@ -460,7 +449,7 @@ type loadedEntry struct {
 // apiNode is a resource object of a T.
 type apiNode[T any] struct {
 	res          *JSONAPIResource[T]
-	m            *T
+	m            T
 	usesQuery    bool
 	includePrev  bool
 	requested    []string
@@ -470,7 +459,7 @@ type apiNode[T any] struct {
 	loaded       []loadedEntry
 }
 
-func newNode[T any](res *JSONAPIResource[T], m *T) *apiNode[T] {
+func newNode[T any](res *JSONAPIResource[T], m T) *apiNode[T] {
 	return &apiNode[T]{res: res, m: m, usesQuery: true}
 }
 
@@ -782,7 +771,7 @@ func (n *apiNode[T]) resourceObject(r *JSONAPIRequest) (object, error) {
 	}
 	for _, f := range []struct {
 		key string
-		fn  func(*http.Ctx, *T) Map
+		fn  func(*http.Ctx, T) Map
 	}{{"links", n.res.links}, {"meta", n.res.meta}} {
 		if f.fn == nil {
 			continue
@@ -905,7 +894,7 @@ func sendJSONAPI(c *http.Ctx, b *bytes.Buffer, status int, headers [][2]string) 
 // JSONAPIItem is a JSON:API resource for one value, ready to respond.
 type JSONAPIItem[T any] struct {
 	r          *JSONAPIResource[T]
-	m          *T
+	m          T
 	usesQuery  bool
 	additional Map
 	resp       response
@@ -940,7 +929,7 @@ func (it *JSONAPIItem[T]) Header(key, value string) *JSONAPIItem[T] {
 
 // document resolves the resource object and the included ones.
 func (it *JSONAPIItem[T]) document(c *http.Ctx) (any, list, error) {
-	if it.m == nil {
+	if isNilValue(it.m) {
 		return nil, nil, nil
 	}
 	r := NewJSONAPIRequest(c)
@@ -999,7 +988,7 @@ func (it *JSONAPIItem[T]) Respond(c *http.Ctx) error {
 		return err
 	}
 	status := it.resp.status
-	if status == 0 && it.m != nil && recentlyCreated(it.m) {
+	if status == 0 && recentlyCreated(it.m) {
 		status = 201
 	}
 	return sendJSONAPI(c, b, status, it.resp.headers)
@@ -1070,7 +1059,7 @@ func (col *JSONAPICollection[T]) document(c *http.Ctx) (list, list, error) {
 	data := make(list, len(col.items))
 	var entries []includedEntry
 	for i := range col.items {
-		n := newNode(col.r, &col.items[i])
+		n := newNode(col.r, col.items[i])
 		obj, err := n.resourceObject(r)
 		if err != nil {
 			return nil, nil, err

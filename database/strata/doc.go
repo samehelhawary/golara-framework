@@ -6,8 +6,8 @@
 // "golara gen models" as a [Meta] registered in an init function, so the
 // runtime never uses reflection:
 //
-//	users, err := strata.Query[User](ctx).Where("votes", ">", 100).Get(ctx)
-//	user, err := strata.FindOrFail[User](ctx, 1)
+//	users, err := strata.Query[*User](ctx).Where("votes", ">", 100).Get(ctx)
+//	user, err := strata.FindOrFail[*User](ctx, 1)
 //	user.Name = "Taylor"
 //	err = strata.Save(ctx, &user) // updates only the dirty columns
 //

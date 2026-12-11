@@ -23,7 +23,7 @@ type rUser struct {
 	strata.IDModel
 	Name  string
 	Email string
-	Posts []rPost
+	Posts []*rPost
 }
 
 func (u rUser) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&u) }
@@ -35,16 +35,16 @@ type rPost struct {
 	Author *rUser
 }
 
-var userPosts = &strata.Relation[rUser, rPost]{Name: "posts", Kind: strata.HasMany, Many: func(m *rUser) *[]rPost { return &m.Posts }}
-var postAuthor = &strata.Relation[rPost, rUser]{Name: "author", Kind: strata.BelongsTo, ForeignKey: "user_id", One: func(m *rPost) **rUser { return &m.Author }}
+var userPosts = &strata.Relation[*rUser, *rPost]{Name: "posts", Kind: strata.HasMany, Many: func(m *rUser) *[]*rPost { return &m.Posts }}
+var postAuthor = &strata.Relation[*rPost, *rUser]{Name: "author", Kind: strata.BelongsTo, ForeignKey: "user_id", One: func(m *rPost) **rUser { return &m.Author }}
 
 func init() {
-	strata.Register(&strata.Meta[rUser]{
+	strata.Register(&strata.Meta[*rUser]{
 		Name: "User", Table: "r_users", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Timestamps: true, CreatedAt: "created_at", UpdatedAt: "updated_at",
 		Columns:   []string{"id", "name", "email", "created_at", "updated_at"},
 		Hidden:    []string{"created_at", "updated_at"},
-		Relations: []strata.Relationship[rUser]{userPosts},
+		Relations: []strata.Relationship[*rUser]{userPosts},
 		Ptr: func(m *rUser, i int) any {
 			return [...]any{&m.ID, &m.Name, &m.Email, &m.CreatedAt, &m.UpdatedAt}[i]
 		},
@@ -53,11 +53,11 @@ func init() {
 		},
 		State: func(m *rUser) *strata.State { return m.StrataState() },
 	})
-	strata.Register(&strata.Meta[rPost]{
+	strata.Register(&strata.Meta[*rPost]{
 		Name: "Post", Table: "r_posts", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Timestamps: true, CreatedAt: "created_at", UpdatedAt: "updated_at",
 		Columns:   []string{"id", "user_id", "title", "created_at", "updated_at"},
-		Relations: []strata.Relationship[rPost]{postAuthor},
+		Relations: []strata.Relationship[*rPost]{postAuthor},
 		Ptr: func(m *rPost, i int) any {
 			return [...]any{&m.ID, &m.UserID, &m.Title, &m.CreatedAt, &m.UpdatedAt}[i]
 		},
@@ -100,7 +100,7 @@ func setup(t testing.TB) {
 }
 
 // post is the source test's PostResource.
-var postResource = resource.Of(func(_ *http.Ctx, p rPost) resource.Map {
+var postResource = resource.Of(func(_ *http.Ctx, p *rPost) resource.Map {
 	return resource.Map{{"id", p.ID}, {"title", p.Title}, {"custom", true}}
 })
 
@@ -119,8 +119,8 @@ func assertBody(t *testing.T, res *httptest.Response, status int, want string) {
 	}
 }
 
-func post(id int64, title string) rPost {
-	var p rPost
+func post(id int64, title string) *rPost {
+	p := &rPost{}
 	p.ID, p.Title = id, title
 	return p
 }
@@ -137,15 +137,15 @@ func TestItemMarshalJSON(t *testing.T) {
 	if err != nil || string(b) != `{"id":5,"title":"Test Title","custom":true}` {
 		t.Errorf("json = %s, %v", b, err)
 	}
-	b, err = postResource.MakePtr(nil).MarshalJSON()
+	b, err = postResource.Make(nil).MarshalJSON()
 	if err != nil || string(b) != "null" {
 		t.Errorf("nil = %s, %v", b, err)
 	}
 	p := post(1, "x")
-	if b, _ := postResource.MakePtr(&p).MarshalJSON(); !strings.Contains(string(b), `"id":1`) {
+	if b, _ := postResource.Make(p).MarshalJSON(); !strings.Contains(string(b), `"id":1`) {
 		t.Errorf("ptr = %s", b)
 	}
-	if b, err := postResource.Collection([]rPost{p}).MarshalJSON(); err != nil || string(b) != `[{"id":1,"title":"x","custom":true}]` {
+	if b, err := postResource.Collection([]*rPost{p}).MarshalJSON(); err != nil || string(b) != `[{"id":1,"title":"x","custom":true}]` {
 		t.Errorf("collection = %s, %v", b, err)
 	}
 }
@@ -155,7 +155,7 @@ func TestItemMarshalJSON(t *testing.T) {
 func TestWrapping(t *testing.T) {
 	t.Cleanup(resource.FlushState)
 	p := post(5, "Test Title")
-	keyed := resource.Of(func(_ *http.Ctx, p rPost) resource.Map {
+	keyed := resource.Of(func(_ *http.Ctx, p *rPost) resource.Map {
 		return resource.Map{{"data", resource.Map{{"id", p.ID}}}}
 	})
 	for name, tt := range map[string]struct {
@@ -163,19 +163,19 @@ func TestWrapping(t *testing.T) {
 		want string
 	}{
 		"no wrap": {func(c *http.Ctx) error {
-			return resource.Of(func(_ *http.Ctx, p rPost) resource.Map { return resource.Map{{"id", p.ID}} }).WithoutWrapping().Make(p).Respond(c)
+			return resource.Of(func(_ *http.Ctx, p *rPost) resource.Map { return resource.Map{{"id", p.ID}} }).WithoutWrapping().Make(p).Respond(c)
 		}, `{"id":5}`},
 		"custom wrapper": {func(c *http.Ctx) error {
-			return resource.Of(func(_ *http.Ctx, p rPost) resource.Map { return resource.Map{{"id", p.ID}} }).Wrap("post").Make(p).Respond(c)
+			return resource.Of(func(_ *http.Ctx, p *rPost) resource.Map { return resource.Map{{"id", p.ID}} }).Wrap("post").Make(p).Respond(c)
 		}, `{"post":{"id":5}}`},
 		"already wrapped": {func(c *http.Ctx) error { return keyed.Make(p).Respond(c) }, `{"data":{"id":5}}`},
 		"forced": {func(c *http.Ctx) error {
-			return resource.Of(func(_ *http.Ctx, p rPost) resource.Map {
+			return resource.Of(func(_ *http.Ctx, p *rPost) resource.Map {
 				return resource.Map{{"data", resource.Map{{"id", p.ID}}}}
 			}).ForceWrap(true).Make(p).Respond(c)
 		}, `{"data":{"data":{"id":5}}}`},
 		"unwrapped with additional": {func(c *http.Ctx) error {
-			return resource.Of(func(_ *http.Ctx, p rPost) resource.Map { return resource.Map{{"id", p.ID}} }).WithoutWrapping().Make(p).
+			return resource.Of(func(_ *http.Ctx, p *rPost) resource.Map { return resource.Map{{"id", p.ID}} }).WithoutWrapping().Make(p).
 				Additional(resource.Map{{"foo", "bar"}}).Respond(c)
 		}, `{"data":{"id":5},"foo":"bar"}`},
 	} {
@@ -186,7 +186,7 @@ func TestWrapping(t *testing.T) {
 	assertBody(t, call(t, "/", func(c *http.Ctx) error { return postResource.Make(p).Respond(c) }), 200,
 		`{"id":5,"title":"Test Title","custom":true}`)
 	resource.Wrap("items")
-	assertBody(t, call(t, "/", func(c *http.Ctx) error { return postResource.Collection([]rPost{p}).Respond(c) }), 200,
+	assertBody(t, call(t, "/", func(c *http.Ctx) error { return postResource.Collection([]*rPost{p}).Respond(c) }), 200,
 		`{"items":[{"id":5,"title":"Test Title","custom":true}]}`)
 	resource.FlushState()
 	resource.ForceWrapping(true)
@@ -196,7 +196,7 @@ func TestWrapping(t *testing.T) {
 
 // Source: testResourcesMayHaveOptionalValues, testResourcesMayHaveOptionalMerges
 func TestOptionalValuesAndMerges(t *testing.T) {
-	r := resource.Of(func(c *http.Ctx, p rPost) resource.Map {
+	r := resource.Of(func(c *http.Ctx, p *rPost) resource.Map {
 		admin := c.Query("admin") == "1"
 		return resource.Map{
 			{"id", p.ID},
@@ -221,7 +221,7 @@ func TestOptionalValuesAndMerges(t *testing.T) {
 // Source: testResourcesMayCustomizeExtraData, testResourcesMayCustomizeExtraDataWhenBuildingResponse,
 // testCustomHeadersMayBeSetOnResponses, testResourcesMayCustomizeResponses
 func TestWithAdditionalHeadersStatus(t *testing.T) {
-	r := resource.Of(func(_ *http.Ctx, p rPost) resource.Map { return resource.Map{{"id", p.ID}} }).
+	r := resource.Of(func(_ *http.Ctx, p *rPost) resource.Map { return resource.Map{{"id", p.ID}} }).
 		With(func(*http.Ctx) resource.Map { return resource.Map{{"foo", "bar"}, {"meta", resource.Map{{"a", 1}}}} }).
 		WithResponse(func(c *http.Ctx) { c.SetHeader("X-Resource", "True") })
 	res := call(t, "/", func(c *http.Ctx) error {
@@ -232,7 +232,7 @@ func TestWithAdditionalHeadersStatus(t *testing.T) {
 	res.AssertHeader("X-Custom", "1").AssertHeader("X-Resource", "True")
 
 	col := call(t, "/", func(c *http.Ctx) error {
-		return r.Collection([]rPost{post(1, "a")}).Additional(resource.Map{{"baz", "qux"}}).Header("X-Col", "1").Status(203).Respond(c)
+		return r.Collection([]*rPost{post(1, "a")}).Additional(resource.Map{{"baz", "qux"}}).Header("X-Col", "1").Status(203).Respond(c)
 	})
 	assertBody(t, col, 203, `{"data":[{"id":1}],"foo":"bar","meta":{"a":1},"baz":"qux"}`)
 	col.AssertHeader("X-Col", "1").AssertHeader("X-Resource", "True")
@@ -247,7 +247,7 @@ func TestRecentlyCreatedIs201(t *testing.T) {
 		if err := strata.Create(c.Context(), &p); err != nil {
 			return err
 		}
-		return postResource.Make(p).Respond(c)
+		return postResource.Make(&p).Respond(c)
 	})
 	assertBody(t, res, 201, `{"data":{"id":3,"title":"New","custom":true}}`)
 
@@ -255,9 +255,7 @@ func TestRecentlyCreatedIs201(t *testing.T) {
 	created := rPost{Title: "x"}
 	created.StrataState().WasRecentlyCreated = true
 	assertBody(t, call(t, "/", func(c *http.Ctx) error { return ptrs.Make(&created).Respond(c) }), 201, `{"data":{"title":"x"}}`)
-	assertBody(t, call(t, "/", func(c *http.Ctx) error { return ptrs.MakePtr(nil).Respond(c) }), 200, `{"data":null}`)
-	nilPtr := resource.Of(func(*http.Ctx, *rPost) resource.Map { return resource.Map{{"a", 1}} })
-	assertBody(t, call(t, "/", func(c *http.Ctx) error { return nilPtr.Make(nil).Respond(c) }), 200, `{"data":{"a":1}}`)
+	assertBody(t, call(t, "/", func(c *http.Ctx) error { return ptrs.Make(nil).Respond(c) }), 200, `{"data":null}`)
 	assertBody(t, call(t, "/", func(c *http.Ctx) error { return created.respond(c) }), 200, `{"data":{"title":"x"}}`)
 }
 
@@ -267,15 +265,15 @@ func (p rPost) respond(c *http.Ctx) error {
 	return resource.Of(func(_ *http.Ctx, v plain) resource.Map { return resource.Map{{"title", v.Title}} }).Make(plain{p.Title}).Respond(c)
 }
 
-var userResource = resource.Of(func(_ *http.Ctx, u rUser) resource.Map {
+var userResource = resource.Of(func(_ *http.Ctx, u *rUser) resource.Map {
 	return resource.Map{
 		{"id", u.ID},
 		{"name", u.Name},
-		{"posts", resource.WhenLoaded(&u, "posts", func() any { return postResource.Collection(u.Posts) })},
-		{"posts_count", resource.WhenCounted(&u, "posts", nil)},
-		{"has_posts", resource.WhenExistsLoaded(&u, "posts", nil)},
-		{"double", resource.WhenCounted(&u, "posts", func(v any) any { return v.(int64) * 2 })},
-		{"max_id", resource.WhenAggregated(&u, "posts", "id", "max", nil, "none")},
+		{"posts", resource.WhenLoaded(u, "posts", func() any { return postResource.Collection(u.Posts) })},
+		{"posts_count", resource.WhenCounted(u, "posts", nil)},
+		{"has_posts", resource.WhenExistsLoaded(u, "posts", nil)},
+		{"double", resource.WhenCounted(u, "posts", func(v any) any { return v.(int64) * 2 })},
+		{"max_id", resource.WhenAggregated(u, "posts", "id", "max", nil, "none")},
 	}
 })
 
@@ -284,7 +282,7 @@ var userResource = resource.Of(func(_ *http.Ctx, u rUser) resource.Map {
 func TestRelationsAndAggregates(t *testing.T) {
 	setup(t)
 	res := call(t, "/", func(c *http.Ctx) error {
-		u, err := strata.FindOrFail[rUser](c.Context(), 1)
+		u, err := strata.FindOrFail[*rUser](c.Context(), 1)
 		if err != nil {
 			return err
 		}
@@ -293,7 +291,7 @@ func TestRelationsAndAggregates(t *testing.T) {
 	assertBody(t, res, 200, `{"data":{"id":1,"name":"Taylor","max_id":"none"}}`)
 
 	res = call(t, "/", func(c *http.Ctx) error {
-		users, err := strata.Query[rUser](c.Context()).With("posts").WithCount("posts").WithExists("posts").OrderBy("id").Get(c.Context())
+		users, err := strata.Query[*rUser](c.Context()).With("posts").WithCount("posts").WithExists("posts").OrderBy("id").Get(c.Context())
 		if err != nil {
 			return err
 		}
@@ -311,30 +309,30 @@ func TestRelationsAndAggregates(t *testing.T) {
 // one-relation.
 func TestWhenLoadedRel(t *testing.T) {
 	setup(t)
-	r := resource.Of(func(_ *http.Ctx, p rPost) resource.Map {
+	r := resource.Of(func(_ *http.Ctx, p *rPost) resource.Map {
 		return resource.Map{
 			{"id", p.ID},
-			{"author", resource.WhenLoadedRel(&p, postAuthor, func() any { return userResource.MakePtr(p.Author) })},
-			{"by_name", resource.WhenLoaded(&p, "author", "loaded", "not loaded")},
-			{"nil_rel", resource.WhenLoadedRel[rPost, rUser](&p, nil, 1)},
+			{"author", resource.WhenLoadedRel(p, postAuthor, func() any { return userResource.Make(p.Author) })},
+			{"by_name", resource.WhenLoaded(p, "author", "loaded", "not loaded")},
+			{"nil_rel", resource.WhenLoadedRel[*rPost, *rUser](p, nil, 1)},
 		}
 	})
 	ctx := context.Background()
-	p, err := strata.FindOrFail[rPost](ctx, 1)
+	p, err := strata.FindOrFail[*rPost](ctx, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	h := func(c *http.Ctx) error { return r.Make(p).Respond(c) }
 	assertBody(t, call(t, "/", h), 200, `{"data":{"id":1,"by_name":"not loaded"}}`)
-	if err := strata.Load(ctx, &p, "author"); err != nil {
+	if err := strata.Load(ctx, p, "author"); err != nil {
 		t.Fatal(err)
 	}
 	assertBody(t, call(t, "/", h), 200, `{"data":{"id":1,"author":{"id":1,"name":"Taylor","max_id":"none"},"by_name":"loaded"}}`)
-	if err := strata.RelSet(postAuthor, &p); err != nil {
+	if err := strata.RelSet(postAuthor, p); err != nil {
 		t.Fatal(err)
 	}
 	assertBody(t, call(t, "/", h), 200, `{"data":{"id":1,"author":null,"by_name":"loaded"}}`)
-	if resource.WhenPivotLoaded(&p, "pivot") != resource.Missing || resource.WhenPivotLoaded(&p, "pivot", "d") != "d" {
+	if resource.WhenPivotLoaded(p, "pivot") != resource.Missing || resource.WhenPivotLoaded(p, "pivot", "d") != "d" {
 		t.Error("pivot loaded without a pivot")
 	}
 }
@@ -343,20 +341,20 @@ func TestWhenLoadedRel(t *testing.T) {
 // MarshalJSON) and Attributes reads it (strata.ToMap).
 func TestDefaultResourceAndAttributes(t *testing.T) {
 	setup(t)
-	u, err := strata.FindOrFail[rUser](context.Background(), 1)
+	u, err := strata.FindOrFail[*rUser](context.Background(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	def := resource.Of[rUser](nil)
+	def := resource.Of[*rUser](nil)
 	assertBody(t, call(t, "/", func(c *http.Ctx) error { return def.Make(u).Respond(c) }), 200,
 		`{"data":{"id":1,"name":"Taylor","email":"taylor@example.com"}}`)
 	assertBody(t, call(t, "/", func(c *http.Ctx) error {
-		return def.Collection([]rUser{u}).Additional(resource.Map{{"x", 1}}).Respond(c)
+		return def.Collection([]*rUser{u}).Additional(resource.Map{{"x", 1}}).Respond(c)
 	}), 200,
 		`{"data":[{"id":1,"name":"Taylor","email":"taylor@example.com"}],"x":1}`)
 
-	attrs := resource.Of(func(_ *http.Ctx, u rUser) resource.Map {
-		return resource.Map{{"id", u.ID}, resource.Attributes(&u, "email", "name", "missing")}
+	attrs := resource.Of(func(_ *http.Ctx, u *rUser) resource.Map {
+		return resource.Map{{"id", u.ID}, resource.Attributes(u, "email", "name", "missing")}
 	})
 	assertBody(t, call(t, "/", func(c *http.Ctx) error { return attrs.Make(u).Respond(c) }), 200,
 		`{"data":{"id":1,"name":"Taylor","email":"taylor@example.com"}}`)
@@ -371,8 +369,8 @@ func TestDefaultResourceAndAttributes(t *testing.T) {
 // Source: testResourceCollectionsMayHaveCustomCollectsAndExtraKeys
 // (PostCollectionResource with links).
 func TestCollectionResource(t *testing.T) {
-	posts := []rPost{post(5, "Test Title")}
-	withLinks := resource.CollectionOf(postResource, func(_ *http.Ctx, data []any, items []rPost) resource.Map {
+	posts := []*rPost{post(5, "Test Title")}
+	withLinks := resource.CollectionOf(postResource, func(_ *http.Ctx, data []any, items []*rPost) resource.Map {
 		return resource.Map{{"data", data}, {"links", resource.Map{{"self", "link-value"}}}, {"count", len(items)}}
 	})
 	assertBody(t, call(t, "/", func(c *http.Ctx) error { return withLinks.Make(posts).Respond(c) }), 200,
@@ -392,15 +390,15 @@ func TestCollectionResource(t *testing.T) {
 	}
 
 	// Nested resources and collections are unwrapped.
-	nested := resource.Of(func(_ *http.Ctx, p rPost) resource.Map {
-		return resource.Map{{"post", postResource.Make(p)}, {"list", withLinks.Make([]rPost{p})}, resource.Merge(postResource.Make(p))}
+	nested := resource.Of(func(_ *http.Ctx, p *rPost) resource.Map {
+		return resource.Map{{"post", postResource.Make(p)}, {"list", withLinks.Make([]*rPost{p})}, resource.Merge(postResource.Make(p))}
 	})
 	assertBody(t, call(t, "/", func(c *http.Ctx) error { return nested.Make(posts[0]).Respond(c) }), 200,
 		`{"data":{"post":{"id":5,"title":"Test Title","custom":true},"list":{"data":[{"id":5,"title":"Test Title","custom":true}],"links":{"self":"link-value"},"count":1},"id":5,"title":"Test Title","custom":true}}`)
 }
 
-func posts(n int) []rPost {
-	out := make([]rPost, n)
+func posts(n int) []*rPost {
+	out := make([]*rPost, n)
 	for i := range out {
 		out[i] = post(int64(i+1), "Test Title")
 	}
@@ -410,7 +408,7 @@ func posts(n int) []rPost {
 // Source: testPaginatorsReceiveLinks
 func TestLengthAwarePaginated(t *testing.T) {
 	res := call(t, "/", func(c *http.Ctx) error {
-		p := pagination.NewLengthAware([]rPost{post(5, "Test Title")}, 10, 15, 1, pagination.Options{Path: "/"})
+		p := pagination.NewLengthAware([]*rPost{post(5, "Test Title")}, 10, 15, 1, pagination.Options{Path: "/"})
 		return postResource.Paginate(p).Respond(c)
 	})
 	assertBody(t, res, 200, `{"data":[{"id":5,"title":"Test Title","custom":true}],`+
@@ -423,7 +421,7 @@ func TestLengthAwarePaginated(t *testing.T) {
 // Source: testPaginatorResourceCanPreserveQueryParameters,
 // testPaginatorResourceCanReceiveQueryParameters
 func TestPaginatedQuery(t *testing.T) {
-	page := func(c *http.Ctx) *pagination.LengthAware[rPost] {
+	page := func(c *http.Ctx) *pagination.LengthAware[*rPost] {
 		return pagination.NewLengthAware(posts(3), 6, 3, 1, pagination.Options{Path: "/", Context: pagination.WithRequest(c.Context(), c.R)})
 	}
 	links := func(t *testing.T, res *httptest.Response) any {
@@ -465,7 +463,7 @@ func TestPaginatedQuery(t *testing.T) {
 // Source: testSimplePaginatorsReceiveLinks (meta without last_page/total).
 func TestSimplePaginated(t *testing.T) {
 	res := call(t, "/", func(c *http.Ctx) error {
-		return postResource.Paginate(pagination.NewSimple([]rPost{post(5, "Test Title")}, 15, 1)).Respond(c)
+		return postResource.Paginate(pagination.NewSimple([]*rPost{post(5, "Test Title")}, 15, 1)).Respond(c)
 	})
 	assertBody(t, res, 200, `{"data":[{"id":5,"title":"Test Title","custom":true}],`+
 		`"links":{"first":"/?page=1","last":null,"prev":null,"next":null},`+
@@ -475,11 +473,11 @@ func TestSimplePaginated(t *testing.T) {
 // Source: testCursorPaginatorReceiveLinks
 func TestCursorPaginated(t *testing.T) {
 	opts := pagination.Options{Parameters: []string{"id"}, CursorParameter: func(item any, _ string) (any, bool) {
-		return item.(rPost).ID, true
+		return item.(*rPost).ID, true
 	}}
 	next := pagination.NewCursor([]pagination.Param{{Key: "id", Value: int64(5)}}, true).Encode()
 	res := call(t, "/", func(c *http.Ctx) error {
-		return postResource.Paginate(pagination.NewCursorPaginator([]rPost{post(5, "Test Title"), post(6, "Hello")}, 1, nil, opts)).Respond(c)
+		return postResource.Paginate(pagination.NewCursorPaginator([]*rPost{post(5, "Test Title"), post(6, "Hello")}, 1, nil, opts)).Respond(c)
 	})
 	assertBody(t, res, 200, `{"data":[{"id":5,"title":"Test Title","custom":true}],`+
 		`"links":{"first":null,"last":null,"prev":null,"next":"/?cursor=`+next+`"},`+
@@ -488,11 +486,11 @@ func TestCursorPaginated(t *testing.T) {
 	q := call(t, "/?x=1", func(c *http.Ctx) error {
 		o := opts
 		o.Context = pagination.WithRequest(c.Context(), c.R)
-		return postResource.Paginate(pagination.NewCursorPaginator([]rPost{post(5, "a"), post(6, "b")}, 1, nil, o)).PreserveQuery().Respond(c)
+		return postResource.Paginate(pagination.NewCursorPaginator([]*rPost{post(5, "a"), post(6, "b")}, 1, nil, o)).PreserveQuery().Respond(c)
 	})
 	q.AssertJSON("links.next", "/?x=1&cursor="+next)
 	w := call(t, "/", func(c *http.Ctx) error {
-		return postResource.Paginate(pagination.NewCursorPaginator([]rPost{post(5, "a"), post(6, "b")}, 1, nil, opts)).
+		return postResource.Paginate(pagination.NewCursorPaginator([]*rPost{post(5, "a"), post(6, "b")}, 1, nil, opts)).
 			WithQuery(pagination.Param{Key: "y", Value: "2"}).Respond(c)
 	})
 	w.AssertJSON("links.next", "/?y=2&cursor="+next)
@@ -510,49 +508,49 @@ func TestPaginationInformation(t *testing.T) {
 		return resource.Map{{"current_page", 1}, {"total", total}, {"default_links", def[0][1]}}
 	})
 	res := call(t, "/", func(c *http.Ctx) error {
-		return custom.Paginate(pagination.NewLengthAware([]rPost{post(5, "T")}, 10, 15, 1)).Respond(c)
+		return custom.Paginate(pagination.NewLengthAware([]*rPost{post(5, "T")}, 10, 15, 1)).Respond(c)
 	})
 	assertBody(t, res, 200, `{"data":[{"id":5,"title":"T","custom":true}],"current_page":1,"total":10,`+
 		`"default_links":{"first":"/?page=1","last":"/?page=1","prev":null,"next":null}}`)
 
-	viaResource := resource.Of(func(_ *http.Ctx, p rPost) resource.Map { return resource.Map{{"id", p.ID}} }).
+	viaResource := resource.Of(func(_ *http.Ctx, p *rPost) resource.Map { return resource.Map{{"id", p.ID}} }).
 		PaginationInformation(func(*http.Ctx, resource.Map, resource.Map) resource.Map { return resource.Map{{"page", "info"}} })
 	assertBody(t, call(t, "/", func(c *http.Ctx) error {
-		return viaResource.Paginate(pagination.NewSimple([]rPost{post(1, "")}, 15, 1)).Respond(c)
+		return viaResource.Paginate(pagination.NewSimple([]*rPost{post(1, "")}, 15, 1)).Respond(c)
 	}), 200, `{"data":[{"id":1}],"page":"info"}`)
 }
 
 // otherPager is a paginator the package does not know.
 type otherPager struct{}
 
-func (otherPager) Items() []rPost     { return nil }
+func (otherPager) Items() []*rPost    { return nil }
 func (otherPager) HasMorePages() bool { return false }
 
 func TestErrors(t *testing.T) {
 	boom := errors.New("boom")
-	bad := resource.Of(func(*http.Ctx, rPost) resource.Map { return resource.Map{{1, 2}} })
+	bad := resource.Of(func(*http.Ctx, *rPost) resource.Map { return resource.Map{{1, 2}} })
 	for name, h := range map[string]http.Handler{
-		"item":      func(c *http.Ctx) error { return bad.Make(rPost{}).Respond(c) },
-		"coll":      func(c *http.Ctx) error { return bad.Collection([]rPost{{}}).Respond(c) },
+		"item":      func(c *http.Ctx) error { return bad.Make(&rPost{}).Respond(c) },
+		"coll":      func(c *http.Ctx) error { return bad.Collection([]*rPost{{}}).Respond(c) },
 		"pager":     func(c *http.Ctx) error { return postResource.Paginate(otherPager{}).Respond(c) },
-		"page info": func(c *http.Ctx) error { return bad.Paginate(pagination.NewSimple([]rPost{{}}, 1, 1)).Respond(c) },
+		"page info": func(c *http.Ctx) error { return bad.Paginate(pagination.NewSimple([]*rPost{{}}, 1, 1)).Respond(c) },
 		"with": func(c *http.Ctx) error {
 			return resource.Of(func(*http.Ctx, rPost) resource.Map { return nil }).
 				With(func(*http.Ctx) resource.Map { return resource.Map{{"e", resource.Map{{2, 3}}}} }).Make(rPost{}).Respond(c)
 		},
 		"additional": func(c *http.Ctx) error {
-			return postResource.Make(rPost{}).Additional(resource.Map{{3, 4}}).Respond(c)
+			return postResource.Make(&rPost{}).Additional(resource.Map{{3, 4}}).Respond(c)
 		},
 		"default marshal": func(c *http.Ctx) error {
 			return resource.Of[func()](nil).Make(func() {}).Respond(c)
 		},
 		"fields": func(c *http.Ctx) error {
-			return resource.CollectionOf(postResource, func(*http.Ctx, []any, []rPost) resource.Map { return resource.Map{{5, 6}} }).Make(nil).Respond(c)
+			return resource.CollectionOf(postResource, func(*http.Ctx, []any, []*rPost) resource.Map { return resource.Map{{5, 6}} }).Make(nil).Respond(c)
 		},
 		"custom info": func(c *http.Ctx) error {
 			return resource.CollectionOf(postResource, nil).PaginationInformation(func(*http.Ctx, resource.Map, resource.Map) resource.Map {
 				return resource.Map{{7, 8}}
-			}).Paginate(pagination.NewSimple([]rPost{{}}, 1, 1)).Respond(c)
+			}).Paginate(pagination.NewSimple([]*rPost{{}}, 1, 1)).Respond(c)
 		},
 		"encode": func(c *http.Ctx) error {
 			return resource.Of(func(*http.Ctx, rPost) resource.Map { return resource.Map{{"c", make(chan int)}} }).Make(rPost{}).Respond(c)
@@ -565,10 +563,10 @@ func TestErrors(t *testing.T) {
 			}
 		})
 	}
-	if _, err := bad.Make(rPost{}).MarshalJSON(); err == nil {
+	if _, err := bad.Make(&rPost{}).MarshalJSON(); err == nil {
 		t.Error("MarshalJSON: no error")
 	}
-	if _, err := bad.Collection([]rPost{{}}).JSON(nil); err == nil {
+	if _, err := bad.Collection([]*rPost{{}}).JSON(nil); err == nil {
 		t.Error("collection JSON: no error")
 	}
 	if b, err := postResource.Collection(nil).JSON(nil); err != nil || string(b) != `{"data":[]}` {
@@ -582,11 +580,11 @@ func TestErrors(t *testing.T) {
 // BenchmarkPaginatedCollection writes a page of 100 posts with links and
 // meta.
 func BenchmarkPaginatedCollection(b *testing.B) {
-	items := make([]rPost, 100)
+	items := make([]*rPost, 100)
 	for i := range items {
 		items[i] = post(int64(i+1), "A post title with <html> & \"quotes\"")
 	}
-	r := resource.Of(func(c *http.Ctx, p rPost) resource.Map {
+	r := resource.Of(func(c *http.Ctx, p *rPost) resource.Map {
 		return resource.Map{
 			{"id", p.ID},
 			{"title", p.Title},

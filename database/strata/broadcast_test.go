@@ -46,7 +46,7 @@ func (*bcPost) BroadcastAfterCommit() bool  { return true }
 
 func init() {
 	cols := []string{"id", "title", "deleted_at"}
-	Register(&Meta[bcPost]{
+	Register(&Meta[*bcPost]{
 		Name: "BcPost", Table: "bc_posts", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		SoftDelete: "deleted_at", Guarded: []string{"*"}, Columns: cols, Track: true,
 		Ptr: func(m *bcPost, i int) any {
@@ -57,7 +57,7 @@ func init() {
 		},
 		State: func(m *bcPost) *State { return m.StrataState() },
 	})
-	Register(&Meta[bcPlain]{
+	Register(&Meta[*bcPlain]{
 		Name: "BcPlain", Table: "bc_plain", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Guarded: []string{"*"}, Columns: []string{"id", "title"}, Track: true,
 		Ptr:   func(m *bcPlain, i int) any { return [](any){&m.ID, &m.Title}[i] },
@@ -146,7 +146,7 @@ func TestBroadcastHelpers(t *testing.T) {
 	if studlyEvent("") != "" || studlyEvent("Created") != "Created" || studlyEvent("updated") != "Updated" {
 		t.Fatal("studlyEvent")
 	}
-	if isBroadcaster[bcPlain]() || !isBroadcaster[bcPost]() {
+	if isBroadcaster[*bcPlain]() || !isBroadcaster[*bcPost]() {
 		t.Fatal("isBroadcaster")
 	}
 	if err := broadcastModel(context.Background(), Saving, &bcPost{}); err != nil {

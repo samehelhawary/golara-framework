@@ -18,7 +18,7 @@ import (
 type rlUser struct {
 	IDModel
 	Name    string
-	Posts   []rlPost
+	Posts   []*rlPost
 	Profile *rlProfile
 	Avatar  *rlProfile
 }
@@ -29,7 +29,7 @@ type rlPost struct {
 	Title     string
 	Published bool
 	Author    *rlUser
-	Comments  []rlComment
+	Comments  []*rlComment
 }
 
 type rlComment struct {
@@ -47,37 +47,37 @@ type rlProfile struct {
 }
 
 var rlUserRel = struct {
-	Posts, Mine *Relation[rlUser, rlPost]
-	Profile     *Relation[rlUser, rlProfile]
-	Avatar      *Relation[rlUser, rlProfile]
+	Posts, Mine *Relation[*rlUser, *rlPost]
+	Profile     *Relation[*rlUser, *rlProfile]
+	Avatar      *Relation[*rlUser, *rlProfile]
 }{
-	Posts:   &Relation[rlUser, rlPost]{Name: "posts", Kind: HasMany, Many: func(m *rlUser) *[]rlPost { return &m.Posts }},
-	Mine:    &Relation[rlUser, rlPost]{Name: "mine", Kind: HasMany, Many: func(m *rlUser) *[]rlPost { return &m.Posts }},
-	Profile: &Relation[rlUser, rlProfile]{Name: "profile", Kind: HasOne, One: func(m *rlUser) **rlProfile { return &m.Profile }},
-	Avatar:  &Relation[rlUser, rlProfile]{Name: "avatar", Kind: HasOne, WithDefault: true, One: func(m *rlUser) **rlProfile { return &m.Avatar }},
+	Posts:   &Relation[*rlUser, *rlPost]{Name: "posts", Kind: HasMany, Many: func(m *rlUser) *[]*rlPost { return &m.Posts }},
+	Mine:    &Relation[*rlUser, *rlPost]{Name: "mine", Kind: HasMany, Many: func(m *rlUser) *[]*rlPost { return &m.Posts }},
+	Profile: &Relation[*rlUser, *rlProfile]{Name: "profile", Kind: HasOne, One: func(m *rlUser) **rlProfile { return &m.Profile }},
+	Avatar:  &Relation[*rlUser, *rlProfile]{Name: "avatar", Kind: HasOne, WithDefault: true, One: func(m *rlUser) **rlProfile { return &m.Avatar }},
 }
 
 var rlPostRel = struct {
-	Author   *Relation[rlPost, rlUser]
-	Comments *Relation[rlPost, rlComment]
+	Author   *Relation[*rlPost, *rlUser]
+	Comments *Relation[*rlPost, *rlComment]
 }{
-	Author:   &Relation[rlPost, rlUser]{Name: "author", Kind: BelongsTo, ForeignKey: "user_id", Touch: true, One: func(m *rlPost) **rlUser { return &m.Author }},
-	Comments: &Relation[rlPost, rlComment]{Name: "comments", Kind: HasMany, Many: func(m *rlPost) *[]rlComment { return &m.Comments }},
+	Author:   &Relation[*rlPost, *rlUser]{Name: "author", Kind: BelongsTo, ForeignKey: "user_id", Touch: true, One: func(m *rlPost) **rlUser { return &m.Author }},
+	Comments: &Relation[*rlPost, *rlComment]{Name: "comments", Kind: HasMany, Many: func(m *rlPost) *[]*rlComment { return &m.Comments }},
 }
 
 var rlCommentRel = struct {
-	Post *Relation[rlComment, rlPost]
+	Post *Relation[*rlComment, *rlPost]
 }{
-	Post: &Relation[rlComment, rlPost]{Name: "post", Kind: BelongsTo, Touch: true, One: func(m *rlComment) **rlPost { return &m.Post }},
+	Post: &Relation[*rlComment, *rlPost]{Name: "post", Kind: BelongsTo, Touch: true, One: func(m *rlComment) **rlPost { return &m.Post }},
 }
 
 func init() {
-	Register(&Meta[rlUser]{
+	Register(&Meta[*rlUser]{
 		Name: "User", Table: "rl_users", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Timestamps: true, CreatedAt: "created_at", UpdatedAt: "updated_at", Track: true,
 		Columns:   []string{"id", "name", "created_at", "updated_at"},
 		Fillable:  []string{"name"},
-		Relations: []Relationship[rlUser]{rlUserRel.Posts, rlUserRel.Profile, rlUserRel.Avatar},
+		Relations: []Relationship[*rlUser]{rlUserRel.Posts, rlUserRel.Profile, rlUserRel.Avatar},
 		Ptr: func(m *rlUser, i int) any {
 			switch i {
 			case 0:
@@ -102,12 +102,12 @@ func init() {
 		},
 		State: func(m *rlUser) *State { return m.StrataState() },
 	})
-	Register(&Meta[rlPost]{
+	Register(&Meta[*rlPost]{
 		Name: "Post", Table: "rl_posts", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Timestamps: true, CreatedAt: "created_at", UpdatedAt: "updated_at", Track: true,
 		Columns:   []string{"id", "user_id", "title", "published", "created_at", "updated_at"},
 		Fillable:  []string{"title", "published"},
-		Relations: []Relationship[rlPost]{rlPostRel.Author, rlPostRel.Comments},
+		Relations: []Relationship[*rlPost]{rlPostRel.Author, rlPostRel.Comments},
 		Ptr: func(m *rlPost, i int) any {
 			switch i {
 			case 0:
@@ -140,19 +140,19 @@ func init() {
 		},
 		State: func(m *rlPost) *State { return m.StrataState() },
 	})
-	Register(&Meta[rlComment]{
+	Register(&Meta[*rlComment]{
 		Name: "Comment", Table: "rl_comments", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Timestamps: true, CreatedAt: "created_at", UpdatedAt: "updated_at", Track: true,
 		Columns:   []string{"id", "post_id", "body", "created_at", "updated_at"},
 		Fillable:  []string{"body"},
-		Relations: []Relationship[rlComment]{rlCommentRel.Post},
+		Relations: []Relationship[*rlComment]{rlCommentRel.Post},
 		Ptr: func(m *rlComment, i int) any {
 			return []any{&m.ID, &m.PostID, &m.Body, &m.CreatedAt, &m.UpdatedAt}[i]
 		},
 		Value: func(m *rlComment, i int) any { return []any{m.ID, m.PostID, m.Body, m.CreatedAt, m.UpdatedAt}[i] },
 		State: func(m *rlComment) *State { return m.StrataState() },
 	})
-	Register(&Meta[rlProfile]{
+	Register(&Meta[*rlProfile]{
 		Name: "Profile", Table: "rl_profiles", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns:  []string{"id", "user_id", "bio"},
 		Fillable: []string{"bio"},
@@ -193,18 +193,18 @@ func rlSetup(t testing.TB) (context.Context, *chrono.Fake, *queryLog) {
 }
 
 // rlSeed creates users with posts per user and comments per post.
-func rlSeed(ctx context.Context, t testing.TB, users, posts, comments int) []rlUser {
+func rlSeed(ctx context.Context, t testing.TB, users, posts, comments int) []*rlUser {
 	t.Helper()
 	ctx = Unguarded(ctx)
-	out := make([]rlUser, users)
+	out := make([]*rlUser, users)
 	for u := range users {
-		out[u] = rlUser{Name: fmt.Sprintf("u%d", u+1)}
-		must(t, Create(ctx, &out[u]))
+		out[u] = &rlUser{Name: fmt.Sprintf("u%d", u+1)}
+		must(t, Create(ctx, out[u]))
 		for p := range posts {
-			post, err := rlUserRel.Posts.Create(ctx, &out[u], map[string]any{"title": fmt.Sprintf("u%d-p%d", u+1, p+1)})
+			post, err := rlUserRel.Posts.Create(ctx, out[u], map[string]any{"title": fmt.Sprintf("u%d-p%d", u+1, p+1)})
 			must(t, err)
 			for c := range comments {
-				_, err := rlPostRel.Comments.Create(ctx, &post, map[string]any{"body": fmt.Sprintf("u%d-p%d-c%d", u+1, p+1, c+1)})
+				_, err := rlPostRel.Comments.Create(ctx, post, map[string]any{"body": fmt.Sprintf("u%d-p%d-c%d", u+1, p+1, c+1)})
 				must(t, err)
 			}
 		}

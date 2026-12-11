@@ -24,16 +24,16 @@ type mpPost struct {
 	UserID   int64
 	Title    string
 	Author   *mpUser
-	Comments []mpComment
+	Comments []*mpComment
 	Image    *mpImage
-	Tags     []mpTag
+	Tags     []*mpTag
 }
 
 type mpVideo struct {
 	IDModel
 	Title    string
-	Comments []mpComment
-	Tags     []mpTag
+	Comments []*mpComment
+	Tags     []*mpTag
 }
 
 type mpComment struct {
@@ -54,8 +54,8 @@ type mpImage struct {
 type mpTag struct {
 	IDModel
 	Name   string
-	Posts  []mpPost
-	Videos []mpVideo
+	Posts  []*mpPost
+	Videos []*mpVideo
 }
 
 // mpNote points at posts with a text id and a nullable type: by key
@@ -71,40 +71,40 @@ type mpNote struct {
 type mpOrphan struct {
 	IDModel
 	Name     string
-	Comments []mpComment
+	Comments []*mpComment
 }
 
 var (
-	mpPostAuthor   = &Relation[mpPost, mpUser]{Name: "author", Kind: BelongsTo, ForeignKey: "user_id", One: func(m *mpPost) **mpUser { return &m.Author }}
-	mpPostComments = &Relation[mpPost, mpComment]{Name: "comments", Kind: MorphMany, MorphName: "commentable", Many: func(m *mpPost) *[]mpComment { return &m.Comments }}
-	mpPostImage    = &Relation[mpPost, mpImage]{Name: "image", Kind: MorphOne, MorphName: "imageable", One: func(m *mpPost) **mpImage { return &m.Image }}
-	mpPostTags     = &Relation[mpPost, mpTag]{
+	mpPostAuthor   = &Relation[*mpPost, *mpUser]{Name: "author", Kind: BelongsTo, ForeignKey: "user_id", One: func(m *mpPost) **mpUser { return &m.Author }}
+	mpPostComments = &Relation[*mpPost, *mpComment]{Name: "comments", Kind: MorphMany, MorphName: "commentable", Many: func(m *mpPost) *[]*mpComment { return &m.Comments }}
+	mpPostImage    = &Relation[*mpPost, *mpImage]{Name: "image", Kind: MorphOne, MorphName: "imageable", One: func(m *mpPost) **mpImage { return &m.Image }}
+	mpPostTags     = &Relation[*mpPost, *mpTag]{
 		Name: "tags", Kind: MorphToMany, MorphName: "taggable", PivotTimestamps: true,
-		Many: func(m *mpPost) *[]mpTag { return &m.Tags },
+		Many: func(m *mpPost) *[]*mpTag { return &m.Tags },
 	}
-	mpVideoComments = &Relation[mpVideo, mpComment]{Name: "comments", Kind: MorphMany, MorphName: "commentable", Many: func(m *mpVideo) *[]mpComment { return &m.Comments }}
-	mpVideoTags     = &Relation[mpVideo, mpTag]{
+	mpVideoComments = &Relation[*mpVideo, *mpComment]{Name: "comments", Kind: MorphMany, MorphName: "commentable", Many: func(m *mpVideo) *[]*mpComment { return &m.Comments }}
+	mpVideoTags     = &Relation[*mpVideo, *mpTag]{
 		Name: "tags", Kind: MorphToMany, MorphName: "taggable", PivotTimestamps: true,
-		Many: func(m *mpVideo) *[]mpTag { return &m.Tags },
+		Many: func(m *mpVideo) *[]*mpTag { return &m.Tags },
 	}
-	mpCommentable = &Relation[mpComment, Morph]{Name: "commentable", Kind: MorphTo, Touch: true, One: func(m *mpComment) **Morph { return &m.Commentable }}
-	mpTagPosts    = &Relation[mpTag, mpPost]{Name: "posts", Kind: MorphedByMany, MorphName: "taggable", Many: func(m *mpTag) *[]mpPost { return &m.Posts }}
-	mpTagVideos   = &Relation[mpTag, mpVideo]{Name: "videos", Kind: MorphedByMany, MorphName: "taggable", Many: func(m *mpTag) *[]mpVideo { return &m.Videos }}
-	mpSubject     = &Relation[mpNote, Morph]{Name: "subject", Kind: MorphTo, One: func(m *mpNote) **Morph { return &m.Subject }}
-	mpNoteTitled  = &Relation[mpNote, Morph]{Name: "titled", Kind: MorphTo, MorphName: "subject", OwnerKey: "title", One: func(m *mpNote) **Morph { return &m.Titled }}
-	mpOrphanNotes = &Relation[mpOrphan, mpComment]{Name: "comments", Kind: MorphMany, MorphName: "commentable", Many: func(m *mpOrphan) *[]mpComment { return &m.Comments }}
+	mpCommentable = &Relation[*mpComment, *Morph]{Name: "commentable", Kind: MorphTo, Touch: true, One: func(m *mpComment) **Morph { return &m.Commentable }}
+	mpTagPosts    = &Relation[*mpTag, *mpPost]{Name: "posts", Kind: MorphedByMany, MorphName: "taggable", Many: func(m *mpTag) *[]*mpPost { return &m.Posts }}
+	mpTagVideos   = &Relation[*mpTag, *mpVideo]{Name: "videos", Kind: MorphedByMany, MorphName: "taggable", Many: func(m *mpTag) *[]*mpVideo { return &m.Videos }}
+	mpSubject     = &Relation[*mpNote, *Morph]{Name: "subject", Kind: MorphTo, One: func(m *mpNote) **Morph { return &m.Subject }}
+	mpNoteTitled  = &Relation[*mpNote, *Morph]{Name: "titled", Kind: MorphTo, MorphName: "subject", OwnerKey: "title", One: func(m *mpNote) **Morph { return &m.Titled }}
+	mpOrphanNotes = &Relation[*mpOrphan, *mpComment]{Name: "comments", Kind: MorphMany, MorphName: "commentable", Many: func(m *mpOrphan) *[]*mpComment { return &m.Comments }}
 )
 
 // idMeta returns the Meta of a model with an id, the given columns and
 // the two timestamps.
-func idMeta[T any](name, table string, cols []string, ptr func(*T) []any, val func(*T) []any, state func(*T) *State, rels []Relationship[T]) *Meta[T] {
+func idMeta[T any](name, table string, cols []string, ptr func(T) []any, val func(T) []any, state func(T) *State, rels []Relationship[T]) *Meta[T] {
 	all := append(append([]string{"id"}, cols...), "created_at", "updated_at")
 	return &Meta[T]{
 		Name: name, Table: table, PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Timestamps: true, CreatedAt: "created_at", UpdatedAt: "updated_at", Track: true,
 		Columns:   all,
-		Ptr:       func(m *T, i int) any { return ptr(m)[i] },
-		Value:     func(m *T, i int) any { return val(m)[i] },
+		Ptr:       func(m T, i int) any { return ptr(m)[i] },
+		Value:     func(m T, i int) any { return val(m)[i] },
 		State:     state,
 		Relations: rels,
 		Guarded:   []string{},
@@ -120,12 +120,12 @@ func init() {
 		func(m *mpPost) []any { return []any{&m.ID, &m.UserID, &m.Title, &m.CreatedAt, &m.UpdatedAt} },
 		func(m *mpPost) []any { return []any{m.ID, m.UserID, m.Title, m.CreatedAt, m.UpdatedAt} },
 		func(m *mpPost) *State { return m.StrataState() },
-		[]Relationship[mpPost]{mpPostAuthor, mpPostComments, mpPostImage, mpPostTags}))
+		[]Relationship[*mpPost]{mpPostAuthor, mpPostComments, mpPostImage, mpPostTags}))
 	Register(idMeta("MpVideo", "mp_videos", []string{"title"},
 		func(m *mpVideo) []any { return []any{&m.ID, &m.Title, &m.CreatedAt, &m.UpdatedAt} },
 		func(m *mpVideo) []any { return []any{m.ID, m.Title, m.CreatedAt, m.UpdatedAt} },
 		func(m *mpVideo) *State { return m.StrataState() },
-		[]Relationship[mpVideo]{mpVideoComments, mpVideoTags}))
+		[]Relationship[*mpVideo]{mpVideoComments, mpVideoTags}))
 	Register(idMeta("MpComment", "mp_comments", []string{"body", "commentable_type", "commentable_id"},
 		func(m *mpComment) []any {
 			return []any{&m.ID, &m.Body, &m.CommentableType, &m.CommentableID, &m.CreatedAt, &m.UpdatedAt}
@@ -134,7 +134,7 @@ func init() {
 			return []any{m.ID, m.Body, m.CommentableType, m.CommentableID, m.CreatedAt, m.UpdatedAt}
 		},
 		func(m *mpComment) *State { return m.StrataState() },
-		[]Relationship[mpComment]{mpCommentable}))
+		[]Relationship[*mpComment]{mpCommentable}))
 	Register(idMeta("MpImage", "mp_images", []string{"url", "imageable_type", "imageable_id"},
 		func(m *mpImage) []any {
 			return []any{&m.ID, &m.URL, &m.ImageableType, &m.ImageableID, &m.CreatedAt, &m.UpdatedAt}
@@ -147,22 +147,22 @@ func init() {
 		func(m *mpTag) []any { return []any{&m.ID, &m.Name, &m.CreatedAt, &m.UpdatedAt} },
 		func(m *mpTag) []any { return []any{m.ID, m.Name, m.CreatedAt, m.UpdatedAt} },
 		func(m *mpTag) *State { return m.StrataState() },
-		[]Relationship[mpTag]{mpTagPosts, mpTagVideos}))
+		[]Relationship[*mpTag]{mpTagPosts, mpTagVideos}))
 	Register(idMeta("MpOrphan", "mp_orphans", []string{"name"},
 		func(m *mpOrphan) []any { return []any{&m.ID, &m.Name, &m.CreatedAt, &m.UpdatedAt} },
 		func(m *mpOrphan) []any { return []any{m.ID, m.Name, m.CreatedAt, m.UpdatedAt} },
 		func(m *mpOrphan) *State { return m.StrataState() },
-		[]Relationship[mpOrphan]{mpOrphanNotes}))
+		[]Relationship[*mpOrphan]{mpOrphanNotes}))
 
 	Register(idMeta("MpNote", "mp_notes", []string{"subject_type", "subject_id"},
 		func(m *mpNote) []any { return []any{&m.ID, &m.SubjectType, &m.SubjectID, &m.CreatedAt, &m.UpdatedAt} },
 		func(m *mpNote) []any { return []any{m.ID, m.SubjectType, m.SubjectID, m.CreatedAt, m.UpdatedAt} },
 		func(m *mpNote) *State { return m.StrataState() },
-		[]Relationship[mpNote]{mpSubject, mpNoteTitled}))
+		[]Relationship[*mpNote]{mpSubject, mpNoteTitled}))
 
-	MorphAlias[mpPost]("post")
-	MorphAlias[mpVideo]("video")
-	MorphAlias[mpUser]("mp_user")
+	MorphAlias[*mpPost]("post")
+	MorphAlias[*mpVideo]("video")
+	MorphAlias[*mpUser]("mp_user")
 }
 
 // mpTables returns the DDL of the fixtures for a driver.
@@ -223,7 +223,7 @@ type mpWorld struct {
 	user           mpUser
 	post1, post2   mpPost
 	video1, video2 mpVideo
-	tags           []mpTag
+	tags           []*mpTag
 }
 
 // mpSeed creates two posts and two videos (so post 1 and video 1 share
@@ -263,12 +263,12 @@ func mpSeed(ctx context.Context, t testing.TB) mpWorld {
 	for _, name := range []string{"go", "php", "sql"} {
 		tag := mpTag{Name: name}
 		must(t, Create(ctx, &tag))
-		w.tags = append(w.tags, tag)
+		w.tags = append(w.tags, &tag)
 	}
 	return w
 }
 
-func commentBodies(cs []mpComment) []string {
+func commentBodies(cs []*mpComment) []string {
 	out := make([]string, len(cs))
 	for i, c := range cs {
 		out[i] = c.Body
@@ -276,7 +276,7 @@ func commentBodies(cs []mpComment) []string {
 	return out
 }
 
-func tagNames(ts []mpTag) []string {
+func tagNames(ts []*mpTag) []string {
 	out := make([]string, len(ts))
 	for i, tg := range ts {
 		out[i] = tg.Name

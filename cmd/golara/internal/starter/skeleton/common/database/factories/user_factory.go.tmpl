@@ -22,7 +22,7 @@ var (
 
 // UserFactory makes models.User models with a verified address and the
 // password "password".
-var UserFactory = factory.New(func(f *factory.F) models.User {
+var UserFactory = factory.New(func(f *factory.F) *models.User {
 	passwordOnce.Do(func() {
 		if app := foundation.FromContext(f.Context()); app != nil && app.Hash() != nil {
 			password, _ = app.Hash().Make("password")
@@ -30,7 +30,7 @@ var UserFactory = factory.New(func(f *factory.F) models.User {
 	})
 	now := chrono.Now(f.Context())
 	token := str.Random(10)
-	return models.User{
+	return &models.User{
 		Name:            f.Name(),
 		Email:           safeEmail(f),
 		EmailVerifiedAt: &now,

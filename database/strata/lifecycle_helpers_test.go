@@ -69,7 +69,7 @@ func (p *testPost) ForceDeleted(context.Context) error  { return p.hook("forceDe
 var pruned int
 
 // Prunable prunes the posts with negative votes.
-func (*testPost) Prunable(q *Q[testPost]) *Q[testPost] { return q.Where("votes", "<", 0) }
+func (*testPost) Prunable(q *Q[*testPost]) *Q[*testPost] { return q.Where("votes", "<", 0) }
 
 func (p *testPost) Pruning(context.Context) error {
 	pruned++
@@ -82,10 +82,10 @@ func (p *testPost) Pruning(context.Context) error {
 func (*testPost) PrunableChunkSize() int { return 2 }
 
 // MassPrunable prunes the logs whose message is "old".
-func (*testLog) MassPrunable(q *Q[testLog]) *Q[testLog] { return q.Where("msg", "old") }
+func (*testLog) MassPrunable(q *Q[*testLog]) *Q[*testLog] { return q.Where("msg", "old") }
 
 func init() {
-	Register(&Meta[testPost]{
+	Register(&Meta[*testPost]{
 		Name: "Post", Table: "posts", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Timestamps: true, CreatedAt: "created_at", UpdatedAt: "updated_at", Track: true,
 		SoftDelete: "deleted_at", Fillable: []string{"title"}, Guarded: []string{"*"},
@@ -126,7 +126,7 @@ func init() {
 		},
 		State: func(m *testPost) *State { return m.StrataState() },
 	})
-	Register(&Meta[testDoc]{
+	Register(&Meta[*testDoc]{
 		Name: "Doc", Table: "docs", PrimaryKey: "id", KeyType: "string",
 		Timestamps: true, CreatedAt: "created_at", UpdatedAt: "updated_at", Track: true,
 		UniqueIDs: "uuid", UniqueIDColumns: []string{"id", "ref"}, Guarded: []string{"*"},
@@ -163,7 +163,7 @@ func init() {
 		},
 		State: func(m *testDoc) *State { return m.StrataState() },
 	})
-	Register(&Meta[testLog]{
+	Register(&Meta[*testLog]{
 		Name: "Log", Table: "logs", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "msg"},
 		Ptr: func(m *testLog, i int) any {
@@ -201,13 +201,13 @@ func setupLifecycle(t *testing.T) {
 	}
 	hookLog = nil
 	pruned = 0
-	FlushEventListeners[testPost]()
-	FlushGlobalScopes[testUser]()
+	FlushEventListeners[*testPost]()
+	FlushGlobalScopes[*testUser]()
 	t.Cleanup(func() {
-		FlushEventListeners[testPost]()
-		FlushEventListeners[testUser]()
-		FlushGlobalScopes[testUser]()
-		FlushGlobalScopes[testPost]()
+		FlushEventListeners[*testPost]()
+		FlushEventListeners[*testUser]()
+		FlushGlobalScopes[*testUser]()
+		FlushGlobalScopes[*testPost]()
 	})
 }
 

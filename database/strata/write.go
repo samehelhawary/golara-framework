@@ -20,7 +20,7 @@ import (
 // key that is zero is left out, and the key the database generates is
 // stored in m. Updates write only the dirty columns, and do not query at
 // all when nothing changed.
-func Save[T any](ctx context.Context, m *T) error {
+func Save[T any](ctx context.Context, m T) error {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return err
@@ -33,13 +33,13 @@ func Save[T any](ctx context.Context, m *T) error {
 }
 
 // Create inserts m (Save for a new model).
-func Create[T any](ctx context.Context, m *T) error { return Save(ctx, m) }
+func Create[T any](ctx context.Context, m T) error { return Save(ctx, m) }
 
 // save is the source framework's save: saving, then an insert (creating,
 // created) or, when the model is dirty, an update (updating, updated),
 // then saved. The original values are synced after the saved event, so
 // the after-events still see the model's changes with IsDirty.
-func (meta *Meta[T]) save(ctx context.Context, conn *database.Connection, m *T) error {
+func (meta *Meta[T]) save(ctx context.Context, conn *database.Connection, m T) error {
 	if err := fire(ctx, Saving, m); err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ func (meta *Meta[T]) save(ctx context.Context, conn *database.Connection, m *T) 
 	return err
 }
 
-func (meta *Meta[T]) performInsert(ctx context.Context, conn *database.Connection, m *T) (bool, error) {
+func (meta *Meta[T]) performInsert(ctx context.Context, conn *database.Connection, m T) (bool, error) {
 	if err := meta.setUniqueIDs(m); err != nil {
 		return false, err
 	}
@@ -108,18 +108,18 @@ func (meta *Meta[T]) performInsert(ctx context.Context, conn *database.Connectio
 
 // saveKey returns the key the row was loaded with (the source framework's
 // getKeyForSaveQuery), so a changed key still updates the right row.
-func (meta *Meta[T]) saveKey(m *T) (any, error) {
+func (meta *Meta[T]) saveKey(m T) (any, error) {
 	pk := meta.keyIndex()
 	if pk < 0 {
 		return nil, fmt.Errorf("strata: %s has no primary key", meta.Name)
 	}
-	if o := meta.orig(m); o != nil {
+	if o := meta.orig(m); !isNil(o) {
 		return meta.Value(o, pk), nil
 	}
 	return meta.Value(m, pk), nil
 }
 
-func (meta *Meta[T]) performUpdate(ctx context.Context, conn *database.Connection, m *T) (bool, error) {
+func (meta *Meta[T]) performUpdate(ctx context.Context, conn *database.Connection, m T) (bool, error) {
 	if err := fire(ctx, Updating, m); err != nil {
 		return false, err
 	}
@@ -155,7 +155,7 @@ func (meta *Meta[T]) performUpdate(ctx context.Context, conn *database.Connectio
 // Update fills m with attrs, obeying the mass-assignment rules, and saves
 // it (the source framework's update). A model that does not exist is
 // left alone.
-func Update[T any](ctx context.Context, m *T, attrs map[string]any) error {
+func Update[T any](ctx context.Context, m T, attrs map[string]any) error {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return err
@@ -172,7 +172,7 @@ func Update[T any](ctx context.Context, m *T, attrs map[string]any) error {
 // Delete deletes m by its key, firing deleting and deleted. A model that
 // soft deletes is trashed instead (see ForceDelete). A model that does
 // not exist is left alone.
-func Delete[T any](ctx context.Context, m *T) error {
+func Delete[T any](ctx context.Context, m T) error {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return err
@@ -182,7 +182,7 @@ func Delete[T any](ctx context.Context, m *T) error {
 }
 
 // delete reports whether the model was deleted.
-func (meta *Meta[T]) delete(ctx context.Context, m *T) (bool, error) {
+func (meta *Meta[T]) delete(ctx context.Context, m T) (bool, error) {
 	if !meta.State(m).Exists {
 		return false, nil
 	}
@@ -215,7 +215,7 @@ func (meta *Meta[T]) delete(ctx context.Context, m *T) (bool, error) {
 
 // Fresh reloads m from the database into a new model; ok is false when m
 // does not exist or its row is gone.
-func Fresh[T any](ctx context.Context, m *T) (T, bool, error) {
+func Fresh[T any](ctx context.Context, m T) (T, bool, error) {
 	var zero T
 	meta, err := MetaOf[T]()
 	if err != nil {
@@ -234,7 +234,7 @@ func Fresh[T any](ctx context.Context, m *T) (T, bool, error) {
 // Refresh reloads m's columns from the database, and the relations
 // loaded into it. A model that does not exist is left alone; a deleted
 // row is a *NotFoundError.
-func Refresh[T any](ctx context.Context, m *T) error {
+func Refresh[T any](ctx context.Context, m T) error {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return err
@@ -257,37 +257,38 @@ func Refresh[T any](ctx context.Context, m *T) error {
 			loaded = append(loaded, rel.RelationName())
 		}
 	}
-	*m = fresh
+	meta.Copy(m, fresh)
 	if len(loaded) == 0 {
 		return nil
 	}
-	return load(ctx, []*T{m}, loaded, false, false)
+	return load(ctx, []T{m}, loaded, false, false)
 }
 
 // Replicate returns a new, unsaved copy of m without its key, its
 // timestamps, its unique ID columns and the except columns, and fires the
 // replicating event on the copy.
-func Replicate[T any](ctx context.Context, m *T, except ...string) (T, error) {
-	c := *m
+func Replicate[T any](ctx context.Context, m T, except ...string) (T, error) {
 	meta, err := MetaOf[T]()
 	if err != nil {
-		return c, err
+		return *new(T), err
 	}
-	*meta.State(&c) = State{}
+	c := meta.New()
+	meta.Copy(c, m)
+	*meta.State(c) = State{}
 	skip := append([]string{meta.PrimaryKey, meta.CreatedAt, meta.UpdatedAt}, meta.UniqueIDColumns...)
 	for _, name := range append(skip, except...) {
 		if i, ok := meta.column(name); ok && name != "" {
-			if err := meta.set(&c, i, nil); err != nil {
+			if err := meta.set(c, i, nil); err != nil {
 				return c, err
 			}
 		}
 	}
-	return c, fire(ctx, Replicating, &c)
+	return c, fire(ctx, Replicating, c)
 }
 
 // Touch sets the update timestamp (or the given columns) to now and
 // saves m. Without timestamps and columns it does nothing.
-func Touch[T any](ctx context.Context, m *T, columns ...string) error {
+func Touch[T any](ctx context.Context, m T, columns ...string) error {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return err
@@ -313,8 +314,8 @@ func Touch[T any](ctx context.Context, m *T, columns ...string) error {
 
 // Is reports whether a and b are the same row: the same non-nil key on
 // the same table and connection.
-func Is[T any](a, b *T) bool {
-	if a == nil || b == nil {
+func Is[T any](a, b T) bool {
+	if isNil(a) || isNil(b) {
 		return false
 	}
 	meta, err := MetaOf[T]()
@@ -326,7 +327,7 @@ func Is[T any](a, b *T) bool {
 }
 
 // IsNot is the opposite of Is.
-func IsNot[T any](a, b *T) bool { return !Is(a, b) }
+func IsNot[T any](a, b T) bool { return !Is(a, b) }
 
 // --- package-level queries ------------------------------------------------------
 
@@ -348,7 +349,7 @@ func All[T any](ctx context.Context) ([]T, error) { return Query[T](ctx).Get(ctx
 // newModel returns a model filled with the merged attribute maps,
 // obeying the mass-assignment rules.
 func qNewModel[T any](ctx context.Context, q *Q[T], sets ...map[string]any) (T, error) {
-	var m T
+	m := q.meta.New()
 	merged := maps.Clone(q.pending)
 	if merged == nil {
 		merged = map[string]any{}
@@ -356,7 +357,7 @@ func qNewModel[T any](ctx context.Context, q *Q[T], sets ...map[string]any) (T, 
 	for _, attrs := range sets {
 		maps.Copy(merged, attrs)
 	}
-	return m, q.meta.fillGuarded(ctx, &m, merged)
+	return m, q.meta.fillGuarded(ctx, m, merged)
 }
 
 // Create fills a new model with attrs, obeying the mass-assignment rules,
@@ -370,7 +371,7 @@ func (q *Q[T]) Create(ctx context.Context, attrs map[string]any) (T, error) {
 	if err != nil {
 		return m, err
 	}
-	return m, q.meta.save(ctx, q.conn, &m)
+	return m, q.meta.save(ctx, q.conn, m)
 }
 
 // FirstOrNew returns the first model matching attrs, or a new unsaved
@@ -444,13 +445,13 @@ func (q *Q[T]) CreateOrFirst(ctx context.Context, attrs, values map[string]any) 
 // creates one from attrs and values.
 func (q *Q[T]) UpdateOrCreate(ctx context.Context, attrs, values map[string]any) (T, error) {
 	m, err := q.FirstOrCreate(ctx, attrs, values)
-	if err != nil || q.meta.State(&m).WasRecentlyCreated {
+	if err != nil || q.meta.State(m).WasRecentlyCreated {
 		return m, err
 	}
-	if err := q.meta.fillGuarded(ctx, &m, values); err != nil {
+	if err := q.meta.fillGuarded(ctx, m, values); err != nil {
 		return m, err
 	}
-	return m, q.meta.save(ctx, q.conn, &m)
+	return m, q.meta.save(ctx, q.conn, m)
 }
 
 // --- bulk writes -------------------------------------------------------------------

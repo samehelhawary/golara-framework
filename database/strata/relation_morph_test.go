@@ -13,10 +13,10 @@ import (
 
 // Source: Relation::morphMap / enforceMorphMap / getMorphedModel.
 func TestMorphAliasRegistry(t *testing.T) {
-	if a, err := MorphAliasOf[mpPost](); err != nil || a != "post" {
+	if a, err := MorphAliasOf[*mpPost](); err != nil || a != "post" {
 		t.Fatalf("alias = %q, %v", a, err)
 	}
-	MorphAlias[mpPost]("post") // the same pair again is fine
+	MorphAlias[*mpPost]("post") // the same pair again is fine
 	if name, ok := MorphedModel("video"); !ok || name != "MpVideo" {
 		t.Errorf("MorphedModel = %q %v", name, ok)
 	}
@@ -26,20 +26,20 @@ func TestMorphAliasRegistry(t *testing.T) {
 	if as := MorphAliases(); !slices.Contains(as, "post") || !slices.Contains(as, "video") {
 		t.Errorf("aliases = %v", as)
 	}
-	_, err := MorphAliasOf[mpOrphan]()
+	_, err := MorphAliasOf[*mpOrphan]()
 	var cmv *ClassMorphViolationError
 	if !errors.As(err, &cmv) || err.Error() != "No morph map defined for model [MpOrphan]." {
 		t.Errorf("err = %v", err)
 	}
 	type unregistered struct{}
-	if _, err := MorphAliasOf[unregistered](); err == nil || !strings.Contains(err.Error(), "unregistered") {
+	if _, err := MorphAliasOf[*unregistered](); err == nil || !strings.Contains(err.Error(), "unregistered") {
 		t.Errorf("unregistered = %v", err)
 	}
 	for name, fn := range map[string]func(){
-		"second alias":  func() { MorphAlias[mpPost]("article") },
-		"taken alias":   func() { MorphAlias[mpTag]("post") },
-		"empty alias":   func() { MorphAlias[mpTag]("") },
-		"taken by user": func() { MorphAlias[mpImage]("mp_user") },
+		"second alias":  func() { MorphAlias[*mpPost]("article") },
+		"taken alias":   func() { MorphAlias[*mpTag]("post") },
+		"empty alias":   func() { MorphAlias[*mpTag]("") },
+		"taken by user": func() { MorphAlias[*mpImage]("mp_user") },
 	} {
 		func() {
 			defer func() {
@@ -78,18 +78,18 @@ func TestMorphResolve(t *testing.T) {
 		t.Errorf("morphTable = %s", got)
 	}
 	for name, r := range map[string]interface{ Resolve() error }{
-		"no name":        &Relation[mpPost, mpComment]{Name: "x", Kind: MorphMany, Many: func(m *mpPost) *[]mpComment { return &m.Comments }},
-		"no many":        &Relation[mpPost, mpComment]{Name: "x", Kind: MorphMany, MorphName: "commentable"},
-		"no one":         &Relation[mpComment, Morph]{Name: "x", Kind: MorphTo},
-		"bad type col":   &Relation[mpPost, mpComment]{Name: "x", Kind: MorphMany, MorphName: "nope", Many: func(m *mpPost) *[]mpComment { return &m.Comments }},
-		"bad id col":     &Relation[mpPost, mpComment]{Name: "x", Kind: MorphMany, MorphName: "commentable", MorphID: "nope", Many: func(m *mpPost) *[]mpComment { return &m.Comments }},
-		"bad local":      &Relation[mpPost, mpComment]{Name: "x", Kind: MorphMany, MorphName: "commentable", LocalKey: "nope", Many: func(m *mpPost) *[]mpComment { return &m.Comments }},
-		"morphTo type":   &Relation[mpComment, Morph]{Name: "nope", Kind: MorphTo, One: func(m *mpComment) **Morph { return &m.Commentable }},
-		"morphTo id":     &Relation[mpComment, Morph]{Name: "x", Kind: MorphTo, MorphType: "commentable_type", One: func(m *mpComment) **Morph { return &m.Commentable }},
-		"morphTo R":      &Relation[mpComment, mpPost]{Name: "commentable", Kind: MorphTo, One: func(m *mpComment) **mpPost { return nil }},
-		"unregistered":   &Relation[unregistered, mpComment]{Name: "x", Kind: MorphMany},
-		"unregistered R": &Relation[mpPost, unregistered]{Name: "x", Kind: MorphMany, MorphName: "commentable", Many: func(*mpPost) *[]unregistered { return nil }},
-		"pivot related":  &Relation[mpPost, mpTag]{Name: "x", Kind: MorphToMany, MorphName: "taggable", RelatedKey: "nope", Many: func(m *mpPost) *[]mpTag { return &m.Tags }},
+		"no name":        &Relation[*mpPost, *mpComment]{Name: "x", Kind: MorphMany, Many: func(m *mpPost) *[]*mpComment { return &m.Comments }},
+		"no many":        &Relation[*mpPost, *mpComment]{Name: "x", Kind: MorphMany, MorphName: "commentable"},
+		"no one":         &Relation[*mpComment, *Morph]{Name: "x", Kind: MorphTo},
+		"bad type col":   &Relation[*mpPost, *mpComment]{Name: "x", Kind: MorphMany, MorphName: "nope", Many: func(m *mpPost) *[]*mpComment { return &m.Comments }},
+		"bad id col":     &Relation[*mpPost, *mpComment]{Name: "x", Kind: MorphMany, MorphName: "commentable", MorphID: "nope", Many: func(m *mpPost) *[]*mpComment { return &m.Comments }},
+		"bad local":      &Relation[*mpPost, *mpComment]{Name: "x", Kind: MorphMany, MorphName: "commentable", LocalKey: "nope", Many: func(m *mpPost) *[]*mpComment { return &m.Comments }},
+		"morphTo type":   &Relation[*mpComment, *Morph]{Name: "nope", Kind: MorphTo, One: func(m *mpComment) **Morph { return &m.Commentable }},
+		"morphTo id":     &Relation[*mpComment, *Morph]{Name: "x", Kind: MorphTo, MorphType: "commentable_type", One: func(m *mpComment) **Morph { return &m.Commentable }},
+		"morphTo R":      &Relation[*mpComment, *mpPost]{Name: "commentable", Kind: MorphTo, One: func(m *mpComment) **mpPost { return nil }},
+		"unregistered":   &Relation[*unregistered, *mpComment]{Name: "x", Kind: MorphMany},
+		"unregistered R": &Relation[*mpPost, *unregistered]{Name: "x", Kind: MorphMany, MorphName: "commentable", Many: func(*mpPost) *[]*unregistered { return nil }},
+		"pivot related":  &Relation[*mpPost, *mpTag]{Name: "x", Kind: MorphToMany, MorphName: "taggable", RelatedKey: "nope", Many: func(m *mpPost) *[]*mpTag { return &m.Tags }},
 	} {
 		if err := r.Resolve(); err == nil {
 			t.Errorf("%s: no error", name)
@@ -117,7 +117,7 @@ func TestMorphManyQueryAndEager(t *testing.T) {
 	}
 
 	log.reset()
-	posts, err := Query[mpPost](ctx).With("comments", "image").OrderBy("id").Get(ctx)
+	posts, err := Query[*mpPost](ctx).With("comments", "image").OrderBy("id").Get(ctx)
 	must(t, err)
 	if log.count() != 3 {
 		t.Fatalf("%d queries: %q", log.count(), log.sql)
@@ -134,10 +134,10 @@ func TestMorphManyQueryAndEager(t *testing.T) {
 	if posts[0].Image == nil || posts[0].Image.URL != "p1.png" || posts[1].Image != nil {
 		t.Errorf("images = %v %v", posts[0].Image, posts[1].Image)
 	}
-	if !RelationLoaded(&posts[1], "image") || !RelationLoaded(&posts[1], "comments") {
+	if !RelationLoaded(posts[1], "image") || !RelationLoaded(posts[1], "comments") {
 		t.Error("not marked loaded")
 	}
-	videos, err := Query[mpVideo](ctx).With("comments").OrderBy("id").Get(ctx)
+	videos, err := Query[*mpVideo](ctx).With("comments").OrderBy("id").Get(ctx)
 	must(t, err)
 	if b := commentBodies(videos[0].Comments); !slices.Equal(b, []string{"v1-a", "v1-b"}) {
 		t.Errorf("video 1 = %v", b)
@@ -145,7 +145,7 @@ func TestMorphManyQueryAndEager(t *testing.T) {
 
 	// No parent key: no query.
 	log.reset()
-	empty := []mpPost{{Title: "unsaved"}}
+	empty := []*mpPost{{Title: "unsaved"}}
 	must(t, LoadMany(ctx, empty, "comments", "image"))
 	if log.count() != 0 || empty[0].Comments == nil || empty[0].Image != nil {
 		t.Errorf("unsaved: %d queries, %v", log.count(), empty[0])
@@ -158,7 +158,7 @@ func TestMorphManyQueryAndEager(t *testing.T) {
 	if _, err := mpOrphanNotes.Get(ctx, &o); !errors.As(err, &cmv) {
 		t.Errorf("orphan query err = %v", err)
 	}
-	if _, err := Query[mpOrphan](ctx).With("comments").Get(ctx); !errors.As(err, &cmv) {
+	if _, err := Query[*mpOrphan](ctx).With("comments").Get(ctx); !errors.As(err, &cmv) {
 		t.Errorf("orphan eager err = %v", err)
 	}
 	if err := relSetForeign(mpOrphanNotes, &o, &mpComment{}); !errors.As(err, &cmv) {
@@ -170,9 +170,9 @@ func TestMorphManyQueryAndEager(t *testing.T) {
 func TestMorphOneWithDefault(t *testing.T) {
 	ctx, _, _ := mpSetup(t)
 	w := mpSeed(ctx, t)
-	r := &Relation[mpPost, mpImage]{Name: "image", Kind: MorphOne, MorphName: "imageable", WithDefault: true, One: func(m *mpPost) **mpImage { return &m.Image }}
-	posts := []mpPost{w.post1, w.post2, {Title: "unsaved"}}
-	ptrs := []*mpPost{&posts[0], &posts[1], &posts[2]}
+	r := &Relation[*mpPost, *mpImage]{Name: "image", Kind: MorphOne, MorphName: "imageable", WithDefault: true, One: func(m *mpPost) **mpImage { return &m.Image }}
+	posts := []*mpPost{&w.post1, &w.post2, {Title: "unsaved"}}
+	ptrs := []*mpPost{posts[0], posts[1], posts[2]}
 	conn, err := database.Default().Connection()
 	must(t, err)
 	must(t, r.eagerLoad(ctx, conn, ptrs, r.eagerNode()))
@@ -211,7 +211,7 @@ func TestMorphToEager(t *testing.T) {
 	ctx, _, log := mpSetup(t)
 	w := mpSeed(ctx, t)
 	log.reset()
-	comments, err := Query[mpComment](ctx).With("commentable").OrderBy("id").Get(ctx)
+	comments, err := Query[*mpComment](ctx).With("commentable").OrderBy("id").Get(ctx)
 	must(t, err)
 	if log.count() != 3 {
 		t.Fatalf("%d queries, want 1 + 2: %q", log.count(), log.sql)
@@ -223,30 +223,30 @@ func TestMorphToEager(t *testing.T) {
 	for _, c := range comments {
 		switch c.CommentableType {
 		case "post":
-			p, ok := As[mpPost](c.Commentable)
+			p, ok := As[*mpPost](c.Commentable)
 			if !ok || p.ID != c.CommentableID || c.Commentable.Type != "post" {
 				t.Errorf("%s: commentable = %+v", c.Body, c.Commentable)
 			}
-			if _, ok := As[mpVideo](c.Commentable); ok {
+			if _, ok := As[*mpVideo](c.Commentable); ok {
 				t.Error("post read as video")
 			}
 		case "video":
-			v, ok := As[mpVideo](c.Commentable)
+			v, ok := As[*mpVideo](c.Commentable)
 			if !ok || v.ID != c.CommentableID {
 				t.Errorf("%s: commentable = %+v", c.Body, c.Commentable)
 			}
 		default:
-			if c.Commentable != nil || !RelationLoaded(&c, "commentable") {
+			if c.Commentable != nil || !RelationLoaded(c, "commentable") {
 				t.Errorf("orphan comment = %+v", c.Commentable)
 			}
 		}
 	}
-	if _, ok := As[mpPost](nil); ok {
+	if _, ok := As[*mpPost](nil); ok {
 		t.Error("As(nil) ok")
 	}
 	// Comments of the same post share the model.
-	p1, _ := As[mpPost](comments[0].Commentable)
-	p1b, _ := As[mpPost](comments[2].Commentable)
+	p1, _ := As[*mpPost](comments[0].Commentable)
+	p1b, _ := As[*mpPost](comments[2].Commentable)
 	if p1 != p1b || p1.ID != w.post1.ID {
 		t.Error("post 1 not shared")
 	}
@@ -260,7 +260,7 @@ func TestMorphToEager(t *testing.T) {
 	}
 	bad = mpComment{Body: "bad", CommentableType: "podcast", CommentableID: 1}
 	must(t, Create(WithoutTouching(ctx), &bad))
-	if _, err := Query[mpComment](ctx).With("commentable").Get(ctx); !errors.As(err, &ute) || ute.Type != "podcast" {
+	if _, err := Query[*mpComment](ctx).With("commentable").Get(ctx); !errors.As(err, &ute) || ute.Type != "podcast" {
 		t.Errorf("unknown type err = %v", err)
 	}
 }
@@ -270,8 +270,8 @@ func TestMorphToEager(t *testing.T) {
 func TestMorphToNestedAndConstrained(t *testing.T) {
 	ctx, _, log := mpSetup(t)
 	w := mpSeed(ctx, t)
-	base := func() *Q[mpComment] {
-		return Query[mpComment](ctx).WhereNotNull("commentable_id").Where("commentable_type", "!=", "").OrderBy("id")
+	base := func() *Q[*mpComment] {
+		return Query[*mpComment](ctx).WhereNotNull("commentable_id").Where("commentable_type", "!=", "").OrderBy("id")
 	}
 
 	// A nested load every type must have: videos have no author.
@@ -286,16 +286,16 @@ func TestMorphToNestedAndConstrained(t *testing.T) {
 	if log.count() != 4 {
 		t.Fatalf("%d queries, want 4: %q", log.count(), log.sql)
 	}
-	p, _ := As[mpPost](comments[0].Commentable)
+	p, _ := As[*mpPost](comments[0].Commentable)
 	if p.Author == nil || p.Author.ID != w.user.ID {
 		t.Errorf("author = %v", p.Author)
 	}
 
 	// Per-type constraints.
 	loads := RelMorphConstrain(mpCommentable, map[string]any{
-		"video": func(q *Q[mpVideo]) { q.Where("title", "v2") },
+		"video": func(q *Q[*mpVideo]) { q.Where("title", "v2") },
 	}).MorphWith(map[string][]any{"post": {"author"}}).MorphWith(map[string][]any{"post": {"comments"}}).
-		MorphConstrain(map[string]any{"post": func(q *Q[mpPost]) { q.Where("title", "p1") }})
+		MorphConstrain(map[string]any{"post": func(q *Q[*mpPost]) { q.Where("title", "p1") }})
 	comments, err = base().With(loads).Get(ctx)
 	must(t, err)
 	for _, c := range comments {
@@ -306,7 +306,7 @@ func TestMorphToNestedAndConstrained(t *testing.T) {
 				t.Errorf("%s: constrained out but loaded", c.Body)
 			}
 		case c.CommentableType == "post":
-			p, _ := As[mpPost](c.Commentable)
+			p, _ := As[*mpPost](c.Commentable)
 			if p == nil || p.Author == nil || len(p.Comments) != 2 {
 				t.Errorf("%s: post = %+v", c.Body, p)
 			}
@@ -315,28 +315,28 @@ func TestMorphToNestedAndConstrained(t *testing.T) {
 
 	// Common nested loads through With on the MorphEagerLoad and the
 	// string path constraint form.
-	comments, err = Query[mpComment](ctx).Where("commentable_type", "post").With(
-		(&MorphEagerLoad[mpComment]{name: "commentable", rel: mpCommentable}).With("comments"),
+	comments, err = Query[*mpComment](ctx).Where("commentable_type", "post").With(
+		(&MorphEagerLoad[*mpComment]{name: "commentable", rel: mpCommentable}).With("comments"),
 		map[string]any{"commentable": MorphTypes{With: map[string][]any{"post": {"author"}}}},
 	).Get(ctx)
 	must(t, err)
-	if p, _ := As[mpPost](comments[0].Commentable); p == nil || p.Author == nil {
+	if p, _ := As[*mpPost](comments[0].Commentable); p == nil || p.Author == nil {
 		t.Errorf("string path spec: %+v", comments[0].Commentable)
 	}
-	comments, err = Query[mpComment](ctx).Where("commentable_type", "post").
+	comments, err = Query[*mpComment](ctx).Where("commentable_type", "post").
 		With(map[string]any{"commentable": &MorphTypes{With: map[string][]any{"post": {"comments"}}}}).Get(ctx)
 	must(t, err)
-	if p, _ := As[mpPost](comments[0].Commentable); p == nil || len(p.Comments) == 0 {
+	if p, _ := As[*mpPost](comments[0].Commentable); p == nil || len(p.Comments) == 0 {
 		t.Errorf("pointer spec: %+v", comments[0].Commentable)
 	}
-	if _, err := Query[mpComment](ctx).With(map[string]any{"commentable": (*MorphTypes)(nil)}).Get(ctx); err != nil {
+	if _, err := Query[*mpComment](ctx).With(map[string]any{"commentable": (*MorphTypes)(nil)}).Get(ctx); err != nil {
 		t.Errorf("nil spec: %v", err)
 	}
 
 	// Constraints of the wrong shape.
 	for name, with := range map[string]any{
-		"typed constrain": mpCommentable.Constrain(func(*Q[Morph]) {}),
-		"bad type fn":     RelMorphConstrain(mpCommentable, map[string]any{"post": func(*Q[mpVideo]) {}}),
+		"typed constrain": mpCommentable.Constrain(func(*Q[*Morph]) {}),
+		"bad type fn":     RelMorphConstrain(mpCommentable, map[string]any{"post": func(*Q[*mpVideo]) {}}),
 	} {
 		if _, err := base().With(with).Get(ctx); err == nil {
 			t.Errorf("%s: no error", name)
@@ -345,7 +345,7 @@ func TestMorphToNestedAndConstrained(t *testing.T) {
 	// Selected columns apply to every type.
 	comments, err = base().With("commentable:id,title").Get(ctx)
 	must(t, err)
-	if p, _ := As[mpPost](comments[0].Commentable); p == nil || p.Title == "" || p.UserID != 0 {
+	if p, _ := As[*mpPost](comments[0].Commentable); p == nil || p.Title == "" || p.UserID != 0 {
 		t.Errorf("selected columns: %+v", p)
 	}
 }
@@ -355,7 +355,7 @@ func TestMorphToNestedAndConstrained(t *testing.T) {
 func TestMorphToLoadMissing(t *testing.T) {
 	ctx, _, log := mpSetup(t)
 	mpSeed(ctx, t)
-	comments, err := Query[mpComment](ctx).Where("commentable_type", "!=", "").OrderBy("id").Get(ctx)
+	comments, err := Query[*mpComment](ctx).Where("commentable_type", "!=", "").OrderBy("id").Get(ctx)
 	must(t, err)
 	log.reset()
 	must(t, LoadMissingMany(ctx, comments, "commentable"))
@@ -373,18 +373,18 @@ func TestMorphToLoadMissing(t *testing.T) {
 	if log.count() != 2 {
 		t.Errorf("nested: %d queries %q", log.count(), log.sql)
 	}
-	if p, _ := As[mpPost](comments[0].Commentable); p == nil || p.Author == nil {
+	if p, _ := As[*mpPost](comments[0].Commentable); p == nil || p.Author == nil {
 		t.Errorf("nested author missing")
 	}
 	// A mix of loaded and missing models.
-	must(t, UnsetRelation(&comments[0], "commentable"))
+	must(t, UnsetRelation(comments[0], "commentable"))
 	log.reset()
 	must(t, LoadMissingMany(ctx, comments, "commentable.comments"))
 	if comments[0].Commentable == nil || log.count() != 3 {
 		t.Errorf("mixed: %d queries %q", log.count(), log.sql)
 	}
 	// Errors.
-	if err := LoadMissingMany(ctx, comments, mpCommentable.Constrain(func(*Q[Morph]) {})); err == nil {
+	if err := LoadMissingMany(ctx, comments, mpCommentable.Constrain(func(*Q[*Morph]) {})); err == nil {
 		t.Error("bad constraint accepted")
 	}
 	comments[1].Commentable = &Morph{Type: "podcast", Model: &mpPost{}}
@@ -405,24 +405,24 @@ func TestMorphToAssociateAndQuery(t *testing.T) {
 	if c.CommentableType != "video" || c.CommentableID != w.video2.ID || !RelationLoaded(&c, "commentable") {
 		t.Fatalf("associated %+v", c)
 	}
-	if v, ok := As[mpVideo](c.Commentable); !ok || v.Title != "v2" {
+	if v, ok := As[*mpVideo](c.Commentable); !ok || v.Title != "v2" {
 		t.Errorf("field = %+v", c.Commentable)
 	}
 	must(t, Create(ctx, &c))
 
-	v, ok, err := MorphQuery[mpVideo](ctx, mpCommentable, &c).First(ctx)
+	v, ok, err := MorphQuery[*mpVideo](ctx, mpCommentable, &c).First(ctx)
 	must(t, err)
 	if !ok || v.ID != w.video2.ID {
 		t.Errorf("MorphQuery = %+v %v", v, ok)
 	}
-	if _, err := MorphQuery[mpPost](ctx, mpCommentable, &c).Get(ctx); err == nil {
+	if _, err := MorphQuery[*mpPost](ctx, mpCommentable, &c).Get(ctx); err == nil {
 		t.Error("wrong type accepted")
 	}
-	if _, err := MorphQuery[mpOrphan](ctx, mpCommentable, &c).Get(ctx); err == nil {
+	if _, err := MorphQuery[*mpOrphan](ctx, mpCommentable, &c).Get(ctx); err == nil {
 		t.Error("unaliased type accepted")
 	}
-	notMorph := &Relation[mpComment, Morph]{Name: "x", Kind: BelongsTo, One: func(m *mpComment) **Morph { return &m.Commentable }}
-	if _, err := MorphQuery[mpPost](ctx, notMorph, &c).Get(ctx); err == nil {
+	notMorph := &Relation[*mpComment, *Morph]{Name: "x", Kind: BelongsTo, One: func(m *mpComment) **Morph { return &m.Commentable }}
+	if _, err := MorphQuery[*mpPost](ctx, notMorph, &c).Get(ctx); err == nil {
 		t.Error("non-morphTo accepted")
 	}
 	if _, err := mpCommentable.Get(ctx, &c); err == nil || !strings.Contains(err.Error(), "MorphQuery") {
@@ -433,7 +433,7 @@ func TestMorphToAssociateAndQuery(t *testing.T) {
 	if c.CommentableType != "" || c.CommentableID != 0 || c.Commentable != nil {
 		t.Errorf("dissociated %+v", c)
 	}
-	must(t, AssociateMorph[mpComment, mpPost](mpCommentable, &c, nil))
+	must(t, AssociateMorph[*mpComment, *mpPost](mpCommentable, &c, nil))
 	var cmv *ClassMorphViolationError
 	if err := AssociateMorph(mpCommentable, &c, &mpOrphan{}); !errors.As(err, &cmv) {
 		t.Errorf("orphan associate = %v", err)
@@ -441,7 +441,7 @@ func TestMorphToAssociateAndQuery(t *testing.T) {
 	if err := AssociateMorph(mpCommentable, &c, &mpUser{}); err != nil {
 		t.Errorf("user associate = %v", err)
 	}
-	other := &Relation[mpComment, Morph]{Name: "y", Kind: HasOne, One: func(m *mpComment) **Morph { return &m.Commentable }}
+	other := &Relation[*mpComment, *Morph]{Name: "y", Kind: HasOne, One: func(m *mpComment) **Morph { return &m.Commentable }}
 	if err := AssociateMorph(other, &c, &w.post1); err == nil {
 		t.Error("associate on non-morphTo")
 	}
@@ -454,22 +454,22 @@ func TestMorphToAssociateAndQuery(t *testing.T) {
 func TestMorphToTouch(t *testing.T) {
 	ctx, clock, _ := mpSetup(t)
 	w := mpSeed(ctx, t)
-	c, err := Query[mpComment](ctx).Where("body", "v1-a").FirstOrFail(ctx)
+	c, err := Query[*mpComment](ctx).Where("body", "v1-a").FirstOrFail(ctx)
 	must(t, err)
 	clock.Travel(time.Hour)
-	must(t, relTouchMorphTo(ctx, mpCommentable, &c, map[touchKey]bool{}))
-	v, err := FindOrFail[mpVideo](ctx, w.video1.ID)
+	must(t, relTouchMorphTo(ctx, mpCommentable, c, map[touchKey]bool{}))
+	v, err := FindOrFail[*mpVideo](ctx, w.video1.ID)
 	must(t, err)
 	if !v.UpdatedAt.Equal(clock.Now().Truncate(time.Second)) {
 		t.Errorf("video not touched: %v", v.UpdatedAt)
 	}
 	// Loaded: saved fires on the model and its owners are touched.
 	saved := 0
-	On[mpVideo](Saved, func(_ context.Context, _ *mpVideo) error { saved++; return nil })
-	t.Cleanup(func() { FlushEventListeners[mpVideo]() })
-	must(t, Load(ctx, &c, "commentable"))
+	On[*mpVideo](Saved, func(_ context.Context, _ *mpVideo) error { saved++; return nil })
+	t.Cleanup(func() { FlushEventListeners[*mpVideo]() })
+	must(t, Load(ctx, c, "commentable"))
 	clock.Travel(time.Hour)
-	must(t, relTouchMorphTo(ctx, mpCommentable, &c, map[touchKey]bool{}))
+	must(t, relTouchMorphTo(ctx, mpCommentable, c, map[touchKey]bool{}))
 	if saved != 1 {
 		t.Errorf("saved fired %d times", saved)
 	}
@@ -482,7 +482,7 @@ func TestMorphToTouch(t *testing.T) {
 	}
 	noKey := mpComment{CommentableType: "post"}
 	must(t, relTouchMorphTo(ctx, mpCommentable, &noKey, nil))
-	must(t, relTouchMorphTo(WithoutTouching(ctx), mpCommentable, &c, nil))
+	must(t, relTouchMorphTo(WithoutTouching(ctx), mpCommentable, c, nil))
 }
 
 // Source: DatabaseEloquentMorphToManyTest / EloquentMorphToManyTest.
@@ -507,29 +507,29 @@ func TestMorphToMany(t *testing.T) {
 	if n := tagNames(tags); !slices.Equal(n, []string{"go", "php"}) {
 		t.Errorf("post 1 tags = %v", n)
 	}
-	if pv := PivotOf(&tags[0]); pv["taggable_type"] != "post" {
+	if pv := PivotOf(tags[0]); pv["taggable_type"] != "post" {
 		t.Errorf("pivot = %v", pv)
 	}
 
 	log.reset()
-	posts, err := Query[mpPost](ctx).With("tags").OrderBy("id").Get(ctx)
+	posts, err := Query[*mpPost](ctx).With("tags").OrderBy("id").Get(ctx)
 	must(t, err)
 	if log.count() != 2 || len(posts[0].Tags) != 2 || len(posts[1].Tags) != 0 {
 		t.Errorf("eager: %d queries, %v / %v", log.count(), tagNames(posts[0].Tags), tagNames(posts[1].Tags))
 	}
-	videos, err := Query[mpVideo](ctx).With("tags").OrderBy("id").Get(ctx)
+	videos, err := Query[*mpVideo](ctx).With("tags").OrderBy("id").Get(ctx)
 	must(t, err)
 	if n := tagNames(videos[0].Tags); !slices.Equal(n, []string{"sql"}) {
 		t.Errorf("video 1 tags = %v", n)
 	}
 
 	// The inverse side.
-	tagsWith, err := Query[mpTag](ctx).With("posts", "videos").OrderBy("id").Get(ctx)
+	tagsWith, err := Query[*mpTag](ctx).With("posts", "videos").OrderBy("id").Get(ctx)
 	must(t, err)
 	if len(tagsWith[0].Posts) != 1 || len(tagsWith[0].Videos) != 0 || len(tagsWith[2].Videos) != 1 || len(tagsWith[2].Posts) != 0 {
 		t.Errorf("inverse: %+v", tagsWith)
 	}
-	got, err := mpTagPosts.Get(ctx, &w.tags[1])
+	got, err := mpTagPosts.Get(ctx, w.tags[1])
 	must(t, err)
 	if len(got) != 1 || got[0].ID != w.post1.ID {
 		t.Errorf("tag php posts = %+v", got)
@@ -562,7 +562,7 @@ func TestMorphToMany(t *testing.T) {
 	if ids, _ := RelAllRelatedIDs(ctx, mpVideoTags, &w.video1); len(ids) != 1 {
 		t.Errorf("video tags after post detach = %v", ids)
 	}
-	must(t, mpTagVideos.Attach(ctx, &w.tags[0], w.video2.ID))
+	must(t, mpTagVideos.Attach(ctx, w.tags[0], w.video2.ID))
 	vids, err := mpVideoTags.Get(ctx, &w.video2)
 	must(t, err)
 	if n := tagNames(vids); !slices.Equal(n, []string{"go"}) {
@@ -570,7 +570,7 @@ func TestMorphToMany(t *testing.T) {
 	}
 
 	// A morph pivot whose parent has no alias fails.
-	r := &Relation[mpOrphan, mpTag]{Name: "tags", Kind: MorphToMany, MorphName: "taggable", Many: func(*mpOrphan) *[]mpTag { return nil }}
+	r := &Relation[*mpOrphan, *mpTag]{Name: "tags", Kind: MorphToMany, MorphName: "taggable", Many: func(*mpOrphan) *[]*mpTag { return nil }}
 	var cmv *ClassMorphViolationError
 	if err := r.Attach(ctx, &mpOrphan{}, 1); !errors.As(err, &cmv) {
 		t.Errorf("orphan attach = %v", err)
@@ -583,30 +583,30 @@ func TestMorphToTextIDsAndOwnerKey(t *testing.T) {
 	ctx, _, log := mpSetup(t)
 	w := mpSeed(ctx, t)
 	post := "post"
-	notes := []mpNote{
+	notes := []*mpNote{
 		{SubjectType: &post, SubjectID: "1"},
 		{SubjectType: &post, SubjectID: "p2"},
 		{SubjectType: nil, SubjectID: ""},
 		{SubjectType: &post, SubjectID: "x"},
 	}
 	for i := range notes {
-		must(t, Create(ctx, &notes[i]))
+		must(t, Create(ctx, notes[i]))
 	}
 	log.reset()
-	got, err := Query[mpNote](ctx).With("subject").OrderBy("id").Get(ctx)
+	got, err := Query[*mpNote](ctx).With("subject").OrderBy("id").Get(ctx)
 	must(t, err)
-	if p, ok := As[mpPost](got[0].Subject); !ok || p.ID != w.post1.ID {
+	if p, ok := As[*mpPost](got[0].Subject); !ok || p.ID != w.post1.ID {
 		t.Errorf("text id 1 = %+v", got[0].Subject)
 	}
 	if got[1].Subject != nil || got[2].Subject != nil || got[3].Subject != nil || log.count() != 2 {
 		t.Errorf("unmatched: %+v %+v %+v (%d queries)", got[1].Subject, got[2].Subject, got[3].Subject, log.count())
 	}
-	got, err = Query[mpNote](ctx).With("titled").OrderBy("id").Get(ctx)
+	got, err = Query[*mpNote](ctx).With("titled").OrderBy("id").Get(ctx)
 	must(t, err)
-	if p, ok := As[mpPost](got[1].Titled); !ok || p.ID != w.post2.ID || got[0].Titled != nil {
+	if p, ok := As[*mpPost](got[1].Titled); !ok || p.ID != w.post2.ID || got[0].Titled != nil {
 		t.Errorf("by title = %+v / %+v", got[1].Titled, got[0].Titled)
 	}
-	if v, err := MorphQuery[mpPost](ctx, mpNoteTitled, &got[1]).Value(ctx, "id"); err != nil || v == nil {
+	if v, err := MorphQuery[*mpPost](ctx, mpNoteTitled, got[1]).Value(ctx, "id"); err != nil || v == nil {
 		t.Errorf("MorphQuery by title = %v, %v", v, err)
 	}
 	c := mpNote{}
@@ -620,8 +620,8 @@ func TestMorphToTextIDsAndOwnerKey(t *testing.T) {
 	}
 
 	// An owner key the type does not have.
-	bad := &Relation[mpNote, Morph]{Name: "bad", Kind: MorphTo, MorphName: "subject", OwnerKey: "nope", One: func(m *mpNote) **Morph { return &m.Subject }}
-	ptrs := []*mpNote{&got[0]}
+	bad := &Relation[*mpNote, *Morph]{Name: "bad", Kind: MorphTo, MorphName: "subject", OwnerKey: "nope", One: func(m *mpNote) **Morph { return &m.Subject }}
+	ptrs := []*mpNote{got[0]}
 	conn, err := database.Default().Connection()
 	must(t, err)
 	if err := bad.eagerLoad(ctx, conn, ptrs, bad.eagerNode()); err == nil {
@@ -630,10 +630,10 @@ func TestMorphToTextIDsAndOwnerKey(t *testing.T) {
 	if err := AssociateMorph(bad, &c, &w.post1); err == nil {
 		t.Error("bad owner key associated")
 	}
-	if err := relTouchMorphTo(ctx, bad, &got[0], nil); err == nil {
+	if err := relTouchMorphTo(ctx, bad, got[0], nil); err == nil {
 		t.Error("bad owner key touched")
 	}
-	if _, err := MorphQuery[mpPost](ctx, bad, &got[0]).Get(ctx); err == nil {
+	if _, err := MorphQuery[*mpPost](ctx, bad, got[0]).Get(ctx); err == nil {
 		t.Error("bad owner key queried")
 	}
 }
@@ -642,7 +642,7 @@ func TestMorphToTextIDsAndOwnerKey(t *testing.T) {
 func TestMorphModelInternals(t *testing.T) {
 	ctx, _, _ := mpSetup(t)
 	w := mpSeed(ctx, t)
-	u := &morphOf[unregistered]{name: "u"}
+	u := &morphOf[*unregistered]{name: "u"}
 	if u.modelName() == "" || u.intKeys("") {
 		t.Error("unregistered model")
 	}
@@ -658,7 +658,7 @@ func TestMorphModelInternals(t *testing.T) {
 	if err := u.touch(ctx, nil, "", 1, nil, nil); err == nil {
 		t.Error("unregistered touch")
 	}
-	p := &morphOf[mpPost]{name: "post"}
+	p := &morphOf[*mpPost]{name: "post"}
 	if _, err := p.keyOf(&mpVideo{}, ""); err == nil {
 		t.Error("keyOf of another type")
 	}
@@ -685,7 +685,7 @@ func TestMorphOneOfMany(t *testing.T) {
 	ctx, _, log := mpSetup(t)
 	w := mpSeed(ctx, t)
 	var field *mpComment
-	latest := &Relation[mpPost, mpComment]{Name: "latestComment", Kind: MorphOne, MorphName: "commentable", OfMany: "max",
+	latest := &Relation[*mpPost, *mpComment]{Name: "latestComment", Kind: MorphOne, MorphName: "commentable", OfMany: "max",
 		One: func(*mpPost) **mpComment { return &field }}
 	c, ok, err := latest.First(ctx, &w.post1)
 	must(t, err)
@@ -698,10 +698,10 @@ func TestMorphOneOfMany(t *testing.T) {
 		!strings.Contains(sql, `"latestComment"."commentable_type" = "mp_comments"."commentable_type"`) {
 		t.Errorf("sql = %s", sql)
 	}
-	oldest := &Relation[mpVideo, mpComment]{Name: "oldestComment", Kind: MorphOne, MorphName: "commentable", OfMany: "MIN",
+	oldest := &Relation[*mpVideo, *mpComment]{Name: "oldestComment", Kind: MorphOne, MorphName: "commentable", OfMany: "MIN",
 		One: func(*mpVideo) **mpComment { return &field }}
-	videos := []mpVideo{w.video1, w.video2}
-	ptrs := []*mpVideo{&videos[0], &videos[1]}
+	videos := []*mpVideo{&w.video1, &w.video2}
+	ptrs := []*mpVideo{videos[0], videos[1]}
 	conn, err := database.Default().Connection()
 	must(t, err)
 	log.reset()
@@ -709,11 +709,11 @@ func TestMorphOneOfMany(t *testing.T) {
 	if field == nil || field.Body != "v1-a" || log.count() != 1 {
 		t.Errorf("oldest = %+v (%d queries)", field, log.count())
 	}
-	bad := &Relation[mpPost, mpComment]{Name: "x", Kind: MorphMany, MorphName: "commentable", OfMany: "max", Many: func(m *mpPost) *[]mpComment { return &m.Comments }}
+	bad := &Relation[*mpPost, *mpComment]{Name: "x", Kind: MorphMany, MorphName: "commentable", OfMany: "max", Many: func(m *mpPost) *[]*mpComment { return &m.Comments }}
 	if err := bad.Resolve(); err == nil {
 		t.Error("morphMany one of many accepted")
 	}
-	badTo := &Relation[mpComment, Morph]{Name: "commentable", Kind: MorphTo, OfMany: "max", One: func(m *mpComment) **Morph { return &m.Commentable }}
+	badTo := &Relation[*mpComment, *Morph]{Name: "commentable", Kind: MorphTo, OfMany: "max", One: func(m *mpComment) **Morph { return &m.Commentable }}
 	if err := badTo.Resolve(); err == nil {
 		t.Error("morphTo one of many accepted")
 	}
@@ -723,17 +723,17 @@ func TestMorphOneOfMany(t *testing.T) {
 func TestMorphToTouchOnSave(t *testing.T) {
 	ctx, clock, _ := mpSetup(t)
 	w := mpSeed(ctx, t)
-	c, err := Query[mpComment](ctx).Where("body", "v1-a").FirstOrFail(ctx)
+	c, err := Query[*mpComment](ctx).Where("body", "v1-a").FirstOrFail(ctx)
 	must(t, err)
 	clock.Travel(time.Hour)
 	c.Body = "edited"
-	must(t, Save(ctx, &c))
-	v, err := FindOrFail[mpVideo](ctx, w.video1.ID)
+	must(t, Save(ctx, c))
+	v, err := FindOrFail[*mpVideo](ctx, w.video1.ID)
 	must(t, err)
 	if !v.UpdatedAt.Equal(clock.Now().Truncate(time.Second)) {
 		t.Errorf("video not touched on save: %v", v.UpdatedAt)
 	}
-	if RelIs(mpCommentable, &c, &Morph{}) {
+	if RelIs(mpCommentable, c, &Morph{}) {
 		t.Error("Is on a morphTo relation must be false")
 	}
 }

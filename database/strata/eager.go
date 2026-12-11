@@ -44,8 +44,8 @@ func (r *Relation[P, R]) eagerNode() *eagerNode[P] {
 // with(['posts' => fn]) and with('posts.comments'). Build it from the
 // relation:
 //
-//	strata.Query[User](ctx).With(
-//		UserRel.Posts.Constrain(func(q *strata.Q[Post]) { q.Where("published", true) }).
+//	strata.Query[*User](ctx).With(
+//		UserRel.Posts.Constrain(func(q *strata.Q[*Post]) { q.Where("published", true) }).
 //			With(PostRel.Comments),
 //	)
 //
@@ -284,12 +284,8 @@ func eagerLoadModels[T any](ctx context.Context, conn *database.Connection, mode
 	if len(models) == 0 || len(nodes) == 0 {
 		return nil
 	}
-	parents := make([]*T, len(models))
-	for i := range models {
-		parents[i] = &models[i]
-	}
 	for _, n := range nodes {
-		if err := n.rel.eagerLoad(ctx, conn, parents, n); err != nil {
+		if err := n.rel.eagerLoad(ctx, conn, models, n); err != nil {
 			return err
 		}
 	}
@@ -330,7 +326,7 @@ func relConstrainEager[P, R any](r *Relation[P, R], rq *Q[R], n *eagerNode[P]) e
 	if n.constrain != nil {
 		fn, ok := n.constrain.(func(*Q[R]))
 		if !ok {
-			return fmt.Errorf("strata: the constraint of %s.%s is a %T, not a func(*strata.Q[%s])", r.pm.Name, r.Name, n.constrain, r.rm.Name)
+			return fmt.Errorf("strata: the constraint of %s.%s is a %T, not a func(*strata.Q[*%s])", r.pm.Name, r.Name, n.constrain, r.rm.Name)
 		}
 		fn(rq)
 	}
@@ -389,7 +385,7 @@ func relGroupLimitColumn[P, R any](r *Relation[P, R], rq *Q[R]) (string, bool) {
 // eagerLoad loads the relation for all parents with one query (the
 // source framework's eagerLoadRelation: addEagerConstraints, the
 // constraint, getEager and match).
-func (r *Relation[P, R]) eagerLoad(ctx context.Context, conn *database.Connection, parents []*P, n *eagerNode[P]) error {
+func (r *Relation[P, R]) eagerLoad(ctx context.Context, conn *database.Connection, parents []P, n *eagerNode[P]) error {
 	if err := relEagerLoadRelation(ctx, r, conn, parents, n); err != nil {
 		return err
 	}
@@ -397,7 +393,7 @@ func (r *Relation[P, R]) eagerLoad(ctx context.Context, conn *database.Connectio
 }
 
 // eagerLoadRelation is eagerLoad before the inverse relation is applied.
-func relEagerLoadRelation[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection, parents []*P, n *eagerNode[P]) error {
+func relEagerLoadRelation[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection, parents []P, n *eagerNode[P]) error {
 	if err := r.Resolve(); err != nil {
 		return err
 	}
@@ -454,17 +450,17 @@ func relEagerLoadRelation[P, R any](ctx context.Context, r *Relation[P, R], conn
 
 // initRelation empties the field on every parent (the source framework's
 // initRelation): nil for one relations, an empty slice for many.
-func relInitRelation[P, R any](r *Relation[P, R], parents []*P) {
+func relInitRelation[P, R any](r *Relation[P, R], parents []P) {
 	for _, p := range parents {
 		if r.Kind.one() {
-			*r.One(p) = nil
+			*r.One(p) = *new(R)
 		} else {
 			*r.Many(p) = []R{}
 		}
 	}
 }
 
-func relMarkAll[P, R any](r *Relation[P, R], parents []*P) {
+func relMarkAll[P, R any](r *Relation[P, R], parents []P) {
 	if r.index < 0 {
 		return
 	}
@@ -474,7 +470,7 @@ func relMarkAll[P, R any](r *Relation[P, R], parents []*P) {
 }
 
 // matchDefaults gives one relations with WithDefault their default model.
-func relMatchDefaults[P, R any](r *Relation[P, R], parents []*P) {
+func relMatchDefaults[P, R any](r *Relation[P, R], parents []P) {
 	if !r.WithDefault || !r.Kind.one() {
 		return
 	}
@@ -485,8 +481,8 @@ func relMatchDefaults[P, R any](r *Relation[P, R], parents []*P) {
 
 // defaultModel is the withDefault model: a new R, with the foreign key
 // set for HasOne as in the source framework.
-func relDefaultModel[P, R any](r *Relation[P, R], p *P) *R {
-	m := new(R)
+func relDefaultModel[P, R any](r *Relation[P, R], p P) R {
+	m := r.rm.New()
 	if r.Kind == HasOne {
 		_ = r.rm.set(m, r.rCol, r.pm.Value(p, r.pCol))
 	}
@@ -494,13 +490,13 @@ func relDefaultModel[P, R any](r *Relation[P, R], p *P) *R {
 }
 
 // match assigns the results to their parents.
-func relMatch[P, R any](r *Relation[P, R], parents []*P, results []R) {
+func relMatch[P, R any](r *Relation[P, R], parents []P, results []R) {
 	switch r.Kind {
 	case BelongsTo:
 		// The last result of a key wins, as the source's dictionary.
 		dict := make(map[any]int, len(results))
 		for i := range results {
-			if k, _, ok := matchKey(r.rm.Value(&results[i], r.rCol)); ok {
+			if k, _, ok := matchKey(r.rm.Value(results[i], r.rCol)); ok {
 				dict[k] = i
 			}
 		}
@@ -509,7 +505,7 @@ func relMatch[P, R any](r *Relation[P, R], parents []*P, results []R) {
 		// The first result of a key wins.
 		dict := make(map[any]int, len(results))
 		for i := range results {
-			if k, _, ok := matchKey(r.rm.Value(&results[i], r.rCol)); ok {
+			if k, _, ok := matchKey(r.rm.Value(results[i], r.rCol)); ok {
 				if _, seen := dict[k]; !seen {
 					dict[k] = i
 				}
@@ -521,11 +517,11 @@ func relMatch[P, R any](r *Relation[P, R], parents []*P, results []R) {
 	}
 }
 
-func relAssignOne[P, R any](r *Relation[P, R], parents []*P, results []R, dict map[any]int) {
+func relAssignOne[P, R any](r *Relation[P, R], parents []P, results []R, dict map[any]int) {
 	for _, p := range parents {
 		if k, _, ok := matchKey(r.pm.Value(p, r.pCol)); ok {
 			if i, found := dict[k]; found {
-				*r.One(p) = &results[i]
+				*r.One(p) = results[i]
 				continue
 			}
 		}
@@ -538,14 +534,14 @@ func relAssignOne[P, R any](r *Relation[P, R], parents []*P, results []R, dict m
 // assignMany groups the results by foreign key and gives every parent
 // its group as a sub-slice of one backing array (capped, so appending to
 // one parent's slice cannot overwrite another's).
-func relAssignMany[P, R any](r *Relation[P, R], parents []*P, results []R) {
+func relAssignMany[P, R any](r *Relation[P, R], parents []P, results []R) {
 	groups := make(map[any]int, len(parents))
 	gid := make([]int, len(results))
 	var counts []int
 	contiguous := true
 	last := -1
 	for i := range results {
-		k, _, ok := matchKey(r.rm.Value(&results[i], r.rCol))
+		k, _, ok := matchKey(r.rm.Value(results[i], r.rCol))
 		if !ok {
 			gid[i] = -1
 			contiguous = false
@@ -598,14 +594,14 @@ func relAssignMany[P, R any](r *Relation[P, R], parents []*P, results []R) {
 // loadMissing loads the relation on the parents that do not have it
 // and passes the nested loads on to the related models of those that do
 // (the source framework's loadMissing).
-func (r *Relation[P, R]) loadMissing(ctx context.Context, conn *database.Connection, parents []*P, n *eagerNode[P]) error {
+func (r *Relation[P, R]) loadMissing(ctx context.Context, conn *database.Connection, parents []P, n *eagerNode[P]) error {
 	if err := r.Resolve(); err != nil {
 		return err
 	}
 	if r.Kind == MorphTo {
 		return relMorphToLoadMissing(ctx, r, conn, parents, n)
 	}
-	var need, have []*P
+	var need, have []P
 	for _, p := range parents {
 		if r.isLoaded(p) {
 			have = append(have, p)
@@ -644,11 +640,11 @@ func (r *Relation[P, R]) loadMissing(ctx context.Context, conn *database.Connect
 }
 
 // children returns the distinct related models loaded into parents.
-func relChildren[P, R any](r *Relation[P, R], parents []*P) []*R {
-	var out []*R
-	seen := map[*R]bool{}
-	add := func(c *R) {
-		if c != nil && !seen[c] {
+func relChildren[P, R any](r *Relation[P, R], parents []P) []R {
+	var out []R
+	seen := map[any]bool{}
+	add := func(c R) {
+		if !isNil(c) && !seen[c] {
 			seen[c] = true
 			out = append(out, c)
 		}
@@ -660,7 +656,7 @@ func relChildren[P, R any](r *Relation[P, R], parents []*P) []*R {
 		}
 		s := *r.Many(p)
 		for i := range s {
-			add(&s[i])
+			add(s[i])
 		}
 	}
 	return out
@@ -673,36 +669,28 @@ func relChildren[P, R any](r *Relation[P, R], parents []*P) []*R {
 // PreventLazyLoading on, loading a relation that is not loaded into a
 // model of a multi-row result is a lazy-loading violation: that is an
 // N+1 query; eager load with With or LoadMany instead.
-func Load[T any](ctx context.Context, m *T, rels ...any) error {
-	return load(ctx, []*T{m}, rels, false, true)
+func Load[T any](ctx context.Context, m T, rels ...any) error {
+	return load(ctx, []T{m}, rels, false, true)
 }
 
 // LoadMissing loads the relations m does not have yet, and the nested
 // relations of those it has (the source framework's loadMissing).
-func LoadMissing[T any](ctx context.Context, m *T, rels ...any) error {
-	return load(ctx, []*T{m}, rels, true, true)
+func LoadMissing[T any](ctx context.Context, m T, rels ...any) error {
+	return load(ctx, []T{m}, rels, true, true)
 }
 
 // LoadMany loads relations into every model of models with one query
 // per relation (the source framework's $collection->load).
 func LoadMany[T any](ctx context.Context, models []T, rels ...any) error {
-	ptrs := make([]*T, len(models))
-	for i := range models {
-		ptrs[i] = &models[i]
-	}
-	return load(ctx, ptrs, rels, false, false)
+	return load(ctx, models, rels, false, false)
 }
 
 // LoadMissingMany is LoadMissing for every model of models.
 func LoadMissingMany[T any](ctx context.Context, models []T, rels ...any) error {
-	ptrs := make([]*T, len(models))
-	for i := range models {
-		ptrs[i] = &models[i]
-	}
-	return load(ctx, ptrs, rels, true, false)
+	return load(ctx, models, rels, true, false)
 }
 
-func load[T any](ctx context.Context, models []*T, rels []any, missing, single bool) error {
+func load[T any](ctx context.Context, models []T, rels []any, missing, single bool) error {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return err
@@ -796,6 +784,6 @@ func guardLazy[T any](meta *Meta[T], models []T) {
 		return
 	}
 	for i := range models {
-		meta.State(&models[i]).lazyGuard = true
+		meta.State(models[i]).lazyGuard = true
 	}
 }

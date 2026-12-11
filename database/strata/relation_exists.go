@@ -163,6 +163,7 @@ func aliasMeta[R any](meta *Meta[R], alias string) *Meta[R] {
 		SoftDelete: meta.SoftDelete, UniqueIDs: meta.UniqueIDs, UniqueIDColumns: meta.UniqueIDColumns,
 		Relations: meta.Relations, Fillable: meta.Fillable, Guarded: meta.Guarded, ReadOnly: meta.ReadOnly,
 		Ptr: meta.Ptr, Value: meta.Value, State: meta.State,
+		New: meta.New, Copy: meta.Copy, NewN: meta.NewN, size: meta.size,
 	}
 }
 
@@ -390,8 +391,8 @@ type relatedKeySet struct {
 	column string
 }
 
-// relatedKeys returns the keys of the R models in v (an R, a *R, a []R
-// or a []*R): the owner key values for BelongsTo, the primary key values
+// relatedKeys returns the keys of the R models in v (an R, a R, a []R
+// or a []R): the owner key values for BelongsTo, the primary key values
 // otherwise. ok is false when v holds no R.
 func (r *Relation[P, R]) relatedKeys(v any) (relatedKeySet, bool, error) {
 	models, ok := modelsOf[R](v)
@@ -421,26 +422,18 @@ func (r *Relation[P, R]) relatedKeys(v any) (relatedKeySet, bool, error) {
 	return set, true, nil
 }
 
-// modelsOf returns the models in v: an R, a *R, a []R or a []*R.
-func modelsOf[R any](v any) ([]*R, bool) {
+// modelsOf returns the models in v: an R, a R, a []R or a []R.
+func modelsOf[R any](v any) ([]R, bool) {
 	switch x := v.(type) {
-	case *R:
-		if x == nil {
+	case R:
+		if isNil(x) {
 			return nil, true
 		}
-		return []*R{x}, true
-	case R:
-		return []*R{&x}, true
+		return []R{x}, true
 	case []R:
-		out := make([]*R, len(x))
-		for i := range x {
-			out[i] = &x[i]
-		}
-		return out, true
-	case []*R:
-		out := make([]*R, 0, len(x))
+		out := make([]R, 0, len(x))
 		for _, m := range x {
-			if m != nil {
+			if !isNil(m) {
 				out = append(out, m)
 			}
 		}
@@ -462,7 +455,7 @@ func (r *Relation[P, R]) morphParts() (typeColumn, idColumn, ownerKey string, er
 }
 
 // morphValue returns p's loaded MorphTo model, or nil.
-func (r *Relation[P, R]) morphValue(p *P) *Morph {
+func (r *Relation[P, R]) morphValue(p P) *Morph {
 	if r.Kind != MorphTo || r.One == nil {
 		return nil
 	}
@@ -496,8 +489,8 @@ func (m *morphOf[T]) hasQuery(conn *database.Connection, from, foreignKey, owner
 	return finishHas(q, s)
 }
 
-// ownerKeys returns the ownerKey values of the T models in v (a T, a *T,
-// a []T or a []*T); ok is false when v holds no T.
+// ownerKeys returns the ownerKey values of the T models in v (a T, a T,
+// a []T or a []T); ok is false when v holds no T.
 func (m *morphOf[T]) ownerKeys(v any, ownerKey string) ([]any, bool, error) {
 	models, ok := modelsOf[T](v)
 	if !ok {

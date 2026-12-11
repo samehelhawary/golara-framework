@@ -18,8 +18,8 @@ type rbUser struct {
 	strata.Model
 	ID    int64
 	Name  string
-	Posts []rbPost
-	Teams []rbTeam
+	Posts []*rbPost
+	Teams []*rbTeam
 }
 
 type rbPost struct {
@@ -28,7 +28,7 @@ type rbPost struct {
 	UserID    int64
 	Slug      string
 	DeletedAt *time.Time
-	Tags      []rbTag
+	Tags      []*rbTag
 }
 
 type rbTag struct {
@@ -48,7 +48,7 @@ type rbTeam struct {
 
 func (*rbTeam) RouteKeyName() string { return "slug" }
 
-func (*rbTeam) RouteBindingQuery(q *strata.Q[rbTeam], value, field string) *strata.Q[rbTeam] {
+func (*rbTeam) RouteBindingQuery(q *strata.Q[*rbTeam], value, field string) *strata.Q[*rbTeam] {
 	return q.Where(field, value).Where("active", true)
 }
 
@@ -79,43 +79,43 @@ func (*rbUser) ChildRouteBindingRelation(child string) string {
 }
 
 var (
-	userPosts = &strata.Relation[rbUser, rbPost]{Name: "posts", Kind: strata.HasMany, Many: func(m *rbUser) *[]rbPost { return &m.Posts }}
-	userTeams = &strata.Relation[rbUser, rbTeam]{Name: "teams", Kind: strata.HasMany, Many: func(m *rbUser) *[]rbTeam { return &m.Teams }}
-	postTags  = &strata.Relation[rbPost, rbTag]{Name: "tags", Kind: strata.BelongsToMany, Many: func(m *rbPost) *[]rbTag { return &m.Tags }}
+	userPosts = &strata.Relation[*rbUser, *rbPost]{Name: "posts", Kind: strata.HasMany, Many: func(m *rbUser) *[]*rbPost { return &m.Posts }}
+	userTeams = &strata.Relation[*rbUser, *rbTeam]{Name: "teams", Kind: strata.HasMany, Many: func(m *rbUser) *[]*rbTeam { return &m.Teams }}
+	postTags  = &strata.Relation[*rbPost, *rbTag]{Name: "tags", Kind: strata.BelongsToMany, Many: func(m *rbPost) *[]*rbTag { return &m.Tags }}
 )
 
 func init() {
-	strata.Register(&strata.Meta[rbUser]{
+	strata.Register(&strata.Meta[*rbUser]{
 		Name: "User", Table: "rb_users", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns:   []string{"id", "name"},
 		Ptr:       func(m *rbUser, i int) any { return []any{&m.ID, &m.Name}[i] },
 		Value:     func(m *rbUser, i int) any { return []any{m.ID, m.Name}[i] },
 		State:     func(m *rbUser) *strata.State { return m.StrataState() },
-		Relations: []strata.Relationship[rbUser]{userPosts, userTeams},
+		Relations: []strata.Relationship[*rbUser]{userPosts, userTeams},
 	})
-	strata.Register(&strata.Meta[rbPost]{
+	strata.Register(&strata.Meta[*rbPost]{
 		Name: "Post", Table: "rb_posts", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true, SoftDelete: "deleted_at",
 		Columns:   []string{"id", "user_id", "slug", "deleted_at"},
 		Ptr:       func(m *rbPost, i int) any { return []any{&m.ID, &m.UserID, &m.Slug, &m.DeletedAt}[i] },
 		Value:     func(m *rbPost, i int) any { return []any{m.ID, m.UserID, m.Slug, m.DeletedAt}[i] },
 		State:     func(m *rbPost) *strata.State { return m.StrataState() },
-		Relations: []strata.Relationship[rbPost]{postTags},
+		Relations: []strata.Relationship[*rbPost]{postTags},
 	})
-	strata.Register(&strata.Meta[rbTag]{
+	strata.Register(&strata.Meta[*rbTag]{
 		Name: "Tag", Table: "rb_tags", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "name"},
 		Ptr:     func(m *rbTag, i int) any { return []any{&m.ID, &m.Name}[i] },
 		Value:   func(m *rbTag, i int) any { return []any{m.ID, m.Name}[i] },
 		State:   func(m *rbTag) *strata.State { return m.StrataState() },
 	})
-	strata.Register(&strata.Meta[rbTeam]{
+	strata.Register(&strata.Meta[*rbTeam]{
 		Name: "Team", Table: "rb_teams", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "user_id", "slug", "active"},
 		Ptr:     func(m *rbTeam, i int) any { return []any{&m.ID, &m.UserID, &m.Slug, &m.Active}[i] },
 		Value:   func(m *rbTeam, i int) any { return []any{m.ID, m.UserID, m.Slug, m.Active}[i] },
 		State:   func(m *rbTeam) *strata.State { return m.StrataState() },
 	})
-	strata.Register(&strata.Meta[rbCode]{
+	strata.Register(&strata.Meta[*rbCode]{
 		Name: "Code", Table: "rb_codes", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Columns: []string{"id", "code"},
 		Ptr:     func(m *rbCode, i int) any { return []any{&m.ID, &m.Code}[i] },
@@ -161,21 +161,21 @@ func setup(t *testing.T) {
 
 func show(c *http.Ctx) error {
 	var parts []string
-	if u, ok := Get[rbUser](c, "user"); ok {
+	if u, ok := Get[*rbUser](c, "user"); ok {
 		parts = append(parts, "user="+u.Name)
 	}
-	if p, ok := Get[rbPost](c, "post"); ok {
+	if p, ok := Get[*rbPost](c, "post"); ok {
 		parts = append(parts, "post="+p.Slug)
 	}
-	if tg, ok := Get[rbTag](c, "tag"); ok {
+	if tg, ok := Get[*rbTag](c, "tag"); ok {
 		parts = append(parts, "tag="+tg.Name)
 	}
 	for _, name := range []string{"team", "squad"} {
-		if tm, ok := Get[rbTeam](c, name); ok {
+		if tm, ok := Get[*rbTeam](c, name); ok {
 			parts = append(parts, name+"="+tm.Slug)
 		}
 	}
-	if cd, ok := Get[rbCode](c, "code"); ok {
+	if cd, ok := Get[*rbCode](c, "code"); ok {
 		parts = append(parts, "code="+cd.Code)
 	}
 	if cat, ok := routing.Model[category](c, "category"); ok {
@@ -196,12 +196,12 @@ func router(t *testing.T) *routing.Router {
 	t.Helper()
 	r := routing.New()
 	r.AliasMiddleware(routing.MiddlewareBindings, routing.Simple(routing.SubstituteBindings(r)))
-	Model[rbUser](r, "user")
-	Model[rbPost](r, "post")
-	Model[rbTag](r, "tag")
-	Model[rbTeam](r, "team")
-	Model[rbTeam](r, "squad")
-	Model[rbCode](r, "code")
+	Model[*rbUser](r, "user")
+	Model[*rbPost](r, "post")
+	Model[*rbTag](r, "tag")
+	Model[*rbTeam](r, "team")
+	Model[*rbTeam](r, "squad")
+	Model[*rbCode](r, "code")
 	Enum(r, "category", category("fruits"), category("people"))
 	Enum(r, "level", level(1), level(2))
 	return r
@@ -327,9 +327,9 @@ func TestParentAndQueryOptions(t *testing.T) {
 	setup(t)
 	r := routing.New()
 	r.AliasMiddleware(routing.MiddlewareBindings, routing.Simple(routing.SubstituteBindings(r)))
-	Model[rbUser](r, "user")
-	Model[rbTeam](r, "team", Parent(userTeams), Query(func(_ *http.Ctx, q *strata.Q[rbTeam]) { q.Where("slug", "!=", "docs") }))
-	Model[rbTeam](r, "squad", Parent(userTeams))
+	Model[*rbUser](r, "user")
+	Model[*rbTeam](r, "team", Parent(userTeams), Query(func(_ *http.Ctx, q *strata.Q[*rbTeam]) { q.Where("slug", "!=", "docs") }))
+	Model[*rbTeam](r, "squad", Parent(userTeams))
 	r.Get("members/{user}/{team}", show).Middleware(routing.MiddlewareBindings).ScopeBindings()
 	r.Get("teams/{team}", show).Middleware(routing.MiddlewareBindings)
 	r.Get("users/{user}/{squad}", show).Middleware(routing.MiddlewareBindings).ScopeBindings()
@@ -347,7 +347,7 @@ func TestParentAndQueryOptions(t *testing.T) {
 		}
 	}
 	// A parent the option does not apply to falls back to the name.
-	b := &binding[rbTeam]{param: "team", parent: func(context.Context, any) (*strata.Q[rbTeam], strata.RelKind, bool) { return nil, 0, false }}
+	b := &binding[*rbTeam]{param: "team", parent: func(context.Context, any) (*strata.Q[*rbTeam], strata.RelKind, bool) { return nil, 0, false }}
 	if q, _, err := b.childQuery(context.Background(), &rbUser{ID: 1}); err != nil || q == nil {
 		t.Errorf("fallback = %v", err)
 	}
@@ -356,7 +356,7 @@ func TestParentAndQueryOptions(t *testing.T) {
 // Source: getRouteKey / getRouteKeyName.
 func TestRouteKeys(t *testing.T) {
 	setup(t)
-	if RouteKeyName[rbUser]() != "id" || RouteKeyName[rbTeam]() != "slug" || RouteKeyName[struct{}]() != "id" {
+	if RouteKeyName[*rbUser]() != "id" || RouteKeyName[*rbTeam]() != "slug" || RouteKeyName[struct{}]() != "id" {
 		t.Error("RouteKeyName")
 	}
 	u := rbUser{ID: 5, Name: "x"}

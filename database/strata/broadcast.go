@@ -68,7 +68,7 @@ type ModelBroadcast struct {
 	// Payload is BroadcastWith's payload, or nil for the default
 	// {"model": Model}.
 	Payload map[string]any
-	// Model is the model, a *T.
+	// Model is the model, a T.
 	Model any
 	// Connection and Queue are the broadcast connection and queue ("" for
 	// the defaults); AfterCommit asks to broadcast after the transaction
@@ -110,16 +110,16 @@ func WithoutBroadcasting(ctx context.Context) context.Context {
 // broadcastEvents has bit e set for the events models broadcast.
 const broadcastEvents = 1<<Created | 1<<Updated | 1<<Deleted | 1<<Trashed | 1<<Restored
 
-// isBroadcaster reports whether *T implements BroadcastsEvents.
+// isBroadcaster reports whether T implements BroadcastsEvents.
 func isBroadcaster[T any]() bool {
-	_, ok := any((*T)(nil)).(BroadcastsEvents)
+	_, ok := any(*new(T)).(BroadcastsEvents)
 	return ok
 }
 
 // broadcastModel broadcasts event e of m when it is a broadcast event, a
 // broadcaster is installed and ctx allows it. The caller has checked
-// that *T implements BroadcastsEvents.
-func broadcastModel[T any](ctx context.Context, e Event, m *T) error {
+// that T implements BroadcastsEvents.
+func broadcastModel[T any](ctx context.Context, e Event, m T) error {
 	if broadcastEvents&(1<<e) == 0 {
 		return nil
 	}
@@ -139,7 +139,7 @@ func broadcastModel[T any](ctx context.Context, e Event, m *T) error {
 
 // newModelBroadcast builds the broadcast of event for m; ok is false when
 // the model names no channels for it.
-func newModelBroadcast[T any](event string, m *T) (ModelBroadcast, bool) {
+func newModelBroadcast[T any](event string, m T) (ModelBroadcast, bool) {
 	var v any = m
 	channels := v.(BroadcastsEvents).BroadcastOn(event)
 	if len(channels) == 0 {
@@ -179,6 +179,6 @@ func studlyEvent(event string) string {
 // ("Post.1"): the source's broadcastChannel, with the model name in
 // place of the PHP class name. Return it from BroadcastOn for the
 // source's default of broadcasting on the model's private channel.
-func ModelChannel[T any](m *T) string {
+func ModelChannel[T any](m T) string {
 	return modelName[T]() + "." + fmt.Sprint(Key(m))
 }

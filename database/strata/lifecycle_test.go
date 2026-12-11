@@ -46,49 +46,49 @@ func TestModelEventsOrder(t *testing.T) {
 	must(t, Save(ctx, &p))
 	wantLog(t, "update", "hook:saving", "hook:updating", "hook:updated", "hook:saved")
 
-	got, err := FindOrFail[testPost](ctx, p.ID)
+	got, err := FindOrFail[*testPost](ctx, p.ID)
 	must(t, err)
 	wantLog(t, "find", "hook:retrieved")
 
 	clock.Travel(time.Minute)
 	sqls := recordSQL(t)
-	must(t, Delete(ctx, &got))
+	must(t, Delete(ctx, got))
 	wantLog(t, "soft delete", "hook:deleting", "hook:trashed", "hook:deleted")
 	if len(*sqls) != 1 || (*sqls)[0] != `update "posts" set "deleted_at" = ?, "updated_at" = ? where "id" = ?` {
 		t.Errorf("soft delete SQL = %q", *sqls)
 	}
-	if !IsTrashed(&got) || !Exists(&got) || IsDirty(&got) || !got.DeletedAt.Equal(clock.Now()) || !got.UpdatedAt.Equal(clock.Now()) {
-		t.Errorf("after soft delete: trashed=%v exists=%v dirty=%v %+v", IsTrashed(&got), Exists(&got), GetDirty(&got), got)
+	if !IsTrashed(got) || !Exists(got) || IsDirty(got) || !got.DeletedAt.Equal(clock.Now()) || !got.UpdatedAt.Equal(clock.Now()) {
+		t.Errorf("after soft delete: trashed=%v exists=%v dirty=%v %+v", IsTrashed(got), Exists(got), GetDirty(got), got)
 	}
-	if _, ok, _ := Find[testPost](ctx, p.ID); ok {
+	if _, ok, _ := Find[*testPost](ctx, p.ID); ok {
 		t.Error("a trashed post is found")
 	}
 	takeLog()
 
-	must(t, Restore(ctx, &got))
+	must(t, Restore(ctx, got))
 	wantLog(t, "restore", "hook:restoring", "hook:saving", "hook:updating", "hook:updated", "hook:saved", "hook:restored")
-	if IsTrashed(&got) {
+	if IsTrashed(got) {
 		t.Error("still trashed after restore")
 	}
 
-	c, err := Replicate(ctx, &got)
+	c, err := Replicate(ctx, got)
 	must(t, err)
 	wantLog(t, "replicate", "hook:replicating")
 	if c.ID != 0 || c.Title != "a" {
 		t.Errorf("replica = %+v", c)
 	}
 
-	must(t, ForceDelete(ctx, &got))
+	must(t, ForceDelete(ctx, got))
 	wantLog(t, "force delete", "hook:forceDeleting", "hook:deleting", "hook:deleted", "hook:forceDeleted")
-	if Exists(&got) {
+	if Exists(got) {
 		t.Error("exists after force delete")
 	}
-	if n, _ := Query[testPost](ctx).WithTrashed().Count(ctx); n != 0 {
+	if n, _ := Query[*testPost](ctx).WithTrashed().Count(ctx); n != 0 {
 		t.Errorf("rows after force delete = %d", n)
 	}
 	// Deleting a model that does not exist does nothing and fires nothing.
-	must(t, Delete(ctx, &got))
-	must(t, ForceDelete(ctx, &got))
+	must(t, Delete(ctx, got))
+	must(t, ForceDelete(ctx, got))
 	wantLog(t, "missing", "hook:forceDeleting")
 }
 
@@ -101,7 +101,7 @@ func TestHaltingEvents(t *testing.T) {
 			t.Errorf("%s: err = %v, exists = %v", ev, err, Exists(&p))
 		}
 	}
-	if n, _ := Query[testPost](ctx).Count(ctx); n != 0 {
+	if n, _ := Query[*testPost](ctx).Count(ctx); n != 0 {
 		t.Errorf("halted creates inserted %d rows", n)
 	}
 	// After-events return their error, but the write happened.
@@ -133,10 +133,10 @@ func TestHaltingEvents(t *testing.T) {
 	}
 	p.Title = "halt-retrieved"
 	must(t, SaveQuietly(ctx, &p))
-	if _, err := Query[testPost](ctx).Get(ctx); !errors.Is(err, errHalt) {
+	if _, err := Query[*testPost](ctx).Get(ctx); !errors.Is(err, errHalt) {
 		t.Errorf("retrieved: %v", err)
 	}
-	if _, err := Query[testPost](WithoutEvents(ctx)).Get(WithoutEvents(ctx)); err != nil {
+	if _, err := Query[*testPost](WithoutEvents(ctx)).Get(WithoutEvents(ctx)); err != nil {
 		t.Errorf("retrieved without events: %v", err)
 	}
 	p.Title = "halt-replicating"
@@ -195,10 +195,10 @@ func TestListenersAndObservers(t *testing.T) {
 		}
 		return nil
 	})
-	On[testPost](numEvents, func(context.Context, *testPost) error { return nil }) // ignored
-	On[testPost](Saving, nil)                                                      // ignored
-	must(t, Observe[testPost](postObserver{log: &log}))
-	if err := Observe[testPost](struct{}{}); err == nil || !strings.Contains(err.Error(), "has no event methods") {
+	On[*testPost](numEvents, func(context.Context, *testPost) error { return nil }) // ignored
+	On[*testPost](Saving, nil)                                                      // ignored
+	must(t, Observe[*testPost](postObserver{log: &log}))
+	if err := Observe[*testPost](struct{}{}); err == nil || !strings.Contains(err.Error(), "has no event methods") {
 		t.Errorf("Observe(struct{}) = %v", err)
 	}
 
@@ -231,18 +231,18 @@ func TestListenersAndObservers(t *testing.T) {
 		t.Errorf("saved error = %v, dirty = %v", err, IsDirty(&p))
 	}
 
-	FlushEventListeners[testPost]()
+	FlushEventListeners[*testPost]()
 	n := 0
-	MustObserve[testPost](allObserver{n: &n})
+	MustObserve[*testPost](allObserver{n: &n})
 	r := testPost{Title: "all"}
-	must(t, Create(ctx, &r))               // saving, created
-	_, _ = FindOrFail[testPost](ctx, r.ID) // retrieved
-	r.Votes = 9                            //
-	must(t, Save(ctx, &r))                 // saving, updating, updated
-	must(t, Delete(ctx, &r))               // deleting, trashed, deleted
-	must(t, Restore(ctx, &r))              // restoring, saving, updating, updated, restored
-	_, _ = Replicate(ctx, &r)              // replicating
-	must(t, ForceDelete(ctx, &r))          // forceDeleting, deleting, deleted, forceDeleted
+	must(t, Create(ctx, &r))                // saving, created
+	_, _ = FindOrFail[*testPost](ctx, r.ID) // retrieved
+	r.Votes = 9                             //
+	must(t, Save(ctx, &r))                  // saving, updating, updated
+	must(t, Delete(ctx, &r))                // deleting, trashed, deleted
+	must(t, Restore(ctx, &r))               // restoring, saving, updating, updated, restored
+	_, _ = Replicate(ctx, &r)               // replicating
+	must(t, ForceDelete(ctx, &r))           // forceDeleting, deleting, deleted, forceDeleted
 	if n != 2+1+3+3+5+1+4 {
 		t.Errorf("observer calls = %d", n)
 	}
@@ -251,7 +251,7 @@ func TestListenersAndObservers(t *testing.T) {
 			t.Error("MustObserve did not panic")
 		}
 	}()
-	MustObserve[testPost](1)
+	MustObserve[*testPost](1)
 }
 
 func TestEventString(t *testing.T) {
@@ -265,13 +265,13 @@ func TestGlobalScopes(t *testing.T) {
 	setupLifecycle(t)
 	ctx := context.Background()
 	seedUsers(t, "a", "b", "c") // votes 1, 2, 3
-	AddGlobalScope[testUser]("voters", func(q *Q[testUser]) { q.Where("votes", ">", 1) })
-	AddGlobalScope[testUser]("ignored", nil)
-	if !HasGlobalScope[testUser]("voters") || HasGlobalScope[testUser]("nope") || HasGlobalScope[testTag]("voters") {
+	AddGlobalScope[*testUser]("voters", func(q *Q[*testUser]) { q.Where("votes", ">", 1) })
+	AddGlobalScope[*testUser]("ignored", nil)
+	if !HasGlobalScope[*testUser]("voters") || HasGlobalScope[*testUser]("nope") || HasGlobalScope[*testTag]("voters") {
 		t.Error("HasGlobalScope")
 	}
 
-	q := Query[testUser](ctx).Where("name", "a").OrWhere("name", "c")
+	q := Query[*testUser](ctx).Where("name", "a").OrWhere("name", "c")
 	sql, err := q.ToSQL()
 	must(t, err)
 	if sql != `select * from "users" where ("name" = ? or "name" = ?) and "votes" > ?` {
@@ -289,81 +289,81 @@ func TestGlobalScopes(t *testing.T) {
 	if sql, _ := q.Builder().ToSQL(); sql != `select * from "users" where "name" = ? or "name" = ?` {
 		t.Errorf("query changed: %s", sql)
 	}
-	if n, _ := Query[testUser](ctx).Count(ctx); n != 2 {
+	if n, _ := Query[*testUser](ctx).Count(ctx); n != 2 {
 		t.Errorf("count = %d", n)
 	}
-	if n, _ := Query[testUser](ctx).WithoutGlobalScope("voters").Count(ctx); n != 3 {
+	if n, _ := Query[*testUser](ctx).WithoutGlobalScope("voters").Count(ctx); n != 3 {
 		t.Errorf("without scope count = %d", n)
 	}
-	if n, _ := Query[testUser](ctx).WithoutGlobalScopes().Count(ctx); n != 3 {
+	if n, _ := Query[*testUser](ctx).WithoutGlobalScopes().Count(ctx); n != 3 {
 		t.Errorf("without scopes count = %d", n)
 	}
-	if n, _ := Query[testUser](ctx).WithoutGlobalScopes("voters").Count(ctx); n != 3 {
+	if n, _ := Query[*testUser](ctx).WithoutGlobalScopes("voters").Count(ctx); n != 3 {
 		t.Errorf("without named scopes count = %d", n)
 	}
 
 	// Replacing a scope keeps its place.
-	AddGlobalScope[testUser]("voters", func(q *Q[testUser]) { q.Where("votes", ">", 2) })
-	AddGlobalScope[testUser]("named", func(q *Q[testUser]) { q.WhereNotNull("name") })
-	if n, _ := Query[testUser](ctx).Count(ctx); n != 1 {
+	AddGlobalScope[*testUser]("voters", func(q *Q[*testUser]) { q.Where("votes", ">", 2) })
+	AddGlobalScope[*testUser]("named", func(q *Q[*testUser]) { q.WhereNotNull("name") })
+	if n, _ := Query[*testUser](ctx).Count(ctx); n != 1 {
 		t.Errorf("replaced scope count = %d", n)
 	}
-	q = Query[testUser](ctx).WithoutGlobalScopesExcept("named")
+	q = Query[*testUser](ctx).WithoutGlobalScopesExcept("named")
 	if rs := q.RemovedScopes(); !slices.Equal(rs, []string{"voters"}) {
 		t.Errorf("removed = %v", rs)
 	}
-	if rs := Query[testUser](ctx).WithoutGlobalScopes().RemovedScopes(); !slices.Equal(rs, []string{"voters", "named"}) {
+	if rs := Query[*testUser](ctx).WithoutGlobalScopes().RemovedScopes(); !slices.Equal(rs, []string{"voters", "named"}) {
 		t.Errorf("removed all = %v", rs)
 	}
-	sql, _ = Query[testUser](ctx).WithGlobalScope("mine", func(q *Q[testUser]) { q.Where("name", "x") }).ToSQL()
+	sql, _ = Query[*testUser](ctx).WithGlobalScope("mine", func(q *Q[*testUser]) { q.Where("name", "x") }).ToSQL()
 	if sql != `select * from "users" where "votes" > ? and "name" is not null and "name" = ?` {
 		t.Errorf("WithGlobalScope SQL = %s", sql)
 	}
 
 	// Aggregates, values, updates and deletes are scoped.
-	if v, _ := Query[testUser](ctx).Max(ctx, "votes"); v != int64(3) {
+	if v, _ := Query[*testUser](ctx).Max(ctx, "votes"); v != int64(3) {
 		t.Errorf("max = %v", v)
 	}
-	if v, _ := Query[testUser](ctx).Pluck(ctx, "name"); len(v) != 1 {
+	if v, _ := Query[*testUser](ctx).Pluck(ctx, "name"); len(v) != 1 {
 		t.Errorf("pluck = %v", v)
 	}
-	if v, _ := Query[testUser](ctx).OrderBy("id").Value(ctx, "name"); v != "c" {
+	if v, _ := Query[*testUser](ctx).OrderBy("id").Value(ctx, "name"); v != "c" {
 		t.Errorf("value = %v", v)
 	}
-	if ok, _ := Query[testUser](ctx).Where("name", "a").Exists(ctx); ok {
+	if ok, _ := Query[*testUser](ctx).Where("name", "a").Exists(ctx); ok {
 		t.Error("exists ignored the scope")
 	}
-	if n, _ := Query[testUser](ctx).Update(ctx, map[string]any{"bio": "voter"}); n != 1 {
+	if n, _ := Query[*testUser](ctx).Update(ctx, map[string]any{"bio": "voter"}); n != 1 {
 		t.Errorf("update = %d", n)
 	}
-	if n, _ := Query[testUser](ctx).Increment(ctx, "votes", 1); n != 1 {
+	if n, _ := Query[*testUser](ctx).Increment(ctx, "votes", 1); n != 1 {
 		t.Errorf("increment = %d", n)
 	}
-	page, err := Query[testUser](ctx).Paginate(ctx, 10, 1)
+	page, err := Query[*testUser](ctx).Paginate(ctx, 10, 1)
 	must(t, err)
 	if page.Total() != 1 {
 		t.Errorf("paginate total = %d", page.Total())
 	}
-	cp, err := Query[testUser](ctx).CursorPaginate(ctx, 10, nil)
+	cp, err := Query[*testUser](ctx).CursorPaginate(ctx, 10, nil)
 	must(t, err)
 	if len(cp.Items()) != 1 {
 		t.Errorf("cursor paginate = %d", len(cp.Items()))
 	}
 	// A scoped query is a scoped subquery.
-	sub := Query[testUser](ctx).Select("id")
-	sql, _ = Query[testUser](ctx).WithoutGlobalScopes().WhereIn("id", sub).ToSQL()
+	sub := Query[*testUser](ctx).Select("id")
+	sql, _ = Query[*testUser](ctx).WithoutGlobalScopes().WhereIn("id", sub).ToSQL()
 	if sql != `select * from "users" where "id" in (select "id" from "users" where "votes" > ? and "name" is not null)` {
 		t.Errorf("subquery SQL = %s", sql)
 	}
-	if n, _ := Query[testUser](ctx).Delete(ctx); n != 1 {
+	if n, _ := Query[*testUser](ctx).Delete(ctx); n != 1 {
 		t.Errorf("delete = %d", n)
 	}
 	// Fresh and Refresh ignore the scopes, as the source's fresh does.
-	a, ok, _ := Query[testUser](ctx).WithoutGlobalScopes().Where("name", "a").First(ctx)
+	a, ok, _ := Query[*testUser](ctx).WithoutGlobalScopes().Where("name", "a").First(ctx)
 	if !ok {
 		t.Fatal("a")
 	}
-	if f, ok, err := Fresh(ctx, &a); err != nil || !ok || f.Name != "a" {
+	if f, ok, err := Fresh(ctx, a); err != nil || !ok || f.Name != "a" {
 		t.Errorf("fresh = %v %v", ok, err)
 	}
 }
@@ -372,13 +372,13 @@ func TestGlobalScopes(t *testing.T) {
 func TestLocalScopes(t *testing.T) {
 	setupLifecycle(t)
 	ctx := context.Background()
-	popular := func(q *Q[testUser]) { q.Where("votes", ">", 1).OrWhere("active", true) }
-	sql, _ := Query[testUser](ctx).Where("name", "a").Scope(popular).ToSQL()
+	popular := func(q *Q[*testUser]) { q.Where("votes", ">", 1).OrWhere("active", true) }
+	sql, _ := Query[*testUser](ctx).Where("name", "a").Scope(popular).ToSQL()
 	if sql != `select * from "users" where "name" = ? and ("votes" > ? or "active" = ?)` {
 		t.Errorf("scope SQL = %s", sql)
 	}
-	noop := func(*Q[testUser]) {}
-	sql, _ = Query[testUser](ctx).Where("name", "a").Apply(OrWhereNot("name", "b")).Scope(noop, func(q *Q[testUser]) { q.WhereNull("bio") }).ToSQL()
+	noop := func(*Q[*testUser]) {}
+	sql, _ = Query[*testUser](ctx).Where("name", "a").Apply(OrWhereNot("name", "b")).Scope(noop, func(q *Q[*testUser]) { q.WhereNull("bio") }).ToSQL()
 	if sql != `select * from "users" where ("name" = ? or not "name" = ?) and "bio" is null` {
 		t.Errorf("scope grouping SQL = %s", sql)
 	}
@@ -389,19 +389,19 @@ func TestSoftDeleteQueries(t *testing.T) {
 	setupLifecycle(t)
 	clock := chrono.NewFake(time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC))
 	ctx := WithoutEvents(chrono.WithClock(context.Background(), clock))
-	var posts []testPost
+	var posts []*testPost
 	for _, title := range []string{"a", "b", "c"} {
 		p := testPost{Title: title}
 		must(t, Create(ctx, &p))
-		posts = append(posts, p)
+		posts = append(posts, &p)
 	}
-	must(t, Delete(ctx, &posts[1]))
+	must(t, Delete(ctx, posts[1]))
 
-	sql, _ := Query[testPost](ctx).ToSQL()
+	sql, _ := Query[*testPost](ctx).ToSQL()
 	if sql != `select * from "posts" where "posts"."deleted_at" is null` {
 		t.Errorf("SQL = %s", sql)
 	}
-	titles := func(q *Q[testPost]) []string {
+	titles := func(q *Q[*testPost]) []string {
 		t.Helper()
 		ps, err := q.OrderBy("id").Get(ctx)
 		must(t, err)
@@ -411,118 +411,118 @@ func TestSoftDeleteQueries(t *testing.T) {
 		}
 		return out
 	}
-	if got := titles(Query[testPost](ctx)); !slices.Equal(got, []string{"a", "c"}) {
+	if got := titles(Query[*testPost](ctx)); !slices.Equal(got, []string{"a", "c"}) {
 		t.Errorf("default = %v", got)
 	}
-	if got := titles(Query[testPost](ctx).WithTrashed()); !slices.Equal(got, []string{"a", "b", "c"}) {
+	if got := titles(Query[*testPost](ctx).WithTrashed()); !slices.Equal(got, []string{"a", "b", "c"}) {
 		t.Errorf("with trashed = %v", got)
 	}
-	if got := titles(Query[testPost](ctx).OnlyTrashed()); !slices.Equal(got, []string{"b"}) {
+	if got := titles(Query[*testPost](ctx).OnlyTrashed()); !slices.Equal(got, []string{"b"}) {
 		t.Errorf("only trashed = %v", got)
 	}
-	if got := titles(Query[testPost](ctx).WithTrashed().WithTrashed(false)); !slices.Equal(got, []string{"a", "c"}) {
+	if got := titles(Query[*testPost](ctx).WithTrashed().WithTrashed(false)); !slices.Equal(got, []string{"a", "c"}) {
 		t.Errorf("with trashed false = %v", got)
 	}
-	sql, _ = Query[testPost](ctx).OnlyTrashed().ToSQL()
+	sql, _ = Query[*testPost](ctx).OnlyTrashed().ToSQL()
 	if sql != `select * from "posts" where "posts"."deleted_at" is not null` {
 		t.Errorf("only trashed SQL = %s", sql)
 	}
-	if !SoftDeletable[testPost]() || SoftDeletable[testUser]() || IsTrashed(&posts[0]) || !IsTrashed(&posts[1]) || IsTrashed(&testUser{}) {
+	if !SoftDeletable[*testPost]() || SoftDeletable[*testUser]() || IsTrashed(posts[0]) || !IsTrashed(posts[1]) || IsTrashed(&testUser{}) {
 		t.Error("SoftDeletable / IsTrashed")
 	}
 
 	// Bulk delete trashes; bulk restore and force delete.
 	clock.Travel(time.Minute)
 	sqls := recordSQL(t)
-	if n, err := Query[testPost](ctx).Where("title", "a").Delete(ctx); err != nil || n != 1 {
+	if n, err := Query[*testPost](ctx).Where("title", "a").Delete(ctx); err != nil || n != 1 {
 		t.Fatalf("bulk delete = %d, %v", n, err)
 	}
 	if (*sqls)[0] != `update "posts" set "deleted_at" = ?, "updated_at" = ? where "title" = ? and "posts"."deleted_at" is null` {
 		t.Errorf("bulk delete SQL = %s", (*sqls)[0])
 	}
-	if got := titles(Query[testPost](ctx)); !slices.Equal(got, []string{"c"}) {
+	if got := titles(Query[*testPost](ctx)); !slices.Equal(got, []string{"c"}) {
 		t.Errorf("after bulk delete = %v", got)
 	}
-	if n, err := Query[testPost](ctx).Where("title", "a").Restore(ctx); err != nil || n != 1 {
+	if n, err := Query[*testPost](ctx).Where("title", "a").Restore(ctx); err != nil || n != 1 {
 		t.Fatalf("bulk restore = %d, %v", n, err)
 	}
-	if n, err := Query[testPost](ctx).Join("posts as p2", "p2.id", "=", "posts.id").Where("posts.title", "a").Delete(ctx); err != nil || n != 1 {
+	if n, err := Query[*testPost](ctx).Join("posts as p2", "p2.id", "=", "posts.id").Where("posts.title", "a").Delete(ctx); err != nil || n != 1 {
 		t.Errorf("joined delete = %d, %v", n, err)
 	}
 	if !strings.Contains((*sqls)[len(*sqls)-1], `set "deleted_at" = ?`) {
 		t.Errorf("joined delete SQL = %s", (*sqls)[len(*sqls)-1])
 	}
-	must(t, firstErr(Query[testPost](ctx).Where("title", "a").Restore(ctx)))
-	if n, err := Query[testPost](ctx).Where("title", "b").ForceDelete(ctx); err != nil || n != 1 {
+	must(t, firstErr(Query[*testPost](ctx).Where("title", "a").Restore(ctx)))
+	if n, err := Query[*testPost](ctx).Where("title", "b").ForceDelete(ctx); err != nil || n != 1 {
 		t.Fatalf("bulk force delete = %d, %v", n, err)
 	}
-	if n, _ := Query[testPost](ctx).WithTrashed().Count(ctx); n != 2 {
+	if n, _ := Query[*testPost](ctx).WithTrashed().Count(ctx); n != 2 {
 		t.Errorf("rows = %d", n)
 	}
 
 	// Restore or create, create or restore.
-	must(t, Delete(ctx, &posts[2]))
-	r, err := Query[testPost](ctx).RestoreOrCreate(ctx, map[string]any{"title": "c"}, nil)
+	must(t, Delete(ctx, posts[2]))
+	r, err := Query[*testPost](ctx).RestoreOrCreate(ctx, map[string]any{"title": "c"}, nil)
 	must(t, err)
-	if r.ID != posts[2].ID || IsTrashed(&r) {
+	if r.ID != posts[2].ID || IsTrashed(r) {
 		t.Errorf("restore or create = %+v", r)
 	}
-	must(t, Delete(ctx, &r))
-	r, err = Query[testPost](ctx).CreateOrRestore(ctx, map[string]any{"title": "c"}, nil)
+	must(t, Delete(ctx, r))
+	r, err = Query[*testPost](ctx).CreateOrRestore(ctx, map[string]any{"title": "c"}, nil)
 	must(t, err)
-	if r.ID != posts[2].ID || IsTrashed(&r) {
+	if r.ID != posts[2].ID || IsTrashed(r) {
 		t.Errorf("create or restore = %+v", r)
 	}
-	r, err = Query[testPost](ctx).RestoreOrCreate(ctx, map[string]any{"title": "new"}, nil)
+	r, err = Query[*testPost](ctx).RestoreOrCreate(ctx, map[string]any{"title": "new"}, nil)
 	must(t, err)
-	if !WasRecentlyCreated(&r) {
+	if !WasRecentlyCreated(r) {
 		t.Errorf("restore or create new = %+v", r)
 	}
 
 	// Destroy and ForceDestroy.
-	all, _ := Query[testPost](ctx).WithTrashed().Pluck(ctx, "id")
-	if n, err := Destroy[testPost](ctx, all...); err != nil || n != 3 {
+	all, _ := Query[*testPost](ctx).WithTrashed().Pluck(ctx, "id")
+	if n, err := Destroy[*testPost](ctx, all...); err != nil || n != 3 {
 		t.Errorf("destroy = %d, %v", n, err)
 	}
-	if n, _ := Query[testPost](ctx).OnlyTrashed().Count(ctx); n != 3 {
+	if n, _ := Query[*testPost](ctx).OnlyTrashed().Count(ctx); n != 3 {
 		t.Errorf("trashed after destroy = %d", n)
 	}
-	if n, err := ForceDestroy[testPost](context.Background(), all...); err != nil || n != 3 {
+	if n, err := ForceDestroy[*testPost](context.Background(), all...); err != nil || n != 3 {
 		t.Errorf("force destroy = %d, %v", n, err)
 	}
-	if n, _ := Destroy[testPost](ctx); n != 0 {
+	if n, _ := Destroy[*testPost](ctx); n != 0 {
 		t.Error("destroy nothing")
 	}
-	if n, _ := Query[testPost](ctx).WithTrashed().Count(ctx); n != 0 {
+	if n, _ := Query[*testPost](ctx).WithTrashed().Count(ctx); n != 0 {
 		t.Errorf("rows after force destroy = %d", n)
 	}
 	users := seedUsers(t, "u1", "u2")
-	if n, err := Destroy[testUser](ctx, users[0].ID, users[1].ID); err != nil || n != 2 {
+	if n, err := Destroy[*testUser](ctx, users[0].ID, users[1].ID); err != nil || n != 2 {
 		t.Errorf("destroy users = %d, %v", n, err)
 	}
-	if n, err := ForceDestroy[testUser](ctx, 1); err != nil || n != 0 {
+	if n, err := ForceDestroy[*testUser](ctx, 1); err != nil || n != 0 {
 		t.Errorf("force destroy users = %d, %v", n, err)
 	}
-	if _, err := Destroy[unregistered](ctx, 1); err == nil {
+	if _, err := Destroy[*unregistered](ctx, 1); err == nil {
 		t.Error("destroy unregistered")
 	}
 
 	// Models that do not soft delete.
 	u := seedUsers(t, "x")[0]
-	if err := Restore(ctx, &u); err == nil || !strings.Contains(err.Error(), "does not soft delete") {
+	if err := Restore(ctx, u); err == nil || !strings.Contains(err.Error(), "does not soft delete") {
 		t.Errorf("restore user = %v", err)
 	}
-	must(t, ForceDelete(ctx, &u))
-	if Exists(&u) {
+	must(t, ForceDelete(ctx, u))
+	if Exists(u) {
 		t.Error("force delete user")
 	}
-	if _, err := Query[testUser](ctx).OnlyTrashed().Get(ctx); err == nil {
+	if _, err := Query[*testUser](ctx).OnlyTrashed().Get(ctx); err == nil {
 		t.Error("only trashed on a user")
 	}
-	if _, err := Query[testUser](ctx).WithoutTrashed().Restore(ctx); err == nil {
+	if _, err := Query[*testUser](ctx).WithoutTrashed().Restore(ctx); err == nil {
 		t.Error("restore users")
 	}
-	if _, err := Query[testUser](ctx).RestoreOrCreate(ctx, nil, nil); err == nil {
+	if _, err := Query[*testUser](ctx).RestoreOrCreate(ctx, nil, nil); err == nil {
 		t.Error("restore or create users")
 	}
 	if err := Restore(ctx, &unregistered{}); err == nil || ForceDelete(ctx, &unregistered{}) == nil {
@@ -554,12 +554,12 @@ func TestForceDeletingContext(t *testing.T) {
 func TestUniqueIDs(t *testing.T) {
 	setupLifecycle(t)
 	ctx := Unguarded(context.Background())
-	d, err := Query[testDoc](ctx).Create(ctx, map[string]any{"name": "a"})
+	d, err := Query[*testDoc](ctx).Create(ctx, map[string]any{"name": "a"})
 	must(t, err)
 	if len(d.ID) != 36 || d.ID[14] != '7' || len(d.Ref) != 36 || d.ID == d.Ref {
 		t.Errorf("uuid7 ids = %q %q", d.ID, d.Ref)
 	}
-	got, err := FindOrFail[testDoc](ctx, d.ID)
+	got, err := FindOrFail[*testDoc](ctx, d.ID)
 	must(t, err)
 	if got.Name != "a" {
 		t.Errorf("found = %+v", got)
@@ -585,11 +585,11 @@ func TestUniqueIDs(t *testing.T) {
 	if _, err := newUniqueID("nope"); err == nil {
 		t.Error("unknown kind")
 	}
-	if id := NewUniqueID[testDoc](); len(id) != 36 || NewUniqueID[testUser]() != "" {
+	if id := NewUniqueID[*testDoc](); len(id) != 36 || NewUniqueID[*testUser]() != "" {
 		t.Errorf("NewUniqueID = %q", id)
 	}
-	meta, _ := MetaOf[testDoc]()
-	bad := &Meta[testDoc]{Name: "Doc", Columns: meta.Columns, Ptr: meta.Ptr, Value: meta.Value, UniqueIDs: "uuid", UniqueIDColumns: []string{"nope"}}
+	meta, _ := MetaOf[*testDoc]()
+	bad := &Meta[*testDoc]{Name: "Doc", Columns: meta.Columns, Ptr: meta.Ptr, Value: meta.Value, UniqueIDs: "uuid", UniqueIDColumns: []string{"nope"}}
 	if err := bad.setUniqueIDs(&testDoc{}); err == nil {
 		t.Error("unknown unique ID column")
 	}
@@ -620,11 +620,11 @@ func TestMassAssignment(t *testing.T) {
 	}
 
 	// Totally guarded: any key is an error.
-	_, err = Query[testDoc](ctx).Create(ctx, map[string]any{"name": "a"})
+	_, err = Query[*testDoc](ctx).Create(ctx, map[string]any{"name": "a"})
 	if !errors.As(err, &mae) || err.Error() != "Add [name] to fillable property to allow mass assignment on [Doc]." {
 		t.Errorf("totally guarded = %v", err)
 	}
-	if !TotallyGuarded[testDoc]() || TotallyGuarded[testPost]() || IsFillable[testDoc](ctx, "name") || !IsFillable[testDoc](Unguarded(ctx), "name") {
+	if !TotallyGuarded[*testDoc]() || TotallyGuarded[*testPost]() || IsFillable[*testDoc](ctx, "name") || !IsFillable[*testDoc](Unguarded(ctx), "name") {
 		t.Error("TotallyGuarded / IsFillable")
 	}
 	var d testDoc
@@ -637,22 +637,22 @@ func TestMassAssignment(t *testing.T) {
 	}
 
 	// The map helpers obey the rules.
-	created, err := Query[testPost](ctx).Create(ctx, map[string]any{"title": "x", "votes": 7})
+	created, err := Query[*testPost](ctx).Create(ctx, map[string]any{"title": "x", "votes": 7})
 	must(t, err)
 	if created.Votes != 0 {
 		t.Errorf("create filled a guarded column: %+v", created)
 	}
-	up, err := Query[testPost](ctx).UpdateOrCreate(ctx, map[string]any{"title": "x"}, map[string]any{"votes": 3})
+	up, err := Query[*testPost](ctx).UpdateOrCreate(ctx, map[string]any{"title": "x"}, map[string]any{"votes": 3})
 	must(t, err)
 	if up.Votes != 0 {
 		t.Errorf("updateOrCreate filled a guarded column: %+v", up)
 	}
-	up, err = Query[testPost](Unguarded(ctx)).UpdateOrCreate(Unguarded(ctx), map[string]any{"title": "x"}, map[string]any{"votes": 3})
+	up, err = Query[*testPost](Unguarded(ctx)).UpdateOrCreate(Unguarded(ctx), map[string]any{"title": "x"}, map[string]any{"votes": 3})
 	must(t, err)
 	if up.Votes != 3 {
 		t.Errorf("unguarded updateOrCreate = %+v", up)
 	}
-	must(t, Update(ctx, &up, map[string]any{"title": "y", "votes": 1}))
+	must(t, Update(ctx, up, map[string]any{"title": "y", "votes": 1}))
 	if up.Title != "y" || up.Votes != 3 {
 		t.Errorf("Update = %+v", up)
 	}
@@ -662,14 +662,14 @@ func TestMassAssignment(t *testing.T) {
 	if Update(ctx, &unregistered{}, nil) == nil {
 		t.Error("Update unregistered")
 	}
-	if err := Update(ctx, &up, map[string]any{"title": struct{}{}}); err == nil {
+	if err := Update(ctx, up, map[string]any{"title": struct{}{}}); err == nil {
 		t.Error("Update bad value")
 	}
 
 	// Guarded lists compare case-insensitively and in studly form; keys
 	// that are not columns are guarded.
-	meta, _ := MetaOf[testUser]()
-	g := &Meta[testUser]{Name: "User", Columns: append(slices.Clone(meta.Columns), "is_active"), Ptr: meta.Ptr, Value: meta.Value, Guarded: []string{"is_active"}}
+	meta, _ := MetaOf[*testUser]()
+	g := &Meta[*testUser]{Name: "User", Columns: append(slices.Clone(meta.Columns), "is_active"), Ptr: meta.Ptr, Value: meta.Value, Guarded: []string{"is_active"}}
 	for key, want := range map[string]bool{
 		"name": true, "is_active": false, "IS_ACTIVE": false, "is-active": false, "nope": false, "users.name": false, "_token": false,
 	} {
@@ -698,21 +698,21 @@ func TestPrune(t *testing.T) {
 			must(t, Delete(ctx, &p)) // trashed rows are pruned too
 		}
 	}
-	if !IsPrunable[testPost]() || !IsPrunable[testLog]() || IsPrunable[testUser]() {
+	if !IsPrunable[*testPost]() || !IsPrunable[*testLog]() || IsPrunable[*testUser]() {
 		t.Error("IsPrunable")
 	}
-	if n, err := PrunableCount[testPost](ctx); err != nil || n != 4 {
+	if n, err := PrunableCount[*testPost](ctx); err != nil || n != 4 {
 		t.Errorf("count = %d, %v", n, err)
 	}
 	var progress []int64
-	total, err := Prune[testPost](context.Background(), 0, func(n int64) { progress = append(progress, n) })
+	total, err := Prune[*testPost](context.Background(), 0, func(n int64) { progress = append(progress, n) })
 	if total != 3 || !errors.Is(err, errHalt) || pruned != 4 {
 		t.Errorf("prune = %d, %v, pruning hooks %d", total, err, pruned)
 	}
 	if !slices.Equal(progress, []int64{2, 3}) {
 		t.Errorf("progress = %v (chunks of 2)", progress)
 	}
-	left, _ := Query[testPost](ctx).WithTrashed().OrderBy("id").Pluck(ctx, "title")
+	left, _ := Query[*testPost](ctx).WithTrashed().OrderBy("id").Pluck(ctx, "title")
 	if len(left) != 2 {
 		t.Errorf("left = %v", left)
 	}
@@ -722,25 +722,25 @@ func TestPrune(t *testing.T) {
 		must(t, Create(ctx, &l))
 	}
 	progress = nil
-	total, err = Prune[testLog](ctx, 2, func(n int64) { progress = append(progress, n) })
+	total, err = Prune[*testLog](ctx, 2, func(n int64) { progress = append(progress, n) })
 	if total != 3 || err != nil || !slices.Equal(progress, []int64{2, 3}) {
 		t.Errorf("mass prune = %d, %v, %v", total, err, progress)
 	}
-	if n, _ := Query[testLog](ctx).Count(ctx); n != 1 {
+	if n, _ := Query[*testLog](ctx).Count(ctx); n != 1 {
 		t.Errorf("logs left = %d", n)
 	}
-	if total, err := Prune[testLog](ctx, 0, nil); total != 0 || err != nil {
+	if total, err := Prune[*testLog](ctx, 0, nil); total != 0 || err != nil {
 		t.Errorf("mass prune nothing = %d, %v", total, err)
 	}
 
-	if _, err := Prune[testUser](ctx, 0, nil); err == nil || !strings.Contains(err.Error(), "User is not prunable") {
+	if _, err := Prune[*testUser](ctx, 0, nil); err == nil || !strings.Contains(err.Error(), "User is not prunable") {
 		t.Errorf("prune user = %v", err)
 	}
-	if _, err := PrunableCount[testUser](ctx); err == nil {
+	if _, err := PrunableCount[*testUser](ctx); err == nil {
 		t.Error("count user")
 	}
-	if modelName[unregistered]() != "strata.unregistered" {
-		t.Error(modelName[unregistered]())
+	if modelName[*unregistered]() != "strata.unregistered" {
+		t.Error(modelName[*unregistered]())
 	}
 
 	models := PrunableModels()

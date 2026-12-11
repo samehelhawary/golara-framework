@@ -12,42 +12,42 @@ type {{ class }} struct{ {{ base }} }
 
 // Create shows the form for creating the resource.
 func ({{ class }}) Create(c *http.Ctx) error {
-	{{ parentModelVariable }}, _ := routebind.Get[models.{{ parentModel }}](c, "{{ parentModelVariable }}")
+	{{ parentModelVariable }}, _ := routebind.Get[*models.{{ parentModel }}](c, "{{ parentModelVariable }}")
 	_ = {{ parentModelVariable }}
 	return {{ abort }}
 }
 
 // Store stores the newly created resource in storage.
 func ({{ class }}) Store(c *http.Ctx) error {
-	{{ parentModelVariable }}, _ := routebind.Get[models.{{ parentModel }}](c, "{{ parentModelVariable }}")
+	{{ parentModelVariable }}, _ := routebind.Get[*models.{{ parentModel }}](c, "{{ parentModelVariable }}")
 	_ = {{ parentModelVariable }}
 	return {{ abort }}
 }
 
 // Show displays the resource.
 func ({{ class }}) Show(c *http.Ctx) error {
-	{{ parentModelVariable }}, _ := routebind.Get[models.{{ parentModel }}](c, "{{ parentModelVariable }}")
+	{{ parentModelVariable }}, _ := routebind.Get[*models.{{ parentModel }}](c, "{{ parentModelVariable }}")
 	_ = {{ parentModelVariable }}
 	return nil
 }
 
 // Edit shows the form for editing the resource.
 func ({{ class }}) Edit(c *http.Ctx) error {
-	{{ parentModelVariable }}, _ := routebind.Get[models.{{ parentModel }}](c, "{{ parentModelVariable }}")
+	{{ parentModelVariable }}, _ := routebind.Get[*models.{{ parentModel }}](c, "{{ parentModelVariable }}")
 	_ = {{ parentModelVariable }}
 	return nil
 }
 
 // Update updates the resource in storage.
 func ({{ class }}) Update(c *http.Ctx) error {
-	{{ parentModelVariable }}, _ := routebind.Get[models.{{ parentModel }}](c, "{{ parentModelVariable }}")
+	{{ parentModelVariable }}, _ := routebind.Get[*models.{{ parentModel }}](c, "{{ parentModelVariable }}")
 	_ = {{ parentModelVariable }}
 	return nil
 }
 
 // Destroy removes the resource from storage.
 func ({{ class }}) Destroy(c *http.Ctx) error {
-	{{ parentModelVariable }}, _ := routebind.Get[models.{{ parentModel }}](c, "{{ parentModelVariable }}")
+	{{ parentModelVariable }}, _ := routebind.Get[*models.{{ parentModel }}](c, "{{ parentModelVariable }}")
 	_ = {{ parentModelVariable }}
 	return {{ abort }}
 }

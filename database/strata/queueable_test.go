@@ -19,23 +19,23 @@ func useQueueModels(t *testing.T) {
 func TestQueueableCollectionImplementation(t *testing.T) {
 	// Source: DatabaseEloquentCollectionTest::testQueueableCollectionImplementation;
 	// DatabaseEloquentCollectionQueueableTest::testSerializesModelEntitiesById
-	if got := QueueableClass[rlUser](); got != "strata.rlUser" {
+	if got := QueueableClass[*rlUser](); got != "strata.rlUser" {
 		t.Errorf("class %q", got)
 	}
-	users := []rlUser{{IDModel: IDModel{ID: 3}}, {IDModel: IDModel{ID: 1}}}
+	users := []*rlUser{{IDModel: IDModel{ID: 3}}, {IDModel: IDModel{ID: 1}}}
 	if ids := QueueableIDs(users); !slices.Equal(ids, []any{int64(3), int64(1)}) {
 		t.Errorf("ids %#v", ids)
 	}
-	if id := QueueableID(&users[0]); id != int64(3) {
+	if id := QueueableID(users[0]); id != int64(3) {
 		t.Errorf("id %#v", id)
 	}
 	// testQueueableCollectionImplementationThrowsExceptionOnMultipleModelTypes:
 	// a []T holds one model type by construction; the store refuses
 	// anything else.
-	if _, _, _, _, err := QueueModels().IdentifyAll(metaKey[rlUser](), []rlPost{{}}); err == nil {
+	if _, _, _, _, err := QueueModels().IdentifyAll(metaKey[*rlUser](), []*rlPost{{}}); err == nil {
 		t.Error("posts identified as users")
 	}
-	if _, _, _, _, err := QueueModels().Identify(metaKey[rlUser](), &rlPost{}); err == nil {
+	if _, _, _, _, err := QueueModels().Identify(metaKey[*rlUser](), &rlPost{}); err == nil {
 		t.Error("a post identified as a user")
 	}
 }
@@ -45,7 +45,7 @@ func TestJSONSerializationOfQueueableIDs(t *testing.T) {
 	// testSerializesPivotsEntitiesId (string keys serialize as they are)
 	useQueueModels(t)
 	setup(t)
-	b, err := json.Marshal(queue.Models([]testTag{{Slug: "go"}, {Slug: "php"}}))
+	b, err := json.Marshal(queue.Models([]*testTag{{Slug: "go"}, {Slug: "php"}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,22 +61,22 @@ func TestQueueableRelationshipsReturnsOnlyRelationsCommonToAllModels(t *testing.
 	var a, b rlUser
 	post := rlPost{}
 	must(t, RelSet(rlPostRel.Comments, &post))
-	must(t, RelSet(rlUserRel.Posts, &a, post))
-	must(t, RelSet(rlUserRel.Profile, &a, rlProfile{}))
+	must(t, RelSet(rlUserRel.Posts, &a, &post))
+	must(t, RelSet(rlUserRel.Profile, &a, &rlProfile{}))
 	must(t, RelSet(rlUserRel.Posts, &b))
 	if got := QueueableRelations(&a); !slices.Equal(got, []string{"posts", "posts.comments", "profile"}) {
 		t.Errorf("relations of a %q", got)
 	}
-	if got := QueueableRelationsAll([]rlUser{a, b}); !slices.Equal(got, []string{"posts"}) {
+	if got := QueueableRelationsAll([]*rlUser{&a, &b}); !slices.Equal(got, []string{"posts"}) {
 		t.Errorf("common %q", got)
 	}
-	if got := QueueableRelationsAll([]rlUser{{}, {}}); got == nil || len(got) != 0 {
+	if got := QueueableRelationsAll([]*rlUser{{}, {}}); got == nil || len(got) != 0 {
 		t.Errorf("none %#v", got)
 	}
-	if got := QueueableRelationsAll[rlUser](nil); got == nil || len(got) != 0 {
+	if got := QueueableRelationsAll[*rlUser](nil); got == nil || len(got) != 0 {
 		t.Errorf("empty %#v", got)
 	}
-	if QueueableRelations(&unregistered{}) != nil || QueueableRelationsAll([]unregistered{{}}) != nil {
+	if QueueableRelations(&unregistered{}) != nil || QueueableRelationsAll([]*unregistered{{}}) != nil {
 		t.Error("relations of an unregistered type")
 	}
 }
@@ -89,14 +89,14 @@ func TestQueueModelsLoad(t *testing.T) {
 	useQueueModels(t)
 	ctx, _, log := rlSetup(t)
 	users := rlSeed(ctx, t, 3, 2, 1)
-	u, err := Query[rlUser](ctx).With("posts.comments").WhereKey(users[1].ID).FirstOrFail(ctx)
+	u, err := Query[*rlUser](ctx).With("posts.comments").WhereKey(users[1].ID).FirstOrFail(ctx)
 	must(t, err)
-	b, err := json.Marshal(queue.Model(&u))
+	b, err := json.Marshal(queue.Model(u))
 	must(t, err)
 	if string(b) != `{"class":"strata.rlUser","id":2,"relations":["posts","posts.comments"],"connection":"sqlite","collectionClass":null}` {
 		t.Fatalf("reference %s", b)
 	}
-	var ref queue.ModelRef[rlUser]
+	var ref queue.ModelRef[*rlUser]
 	must(t, json.Unmarshal(b, &ref))
 	log.reset()
 	got, err := ref.Get(ctx)
@@ -106,12 +106,12 @@ func TestQueueModelsLoad(t *testing.T) {
 	}
 
 	// A collection: its order, a deleted model left out.
-	refs := queue.Models([]rlUser{users[2], users[0], users[1]})
+	refs := queue.Models([]*rlUser{users[2], users[0], users[1]})
 	b, err = json.Marshal(refs)
 	must(t, err)
-	_, err = Query[rlUser](ctx).WhereKey(users[0].ID).Delete(ctx)
+	_, err = Query[*rlUser](ctx).WhereKey(users[0].ID).Delete(ctx)
 	must(t, err)
-	var many queue.ModelsRef[rlUser]
+	var many queue.ModelsRef[*rlUser]
 	must(t, json.Unmarshal(b, &many))
 	list, err := many.Get(ctx)
 	must(t, err)
@@ -120,27 +120,27 @@ func TestQueueModelsLoad(t *testing.T) {
 	}
 
 	// A deleted model.
-	var gone queue.ModelRef[rlUser]
+	var gone queue.ModelRef[*rlUser]
 	must(t, json.Unmarshal([]byte(`{"class":"strata.rlUser","id":1,"relations":["posts"],"connection":"sqlite"}`), &gone))
 	if _, err := gone.Get(ctx); !errors.Is(err, queue.ErrModelMissing) {
 		t.Errorf("deleted: %v", err)
 	}
 
 	// A collection with relations loads them on the models found.
-	var withRels queue.ModelsRef[rlUser]
+	var withRels queue.ModelsRef[*rlUser]
 	must(t, json.Unmarshal([]byte(`{"class":"strata.rlUser","id":[3,2],"relations":["posts"],"connection":"sqlite"}`), &withRels))
 	list, err = withRels.Get(ctx)
 	must(t, err)
 	if len(list) != 2 || len(list[0].Posts) != 2 {
 		t.Errorf("with relations %+v", list)
 	}
-	var none queue.ModelsRef[rlUser]
+	var none queue.ModelsRef[*rlUser]
 	must(t, json.Unmarshal([]byte(`{"class":"strata.rlUser","id":[]}`), &none))
 	if list, err := none.Get(ctx); err != nil || len(list) != 0 {
 		t.Errorf("no ids %v %v", list, err)
 	}
 	// Another connection name falls back to the model's default query.
-	var other queue.ModelRef[rlUser]
+	var other queue.ModelRef[*rlUser]
 	must(t, json.Unmarshal([]byte(`{"class":"strata.rlUser","id":2,"connection":"missing"}`), &other))
 	if m, err := other.Get(ctx); err != nil || m.Name != "u2" {
 		t.Errorf("other connection %v %v", m, err)
@@ -150,11 +150,11 @@ func TestQueueModelsLoad(t *testing.T) {
 func TestQueueModelsUnregistered(t *testing.T) {
 	s := QueueModels()
 	ctx := context.Background()
-	key := metaKey[unregistered]()
+	key := metaKey[*unregistered]()
 	if _, _, _, _, err := s.Identify(key, &unregistered{}); !errors.Is(err, ErrNotModel) {
 		t.Errorf("Identify: %v", err)
 	}
-	if _, _, _, _, err := s.IdentifyAll(key, []unregistered{}); !errors.Is(err, ErrNotModel) {
+	if _, _, _, _, err := s.IdentifyAll(key, []*unregistered{}); !errors.Is(err, ErrNotModel) {
 		t.Errorf("IdentifyAll: %v", err)
 	}
 	if _, _, err := s.Load(ctx, key, 1, nil, ""); !errors.Is(err, ErrNotModel) {
@@ -192,22 +192,22 @@ func TestIntegrationQueueModels(t *testing.T) {
 				}
 			})
 			users := rlSeed(ctx, t, 3, 2, 1)
-			loaded, err := Query[rlUser](ctx).With("posts.comments").OrderByDesc("id").Get(ctx)
+			loaded, err := Query[*rlUser](ctx).With("posts.comments").OrderByDesc("id").Get(ctx)
 			must(t, err)
 			b, err := json.Marshal(queue.Models(loaded))
 			must(t, err)
-			_, err = Query[rlUser](ctx).WhereKey(users[1].ID).Delete(ctx)
+			_, err = Query[*rlUser](ctx).WhereKey(users[1].ID).Delete(ctx)
 			must(t, err)
-			var refs queue.ModelsRef[rlUser]
+			var refs queue.ModelsRef[*rlUser]
 			must(t, json.Unmarshal(b, &refs))
 			list, err := refs.Get(ctx)
 			must(t, err)
 			if len(list) != 2 || list[0].Name != "u3" || list[1].Name != "u1" || len(list[0].Posts) != 2 || len(list[0].Posts[1].Comments) != 1 {
 				t.Errorf("loaded %+v", list)
 			}
-			b, err = json.Marshal(queue.Model(&loaded[0]))
+			b, err = json.Marshal(queue.Model(loaded[0]))
 			must(t, err)
-			var ref queue.ModelRef[rlUser]
+			var ref queue.ModelRef[*rlUser]
 			must(t, json.Unmarshal(b, &ref))
 			if u, err := ref.Get(ctx); err != nil || u.Name != "u3" || len(u.Posts) != 2 {
 				t.Errorf("model %+v %v", u, err)

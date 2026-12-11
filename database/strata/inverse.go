@@ -14,7 +14,7 @@ type inverseState[P, R any] struct {
 	err  error
 	// set links child back to parent; nil when the relation has no
 	// inverse.
-	set func(child *R, parent *P)
+	set func(child R, parent P)
 }
 
 var inverseStates sync.Map // *Relation[P, R] → *inverseState[P, R]
@@ -23,7 +23,7 @@ var inverseStates sync.Map // *Relation[P, R] → *inverseState[P, R]
 // parent, or nil when the relation is not chaperoned. Explicit inverse
 // names that do not name a BelongsTo or MorphTo relation of R back to P
 // are a *RelationNotFoundError, as the source's chaperone().
-func relInverse[P, R any](r *Relation[P, R]) (func(child *R, parent *P), error) {
+func relInverse[P, R any](r *Relation[P, R]) (func(child R, parent P), error) {
 	if !r.Chaperone && r.Inverse == "" {
 		return nil, nil
 	}
@@ -40,7 +40,7 @@ func relInverse[P, R any](r *Relation[P, R]) (func(child *R, parent *P), error) 
 
 // resolveInverse finds the inverse relation on R: the named one, or the
 // first of the source's possible inverse relations that exists.
-func relResolveInverse[P, R any](r *Relation[P, R]) (func(child *R, parent *P), error) {
+func relResolveInverse[P, R any](r *Relation[P, R]) (func(child R, parent P), error) {
 	if err := r.Resolve(); err != nil {
 		return nil, err
 	}
@@ -75,7 +75,7 @@ func relPossibleInverses[P, R any](r *Relation[P, R]) []string {
 		camelName(snakeName(r.pm.Name)),
 		"owner",
 	}
-	if any((*P)(nil)) == any((*R)(nil)) || sameMeta(r.pm, r.rm) {
+	if any(*new(P)) == any(*new(R)) || sameMeta(r.pm, r.rm) {
 		out = append(out, "parent")
 	}
 	seen := map[string]bool{}
@@ -97,7 +97,7 @@ func sameMeta[P, R any](pm *Meta[P], rm *Meta[R]) bool {
 // inverseSetter returns the function setting R's relation name to a
 // parent, when R has a BelongsTo relation to P or a MorphTo relation of
 // that name; nil otherwise.
-func relInverseSetter[P, R any](r *Relation[P, R], name string) func(child *R, parent *P) {
+func relInverseSetter[P, R any](r *Relation[P, R], name string) func(child R, parent P) {
 	rel, ok := r.rm.relationByName(name)
 	if !ok {
 		return nil
@@ -107,11 +107,11 @@ func relInverseSetter[P, R any](r *Relation[P, R], name string) func(child *R, p
 		if inv.Kind != BelongsTo || inv.Resolve() != nil {
 			return nil
 		}
-		return func(child *R, parent *P) {
+		return func(child R, parent P) {
 			*inv.One(child) = parent
 			relMarkLoaded(inv, child)
 		}
-	case *Relation[R, Morph]:
+	case *Relation[R, *Morph]:
 		if inv.Kind != MorphTo || inv.Resolve() != nil {
 			return nil
 		}
@@ -119,7 +119,7 @@ func relInverseSetter[P, R any](r *Relation[P, R], name string) func(child *R, p
 		if err != nil {
 			return nil
 		}
-		return func(child *R, parent *P) {
+		return func(child R, parent P) {
 			*inv.One(child) = &Morph{Type: alias, Model: parent}
 			relMarkLoaded(inv, child)
 		}
@@ -130,21 +130,21 @@ func relInverseSetter[P, R any](r *Relation[P, R], name string) func(child *R, p
 // applyInverse links the related models loaded into parents back to
 // them (the source's applyInverseRelationToCollection after an eager
 // load).
-func relApplyInverse[P, R any](r *Relation[P, R], parents []*P) error {
+func relApplyInverse[P, R any](r *Relation[P, R], parents []P) error {
 	set, err := relInverse(r)
 	if err != nil || set == nil {
 		return err
 	}
 	for _, p := range parents {
 		if r.Kind.one() {
-			if c := *r.One(p); c != nil {
+			if c := *r.One(p); !isNil(c) {
 				set(c, p)
 			}
 			continue
 		}
 		children := *r.Many(p)
 		for i := range children {
-			set(&children[i], p)
+			set(children[i], p)
 		}
 	}
 	return nil
@@ -153,7 +153,7 @@ func relApplyInverse[P, R any](r *Relation[P, R], parents []*P) error {
 // inverseModel links one related model back to p (the source's
 // applyInverseRelationToModel, for models made or saved through the
 // relation).
-func relInverseModel[P, R any](r *Relation[P, R], m *R, p *P) error {
+func relInverseModel[P, R any](r *Relation[P, R], m R, p P) error {
 	set, err := relInverse(r)
 	if err != nil || set == nil {
 		return err
@@ -164,7 +164,7 @@ func relInverseModel[P, R any](r *Relation[P, R], m *R, p *P) error {
 
 // inverseAfterQuery links the models a relation query for p returns
 // back to p (the source's afterQuery callback of chaperone()).
-func relInverseAfterQuery[P, R any](r *Relation[P, R], q *Q[R], p *P) *Q[R] {
+func relInverseAfterQuery[P, R any](r *Relation[P, R], q *Q[R], p P) *Q[R] {
 	set, err := relInverse(r)
 	if err != nil {
 		q.err = err
@@ -175,7 +175,7 @@ func relInverseAfterQuery[P, R any](r *Relation[P, R], q *Q[R], p *P) *Q[R] {
 	}
 	return q.AfterQuery(func(_ context.Context, models []R) ([]R, error) {
 		for i := range models {
-			set(&models[i], p)
+			set(models[i], p)
 		}
 		return models, nil
 	})

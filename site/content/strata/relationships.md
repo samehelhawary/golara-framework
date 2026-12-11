@@ -10,8 +10,8 @@ type User struct {
 	strata.IDModel
 	Name    string   `db:"name"`
 	Profile *Profile `rel:"hasOne"`
-	Posts   []Post   `rel:"hasMany"`
-	Roles   []Role   `rel:"belongsToMany,withPivot=expires_at,timestamps"`
+	Posts   []*Post   `rel:"hasMany"`
+	Roles   []*Role   `rel:"belongsToMany,withPivot=expires_at,timestamps"`
 	Latest  *Post    `rel:"hasOne,latestOfMany"`
 }
 
@@ -28,7 +28,7 @@ type Post struct {
 	UserID   int64     `db:"user_id"`
 	Title    string    `db:"title"`
 	User     *User     `rel:"belongsTo,touch"`
-	Comments []Comment `rel:"hasMany"`
+	Comments []*Comment `rel:"hasMany"`
 }
 
 //golara:model
@@ -94,7 +94,7 @@ Loading the relation of every model separately runs one query per model. `With` 
 
 ```go group=rels
 func eager(ctx context.Context) error {
-	posts, err := strata.Query[Post](ctx).With(PostRel.User, "comments").Get(ctx)
+	posts, err := strata.Query[*Post](ctx).With(PostRel.User, "comments").Get(ctx)
 	if err != nil {
 		return err
 	}
@@ -103,8 +103,8 @@ func eager(ctx context.Context) error {
 	}
 
 	// Nested relations and constraints.
-	users, err := strata.Query[User](ctx).With(
-		UserRel.Posts.Constrain(func(q *strata.Q[Post]) { q.Where(PostColTitle, "like", "%Go%") }).
+	users, err := strata.Query[*User](ctx).With(
+		UserRel.Posts.Constrain(func(q *strata.Q[*Post]) { q.Where(PostColTitle, "like", "%Go%") }).
 			With(PostRel.Comments),
 	).Get(ctx)
 	if err != nil {
@@ -115,7 +115,7 @@ func eager(ctx context.Context) error {
 	if err := strata.LoadMany(ctx, users, "profile"); err != nil {
 		return err
 	}
-	return strata.LoadMissing(ctx, &users[0], UserRel.Roles)
+	return strata.LoadMissing(ctx, users[0], UserRel.Roles)
 }
 ```
 
@@ -125,22 +125,22 @@ func eager(ctx context.Context) error {
 
 ```go group=rels
 func existence(ctx context.Context) error {
-	withPosts, err := strata.Query[User](ctx).Has(UserRel.Posts).Get(ctx)
+	withPosts, err := strata.Query[*User](ctx).Has(UserRel.Posts).Get(ctx)
 	if err != nil {
 		return err
 	}
-	commented, err := strata.Query[Post](ctx).
-		WhereHas(PostRel.Comments, func(q *strata.Q[Comment]) { q.Where(CommentColBody, "like", "%thanks%") }).
+	commented, err := strata.Query[*Post](ctx).
+		WhereHas(PostRel.Comments, func(q *strata.Q[*Comment]) { q.Where(CommentColBody, "like", "%thanks%") }).
 		Get(ctx)
 	if err != nil {
 		return err
 	}
 
-	users, err := strata.Query[User](ctx).WithCount("posts").Get(ctx)
+	users, err := strata.Query[*User](ctx).WithCount("posts").Get(ctx)
 	if err != nil {
 		return err
 	}
-	n, _ := strata.AggregateInt(&users[0], "posts_count")
+	n, _ := strata.AggregateInt(users[0], "posts_count")
 
 	_, _, _ = withPosts, commented, n
 	return nil
@@ -194,14 +194,14 @@ A polymorphic relation stores the parent's type in a column. Strata always store
 type Photo struct {
 	strata.IDModel
 	Path     string  `db:"path"`
-	Comments []Note  `rel:"morphMany,name=notable"`
+	Comments []*Note  `rel:"morphMany,name=notable"`
 }
 
 //golara:model
 type Video struct {
 	strata.IDModel
 	URL   string `db:"url"`
-	Notes []Note `rel:"morphMany,name=notable"`
+	Notes []*Note `rel:"morphMany,name=notable"`
 }
 
 //golara:model
@@ -214,15 +214,15 @@ type Note struct {
 }
 
 func registerMorphs() {
-	strata.MorphAlias[Photo]("photo")
-	strata.MorphAlias[Video]("video")
+	strata.MorphAlias[*Photo]("photo")
+	strata.MorphAlias[*Video]("video")
 }
 
 func parentOf(ctx context.Context, n *Note) error {
 	if err := strata.Load(ctx, n, NoteRel.Notable); err != nil {
 		return err
 	}
-	if photo, ok := strata.As[Photo](n.Notable); ok {
+	if photo, ok := strata.As[*Photo](n.Notable); ok {
 		_ = photo.Path
 	}
 	return nil

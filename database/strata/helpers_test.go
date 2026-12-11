@@ -22,7 +22,7 @@ type testUser struct {
 }
 
 func init() {
-	Register(&Meta[testUser]{
+	Register(&Meta[*testUser]{
 		Name: "User", Table: "users", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Timestamps: true, CreatedAt: "created_at", UpdatedAt: "updated_at", Track: true,
 		Columns: []string{"id", "name", "email", "votes", "bio", "active", "score", "born", "created_at", "updated_at"},
@@ -78,7 +78,7 @@ func init() {
 		},
 		State: func(m *testUser) *State { return m.StrataState() },
 	})
-	Register(&Meta[testTag]{
+	Register(&Meta[*testTag]{
 		Name: "Tag", Table: "tags", PrimaryKey: "slug", KeyType: "string",
 		Columns: []string{"slug", "label"},
 		Ptr: func(m *testTag, i int) any {
@@ -154,18 +154,18 @@ func must(t testing.TB, err error) {
 	}
 }
 
-func seedUsers(t testing.TB, names ...string) []testUser {
+func seedUsers(t testing.TB, names ...string) []*testUser {
 	t.Helper()
 	ctx := context.Background()
-	out := make([]testUser, len(names))
+	out := make([]*testUser, len(names))
 	for i, n := range names {
-		out[i] = testUser{Name: n, Email: n + "@example.com", Votes: int64(i + 1)}
-		must(t, Create(ctx, &out[i]))
+		out[i] = &testUser{Name: n, Email: n + "@example.com", Votes: int64(i + 1)}
+		must(t, Create(ctx, out[i]))
 	}
 	return out
 }
 
-func names(users []testUser) []string {
+func names(users []*testUser) []string {
 	out := make([]string, len(users))
 	for i, u := range users {
 		out[i] = u.Name

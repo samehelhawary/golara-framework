@@ -19,7 +19,7 @@ type F struct {
 	Index int
 	// Count is the number of models the call makes.
 	Count int
-	// Parent is the parent model (a *P) when the model is made as a child
+	// Parent is the parent model (a P) when the model is made as a child
 	// through Has, the source's $parent argument; nil otherwise.
 	Parent any
 

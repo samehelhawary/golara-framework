@@ -105,7 +105,7 @@ func TestStates(t *testing.T) {
 	if !errors.Is(err, boom) {
 		t.Fatalf("call state error: %v", err)
 	}
-	for _, f := range []*factory.Factory[fUser]{
+	for _, f := range []*factory.Factory[*fUser]{
 		userFactory.State("nope"),
 		userFactory.State(42),
 		userFactory.PrependState(42),
@@ -132,7 +132,7 @@ func TestStates(t *testing.T) {
 	if _, err := userFactory.State("nope").RawOne(ctx); err == nil {
 		t.Fatal("raw with bad state")
 	}
-	if _, err := factory.New[fUser](nil).MakeOne(ctx); err == nil {
+	if _, err := factory.New[*fUser](nil).MakeOne(ctx); err == nil {
 		t.Fatal("no definition")
 	}
 	// Builders do not change their receiver.
@@ -150,11 +150,11 @@ type probeKey struct{}
 func TestFakerInfo(t *testing.T) {
 	ctx, _ := setup(t)
 	var seen []string
-	f := factory.New(func(f *factory.F) fUser {
+	f := factory.New(func(f *factory.F) *fUser {
 		if f.Context() == nil || f.Context().Value(probeKey{}) != "yes" {
 			seen = append(seen, "ctx")
 		}
-		return fUser{Name: strings.Repeat("x", f.Index+1), Email: f.Email()}
+		return &fUser{Name: strings.Repeat("x", f.Index+1), Email: f.Email()}
 	}).State(func(f *factory.F, u *fUser) {
 		if f.Count != 3 || f.Parent != nil {
 			seen = append(seen, "info")
@@ -304,8 +304,8 @@ func TestAfterHooks(t *testing.T) {
 func TestCreateQuietly(t *testing.T) {
 	ctx, _ := setup(t)
 	var fired int
-	strata.On[fUser](strata.Created, func(context.Context, *fUser) error { fired++; return nil })
-	t.Cleanup(strata.FlushEventListeners[fUser])
+	strata.On[*fUser](strata.Created, func(context.Context, *fUser) error { fired++; return nil })
+	t.Cleanup(strata.FlushEventListeners[*fUser])
 	_, err := userFactory.Create(ctx)
 	must(t, err)
 	_, err = userFactory.Count(2).CreateQuietly(ctx)
@@ -318,7 +318,7 @@ func TestCreateQuietly(t *testing.T) {
 		t.Fatalf("events fired %d times", fired)
 	}
 	boom := errors.New("boom")
-	strata.On[fUser](strata.Creating, func(context.Context, *fUser) error { return boom })
+	strata.On[*fUser](strata.Creating, func(context.Context, *fUser) error { return boom })
 	if _, err := userFactory.CreateOne(ctx); !errors.Is(err, boom) {
 		t.Fatalf("save error %v", err)
 	}
@@ -342,15 +342,15 @@ func TestRawAndTrashed(t *testing.T) {
 	if len(rows) != 3 {
 		t.Fatalf("raw %d", len(rows))
 	}
-	if _, err := factory.New(func(*factory.F) struct{} { return struct{}{} }).Raw(ctx); err == nil {
+	if _, err := factory.New(func(*factory.F) *struct{} { return &struct{}{} }).Raw(ctx); err == nil {
 		t.Fatal("raw without Meta")
 	}
 
 	owner, err := userFactory.CreateOne(ctx)
 	must(t, err)
-	p, err := postFactory.For(factory.Parent(fPostRel.Author, &owner)).Trashed().CreateOne(ctx)
+	p, err := postFactory.For(factory.Parent(fPostRel.Author, owner)).Trashed().CreateOne(ctx)
 	must(t, err)
-	if !strata.IsTrashed(&p) || p.DeletedAt.IsZero() {
+	if !strata.IsTrashed(p) || p.DeletedAt.IsZero() {
 		t.Fatalf("not trashed: %+v", p.DeletedAt)
 	}
 	if n := count(t, conn, "select count(*) from f_posts where deleted_at is not null"); n != 1 {
@@ -365,7 +365,7 @@ func TestRawAndTrashed(t *testing.T) {
 	if _, err := userFactory.Trashed().MakeOne(ctx); err == nil {
 		t.Fatal("trashed on a model without soft deletes")
 	}
-	if _, err := factory.New(func(*factory.F) struct{} { return struct{}{} }).Trashed().MakeOne(ctx); err == nil {
+	if _, err := factory.New(func(*factory.F) *struct{} { return &struct{}{} }).Trashed().MakeOne(ctx); err == nil {
 		t.Fatal("trashed without Meta")
 	}
 }
@@ -376,7 +376,7 @@ func TestInsert(t *testing.T) {
 	if n := count(t, conn, "select count(*) from f_users where created_at is not null"); n != 3 {
 		t.Fatalf("inserted %d", n)
 	}
-	tickets := factory.New(func(f *factory.F) fTicket { return fTicket{Title: f.Word(), Seen: 9} })
+	tickets := factory.New(func(f *factory.F) *fTicket { return &fTicket{Title: f.Word(), Seen: 9} })
 	must(t, tickets.Count(2).Insert(ctx))
 	if n := count(t, conn, "select count(*) from f_tickets where length(id) = 26 and seen = 0"); n != 2 {
 		t.Fatalf("tickets %d", n)
@@ -385,7 +385,7 @@ func TestInsert(t *testing.T) {
 	if err := userFactory.State("nope").Insert(ctx); err == nil {
 		t.Fatal("insert with bad state")
 	}
-	if err := factory.New(func(*factory.F) struct{} { return struct{}{} }).Insert(ctx); err == nil {
+	if err := factory.New(func(*factory.F) *struct{} { return &struct{}{} }).Insert(ctx); err == nil {
 		t.Fatal("insert without Meta")
 	}
 }

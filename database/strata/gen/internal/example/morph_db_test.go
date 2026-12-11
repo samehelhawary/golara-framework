@@ -12,8 +12,8 @@ import (
 )
 
 func init() {
-	strata.MorphAlias[Photo]("photo")
-	strata.MorphAlias[Clip]("clip")
+	strata.MorphAlias[*Photo]("photo")
+	strata.MorphAlias[*Clip]("clip")
 }
 
 // TestGeneratedMorphRoundTrip drives the generated morph relations
@@ -69,37 +69,37 @@ func TestGeneratedMorphRoundTrip(t *testing.T) {
 	}
 
 	queries = 0
-	reactions, err := strata.Query[Reaction](ctx).With(ReactionRel.Reactable).OrderBy("id").Get(ctx)
+	reactions, err := strata.Query[*Reaction](ctx).With(ReactionRel.Reactable).OrderBy("id").Get(ctx)
 	must(err)
 	if queries != 3 {
 		t.Errorf("morphTo eager over two types ran %d queries, want 3", queries)
 	}
-	if p, ok := strata.As[Photo](reactions[0].Reactable); !ok || p.Title != "sunset" {
+	if p, ok := strata.As[*Photo](reactions[0].Reactable); !ok || p.Title != "sunset" {
 		t.Errorf("reaction 1 = %+v", reactions[0].Reactable)
 	}
-	if c, ok := strata.As[Clip](reactions[2].Reactable); !ok || c.Title != "intro" {
+	if c, ok := strata.As[*Clip](reactions[2].Reactable); !ok || c.Title != "intro" {
 		t.Errorf("reaction 3 = %+v", reactions[2].Reactable)
 	}
 
-	photos, err := strata.Query[Photo](ctx).With(PhotoRel.Reactions, PhotoRel.Cover).Get(ctx)
+	photos, err := strata.Query[*Photo](ctx).With(PhotoRel.Reactions, PhotoRel.Cover).Get(ctx)
 	must(err)
 	if len(photos[0].Reactions) != 2 || photos[0].Cover == nil || photos[0].Cover.URL != "b.png" {
 		t.Errorf("photo = %d reactions, cover %+v", len(photos[0].Reactions), photos[0].Cover)
 	}
 
-	labels := []Label{{Name: "nature"}, {Name: "sky"}}
+	labels := []*Label{{Name: "nature"}, {Name: "sky"}}
 	for i := range labels {
-		must(strata.Create(ctx, &labels[i]))
+		must(strata.Create(ctx, labels[i]))
 	}
 	must(PhotoRel.Labels.Attach(ctx, &photo, []any{labels[0].ID, labels[1].ID}))
 	got, err := PhotoRel.Labels.Get(ctx, &photo)
 	must(err)
 	names := []string{got[0].Name, got[1].Name}
 	slices.Sort(names)
-	if !slices.Equal(names, []string{"nature", "sky"}) || strata.PivotOf(&got[0])["labelable_type"] != "photo" {
-		t.Errorf("labels = %v pivot %v", names, strata.PivotOf(&got[0]))
+	if !slices.Equal(names, []string{"nature", "sky"}) || strata.PivotOf(got[0])["labelable_type"] != "photo" {
+		t.Errorf("labels = %v pivot %v", names, strata.PivotOf(got[0]))
 	}
-	withPhotos, err := strata.Query[Label](ctx).With(LabelRel.Photos).OrderBy("id").Get(ctx)
+	withPhotos, err := strata.Query[*Label](ctx).With(LabelRel.Photos).OrderBy("id").Get(ctx)
 	must(err)
 	if len(withPhotos[0].Photos) != 1 || withPhotos[0].Photos[0].ID != photo.ID {
 		t.Errorf("label photos = %+v", withPhotos[0].Photos)

@@ -30,7 +30,7 @@ type wmNode struct {
 	ParentID int64
 	Name     string
 	Parent   *wmNode
-	Children []wmNode
+	Children []*wmNode
 }
 
 type wmDoc struct {
@@ -49,15 +49,15 @@ type wmUnique struct {
 }
 
 var wmNodeRel = struct {
-	Parent   *Relation[wmNode, wmNode]
-	Children *Relation[wmNode, wmNode]
+	Parent   *Relation[*wmNode, *wmNode]
+	Children *Relation[*wmNode, *wmNode]
 }{
-	Parent:   &Relation[wmNode, wmNode]{Name: "parent", Kind: BelongsTo, ForeignKey: "parent_id", One: func(m *wmNode) **wmNode { return &m.Parent }},
-	Children: &Relation[wmNode, wmNode]{Name: "children", Kind: HasMany, ForeignKey: "parent_id", Many: func(m *wmNode) *[]wmNode { return &m.Children }},
+	Parent:   &Relation[*wmNode, *wmNode]{Name: "parent", Kind: BelongsTo, ForeignKey: "parent_id", One: func(m *wmNode) **wmNode { return &m.Parent }},
+	Children: &Relation[*wmNode, *wmNode]{Name: "children", Kind: HasMany, ForeignKey: "parent_id", Many: func(m *wmNode) *[]*wmNode { return &m.Children }},
 }
 
 func init() {
-	Register(&Meta[wmCounter]{
+	Register(&Meta[*wmCounter]{
 		Name: "Counter", Table: "wm_counters", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Timestamps: true, CreatedAt: "created_at", UpdatedAt: "updated_at", Track: true,
 		Columns: []string{"id", "name", "foo", "bar", "category", "score", "amount", "created_at", "updated_at"},
@@ -69,22 +69,22 @@ func init() {
 		},
 		State: func(m *wmCounter) *State { return m.StrataState() },
 	})
-	Register(&Meta[wmNode]{
+	Register(&Meta[*wmNode]{
 		Name: "Node", Table: "wm_nodes", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns:   []string{"id", "parent_id", "name"},
-		Relations: []Relationship[wmNode]{wmNodeRel.Parent, wmNodeRel.Children},
+		Relations: []Relationship[*wmNode]{wmNodeRel.Parent, wmNodeRel.Children},
 		Ptr:       func(m *wmNode, i int) any { return []any{&m.ID, &m.ParentID, &m.Name}[i] },
 		Value:     func(m *wmNode, i int) any { return []any{m.ID, m.ParentID, m.Name}[i] },
 		State:     func(m *wmNode) *State { return m.StrataState() },
 	})
-	Register(&Meta[wmDoc]{
+	Register(&Meta[*wmDoc]{
 		Name: "Doc", Table: "wm_docs", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "data"},
 		Ptr:     func(m *wmDoc, i int) any { return []any{&m.ID, &m.Data}[i] },
 		Value:   func(m *wmDoc, i int) any { return []any{m.ID, m.Data}[i] },
 		State:   func(m *wmDoc) *State { return m.StrataState() },
 	})
-	Register(&Meta[wmUnique]{
+	Register(&Meta[*wmUnique]{
 		Name: "Unique", Table: "wm_uniques", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		UniqueIDs: "uuid", UniqueIDColumns: []string{"uuid"},
 		Columns: []string{"id", "uuid", "name", "role", "role_string"},
@@ -142,8 +142,8 @@ func wmPrepare(t testing.TB, conn *database.Connection, driver string) (context.
 		must(t, conn.Statement(ctx, s))
 	}
 	events := &wmEvents{}
-	FlushEventListeners[wmCounter]()
-	t.Cleanup(FlushEventListeners[wmCounter])
+	FlushEventListeners[*wmCounter]()
+	t.Cleanup(FlushEventListeners[*wmCounter])
 	for e := Retrieved; e < numEvents; e++ {
 		if e == Retrieved {
 			continue

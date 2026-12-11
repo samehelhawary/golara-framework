@@ -38,7 +38,7 @@ func TestIsComparesRelatedModels(t *testing.T) {
 	}
 	p, ok, err := ivUserRel.Profile.First(ctx, &u)
 	must(t, err)
-	if !ok || RelIs(ivUserRel.Profile, &u, &p) == false || RelIs(ivUserRel.Profile, &u, &ivProfile{UserID: 9}) {
+	if !ok || RelIs(ivUserRel.Profile, &u, p) == false || RelIs(ivUserRel.Profile, &u, &ivProfile{UserID: 9}) {
 		t.Error("hasOne Is")
 	}
 }
@@ -60,12 +60,12 @@ func TestTablePrefix(t *testing.T) {
 	must(t, Create(ctx, &u))
 	_, err = ivUserRel.Featured.Create(ctx, &u, map[string]any{"title": "hi"})
 	must(t, err)
-	users, err := Query[ivUser](ctx).Where("name", "taylor").With("featured").WhereHas("featured").Get(ctx)
+	users, err := Query[*ivUser](ctx).Where("name", "taylor").With("featured").WhereHas("featured").Get(ctx)
 	must(t, err)
 	if len(users) != 1 || len(users[0].Featured) != 1 || users[0].Featured[0].Type != "featured" {
 		t.Errorf("users = %+v", users)
 	}
-	sqlText, err := Query[ivUser](ctx).WhereHas("featured").ToSQL()
+	sqlText, err := Query[*ivUser](ctx).WhereHas("featured").ToSQL()
 	must(t, err)
 	if want := `select * from "pre_iv_users" where exists (select * from "pre_iv_posts" where "pre_iv_users"."id" = "pre_iv_posts"."user_id" and "pre_iv_posts"."type" = ?)`; sqlText != want {
 		t.Errorf("sql = %s", sqlText)
@@ -86,45 +86,45 @@ func TestIrregularPluralMorphTable(t *testing.T) {
 func TestFindSoleValueOrFailTouch(t *testing.T) {
 	ctx, clock, log := rlSetup(t)
 	users := rlSeed(ctx, t, 2, 1, 0)
-	got, err := Query[rlUser](ctx).FindSole(ctx, users[1].ID)
+	got, err := Query[*rlUser](ctx).FindSole(ctx, users[1].ID)
 	must(t, err)
 	if got.ID != users[1].ID {
 		t.Errorf("FindSole = %+v", got)
 	}
-	if _, err := Query[rlUser](ctx).FindSole(ctx, 99); !errors.Is(err, ErrModelNotFound) {
+	if _, err := Query[*rlUser](ctx).FindSole(ctx, 99); !errors.Is(err, ErrModelNotFound) {
 		t.Errorf("FindSole(99) = %v", err)
 	}
-	v, err := Query[rlUser](ctx).WhereKey(users[0].ID).ValueOrFail(ctx, "name")
+	v, err := Query[*rlUser](ctx).WhereKey(users[0].ID).ValueOrFail(ctx, "name")
 	must(t, err)
 	if v != users[0].Name {
 		t.Errorf("ValueOrFail = %v", v)
 	}
-	if _, err := Query[rlUser](ctx).WhereKey(99).ValueOrFail(ctx, "name"); !errors.Is(err, ErrModelNotFound) {
+	if _, err := Query[*rlUser](ctx).WhereKey(99).ValueOrFail(ctx, "name"); !errors.Is(err, ErrModelNotFound) {
 		t.Errorf("ValueOrFail missing = %v", err)
 	}
-	if _, err := Query[rlUser](ctx).Where(query.Raw("nope(")).ValueOrFail(ctx, "name"); err == nil {
+	if _, err := Query[*rlUser](ctx).Where(query.Raw("nope(")).ValueOrFail(ctx, "name"); err == nil {
 		t.Error("ValueOrFail sql error")
 	}
 	clock.Travel(time.Hour)
 	log.reset()
-	n, err := Query[rlUser](ctx).WhereKey(users[0].ID).Touch(ctx)
+	n, err := Query[*rlUser](ctx).WhereKey(users[0].ID).Touch(ctx)
 	must(t, err)
 	if n != 1 || !strings.HasPrefix(log.sql[0], `update "rl_users" set "updated_at" = ?`) {
 		t.Errorf("touch = %d, %v", n, log.sql)
 	}
-	n, err = Query[rlUser](ctx).Touch(ctx, "created_at")
+	n, err = Query[*rlUser](ctx).Touch(ctx, "created_at")
 	must(t, err)
-	fresh, _, _ := Fresh(ctx, &users[0])
+	fresh, _, _ := Fresh(ctx, users[0])
 	if n != 2 || !fresh.CreatedAt.Equal(FreshTimestamp(ctx)) {
 		t.Errorf("touch created_at = %d, %v", n, fresh.CreatedAt)
 	}
-	if n, err := Query[rlProfile](ctx).Touch(ctx); n != 0 || err != nil {
+	if n, err := Query[*rlProfile](ctx).Touch(ctx); n != 0 || err != nil {
 		t.Errorf("touch without timestamps = %d, %v", n, err)
 	}
-	if _, err := Query[rlUser](ctx).Where(query.Raw("nope(")).Touch(ctx); err == nil {
+	if _, err := Query[*rlUser](ctx).Where(query.Raw("nope(")).Touch(ctx); err == nil {
 		t.Error("touch sql error")
 	}
-	bad := Query[ivNoMeta](ctx)
+	bad := Query[*ivNoMeta](ctx)
 	if _, err := bad.Touch(ctx); err == nil {
 		t.Error("touch with a failed query")
 	}

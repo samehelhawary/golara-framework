@@ -6,7 +6,7 @@ import "github.com/samehelhawary/golara-framework/database/query"
 // methods of its own. Go compiles every method of a generic type for each
 // model; a Clause is not generic, so these cost nothing per model.
 //
-//	strata.Query[Post](ctx).Where("published", true).
+//	strata.Query[*Post](ctx).Where("published", true).
 //		Apply(strata.WhereJSONContains("tags", "go")).
 //		Get(ctx)
 //

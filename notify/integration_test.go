@@ -46,7 +46,7 @@ func envOr(key, def string) string {
 }
 
 // DatabaseNotification rows serve as model notifiables in the tests.
-func init() { RegisterNotifiable[DatabaseNotification]() }
+func init() { RegisterNotifiable[*DatabaseNotification]() }
 
 // SendQueuedNotifications with a model notifiable (testSerializationOfNotifiableModel):
 // the payload stores the model's identifier and the worker loads it again.
@@ -59,7 +59,7 @@ func TestQueuedModelNotifiable(t *testing.T) {
 	check(t, SendNow(ctx, &testUser{ID: 1}, invoicePaid{Channels: []string{Database}, Amount: 9}))
 	rows, err := NotificationsOf(ctx, DatabaseRoute{Type: "users", ID: int64(1)}).Get(ctx)
 	check(t, err)
-	row := &rows[0]
+	row := rows[0]
 
 	var seen []string
 	e.m.Extend("rec", ChannelFunc(func(_ context.Context, d Delivery) (any, error) {
@@ -84,7 +84,7 @@ func TestQueuedModelNotifiable(t *testing.T) {
 		t.Errorf("handled = %v", seen)
 	}
 	// A deleted model fails the job.
-	_, err = strata.Query[DatabaseNotification](ctx).Where(DatabaseNotificationColID, row.ID).Delete(ctx)
+	_, err = strata.Query[*DatabaseNotification](ctx).Where(DatabaseNotificationColID, row.ID).Delete(ctx)
 	check(t, err)
 	var gone SendQueuedNotifications
 	check(t, json.Unmarshal(b, &gone))

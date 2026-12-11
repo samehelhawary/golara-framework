@@ -13,7 +13,7 @@ Templates live under `resources/views` with the extension `.katana.html`. A view
 `@props` declares the data a view takes, with Go types and optional defaults:
 
 ```html
-@props(title string = "Blog", posts []models.Post)
+@props(title string = "Blog", posts []*models.Post)
 <h1>{{ title }}</h1>
 ```
 
@@ -140,7 +140,7 @@ A page extends it, passing its props, and fills its sections:
 
 ```html
 {{-- resources/views/posts/index.katana.html --}}
-@props(posts []Post)
+@props(posts []*Post)
 @extends("layouts.app", {title: "Posts"})
 
 @section("content")

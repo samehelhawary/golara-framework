@@ -31,7 +31,7 @@ func TestWherePivotFunc(t *testing.T) {
 	if len(tags) != 2 {
 		t.Errorf("or tags = %d", len(tags))
 	}
-	if err := Query[ivTag](ctx).WherePivotFunc(func(*query.Builder) {}).Err(); err == nil {
+	if err := Query[*ivTag](ctx).WherePivotFunc(func(*query.Builder) {}).Err(); err == nil {
 		t.Error("WherePivotFunc outside a pivot query")
 	}
 }
@@ -44,13 +44,13 @@ func TestBelongsToManyChunkByID(t *testing.T) {
 	must(t, Create(ctx, &ivTag{Name: "rust"}))
 	must(t, ivUserRel.Tags.Attach(ctx, &u, 3))
 	var ids []int64
-	_, err := ivUserRel.Tags.Query(ctx, &u).ChunkByID(ctx, 1, func(ms []ivTag, _ int) error {
+	_, err := ivUserRel.Tags.Query(ctx, &u).ChunkByID(ctx, 1, func(ms []*ivTag, _ int) error {
 		ids = append(ids, ms[0].ID)
 		return nil
 	})
 	must(t, err)
 	var desc []int64
-	_, err = ivUserRel.Tags.Query(ctx, &u).ChunkByIDDesc(ctx, 2, func(ms []ivTag, _ int) error {
+	_, err = ivUserRel.Tags.Query(ctx, &u).ChunkByIDDesc(ctx, 2, func(ms []*ivTag, _ int) error {
 		for _, m := range ms {
 			desc = append(desc, m.ID)
 		}
@@ -104,7 +104,7 @@ func TestBelongsToManyCreateOrFirst(t *testing.T) {
 	if again.ID != 1 || count("user_id = 2") != int64(2) {
 		t.Errorf("again = %+v", again)
 	}
-	if piv := PivotOf(&again); piv["user_id"] != int64(2) {
+	if piv := PivotOf(again); piv["user_id"] != int64(2) {
 		t.Errorf("pivot = %+v", piv)
 	}
 

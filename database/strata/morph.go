@@ -17,8 +17,8 @@ import (
 // relation needs an alias.
 //
 //	func init() {
-//		strata.MorphAlias[Post]("post")
-//		strata.MorphAlias[Video]("video")
+//		strata.MorphAlias[*Post]("post")
+//		strata.MorphAlias[*Video]("video")
 //	}
 
 // morphModel is the type-erased view of a model type with a morph alias:
@@ -31,15 +31,15 @@ type morphModel interface {
 	// ids stored as text match ("1" and 1).
 	intKeys(ownerKey string) bool
 	// load returns the models whose ownerKey ("" for the primary key) is
-	// one of keys, by normalized key, as *T values.
+	// one of keys, by normalized key, as T values.
 	load(ctx context.Context, conn *database.Connection, ownerKey string, keys []any, spec morphTypeLoad) (map[any]any, error)
-	// keyOf returns the ownerKey value of m, a *T.
+	// keyOf returns the ownerKey value of m, a T.
 	keyOf(m any, ownerKey string) (any, error)
-	// loadMissing loads nested relations into models (*T values) where
+	// loadMissing loads nested relations into models (T values) where
 	// they are missing.
 	loadMissing(ctx context.Context, conn *database.Connection, models []any, nested []any, without []string) error
 	// touch updates the update timestamp of the row whose ownerKey is
-	// key, then fires saved on model (a *T, or nil when not loaded) and
+	// key, then fires saved on model (a T, or nil when not loaded) and
 	// touches its owners.
 	touch(ctx context.Context, conn *database.Connection, ownerKey string, key, model any, seen map[touchKey]bool) error
 	// hasQuery returns the subquery of a HasMorph check for this type
@@ -48,10 +48,10 @@ type morphModel interface {
 	// ownerKeys returns the ownerKey values of the models in v; ok is
 	// false when v holds no model of this type.
 	ownerKeys(v any, ownerKey string) (keys []any, ok bool, err error)
-	// loadAggregate loads aggregates of relations into models (*T
+	// loadAggregate loads aggregates of relations into models (T
 	// values), as LoadCountMany (relation_aggregate.go).
 	loadAggregate(ctx context.Context, models []any, items []any, column any, fn string) error
-	// appendJSON and mapValue serialize a model (a *T) of this type
+	// appendJSON and mapValue serialize a model (a T) of this type
 	// (serialize.go).
 	appendJSON(e *jsonEnc, m any) error
 	mapValue(enc *mapEnc, m any) (any, error)
@@ -236,7 +236,7 @@ func (m *morphOf[T]) load(ctx context.Context, conn *database.Connection, ownerK
 	if spec.constrain != nil {
 		fn, ok := spec.constrain.(func(*Q[T]))
 		if !ok {
-			return nil, fmt.Errorf("strata: the morph constraint for %q is a %T, not a func(*strata.Q[%s])", m.name, spec.constrain, meta.Name)
+			return nil, fmt.Errorf("strata: the morph constraint for %q is a %T, not a func(*strata.Q[*%s])", m.name, spec.constrain, meta.Name)
 		}
 		fn(q)
 	}
@@ -247,16 +247,16 @@ func (m *morphOf[T]) load(ctx context.Context, conn *database.Connection, ownerK
 	out := make(map[any]any, len(results))
 	for i := range results {
 		// The last model of a key wins, as the source's dictionary.
-		if k, _, ok := matchKey(meta.Value(&results[i], col)); ok {
-			out[k] = &results[i]
+		if k, _, ok := matchKey(meta.Value(results[i], col)); ok {
+			out[k] = results[i]
 		}
 	}
 	return out, nil
 }
 
 func (m *morphOf[T]) keyOf(model any, ownerKey string) (any, error) {
-	t, ok := model.(*T)
-	if !ok || t == nil {
+	t, ok := model.(T)
+	if !ok || isNil(t) {
 		return nil, fmt.Errorf("strata: morph model is a %T, not a *%s", model, m.modelName())
 	}
 	meta, col, _, err := m.ownerColumn(ownerKey)
@@ -271,9 +271,9 @@ func (m *morphOf[T]) loadMissing(ctx context.Context, conn *database.Connection,
 	if err != nil {
 		return err
 	}
-	ptrs := make([]*T, 0, len(models))
+	ptrs := make([]T, 0, len(models))
 	for _, x := range models {
-		if t, ok := x.(*T); ok && t != nil {
+		if t, ok := x.(T); ok && !isNil(t) {
 			ptrs = append(ptrs, t)
 		}
 	}
@@ -314,8 +314,8 @@ func (m *morphOf[T]) touch(ctx context.Context, conn *database.Connection, owner
 		Update(ctx, map[string]any{meta.UpdatedAt: FreshTimestamp(ctx)}); err != nil {
 		return err
 	}
-	t, ok := model.(*T)
-	if !ok || t == nil {
+	t, ok := model.(T)
+	if !ok || isNil(t) {
 		return nil
 	}
 	if err := fire(ctx, Saved, t); err != nil {

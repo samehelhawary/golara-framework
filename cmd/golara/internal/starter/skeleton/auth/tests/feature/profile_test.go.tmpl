@@ -18,16 +18,16 @@ func newProfileApp(t *testing.T) (*gtest.App, *models.User) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return app, &u
+	return app, u
 }
 
 func findUser(t *testing.T, app *gtest.App, id any) (*models.User, bool) {
 	t.Helper()
-	u, ok, err := strata.Find[models.User](app.Context(), id)
+	u, ok, err := strata.Find[*models.User](app.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &u, ok
+	return u, ok
 }
 
 func TestProfilePageIsDisplayed(t *testing.T) {

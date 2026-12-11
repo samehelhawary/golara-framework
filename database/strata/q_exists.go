@@ -9,7 +9,7 @@ package strata
 // (UserRel.Posts), or an EagerLoad of it whose constraint constrains the
 // related query, so the constraint is typed:
 //
-//	strata.Query[User](ctx).WhereHas(UserRel.Posts.Constrain(func(q *strata.Q[Post]) {
+//	strata.Query[*User](ctx).WhereHas(UserRel.Posts.Constrain(func(q *strata.Q[*Post]) {
 //		q.Where("published", true)
 //	}))
 //

@@ -2,11 +2,11 @@
 // framework's implicit route model binding (ImplicitRouteBinding and
 // Model::resolveRouteBinding), registered per parameter with a type:
 //
-//	routebind.Model[User](r, "user")
-//	routebind.Model[Post](r, "post") // {post}, {post:slug}
+//	routebind.Model[*User](r, "user")
+//	routebind.Model[*Post](r, "post") // {post}, {post:slug}
 //
 //	r.Get("/users/{user}/posts/{post:slug}", func(c *http.Ctx) error {
-//		post, _ := routebind.Get[Post](c, "post")
+//		post, _ := routebind.Get[*Post](c, "post")
 //		...
 //	})
 //
@@ -14,7 +14,7 @@
 // field of the route ({post:slug}), else the model's RouteKeyName() when
 // it has that method, else its primary key. When no model matches, the
 // request ends with the route's Missing handler or a 404, as with every
-// routing.Bind resolver. Bound values are *T.
+// routing.Bind resolver. Bound values are T.
 //
 // Scoped bindings (Route.ScopeBindings, or a binding field on a child
 // parameter) look the child up through the parent's relation named after
@@ -25,7 +25,7 @@
 // parent must be bound by routebind.Model (or the relation given with
 // Parent).
 //
-// Models customize resolution with methods on *T:
+// Models customize resolution with methods on T:
 //
 //	RouteKeyName() string                                          // the route key column
 //	RouteBindingQuery(q *strata.Q[T], value, field string) *strata.Q[T] // the source's resolveRouteBindingQuery
@@ -57,11 +57,11 @@ type binding[T any] struct {
 }
 
 // Parent scopes the child binding through rel when the parameter before
-// it is bound to a *P, instead of the relation found by name.
+// it is bound to a P, instead of the relation found by name.
 func Parent[P, T any](rel *strata.Relation[P, T]) Option[T] {
 	return func(b *binding[T]) {
 		b.parent = func(ctx context.Context, parent any) (*strata.Q[T], strata.RelKind, bool) {
-			p, ok := parent.(*P)
+			p, ok := parent.(P)
 			if !ok {
 				return nil, 0, false
 			}
@@ -89,8 +89,8 @@ func Model[T any](r *routing.Router, param string, opts ...Option[T]) {
 }
 
 // Get returns the model bound to param.
-func Get[T any](c *http.Ctx, param string) (*T, bool) {
-	return routing.Model[*T](c, param)
+func Get[T any](c *http.Ctx, param string) (T, bool) {
+	return routing.Model[T](c, param)
 }
 
 // RouteKeyName returns the column a parameter binds on by default: the
@@ -98,7 +98,7 @@ func Get[T any](c *http.Ctx, param string) (*T, bool) {
 // getRouteKeyName).
 func RouteKeyName[T any]() string {
 	var zero T
-	if k, ok := any(&zero).(interface{ RouteKeyName() string }); ok {
+	if k, ok := any(zero).(interface{ RouteKeyName() string }); ok {
 		return k.RouteKeyName()
 	}
 	if meta, err := strata.MetaOf[T](); err == nil {
@@ -111,13 +111,13 @@ func RouteKeyName[T any]() string {
 // source's getRouteKey). A model implements routing.RouteKeyer with it:
 //
 //	func (u User) RouteKey() string { return routebind.RouteKey(&u) }
-func RouteKey[T any](m *T) string {
+func RouteKey[T any](m T) string {
 	return RouteField(m, RouteKeyName[T]())
 }
 
 // RouteField returns the value of column field of m as URL text, for
 // routing.RouteFielder ({post:slug} parameters).
-func RouteField[T any](m *T, field string) string {
+func RouteField[T any](m T, field string) string {
 	meta, err := strata.MetaOf[T]()
 	if err != nil {
 		return ""
@@ -177,40 +177,41 @@ func notFound[T any](value string) error {
 }
 
 // resolve is the routing.Bind resolver.
-func (b *binding[T]) resolve(c *http.Ctx, bd routing.Binding) (*T, error) {
+func (b *binding[T]) resolve(c *http.Ctx, bd routing.Binding) (T, error) {
+	var none T
 	meta, err := strata.MetaOf[T]()
 	if err != nil {
-		return nil, err
+		return none, err
 	}
 	field := bd.Field
 	if field == "" {
 		field = RouteKeyName[T]()
 	}
 	if !bd.Scoped {
-		m := new(T)
+		m := meta.New()
 		if r, ok := any(m).(interface {
 			ResolveRouteBinding(ctx context.Context, value, field string) (bool, error)
 		}); ok {
 			found, err := r.ResolveRouteBinding(c, bd.Value, bd.Field)
 			if err != nil {
-				return nil, err
+				return none, err
 			}
 			if !found {
-				return nil, notFound[T](bd.Value)
+				return none, notFound[T](bd.Value)
 			}
 			return m, nil
 		}
 	}
 	value, ok := keyValue(meta, field, bd.Value)
 	if !ok {
-		return nil, notFound[T](bd.Value)
+		return none, notFound[T](bd.Value)
 	}
 	var q *strata.Q[T]
 	if bd.Scoped {
 		var kind strata.RelKind
 		q, kind, err = b.childQuery(c, bd.Parent)
 		if err != nil {
-			return nil, err
+			return none, err
 		}
 		switch kind {
 		case strata.HasManyThrough, strata.BelongsToMany, strata.MorphToMany, strata.MorphedByMany:
@@ -223,7 +224,7 @@ func (b *binding[T]) resolve(c *http.Ctx, bd routing.Binding) (*T, error) {
 	if bd.WithTrashed && strata.SoftDeletable[T]() {
 		q.WithTrashed()
 	}
-	if h, ok := any(new(T)).(interface {
+	if h, ok := any(none).(interface {
 		RouteBindingQuery(q *strata.Q[T], value, field string) *strata.Q[T]
 	}); ok {
 		q = h.RouteBindingQuery(q, bd.Value, field)
@@ -235,12 +236,12 @@ func (b *binding[T]) resolve(c *http.Ctx, bd routing.Binding) (*T, error) {
 	}
 	m, found, err := q.First(c)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
 	if !found {
-		return nil, notFound[T](bd.Value)
+		return none, notFound[T](bd.Value)
 	}
-	return &m, nil
+	return m, nil
 }
 
 // keyValue converts the parameter text for an integer primary key; text
@@ -303,8 +304,8 @@ var (
 func registerParent[T any]() {
 	parentsMu.Lock()
 	defer parentsMu.Unlock()
-	parents[(*T)(nil)] = func(parent any, name string) (any, bool) {
-		if _, ok := parent.(*T); !ok {
+	parents[*new(T)] = func(parent any, name string) (any, bool) {
+		if _, ok := parent.(T); !ok {
 			return nil, false
 		}
 		meta, err := strata.MetaOf[T]()

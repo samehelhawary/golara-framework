@@ -88,16 +88,16 @@ func Register[N Notification](name string) {
 	}, "notification")
 }
 
-// RegisterNotifiable registers the model type T as a notifiable of
-// queued notifications: a *T notifiable is stored as its model
-// identifier (queue.Model, the source framework's SerializesModels) and
-// loaded again by the worker, which needs queue.UseModels. The name is
-// the type's queue class name.
+// RegisterNotifiable registers the model type T (a model pointer, such
+// as *User) as a notifiable of queued notifications: a T notifiable is
+// stored as its model identifier (queue.Model, the source framework's
+// SerializesModels) and loaded again by the worker, which needs
+// queue.UseModels. The name is the type's queue class name.
 func RegisterNotifiable[T any]() {
 	notifiableTypes.add(&registered{
-		name: TypeName((*T)(nil)),
+		name: TypeName(*new(T)),
 		encode: func(v any) ([]byte, error) {
-			return json.Marshal(queue.Model(v.(*T)))
+			return json.Marshal(queue.Model(v.(T)))
 		},
 		decode: func(ctx context.Context, data []byte) (any, error) {
 			var ref queue.ModelRef[T]
@@ -106,7 +106,7 @@ func RegisterNotifiable[T any]() {
 			}
 			return ref.Get(ctx)
 		},
-		is: func(v any) bool { _, ok := v.(*T); return ok },
+		is: func(v any) bool { _, ok := v.(T); return ok },
 	}, "notifiable")
 }
 

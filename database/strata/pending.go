@@ -13,7 +13,7 @@ import (
 // them, under the mass-assignment rules, and unless asConditions is
 // false each attribute is also a where condition on the query.
 //
-//	q := strata.Query[Post](ctx).WithAttributes(map[string]any{"type": "featured"})
+//	q := strata.Query[*Post](ctx).WithAttributes(map[string]any{"type": "featured"})
 //	featured, err := q.Get(ctx)              // where "posts"."type" = 'featured'
 //	post, err := q.Create(ctx, map[string]any{"title": "Hi"}) // type = featured
 func (q *Q[T]) WithAttributes(attrs map[string]any, asConditions ...bool) *Q[T] {
@@ -86,11 +86,11 @@ func relAttributeConditions[P, R any](r *Relation[P, R], q *Q[R], table string) 
 // provided is nil (Save of a model built elsewhere), those whose field
 // is still zero. They are set directly, outside the mass-assignment
 // rules, as the source's setAttribute.
-func relApplyPending[P, R any](r *Relation[P, R], m *R, provided map[string]any) error {
+func relApplyPending[P, R any](r *Relation[P, R], m R, provided map[string]any) error {
 	if len(r.Attributes) == 0 {
 		return nil
 	}
-	var zero R
+	zero := r.rm.New()
 	for _, c := range sortedKeys(r.Attributes) {
 		i, ok := r.rm.column(c)
 		if !ok {
@@ -100,7 +100,7 @@ func relApplyPending[P, R any](r *Relation[P, R], m *R, provided map[string]any)
 			if _, given := provided[c]; given {
 				continue
 			}
-		} else if !equivalent(r.rm.Value(m, i), r.rm.Value(&zero, i)) {
+		} else if !equivalent(r.rm.Value(m, i), r.rm.Value(zero, i)) {
 			continue
 		}
 		if err := r.rm.set(m, i, r.Attributes[c]); err != nil {

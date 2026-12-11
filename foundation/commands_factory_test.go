@@ -88,7 +88,7 @@ func TestMakeFactory(t *testing.T) {
 	wantContains(t, out, "Factory ["+filepath.Join("database", "factories", "post_factory.go")+"] created successfully.")
 	got := read("post_factory.go")
 	if !strings.HasPrefix(got, "package factories\n") || !strings.Contains(got, `"app/app/models"`) ||
-		!strings.Contains(got, "var PostFactory = factory.New(func(f *factory.F) models.Post {") {
+		!strings.Contains(got, "var PostFactory = factory.New(func(f *factory.F) *models.Post {") {
 		t.Errorf("factory = %s", got)
 	}
 	typeCheck(t, got, "app/app/models")
@@ -106,7 +106,7 @@ func TestMakeFactory(t *testing.T) {
 		t.Fatalf("--model: exit %d: %s", code, out)
 	}
 	got = read("comment_factory.go")
-	if !strings.Contains(got, `"example.com/shop/app/models"`) || !strings.Contains(got, "var CommentFactory = factory.New(func(f *factory.F) models.Post {") {
+	if !strings.Contains(got, `"example.com/shop/app/models"`) || !strings.Contains(got, "var CommentFactory = factory.New(func(f *factory.F) *models.Post {") {
 		t.Errorf("--model factory = %s", got)
 	}
 	if out, code := call(t, app, "make:factory Factory"); code != 0 {

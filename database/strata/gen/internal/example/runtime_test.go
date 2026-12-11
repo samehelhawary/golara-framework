@@ -36,7 +36,7 @@ func TestGeneratedModelsWithRuntime(t *testing.T) {
 		t.Fatalf("after create: id=%d created=%v", u.ID, u.CreatedAt)
 	}
 
-	got, err := strata.FindOrFail[User](ctx, u.ID)
+	got, err := strata.FindOrFail[*User](ctx, u.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,12 +46,12 @@ func TestGeneratedModelsWithRuntime(t *testing.T) {
 
 	clock.Travel(time.Hour)
 	got.Age = 41
-	if !strata.IsDirty(&got) || len(strata.GetDirty(&got)) != 1 {
-		t.Fatalf("dirty = %v", strata.GetDirty(&got))
+	if !strata.IsDirty(got) || len(strata.GetDirty(got)) != 1 {
+		t.Fatalf("dirty = %v", strata.GetDirty(got))
 	}
 	var sqls []string
 	database.Conn().Listen(func(_ context.Context, e database.QueryExecuted) { sqls = append(sqls, e.SQL) })
-	if err := strata.Save(ctx, &got); err != nil {
+	if err := strata.Save(ctx, got); err != nil {
 		t.Fatal(err)
 	}
 	if len(sqls) != 1 || sqls[0] != `update "users" set "updated_at" = ?, "age" = ? where "id" = ?` {
@@ -61,15 +61,15 @@ func TestGeneratedModelsWithRuntime(t *testing.T) {
 		t.Errorf("timestamps created=%v updated=%v", got.CreatedAt, got.UpdatedAt)
 	}
 	sqls = nil
-	if err := strata.Save(ctx, &got); err != nil || len(sqls) != 0 {
+	if err := strata.Save(ctx, got); err != nil || len(sqls) != 0 {
 		t.Errorf("clean save ran %q, %v", sqls, err)
 	}
 
-	admins, err := strata.Query[User](ctx).Where(UserColRole, "admin").Where(UserColAge, ">", 40).Get(ctx)
+	admins, err := strata.Query[*User](ctx).Where(UserColRole, "admin").Where(UserColAge, ">", 40).Get(ctx)
 	if err != nil || len(admins) != 1 || admins[0].Age != 41 {
 		t.Fatalf("query = %+v, %v", admins, err)
 	}
-	if _, err := strata.FindOrFail[User](ctx, 999); err == nil || err.Error() != "No query results for model [User] 999" {
+	if _, err := strata.FindOrFail[*User](ctx, 999); err == nil || err.Error() != "No query results for model [User] 999" {
 		t.Errorf("missing = %v", err)
 	}
 }

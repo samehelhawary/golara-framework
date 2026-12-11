@@ -26,17 +26,17 @@ type jUser struct {
 	ID             int64
 	Name, Email    string
 	Profile        *jProfile
-	Posts          []jPost
-	ChaperonePosts []jPost
-	Comments       []jComment
-	Teams          []jTeam
+	Posts          []*jPost
+	ChaperonePosts []*jPost
+	Comments       []*jComment
+	Teams          []*jTeam
 }
 
 type jPost struct {
 	strata.Model
 	ID, UserID     int64
 	Title, Content string
-	Comments       []jComment
+	Comments       []*jComment
 	Author         *jUser
 }
 
@@ -62,65 +62,65 @@ type jTeam struct {
 }
 
 var jUserRel = struct {
-	Profile               *strata.Relation[jUser, jProfile]
-	Posts, ChaperonePosts *strata.Relation[jUser, jPost]
-	Comments              *strata.Relation[jUser, jComment]
-	Teams                 *strata.Relation[jUser, jTeam]
+	Profile               *strata.Relation[*jUser, *jProfile]
+	Posts, ChaperonePosts *strata.Relation[*jUser, *jPost]
+	Comments              *strata.Relation[*jUser, *jComment]
+	Teams                 *strata.Relation[*jUser, *jTeam]
 }{
-	Profile:        &strata.Relation[jUser, jProfile]{Name: "profile", Kind: strata.HasOne, One: func(m *jUser) **jProfile { return &m.Profile }},
-	Posts:          &strata.Relation[jUser, jPost]{Name: "posts", Kind: strata.HasMany, Many: func(m *jUser) *[]jPost { return &m.Posts }},
-	ChaperonePosts: &strata.Relation[jUser, jPost]{Name: "chaperonePosts", Kind: strata.HasMany, ForeignKey: "user_id", Inverse: "author", Many: func(m *jUser) *[]jPost { return &m.ChaperonePosts }},
-	Comments:       &strata.Relation[jUser, jComment]{Name: "comments", Kind: strata.HasMany, Many: func(m *jUser) *[]jComment { return &m.Comments }},
-	Teams: &strata.Relation[jUser, jTeam]{Name: "teams", Kind: strata.BelongsToMany, Table: "ja_team_user", ForeignPivotKey: "user_id", RelatedPivotKey: "team_id",
-		PivotColumns: []string{"role"}, PivotTimestamps: true, PivotAccessor: "membership", Many: func(m *jUser) *[]jTeam { return &m.Teams }},
+	Profile:        &strata.Relation[*jUser, *jProfile]{Name: "profile", Kind: strata.HasOne, One: func(m *jUser) **jProfile { return &m.Profile }},
+	Posts:          &strata.Relation[*jUser, *jPost]{Name: "posts", Kind: strata.HasMany, Many: func(m *jUser) *[]*jPost { return &m.Posts }},
+	ChaperonePosts: &strata.Relation[*jUser, *jPost]{Name: "chaperonePosts", Kind: strata.HasMany, ForeignKey: "user_id", Inverse: "author", Many: func(m *jUser) *[]*jPost { return &m.ChaperonePosts }},
+	Comments:       &strata.Relation[*jUser, *jComment]{Name: "comments", Kind: strata.HasMany, Many: func(m *jUser) *[]*jComment { return &m.Comments }},
+	Teams: &strata.Relation[*jUser, *jTeam]{Name: "teams", Kind: strata.BelongsToMany, Table: "ja_team_user", ForeignPivotKey: "user_id", RelatedPivotKey: "team_id",
+		PivotColumns: []string{"role"}, PivotTimestamps: true, PivotAccessor: "membership", Many: func(m *jUser) *[]*jTeam { return &m.Teams }},
 }
 
 var jPostRel = struct {
-	Comments *strata.Relation[jPost, jComment]
-	Author   *strata.Relation[jPost, jUser]
+	Comments *strata.Relation[*jPost, *jComment]
+	Author   *strata.Relation[*jPost, *jUser]
 }{
-	Comments: &strata.Relation[jPost, jComment]{Name: "comments", Kind: strata.HasMany, Many: func(m *jPost) *[]jComment { return &m.Comments }},
-	Author:   &strata.Relation[jPost, jUser]{Name: "author", Kind: strata.BelongsTo, ForeignKey: "user_id", One: func(m *jPost) **jUser { return &m.Author }},
+	Comments: &strata.Relation[*jPost, *jComment]{Name: "comments", Kind: strata.HasMany, Many: func(m *jPost) *[]*jComment { return &m.Comments }},
+	Author:   &strata.Relation[*jPost, *jUser]{Name: "author", Kind: strata.BelongsTo, ForeignKey: "user_id", One: func(m *jPost) **jUser { return &m.Author }},
 }
 
-var jCommentCommenter = &strata.Relation[jComment, jUser]{Name: "commenter", Kind: strata.BelongsTo, ForeignKey: "user_id", One: func(m *jComment) **jUser { return &m.Commenter }}
+var jCommentCommenter = &strata.Relation[*jComment, *jUser]{Name: "commenter", Kind: strata.BelongsTo, ForeignKey: "user_id", One: func(m *jComment) **jUser { return &m.Commenter }}
 
-var jProfileUser = &strata.Relation[jProfile, jUser]{Name: "user", Kind: strata.BelongsTo, One: func(m *jProfile) **jUser { return &m.User }}
+var jProfileUser = &strata.Relation[*jProfile, *jUser]{Name: "user", Kind: strata.BelongsTo, One: func(m *jProfile) **jUser { return &m.User }}
 
 func init() {
-	strata.Register(&strata.Meta[jUser]{
+	strata.Register(&strata.Meta[*jUser]{
 		Name: "User", Table: "ja_users", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Columns:   []string{"id", "name", "email"},
-		Relations: []strata.Relationship[jUser]{jUserRel.Profile, jUserRel.Posts, jUserRel.ChaperonePosts, jUserRel.Comments, jUserRel.Teams},
+		Relations: []strata.Relationship[*jUser]{jUserRel.Profile, jUserRel.Posts, jUserRel.ChaperonePosts, jUserRel.Comments, jUserRel.Teams},
 		Ptr:       func(m *jUser, i int) any { return []any{&m.ID, &m.Name, &m.Email}[i] },
 		Value:     func(m *jUser, i int) any { return []any{m.ID, m.Name, m.Email}[i] },
 		State:     func(m *jUser) *strata.State { return m.StrataState() },
 	})
-	strata.Register(&strata.Meta[jPost]{
+	strata.Register(&strata.Meta[*jPost]{
 		Name: "Post", Table: "ja_posts", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Columns:   []string{"id", "user_id", "title", "content"},
-		Relations: []strata.Relationship[jPost]{jPostRel.Comments, jPostRel.Author},
+		Relations: []strata.Relationship[*jPost]{jPostRel.Comments, jPostRel.Author},
 		Ptr:       func(m *jPost, i int) any { return []any{&m.ID, &m.UserID, &m.Title, &m.Content}[i] },
 		Value:     func(m *jPost, i int) any { return []any{m.ID, m.UserID, m.Title, m.Content}[i] },
 		State:     func(m *jPost) *strata.State { return m.StrataState() },
 	})
-	strata.Register(&strata.Meta[jComment]{
+	strata.Register(&strata.Meta[*jComment]{
 		Name: "Comment", Table: "ja_comments", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Columns:   []string{"id", "post_id", "user_id", "content"},
-		Relations: []strata.Relationship[jComment]{jCommentCommenter},
+		Relations: []strata.Relationship[*jComment]{jCommentCommenter},
 		Ptr:       func(m *jComment, i int) any { return []any{&m.ID, &m.PostID, &m.UserID, &m.Content}[i] },
 		Value:     func(m *jComment, i int) any { return []any{m.ID, m.PostID, m.UserID, m.Content}[i] },
 		State:     func(m *jComment) *strata.State { return m.StrataState() },
 	})
-	strata.Register(&strata.Meta[jProfile]{
+	strata.Register(&strata.Meta[*jProfile]{
 		Name: "Profile", Table: "ja_profiles", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Columns:   []string{"id", "user_id", "date_of_birth", "timezone"},
-		Relations: []strata.Relationship[jProfile]{jProfileUser},
+		Relations: []strata.Relationship[*jProfile]{jProfileUser},
 		Ptr:       func(m *jProfile, i int) any { return []any{&m.ID, &m.UserID, &m.DateOfBirth, &m.Timezone}[i] },
 		Value:     func(m *jProfile, i int) any { return []any{m.ID, m.UserID, m.DateOfBirth, m.Timezone}[i] },
 		State:     func(m *jProfile) *strata.State { return m.StrataState() },
 	})
-	strata.Register(&strata.Meta[jTeam]{
+	strata.Register(&strata.Meta[*jTeam]{
 		Name: "Team", Table: "ja_teams", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Columns: []string{"id", "user_id", "name", "personal_team"},
 		Ptr:     func(m *jTeam, i int) any { return []any{&m.ID, &m.UserID, &m.Name, &m.PersonalTeam}[i] },
@@ -142,8 +142,8 @@ var commentsResolutions int
 var (
 	userRes    = resource.JSONAPI(userAttrs)
 	authorRes  = resource.JSONAPI(userAttrs).Type("authors")
-	postRes    = resource.JSONAPI[jPost](nil).AttributeNames("title", "content")
-	commentRes = resource.JSONAPI[jComment](nil).AttributeNames("content")
+	postRes    = resource.JSONAPI[*jPost](nil).AttributeNames("title", "content")
+	commentRes = resource.JSONAPI[*jComment](nil).AttributeNames("content")
 	profileRes = resource.JSONAPI(func(_ *http.Ctx, p *jProfile) resource.Map {
 		return resource.Map{{"timezone", p.Timezone}, {"date_of_birth", p.DateOfBirth}}
 	})
@@ -162,7 +162,7 @@ func init() {
 			var out []*jComment
 			for i := range p.Comments {
 				if p.Comments[i].Content != "private" {
-					out = append(out, &p.Comments[i])
+					out = append(out, p.Comments[i])
 				}
 			}
 			return out
@@ -267,30 +267,30 @@ func must(t *testing.T, err error) {
 }
 
 // find loads a model in a handler; a missing one is a bug in the test.
-func find[T any](ctx context.Context, id int64) *T {
+func find[T any](ctx context.Context, id int64) T {
 	m, ok, err := strata.Find[T](ctx, id)
 	if err != nil || !ok {
 		panic(fmt.Sprintf("find %T %d: %v", m, id, err))
 	}
-	return &m
+	return m
 }
 
 // The source TestCase's routes.
 
 func showUser(id int64) http.Handler {
 	return func(c *http.Ctx) error {
-		return userRes.MakePtr(find[jUser](c.Context(), id)).Respond(c)
+		return userRes.Make(find[*jUser](c.Context(), id)).Respond(c)
 	}
 }
 
 func showPost(id int64) http.Handler {
 	return func(c *http.Ctx) error {
-		return postRes.MakePtr(find[jPost](c.Context(), id)).Respond(c)
+		return postRes.Make(find[*jPost](c.Context(), id)).Respond(c)
 	}
 }
 
 func usersPage(c *http.Ctx) error {
-	p, err := strata.Query[jUser](c.Context()).Paginate(pagination.WithRequest(c.Context(), c.R), 5, 0)
+	p, err := strata.Query[*jUser](c.Context()).Paginate(pagination.WithRequest(c.Context(), c.R), 5, 0)
 	if err != nil {
 		return err
 	}
@@ -298,7 +298,7 @@ func usersPage(c *http.Ctx) error {
 }
 
 func postsPage(c *http.Ctx) error {
-	p, err := strata.Query[jPost](c.Context()).Paginate(pagination.WithRequest(c.Context(), c.R), 5, 0)
+	p, err := strata.Query[*jPost](c.Context()).Paginate(pagination.WithRequest(c.Context(), c.R), 5, 0)
 	if err != nil {
 		return err
 	}
@@ -399,7 +399,7 @@ func TestJSONAPIWrapperIsData(t *testing.T) {
 	type thing struct{ ID int }
 	res := resource.JSONAPI(func(_ *http.Ctx, m *thing) resource.Map { return resource.Map{{"n", m.ID}} }).
 		Type("things").ID(func(_ *http.Ctx, m *thing) string { return fmt.Sprint(m.ID) })
-	r := get(t, "/", func(c *http.Ctx) error { return res.Make(thing{ID: 7}).Respond(c) })
+	r := get(t, "/", func(c *http.Ctx) error { return res.Make(&thing{ID: 7}).Respond(c) })
 	exact(t, r, obj{"data": obj{"id": "7", "type": "things", "attributes": obj{"n": 7}}})
 }
 
@@ -437,7 +437,7 @@ func TestJSONAPIRelationshipClosures(t *testing.T) {
 		resource.RelOne("editor", thingRes, func(*http.Ctx, *jUser) *thing { return nil }),
 	)
 	r := get(t, "/"+q("include=comments,author,editor"), func(c *http.Ctx) error {
-		return res.MakePtr(find[jUser](c.Context(), u.ID)).Respond(c)
+		return res.Make(find[*jUser](c.Context(), u.ID)).Respond(c)
 	})
 	path(t, r, "data.relationships", obj{
 		"comments": obj{"data": []any{obj{"id": "1", "type": "things"}, obj{"id": "2", "type": "things"}}},
@@ -755,7 +755,7 @@ func TestJSONAPIIgnoresUnknownNestedIncludes(t *testing.T) {
 	mkComment(t, p.ID, other.ID, "")
 	res := get(t, "/"+q("include=comments.truncate"), showUser(u.ID))
 	count(t, res, "included", 1)
-	if n, _ := strata.Query[jComment](context.Background()).Count(context.Background()); n != 2 {
+	if n, _ := strata.Query[*jComment](context.Background()).Count(context.Background()); n != 2 {
 		t.Errorf("comments = %d", n)
 	}
 }
@@ -770,7 +770,7 @@ func TestJSONAPIIgnoresDeepUnknownNestedIncludes(t *testing.T) {
 	mkComment(t, mkPost(t, other.ID).ID, other.ID, "")
 	res := get(t, "/"+q("include=posts.comments.truncate"), showUser(u.ID))
 	count(t, res, "included", 2)
-	if n, _ := strata.Query[jComment](context.Background()).Count(context.Background()); n != 2 {
+	if n, _ := strata.Query[*jComment](context.Background()).Count(context.Background()); n != 2 {
 		t.Errorf("comments = %d", n)
 	}
 }
@@ -866,11 +866,11 @@ func TestJSONAPINoRedundantIncluded(t *testing.T) {
 // the user with its chaperone posts loaded, each pointing back at it.
 func withChaperonePosts(id int64) http.Handler {
 	return func(c *http.Ctx) error {
-		u := find[jUser](c.Context(), id)
+		u := find[*jUser](c.Context(), id)
 		if err := strata.Load(c.Context(), u, jUserRel.ChaperonePosts); err != nil {
 			return err
 		}
-		return userRes.MakePtr(u).Respond(c)
+		return userRes.Make(u).Respond(c)
 	}
 }
 
@@ -905,7 +905,7 @@ func TestJSONAPIIncludedNonModelResources(t *testing.T) {
 	res := resource.JSONAPI(userAttrs).Type("users").Relationships(
 		resource.RelOne("things", thingRes, func(*http.Ctx, *jUser) *thing { return &thing{ID: 99, Name: "test"} }),
 	)
-	r := get(t, "/"+q("include=things"), func(c *http.Ctx) error { return res.MakePtr(find[jUser](c.Context(), u.ID)).Respond(c) })
+	r := get(t, "/"+q("include=things"), func(c *http.Ctx) error { return res.Make(find[*jUser](c.Context(), u.ID)).Respond(c) })
 	path(t, r, "data.id", fmt.Sprint(u.ID))
 	path(t, r, "data.type", "users")
 	path(t, r, "included.0.id", "99")
@@ -916,7 +916,7 @@ func TestJSONAPIIncludedNonModelResources(t *testing.T) {
 
 // Source: JsonApiResourceTest::testTopLevelArrayBackedCustomResourceCanGenerateJsonApiResponse
 func TestJSONAPINonModelResource(t *testing.T) {
-	res := get(t, "/things/99", func(c *http.Ctx) error { return thingRes.Make(thing{ID: 99, Name: "test"}).Respond(c) })
+	res := get(t, "/things/99", func(c *http.Ctx) error { return thingRes.Make(&thing{ID: 99, Name: "test"}).Respond(c) })
 	exact(t, res, obj{"data": obj{"id": "99", "type": "things", "attributes": obj{"name": "test"}}})
 	missing(t, res, "jsonapi", "included")
 }
@@ -931,7 +931,7 @@ func TestJSONAPIMergedAttributes(t *testing.T) {
 		}
 	}).Type("things").ID(func(_ *http.Ctx, m *thing) string { return fmt.Sprint(m.ID) })
 	r := get(t, "/", func(c *http.Ctx) error {
-		return res.Make(thing{ID: 99, Name: "test", Secret: "hidden", Notes: "internal"}).Respond(c)
+		return res.Make(&thing{ID: 99, Name: "test", Secret: "hidden", Notes: "internal"}).Respond(c)
 	})
 	exact(t, r, obj{"data": obj{"id": "99", "type": "things", "attributes": obj{"name": "test", "notes": "internal"}}})
 }
@@ -960,10 +960,10 @@ func TestJSONAPIDifferentInstancesDeduplicated(t *testing.T) {
 	u := mkUser(t)
 	res := resource.JSONAPI(userAttrs).Type("users").Relationships(
 		resource.RelMany("duplicates", userRes, func(c *http.Ctx, _ *jUser) []*jUser {
-			return []*jUser{find[jUser](c.Context(), u.ID), find[jUser](c.Context(), u.ID)}
+			return []*jUser{find[*jUser](c.Context(), u.ID), find[*jUser](c.Context(), u.ID)}
 		}),
 	)
-	r := get(t, "/"+q("include=duplicates"), func(c *http.Ctx) error { return res.MakePtr(find[jUser](c.Context(), u.ID)).Respond(c) })
+	r := get(t, "/"+q("include=duplicates"), func(c *http.Ctx) error { return res.Make(find[*jUser](c.Context(), u.ID)).Respond(c) })
 	inc, _ := body(t, r)["included"].([]any)
 	if len(inc) != 1 {
 		t.Fatalf("included = %s", r.Body.String())
@@ -1108,7 +1108,7 @@ func TestJSONAPICollectionIdenticalPivotResourcesWithLazyAttributesOnce(t *testi
 	lazyUsers := resource.JSONAPI(func(_ *http.Ctx, u *jUser) resource.Map { return resource.Map{{"name", u.Name}} }).
 		Type("users").Relationships(resource.Rel(jUserRel.Teams, teamRes))
 	res := get(t, "/"+q("include=teams"), func(c *http.Ctx) error {
-		all, err := strata.All[jUser](c.Context())
+		all, err := strata.All[*jUser](c.Context())
 		if err != nil {
 			return err
 		}
@@ -1136,7 +1136,7 @@ func TestJSONAPICollectionEagerLoadsAtOnce(t *testing.T) {
 
 // Source: JsonApiCollectionTest::testItCanGenerateJsonApiResponseForObjectBackedResources
 func TestJSONAPICollectionOfNonModels(t *testing.T) {
-	res := get(t, "/things", func(c *http.Ctx) error { return thingRes.Collection([]thing{{ID: 99, Name: "test"}}).Respond(c) })
+	res := get(t, "/things", func(c *http.Ctx) error { return thingRes.Collection([]*thing{{ID: 99, Name: "test"}}).Respond(c) })
 	exact(t, res, obj{"data": []any{obj{"id": "99", "type": "things", "attributes": obj{"name": "test"}}}})
 }
 
@@ -1144,12 +1144,12 @@ func TestJSONAPICollectionOfNonModels(t *testing.T) {
 
 func TestJSONAPIIdentificationErrors(t *testing.T) {
 	type plain struct{ N int }
-	_, err := resource.JSONAPI[plain](nil).Type("plains").Make(plain{1}).JSON(nil)
+	_, err := resource.JSONAPI[*plain](nil).Type("plains").Make(&plain{1}).JSON(nil)
 	var ie *resource.IdentificationError
 	if !errors.As(err, &ie) || !strings.Contains(err.Error(), "Unable to resolve resource object ID for [") {
 		t.Errorf("missing id: %v", err)
 	}
-	_, err = resource.JSONAPI[plain](nil).ID(func(*http.Ctx, *plain) string { return "1" }).Make(plain{1}).JSON(nil)
+	_, err = resource.JSONAPI[*plain](nil).ID(func(*http.Ctx, *plain) string { return "1" }).Make(&plain{1}).JSON(nil)
 	if !errors.As(err, &ie) || !strings.Contains(err.Error(), "Unable to resolve resource object type for [") {
 		t.Errorf("missing type: %v", err)
 	}
@@ -1165,7 +1165,7 @@ func TestJSONAPIInformationLinksAndMeta(t *testing.T) {
 		}).
 		Meta(func(*http.Ctx, *jUser) resource.Map { return resource.Map{{"readonly", true}} })
 	r := get(t, "/", func(c *http.Ctx) error {
-		return res.MakePtr(find[jUser](c.Context(), u.ID)).Additional(resource.Map{{"meta", resource.Map{{"page", 1}}}}).Respond(c)
+		return res.Make(find[*jUser](c.Context(), u.ID)).Additional(resource.Map{{"meta", resource.Map{{"page", 1}}}}).Respond(c)
 	})
 	want := userObj(u)
 	want["links"] = obj{"self": fmt.Sprintf("/users/%d", u.ID)}
@@ -1173,14 +1173,14 @@ func TestJSONAPIInformationLinksAndMeta(t *testing.T) {
 	exact(t, r, obj{"data": want, "jsonapi": obj{"version": "1.1", "meta": obj{"api": "golara"}}, "meta": obj{"page": 1}})
 
 	resource.ConfigureJSONAPI(resource.JSONAPIInfo{})
-	missing(t, get(t, "/", func(c *http.Ctx) error { return res.MakePtr(find[jUser](c.Context(), u.ID)).Respond(c) }), "jsonapi")
+	missing(t, get(t, "/", func(c *http.Ctx) error { return res.Make(find[*jUser](c.Context(), u.ID)).Respond(c) }), "jsonapi")
 }
 
 func TestJSONAPIIgnoreFieldsets(t *testing.T) {
 	jaSetup(t)
 	u := mkUser(t)
 	r := get(t, "/"+q("fields[users]=name"), func(c *http.Ctx) error {
-		return userRes.MakePtr(find[jUser](c.Context(), u.ID)).IgnoreFieldsAndIncludesInQueryString().Respond(c)
+		return userRes.Make(find[*jUser](c.Context(), u.ID)).IgnoreFieldsAndIncludesInQueryString().Respond(c)
 	})
 	exact(t, r, obj{"data": userObj(u)})
 }
@@ -1188,7 +1188,7 @@ func TestJSONAPIIgnoreFieldsets(t *testing.T) {
 func TestJSONAPIMarshalAndDefaults(t *testing.T) {
 	jaSetup(t)
 	u := mkUser(t)
-	b, err := json.Marshal(resource.JSONAPIResourceFor[jTeam]().Make(jTeam{ID: 3, UserID: u.ID, Name: "Core", PersonalTeam: true}))
+	b, err := json.Marshal(resource.JSONAPIResourceFor[*jTeam]().Make(&jTeam{ID: 3, UserID: u.ID, Name: "Core", PersonalTeam: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1196,17 +1196,17 @@ func TestJSONAPIMarshalAndDefaults(t *testing.T) {
 	if string(b) != want {
 		t.Errorf("json\n got %s\nwant %s", b, want)
 	}
-	b, err = json.Marshal(thingRes.Collection([]thing{{ID: 1, Name: "a"}}))
+	b, err = json.Marshal(thingRes.Collection([]*thing{{ID: 1, Name: "a"}}))
 	if err != nil || string(b) != `[{"id":"1","type":"things","attributes":{"name":"a"}}]` {
 		t.Errorf("collection json = %s, %v", b, err)
 	}
-	b, err = json.Marshal(userRes.MakePtr(nil))
+	b, err = json.Marshal(userRes.Make(nil))
 	if err != nil || string(b) != `{"data":null}` {
 		t.Errorf("nil json = %s, %v", b, err)
 	}
 	// Nested in a Map, an item keeps its "data" member.
 	out, err := resource.Of(func(*http.Ctx, int) resource.Map {
-		return resource.Map{{"thing", thingRes.Make(thing{ID: 2, Name: "b"})}}
+		return resource.Map{{"thing", thingRes.Make(&thing{ID: 2, Name: "b"})}}
 	}).Make(1).JSON(nil)
 	if err != nil || string(out) != `{"data":{"thing":{"data":{"id":"2","type":"things","attributes":{"name":"b"}}}}}` {
 		t.Errorf("nested = %s, %v", out, err)
@@ -1220,7 +1220,7 @@ func TestJSONAPICreatedStatus(t *testing.T) {
 		if err := strata.Create(c.Context(), u); err != nil {
 			return err
 		}
-		return userRes.MakePtr(u).Header("X-Test", "1").Respond(c)
+		return userRes.Make(u).Header("X-Test", "1").Respond(c)
 	}, httptest.NewRequest("POST", "/", nil))
 	res.AssertStatus(201).AssertHeader("X-Test", "1").AssertHeader("Content-Type", resource.JSONAPIContentType)
 }

@@ -77,7 +77,7 @@ const castTable = `create table casts (id integer primary key autoincrement, opt
 	secrets text, price numeric, born date, link text, title text, ref blob, emb text, roles text, seen integer, "where" text)`
 
 func init() {
-	Register(&Meta[castModel]{
+	Register(&Meta[*castModel]{
 		Name: "Cast", Table: "casts", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "options", "tags", "secret", "secrets", "price", "born", "link", "title", "ref", "emb", "roles", "seen", "where"},
 		Ptr: func(m *castModel, i int) any {
@@ -143,7 +143,7 @@ func TestCastsRoundTrip(t *testing.T) {
 		secret, secrets, price, emb, tags string
 		ref                               []byte
 	}
-	c, err := Query[castModel](ctx).Connection().Select(ctx, "select secret, secrets, price, emb, tags, ref from casts")
+	c, err := Query[*castModel](ctx).Connection().Select(ctx, "select secret, secrets, price, emb, tags, ref from casts")
 	must(t, err)
 	r := c[0]
 	raw.secret, _ = textOf(col(r, "secret"))
@@ -162,7 +162,7 @@ func TestCastsRoundTrip(t *testing.T) {
 		t.Errorf("raw = %+v", raw)
 	}
 
-	got, err := FindOrFail[castModel](ctx, m.ID)
+	got, err := FindOrFail[*castModel](ctx, m.ID)
 	must(t, err)
 	if got.Options.V["a"] != 1.0 || got.Tags.V[1] != "php" || got.Secret.V != "s3cret" || got.Secrets.V["pin"] != "1234" {
 		t.Errorf("got %+v", got)
@@ -176,8 +176,8 @@ func TestCastsRoundTrip(t *testing.T) {
 	if len(got.Emb) != 3 || got.Emb[1] != 2.5 || got.Roles.V[0] != "admin" || got.Seen.Time().Unix() != 1700000000 || got.Where != (point{3, 4}) {
 		t.Errorf("emb %v roles %v seen %v where %v", got.Emb, got.Roles, got.Seen, got.Where)
 	}
-	if IsDirty(&got) {
-		t.Errorf("freshly loaded model is dirty: %v", GetDirty(&got))
+	if IsDirty(got) {
+		t.Errorf("freshly loaded model is dirty: %v", GetDirty(got))
 	}
 }
 
@@ -186,7 +186,7 @@ func TestCastsNull(t *testing.T) {
 	ctx := setupCasts(t)
 	var m castModel
 	must(t, Create(ctx, &m))
-	rows, err := Query[castModel](ctx).Connection().Select(ctx, "select * from casts")
+	rows, err := Query[*castModel](ctx).Connection().Select(ctx, "select * from casts")
 	must(t, err)
 	for _, c := range []string{"options", "tags", "secrets", "price", "born", "link", "ref", "emb", "roles"} {
 		if v := col(rows[0], c); v != nil {
@@ -197,13 +197,13 @@ func TestCastsNull(t *testing.T) {
 	if s, _ := textOf(col(rows[0], "secret")); s == "" {
 		t.Error("empty string secret was not encrypted")
 	}
-	got, err := FindOrFail[castModel](ctx, m.ID)
+	got, err := FindOrFail[*castModel](ctx, m.ID)
 	must(t, err)
 	if got.Options.V != nil || got.Tags.V != nil || got.Price.Valid || !got.Born.IsZero() || got.Emb != nil || got.Secrets.V != nil {
 		t.Errorf("got %+v", got)
 	}
-	if IsDirty(&got) {
-		t.Errorf("dirty: %v", GetDirty(&got))
+	if IsDirty(got) {
+		t.Errorf("dirty: %v", GetDirty(got))
 	}
 }
 
@@ -213,7 +213,7 @@ func TestCastsDirty(t *testing.T) {
 	ctx := setupCasts(t)
 	m := fullCast(t)
 	must(t, Create(ctx, &m))
-	got, err := FindOrFail[castModel](ctx, m.ID)
+	got, err := FindOrFail[*castModel](ctx, m.ID)
 	must(t, err)
 
 	// Same content, new values: clean.
@@ -223,15 +223,15 @@ func TestCastsDirty(t *testing.T) {
 	got.Price, _ = NewDecimal[Scale2]("12.35")
 	got.Born = DateOf(time.Date(1990, 5, 6, 23, 0, 0, 0, time.UTC))
 	got.Emb = Vector{1, 2.5, -3}
-	if IsDirty(&got) {
-		t.Fatalf("dirty after same-content assignment: %v", GetDirty(&got))
+	if IsDirty(got) {
+		t.Fatalf("dirty after same-content assignment: %v", GetDirty(got))
 	}
 
 	// In-place change of a loaded map: dirty.
 	got.Options.V["a"] = 2.0
 	got.Tags.V[0] = "rust"
 	got.Secrets.V["pin"] = "0000"
-	dirty := GetDirty(&got)
+	dirty := GetDirty(got)
 	for _, c := range []string{"options", "tags", "secrets"} {
 		if _, ok := dirty[c]; !ok {
 			t.Errorf("%s not dirty: %v", c, dirty)
@@ -240,19 +240,19 @@ func TestCastsDirty(t *testing.T) {
 	if len(dirty) != 3 {
 		t.Errorf("dirty = %v", dirty)
 	}
-	must(t, Save(ctx, &got))
-	if IsDirty(&got) {
-		t.Fatalf("dirty after save: %v", GetDirty(&got))
+	must(t, Save(ctx, got))
+	if IsDirty(got) {
+		t.Fatalf("dirty after save: %v", GetDirty(got))
 	}
 
 	// After a save, in-place changes are still seen.
 	got.Options.V["c"] = true
-	if !IsDirty(&got, "options") || IsDirty(&got, "tags") {
-		t.Errorf("after save: %v", GetDirty(&got))
+	if !IsDirty(got, "options") || IsDirty(got, "tags") {
+		t.Errorf("after save: %v", GetDirty(got))
 	}
-	must(t, Save(ctx, &got))
+	must(t, Save(ctx, got))
 
-	fresh, err := FindOrFail[castModel](ctx, m.ID)
+	fresh, err := FindOrFail[*castModel](ctx, m.ID)
 	must(t, err)
 	if fresh.Options.V["c"] != true || fresh.Tags.V[0] != "rust" || fresh.Secrets.V["pin"] != "0000" {
 		t.Errorf("fresh = %+v", fresh)
@@ -265,18 +265,18 @@ func TestEncryptedDirtyWithPreviousKeys(t *testing.T) {
 	ctx := setupCasts(t)
 	m := castModel{Secret: NewEncrypted("x")}
 	must(t, Create(ctx, &m))
-	got, err := FindOrFail[castModel](ctx, m.ID)
+	got, err := FindOrFail[*castModel](ctx, m.ID)
 	must(t, err)
-	if IsDirty(&got, "secret") {
+	if IsDirty(got, "secret") {
 		t.Fatal("dirty before rotation")
 	}
 	withEncrypter(t, crypt.MustNew([]byte(strings.Repeat("n", 32)), crypt.AES256CBC, crypt.WithPreviousKeys([]byte(strings.Repeat("k", 32)))))
-	if !IsDirty(&got, "secret") {
+	if !IsDirty(got, "secret") {
 		t.Error("not dirty with previous keys")
 	}
-	must(t, Save(ctx, &got))
+	must(t, Save(ctx, got))
 	SetEncrypter(crypt.MustNew([]byte(strings.Repeat("n", 32)), crypt.AES256CBC))
-	again, err := FindOrFail[castModel](ctx, m.ID)
+	again, err := FindOrFail[*castModel](ctx, m.ID)
 	must(t, err)
 	if again.Secret.V != "x" {
 		t.Errorf("re-encrypted = %q", again.Secret.V)
@@ -308,7 +308,7 @@ func TestCastsFill(t *testing.T) {
 	if m.Price.String() != "10.00" || m.Born.Day() != 3 || m.Link.Scheme() != "http" || m.Title.String() != "t" || m.Ref.UUID == uuid.Nil || len(m.Emb) != 2 || m.Seen != 1700000000 || m.Where.Y != 2 {
 		t.Errorf("m = %+v", m)
 	}
-	q, err := Query[castModel](ctx).Create(ctx, map[string]any{"options": `{"z":1}`})
+	q, err := Query[*castModel](ctx).Create(ctx, map[string]any{"options": `{"z":1}`})
 	must(t, err)
 	if q.Options.V["z"] != 1.0 {
 		t.Errorf("options = %v", q.Options.V)

@@ -398,7 +398,7 @@ func databaseScenario(t *testing.T) {
 	if len(all) != 2 {
 		t.Fatalf("stored %d", len(all))
 	}
-	var inv, typed DatabaseNotification
+	var inv, typed *DatabaseNotification
 	for _, n := range all {
 		if n.Type == "notify.invoicePaid" {
 			inv = n

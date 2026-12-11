@@ -1,10 +1,10 @@
 // Package authprovider implements auth.UserProvider for Strata models:
 // the source framework's EloquentUserProvider.
 //
-//	users := authprovider.New[User](hasher)
+//	users := authprovider.New[*User](hasher)
 //	user, err := users.RetrieveByCredentials(ctx, auth.Credentials{"email": email})
 //
-// A model can implement auth.Authenticatable on *T itself. Otherwise the
+// A model can implement auth.Authenticatable on T itself. Otherwise the
 // provider wraps it in a *User[T] with the source's defaults: the primary
 // key identifies the user, and the password and remember token live in
 // the "password" and "remember_token" columns. ModelOf returns the model
@@ -167,7 +167,7 @@ func (p *Provider[T]) first(ctx context.Context, q *strata.Q[T]) (auth.Authentic
 	if err != nil || !ok {
 		return nil, err
 	}
-	return Wrap(&m), nil
+	return Wrap(m), nil
 }
 
 var errNoHasher = errors.New("authprovider: no hasher is set")
@@ -180,12 +180,15 @@ func errNotModel[T any](user auth.Authenticatable) error {
 // identifierName is the identifier column of T: its AuthIdentifierName,
 // else the primary key.
 func identifierName[T any]() string {
-	return Wrap(new(T)).AuthIdentifierName()
+	if meta, err := strata.MetaOf[T](); err == nil {
+		return Wrap(meta.New()).AuthIdentifierName()
+	}
+	return Wrap(*new(T)).AuthIdentifierName()
 }
 
-// Wrap returns m as an auth.Authenticatable: m itself when *T implements
+// Wrap returns m as an auth.Authenticatable: m itself when T implements
 // it, else a *User[T].
-func Wrap[T any](m *T) auth.Authenticatable {
+func Wrap[T any](m T) auth.Authenticatable {
 	if a, ok := any(m).(auth.Authenticatable); ok {
 		return a
 	}
@@ -193,14 +196,14 @@ func Wrap[T any](m *T) auth.Authenticatable {
 }
 
 // ModelOf returns the model of a user returned by the provider.
-func ModelOf[T any](user auth.Authenticatable) (*T, bool) {
+func ModelOf[T any](user auth.Authenticatable) (T, bool) {
 	switch u := user.(type) {
 	case *User[T]:
-		return u.Model, u.Model != nil
+		return u.Model, any(u.Model) != any(*new(T))
 	case nil:
-		return nil, false
+		return *new(T), false
 	}
-	m, ok := any(user).(*T)
+	m, ok := any(user).(T)
 	return m, ok
 }
 
@@ -208,11 +211,11 @@ func ModelOf[T any](user auth.Authenticatable) (*T, bool) {
 // with the source framework's default columns.
 type User[T any] struct {
 	// Model is the user model.
-	Model *T
+	Model T
 }
 
 // AuthModel returns the user model: gate policies and abilities whose
-// user parameter is *T receive it (see gate.AsUser).
+// user parameter is T receive it (see gate.AsUser).
 func (u *User[T]) AuthModel() any { return u.Model }
 
 // Default column names (the source's Authenticatable trait).

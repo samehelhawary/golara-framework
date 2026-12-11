@@ -37,22 +37,22 @@ func TestCreateAndFind(t *testing.T) {
 		t.Errorf("new model dirty after save: %v", GetDirty(&u))
 	}
 
-	got, ok, err := Find[testUser](ctx, 1)
+	got, ok, err := Find[*testUser](ctx, 1)
 	must(t, err)
 	if !ok || got.Name != "taylor" || got.Email != "taylor@example.com" || !got.CreatedAt.Equal(want) {
 		t.Fatalf("Find = %+v, %v", got, ok)
 	}
-	if !Exists(&got) || WasRecentlyCreated(&got) || IsDirty(&got) {
-		t.Errorf("loaded model state: exists=%v recent=%v dirty=%v", Exists(&got), WasRecentlyCreated(&got), GetDirty(&got))
+	if !Exists(got) || WasRecentlyCreated(got) || IsDirty(got) {
+		t.Errorf("loaded model state: exists=%v recent=%v dirty=%v", Exists(got), WasRecentlyCreated(got), GetDirty(got))
 	}
-	if !Is(&u, &got) || IsNot(&u, &got) {
+	if !Is(&u, got) || IsNot(&u, got) {
 		t.Error("Is: same row")
 	}
-	if _, ok, _ := Find[testUser](ctx, 99); ok {
+	if _, ok, _ := Find[*testUser](ctx, 99); ok {
 		t.Error("Find(99) found a row")
 	}
-	if Key(&got) != int64(1) {
-		t.Errorf("Key = %v", Key(&got))
+	if Key(got) != int64(1) {
+		t.Errorf("Key = %v", Key(got))
 	}
 }
 
@@ -128,13 +128,13 @@ func TestUpdateUsesOriginalKey(t *testing.T) {
 	u := seedUsers(t, "a")[0]
 	u.ID = 50
 	u.Name = "moved"
-	must(t, Save(ctx, &u))
-	got, ok, err := Find[testUser](ctx, 50)
+	must(t, Save(ctx, u))
+	got, ok, err := Find[*testUser](ctx, 50)
 	must(t, err)
 	if !ok || got.Name != "moved" {
 		t.Fatalf("Find(50) = %+v, %v", got, ok)
 	}
-	if _, ok, _ := Find[testUser](ctx, 1); ok {
+	if _, ok, _ := Find[*testUser](ctx, 1); ok {
 		t.Error("old key still present")
 	}
 }
@@ -145,17 +145,17 @@ func TestDelete(t *testing.T) {
 	setup(t)
 	ctx := context.Background()
 	us := seedUsers(t, "a", "b")
-	must(t, Delete(ctx, &us[0]))
-	if Exists(&us[0]) {
+	must(t, Delete(ctx, us[0]))
+	if Exists(us[0]) {
 		t.Error("exists after delete")
 	}
-	n, err := Query[testUser](ctx).Count(ctx)
+	n, err := Query[*testUser](ctx).Count(ctx)
 	must(t, err)
 	if n != 1 {
 		t.Errorf("count = %d", n)
 	}
 	// Deleting a model that does not exist is a no-op.
-	must(t, Delete(ctx, &us[0]))
+	must(t, Delete(ctx, us[0]))
 	must(t, Delete(ctx, &testUser{}))
 }
 
@@ -167,14 +167,14 @@ func TestFreshAndRefresh(t *testing.T) {
 	u := seedUsers(t, "a")[0]
 	_, err := conn.Update(ctx, `update users set name = 'changed'`)
 	must(t, err)
-	f, ok, err := Fresh(ctx, &u)
+	f, ok, err := Fresh(ctx, u)
 	must(t, err)
 	if !ok || f.Name != "changed" || u.Name != "a" {
 		t.Fatalf("Fresh = %+v (original %q)", f, u.Name)
 	}
-	must(t, Refresh(ctx, &u))
-	if u.Name != "changed" || IsDirty(&u) {
-		t.Errorf("Refresh = %+v dirty=%v", u, GetDirty(&u))
+	must(t, Refresh(ctx, u))
+	if u.Name != "changed" || IsDirty(u) {
+		t.Errorf("Refresh = %+v dirty=%v", u, GetDirty(u))
 	}
 	var unsaved testUser
 	if _, ok, err := Fresh(ctx, &unsaved); ok || err != nil {
@@ -183,8 +183,8 @@ func TestFreshAndRefresh(t *testing.T) {
 	must(t, Refresh(ctx, &unsaved))
 	_, err = conn.Delete(ctx, `delete from users`)
 	must(t, err)
-	var nf *NotFoundError[testUser]
-	if err := Refresh(ctx, &u); !errors.As(err, &nf) {
+	var nf *NotFoundError[*testUser]
+	if err := Refresh(ctx, u); !errors.As(err, &nf) {
 		t.Errorf("Refresh of deleted row = %v", err)
 	}
 }
@@ -197,13 +197,13 @@ func TestReplicate(t *testing.T) {
 	u := seedUsers(t, "a")[0]
 	bio := "hi"
 	u.Bio = &bio
-	c, err := Replicate(ctx, &u, "email")
+	c, err := Replicate(ctx, u, "email")
 	must(t, err)
-	if c.ID != 0 || !c.CreatedAt.IsZero() || !c.UpdatedAt.IsZero() || c.Email != "" || c.Name != "a" || *c.Bio != "hi" || Exists(&c) {
+	if c.ID != 0 || !c.CreatedAt.IsZero() || !c.UpdatedAt.IsZero() || c.Email != "" || c.Name != "a" || *c.Bio != "hi" || Exists(c) {
 		t.Fatalf("Replicate = %+v", c)
 	}
 	c.Email = "copy@example.com"
-	must(t, Create(ctx, &c))
+	must(t, Create(ctx, c))
 	if c.ID != 2 {
 		t.Errorf("replica id = %d", c.ID)
 	}
@@ -255,7 +255,7 @@ func TestStringKeyWithoutTracking(t *testing.T) {
 	if !IsDirty(&tag) || GetOriginal(&tag) != nil {
 		t.Error("untracked models are always dirty and have no original")
 	}
-	got, err := FindOrFail[testTag](ctx, "go")
+	got, err := FindOrFail[*testTag](ctx, "go")
 	must(t, err)
 	if got.Label != "Golang" {
 		t.Errorf("tag = %+v", got)
@@ -268,38 +268,38 @@ func TestNotFoundErrors(t *testing.T) {
 	setup(t)
 	ctx := context.Background()
 	seedUsers(t, "a", "b")
-	_, err := FindOrFail[testUser](ctx, 9)
+	_, err := FindOrFail[*testUser](ctx, 9)
 	if err == nil || err.Error() != "No query results for model [User] 9" {
 		t.Fatalf("FindOrFail = %v", err)
 	}
 	if !errors.Is(err, ErrModelNotFound) || !errors.Is(err, query.ErrRecordNotFound) {
 		t.Error("errors.Is")
 	}
-	var nf *NotFoundError[testUser]
+	var nf *NotFoundError[*testUser]
 	if !errors.As(err, &nf) || nf.StatusCode() != 404 {
 		t.Error("errors.As / status")
 	}
-	_, err = Query[testUser](ctx).FindManyOrFail(ctx, []any{1, 2, 3, 4, 3})
+	_, err = Query[*testUser](ctx).FindManyOrFail(ctx, []any{1, 2, 3, 4, 3})
 	if err == nil || err.Error() != "No query results for model [User] 3, 4" {
 		t.Errorf("FindManyOrFail = %v", err)
 	}
-	got, err := Query[testUser](ctx).FindManyOrFail(ctx, []any{1, int64(2), 2})
+	got, err := Query[*testUser](ctx).FindManyOrFail(ctx, []any{1, int64(2), 2})
 	if err != nil || len(got) != 2 {
 		t.Errorf("FindManyOrFail(found) = %v, %v", got, err)
 	}
-	_, err = Query[testUser](ctx).Where("name", "zzz").FirstOrFail(ctx)
+	_, err = Query[*testUser](ctx).Where("name", "zzz").FirstOrFail(ctx)
 	if err == nil || err.Error() != "No query results for model [User]." {
 		t.Errorf("FirstOrFail = %v", err)
 	}
-	_, err = Query[testUser](ctx).Where("name", "zzz").Sole(ctx)
+	_, err = Query[*testUser](ctx).Where("name", "zzz").Sole(ctx)
 	if !errors.Is(err, ErrModelNotFound) {
 		t.Errorf("Sole none = %v", err)
 	}
 	var multi *query.MultipleRecordsFoundError
-	if _, err = Query[testUser](ctx).Sole(ctx); !errors.As(err, &multi) || multi.Count != 2 {
+	if _, err = Query[*testUser](ctx).Sole(ctx); !errors.As(err, &multi) || multi.Count != 2 {
 		t.Errorf("Sole many = %v", err)
 	}
-	s, err := Query[testUser](ctx).Where("name", "a").Sole(ctx)
+	s, err := Query[*testUser](ctx).Where("name", "a").Sole(ctx)
 	if err != nil || s.Name != "a" {
 		t.Errorf("Sole = %v, %v", s, err)
 	}
@@ -310,24 +310,24 @@ func TestFindOrFirstOr(t *testing.T) {
 	setup(t)
 	ctx := context.Background()
 	seedUsers(t, "a")
-	fallback := func() (testUser, error) { return testUser{Name: "fallback"}, nil }
-	m, err := Query[testUser](ctx).FindOr(ctx, 1, fallback)
+	fallback := func() (*testUser, error) { return &testUser{Name: "fallback"}, nil }
+	m, err := Query[*testUser](ctx).FindOr(ctx, 1, fallback)
 	if err != nil || m.Name != "a" {
 		t.Errorf("FindOr(1) = %v %v", m, err)
 	}
-	m, _ = Query[testUser](ctx).FindOr(ctx, 2, fallback)
+	m, _ = Query[*testUser](ctx).FindOr(ctx, 2, fallback)
 	if m.Name != "fallback" {
 		t.Errorf("FindOr(2) = %v", m)
 	}
-	m, _ = Query[testUser](ctx).Where("name", "x").FirstOr(ctx, fallback)
+	m, _ = Query[*testUser](ctx).Where("name", "x").FirstOr(ctx, fallback)
 	if m.Name != "fallback" {
 		t.Errorf("FirstOr = %v", m)
 	}
-	m, ok, err := Query[testUser](ctx).FirstWhere(ctx, "name", "a")
+	m, ok, err := Query[*testUser](ctx).FirstWhere(ctx, "name", "a")
 	if err != nil || !ok || m.Name != "a" {
 		t.Errorf("FirstWhere = %v %v %v", m, ok, err)
 	}
-	many, err := Query[testUser](ctx).FindMany(ctx, nil)
+	many, err := Query[*testUser](ctx).FindMany(ctx, nil)
 	if err != nil || many != nil {
 		t.Errorf("FindMany(nil) = %v %v", many, err)
 	}
@@ -338,43 +338,43 @@ func TestFindOrFirstOr(t *testing.T) {
 func TestFirstOrCreateFamily(t *testing.T) {
 	conn := setup(t)
 	ctx := context.Background()
-	q := func() *Q[testUser] { return Query[testUser](ctx) }
+	q := func() *Q[*testUser] { return Query[*testUser](ctx) }
 
 	n, err := q().FirstOrNew(ctx, map[string]any{"email": "a@x"}, map[string]any{"name": "A"})
 	must(t, err)
-	if Exists(&n) || n.Name != "A" || n.Email != "a@x" {
+	if Exists(n) || n.Name != "A" || n.Email != "a@x" {
 		t.Fatalf("FirstOrNew = %+v", n)
 	}
 
 	c, err := q().FirstOrCreate(ctx, map[string]any{"email": "a@x"}, map[string]any{"name": "A"})
 	must(t, err)
-	if !WasRecentlyCreated(&c) || c.ID != 1 {
+	if !WasRecentlyCreated(c) || c.ID != 1 {
 		t.Fatalf("FirstOrCreate (create) = %+v", c)
 	}
 	c2, err := q().FirstOrCreate(ctx, map[string]any{"email": "a@x"}, map[string]any{"name": "other"})
 	must(t, err)
-	if WasRecentlyCreated(&c2) || c2.ID != 1 || c2.Name != "A" {
+	if WasRecentlyCreated(c2) || c2.ID != 1 || c2.Name != "A" {
 		t.Fatalf("FirstOrCreate (find) = %+v", c2)
 	}
 	f, err := q().FirstOrNew(ctx, map[string]any{"email": "a@x"}, nil)
 	must(t, err)
-	if !Exists(&f) {
+	if !Exists(f) {
 		t.Error("FirstOrNew found nothing")
 	}
 
 	// CreateOrFirst: the unique email already exists, so the existing row returns.
 	e, err := q().CreateOrFirst(ctx, map[string]any{"email": "a@x"}, map[string]any{"name": "dup"})
 	must(t, err)
-	if e.ID != 1 || e.Name != "A" || WasRecentlyCreated(&e) {
+	if e.ID != 1 || e.Name != "A" || WasRecentlyCreated(e) {
 		t.Fatalf("CreateOrFirst (existing) = %+v", e)
 	}
 	// Inside a transaction the failed insert is rolled back to a savepoint.
 	must(t, conn.Transaction(ctx, func(ctx context.Context) error {
-		e, err := Query[testUser](ctx).CreateOrFirst(ctx, map[string]any{"email": "a@x"}, map[string]any{"name": "dup"})
+		e, err := Query[*testUser](ctx).CreateOrFirst(ctx, map[string]any{"email": "a@x"}, map[string]any{"name": "dup"})
 		if err != nil || e.ID != 1 {
 			t.Errorf("CreateOrFirst in tx = %+v %v", e, err)
 		}
-		_, err = Query[testUser](ctx).CreateOrFirst(ctx, map[string]any{"email": "b@x"}, map[string]any{"name": "B"})
+		_, err = Query[*testUser](ctx).CreateOrFirst(ctx, map[string]any{"email": "b@x"}, map[string]any{"name": "B"})
 		return err
 	}))
 	if n, _ := q().Count(ctx); n != 2 {
@@ -387,12 +387,12 @@ func TestFirstOrCreateFamily(t *testing.T) {
 
 	up, err := q().UpdateOrCreate(ctx, map[string]any{"email": "a@x"}, map[string]any{"name": "updated"})
 	must(t, err)
-	if up.ID != 1 || up.Name != "updated" || WasRecentlyCreated(&up) {
+	if up.ID != 1 || up.Name != "updated" || WasRecentlyCreated(up) {
 		t.Fatalf("UpdateOrCreate (update) = %+v", up)
 	}
 	nw, err := q().UpdateOrCreate(ctx, map[string]any{"email": "new@x"}, map[string]any{"name": "new"})
 	must(t, err)
-	if !WasRecentlyCreated(&nw) || nw.Name != "new" {
+	if !WasRecentlyCreated(nw) || nw.Name != "new" {
 		t.Fatalf("UpdateOrCreate (create) = %+v", nw)
 	}
 
@@ -410,50 +410,50 @@ func TestBulkWrites(t *testing.T) {
 	var log []string
 	conn.Listen(func(_ context.Context, e database.QueryExecuted) { log = append(log, e.SQL) })
 
-	n, err := Query[testUser](ctx).Where("votes", ">", 1).Update(ctx, map[string]any{"name": "x"})
+	n, err := Query[*testUser](ctx).Where("votes", ">", 1).Update(ctx, map[string]any{"name": "x"})
 	must(t, err)
 	if n != 2 || log[0] != `update "users" set "name" = ?, "updated_at" = ? where "votes" > ?` {
 		t.Fatalf("Update = %d %v", n, log)
 	}
-	n, err = Query[testUser](ctx).Where("name", "a").Increment(ctx, "votes", 5, map[string]any{"bio": "inc"})
+	n, err = Query[*testUser](ctx).Where("name", "a").Increment(ctx, "votes", 5, map[string]any{"bio": "inc"})
 	must(t, err)
-	u, _, _ := Query[testUser](ctx).Where("name", "a").First(ctx)
+	u, _, _ := Query[*testUser](ctx).Where("name", "a").First(ctx)
 	if n != 1 || u.Votes != 6 || u.Bio == nil || *u.Bio != "inc" || !u.UpdatedAt.Equal(t0.Truncate(time.Second)) {
 		t.Errorf("Increment = %d %+v", n, u)
 	}
-	_, err = Query[testUser](ctx).Where("name", "a").Decrement(ctx, "votes", 2)
+	_, err = Query[*testUser](ctx).Where("name", "a").Decrement(ctx, "votes", 2)
 	must(t, err)
-	u, _, _ = Query[testUser](ctx).Where("name", "a").First(ctx)
+	u, _, _ = Query[*testUser](ctx).Where("name", "a").First(ctx)
 	if u.Votes != 4 {
 		t.Errorf("Decrement votes = %d", u.Votes)
 	}
 
-	_, err = Query[testUser](ctx).Upsert(ctx, []map[string]any{
+	_, err = Query[*testUser](ctx).Upsert(ctx, []map[string]any{
 		{"email": "a@example.com", "name": "a2", "votes": 1},
 		{"email": "z@example.com", "name": "z", "votes": 1},
 	}, []string{"email"}, nil)
 	must(t, err)
-	all, _ := Query[testUser](ctx).OrderBy("id").Get(ctx)
+	all, _ := Query[*testUser](ctx).OrderBy("id").Get(ctx)
 	if got := names(all); !slices.Equal(got, []string{"a2", "x", "x", "z"}) {
 		t.Errorf("after upsert = %v", got)
 	}
 	if all[3].CreatedAt.IsZero() || all[3].UpdatedAt.IsZero() {
 		t.Error("upsert did not add timestamps")
 	}
-	n, err = Query[testUser](ctx).Upsert(ctx, nil, []string{"email"}, nil)
+	n, err = Query[*testUser](ctx).Upsert(ctx, nil, []string{"email"}, nil)
 	if n != 0 || err != nil {
 		t.Errorf("empty upsert = %d %v", n, err)
 	}
 
-	must(t, Query[testTag](ctx).Insert(ctx, map[string]any{"slug": "a", "label": "A"}))
-	n, err = Query[testUser](ctx).Where("name", "x").Delete(ctx)
+	must(t, Query[*testTag](ctx).Insert(ctx, map[string]any{"slug": "a", "label": "A"}))
+	n, err = Query[*testUser](ctx).Where("name", "x").Delete(ctx)
 	if n != 2 || err != nil {
 		t.Errorf("Delete = %d %v", n, err)
 	}
 
 	// Without timestamps no updated_at is added.
 	log = nil
-	_, err = Query[testTag](WithoutTimestamps(ctx)).Update(ctx, map[string]any{"label": "B"})
+	_, err = Query[*testTag](WithoutTimestamps(ctx)).Update(ctx, map[string]any{"label": "B"})
 	must(t, err)
 	if log[0] != `update "tags" set "label" = ?` {
 		t.Errorf("tag update = %v", log)
@@ -465,7 +465,7 @@ func TestBulkWrites(t *testing.T) {
 func TestUpdatedAtQualification(t *testing.T) {
 	setup(t)
 	ctx, _ := clockCtx()
-	q := Query[testUser](ctx)
+	q := Query[*testUser](ctx)
 	pairs := qWithUpdatedAt(ctx, q, map[string]any{"foo": "bar", "updated_at": nil})
 	if len(pairs) != 2 || pairs[1].Column != "users.updated_at" || pairs[1].Value != nil {
 		t.Errorf("explicit updated_at = %v", pairs)
@@ -474,7 +474,7 @@ func TestUpdatedAtQualification(t *testing.T) {
 	if len(pairs) != 1 || pairs[0].Value != "x" {
 		t.Errorf("qualified updated_at = %v", pairs)
 	}
-	aliased := Query[testUser](ctx)
+	aliased := Query[*testUser](ctx)
 	aliased.Builder().From("users as alias")
 	pairs = qWithUpdatedAt(ctx, aliased, map[string]any{"foo": 1})
 	if pairs[1].Column != "alias.updated_at" {
@@ -485,14 +485,14 @@ func TestUpdatedAtQualification(t *testing.T) {
 func TestUnregisteredModel(t *testing.T) {
 	setup(t)
 	ctx := context.Background()
-	if _, err := MetaOf[unregistered](); err == nil {
+	if _, err := MetaOf[*unregistered](); err == nil {
 		t.Fatal("MetaOf(unregistered) = nil error")
 	}
-	q := Query[unregistered](ctx)
+	q := Query[*unregistered](ctx)
 	if _, err := q.Where("a", 1).Get(ctx); err == nil {
 		t.Error("Get on unregistered model")
 	}
-	if _, _, err := Find[unregistered](ctx, 1); err == nil {
+	if _, _, err := Find[*unregistered](ctx, 1); err == nil {
 		t.Error("Find on unregistered model")
 	}
 	var u unregistered
@@ -511,7 +511,7 @@ func TestNoDefaultManager(t *testing.T) {
 	prev := database.SetDefault(nil)
 	t.Cleanup(func() { database.SetDefault(prev) })
 	ctx := context.Background()
-	if _, err := Query[testUser](ctx).Get(ctx); !errors.Is(err, database.ErrNoManager) {
+	if _, err := Query[*testUser](ctx).Get(ctx); !errors.Is(err, database.ErrNoManager) {
 		t.Errorf("Get = %v", err)
 	}
 	if err := Save(ctx, &testUser{}); !errors.Is(err, database.ErrNoManager) {
@@ -527,27 +527,27 @@ func TestOriginalAliasing(t *testing.T) {
 	bio := "old"
 	u := testUser{Name: "a", Email: "a@x", Bio: &bio}
 	must(t, Create(ctx, &u))
-	got, _, err := Find[testUser](ctx, u.ID)
+	got, _, err := Find[*testUser](ctx, u.ID)
 	must(t, err)
 
 	*got.Bio = "mutated in place"
-	if IsDirty(&got, "bio") {
+	if IsDirty(got, "bio") {
 		t.Error("in-place change through a pointer field counted as dirty")
 	}
 	nb := "reassigned"
 	got.Bio = &nb
-	if !IsDirty(&got, "bio") {
+	if !IsDirty(got, "bio") {
 		t.Error("reassigned pointer field not dirty")
 	}
 
-	o, ok := OriginalModel(&got)
-	if !ok || o.Name != "a" || Exists(&o) || GetOriginal(&o) != nil {
+	o, ok := OriginalModel(got)
+	if !ok || o.Name != "a" || Exists(o) || GetOriginal(o) != nil {
 		t.Errorf("OriginalModel = %+v %v (state must be cleared)", o, ok)
 	}
-	must(t, Save(ctx, &got))
+	must(t, Save(ctx, got))
 	// The new original does not retain the previous one.
-	o, _ = OriginalModel(&got)
-	if _, nested := OriginalModel(&o); nested {
+	o, _ = OriginalModel(got)
+	if _, nested := OriginalModel(o); nested {
 		t.Error("original retains a previous original")
 	}
 	if _, ok := OriginalModel(&testUser{}); ok {

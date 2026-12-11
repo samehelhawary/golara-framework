@@ -32,7 +32,7 @@ var ErrExistingModel = errors.New("strata: cannot use SaveOrIgnore on an existin
 // It runs one "insert ... on conflict do nothing returning *" statement,
 // which PostgreSQL, SQLite and MariaDB support; on MySQL and SQL Server
 // the grammar returns an error, as in the source framework.
-func SaveOrIgnore[T any](ctx context.Context, m *T, uniqueBy ...string) (bool, error) {
+func SaveOrIgnore[T any](ctx context.Context, m T, uniqueBy ...string) (bool, error) {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return false, err
@@ -59,7 +59,7 @@ func SaveOrIgnore[T any](ctx context.Context, m *T, uniqueBy ...string) (bool, e
 	return true, err
 }
 
-func (meta *Meta[T]) performInsertOrIgnore(ctx context.Context, conn *database.Connection, m *T, uniqueBy []string) (bool, error) {
+func (meta *Meta[T]) performInsertOrIgnore(ctx context.Context, conn *database.Connection, m T, uniqueBy []string) (bool, error) {
 	if err := meta.setUniqueIDs(m); err != nil {
 		return false, err
 	}
@@ -101,7 +101,7 @@ func (meta *Meta[T]) performInsertOrIgnore(ctx context.Context, conn *database.C
 }
 
 // stampInsert sets the unset timestamp columns of a row being inserted.
-func (meta *Meta[T]) stampInsert(ctx context.Context, m *T, now any) error {
+func (meta *Meta[T]) stampInsert(ctx context.Context, m T, now any) error {
 	if !meta.usesTimestamps(ctx) {
 		return nil
 	}
@@ -117,7 +117,7 @@ func (meta *Meta[T]) stampInsert(ctx context.Context, m *T, now any) error {
 
 // insertRow returns m's columns for an insert: every column but the
 // ReadOnly ones, and the key when omitKey is set.
-func (meta *Meta[T]) insertRow(m *T, pk int, omitKey bool) query.Row {
+func (meta *Meta[T]) insertRow(m T, pk int, omitKey bool) query.Row {
 	ro := meta.readOnlyMask()
 	row := make(query.Row, 0, len(meta.Columns))
 	for i, c := range meta.Columns {
@@ -155,9 +155,9 @@ func (e *Encrypted[T]) strataRestore() {
 
 // relationCopier copies a relation's field from one model to another
 // (implemented by *Relation[P, R]).
-type relationCopier[P any] interface{ copyRelation(dst, src *P) }
+type relationCopier[P any] interface{ copyRelation(dst, src P) }
 
-func (r *Relation[P, R]) copyRelation(dst, src *P) {
+func (r *Relation[P, R]) copyRelation(dst, src P) {
 	switch {
 	case r.One != nil:
 		*r.One(dst) = *r.One(src)
@@ -173,7 +173,7 @@ func (r *Relation[P, R]) copyRelation(dst, src *P) {
 // JSON and Encrypted casts are dropped too. Fields that are neither
 // columns nor relations take their values as of the last load or save.
 // A model without dirty tracking cannot discard its changes.
-func DiscardChanges[T any](m *T) error {
+func DiscardChanges[T any](m T) error {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return err
@@ -181,21 +181,22 @@ func DiscardChanges[T any](m *T) error {
 	if !meta.Track {
 		return fmt.Errorf("strata: %s does not track changes", meta.Name)
 	}
-	cur := *m
+	cur := meta.New()
+	meta.Copy(cur, m)
 	st := *meta.State(m)
-	var c T
-	if o := meta.orig(m); o != nil {
-		c = *o
+	c := meta.New()
+	if o := meta.orig(m); !isNil(o) {
+		meta.Copy(c, o)
 		for i := range meta.Columns {
-			if r, ok := meta.Ptr(&c, i).(castRestorer); ok {
+			if r, ok := meta.Ptr(c, i).(castRestorer); ok {
 				r.strataRestore()
 			}
 		}
 	}
-	*m = c
+	meta.Copy(m, c)
 	for _, rel := range meta.Relations {
 		if cp, ok := rel.(relationCopier[T]); ok {
-			cp.copyRelation(m, &cur)
+			cp.copyRelation(m, cur)
 		}
 	}
 	st.Changes = nil
@@ -214,46 +215,46 @@ func DiscardChanges[T any](m *T) error {
 // extra columns stay dirty until the next save, as in the source
 // framework. For a model that does not exist it increments every row of
 // the table. It returns the number of rows affected.
-func Increment[T any](ctx context.Context, m *T, column string, amount any, extra ...map[string]any) (int64, error) {
+func Increment[T any](ctx context.Context, m T, column string, amount any, extra ...map[string]any) (int64, error) {
 	return modelIncDec(ctx, m, map[string]any{column: amount}, extra, true)
 }
 
 // Decrement subtracts amount from a column of m (see Increment).
-func Decrement[T any](ctx context.Context, m *T, column string, amount any, extra ...map[string]any) (int64, error) {
+func Decrement[T any](ctx context.Context, m T, column string, amount any, extra ...map[string]any) (int64, error) {
 	return modelIncDec(ctx, m, map[string]any{column: amount}, extra, false)
 }
 
 // IncrementEach adds an amount to each column of m (see Increment).
-func IncrementEach[T any](ctx context.Context, m *T, columns map[string]any, extra ...map[string]any) (int64, error) {
+func IncrementEach[T any](ctx context.Context, m T, columns map[string]any, extra ...map[string]any) (int64, error) {
 	return modelIncDec(ctx, m, columns, extra, true)
 }
 
 // DecrementEach subtracts an amount from each column of m (see Increment).
-func DecrementEach[T any](ctx context.Context, m *T, columns map[string]any, extra ...map[string]any) (int64, error) {
+func DecrementEach[T any](ctx context.Context, m T, columns map[string]any, extra ...map[string]any) (int64, error) {
 	return modelIncDec(ctx, m, columns, extra, false)
 }
 
 // IncrementQuietly is Increment without model events.
-func IncrementQuietly[T any](ctx context.Context, m *T, column string, amount any, extra ...map[string]any) (int64, error) {
+func IncrementQuietly[T any](ctx context.Context, m T, column string, amount any, extra ...map[string]any) (int64, error) {
 	return Increment(WithoutEvents(ctx), m, column, amount, extra...)
 }
 
 // DecrementQuietly is Decrement without model events.
-func DecrementQuietly[T any](ctx context.Context, m *T, column string, amount any, extra ...map[string]any) (int64, error) {
+func DecrementQuietly[T any](ctx context.Context, m T, column string, amount any, extra ...map[string]any) (int64, error) {
 	return Decrement(WithoutEvents(ctx), m, column, amount, extra...)
 }
 
 // IncrementEachQuietly is IncrementEach without model events.
-func IncrementEachQuietly[T any](ctx context.Context, m *T, columns map[string]any, extra ...map[string]any) (int64, error) {
+func IncrementEachQuietly[T any](ctx context.Context, m T, columns map[string]any, extra ...map[string]any) (int64, error) {
 	return IncrementEach(WithoutEvents(ctx), m, columns, extra...)
 }
 
 // DecrementEachQuietly is DecrementEach without model events.
-func DecrementEachQuietly[T any](ctx context.Context, m *T, columns map[string]any, extra ...map[string]any) (int64, error) {
+func DecrementEachQuietly[T any](ctx context.Context, m T, columns map[string]any, extra ...map[string]any) (int64, error) {
 	return DecrementEach(WithoutEvents(ctx), m, columns, extra...)
 }
 
-func modelIncDec[T any](ctx context.Context, m *T, columns map[string]any, extra []map[string]any, inc bool) (int64, error) {
+func modelIncDec[T any](ctx context.Context, m T, columns map[string]any, extra []map[string]any, inc bool) (int64, error) {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return 0, err
@@ -274,7 +275,7 @@ func mergeMaps(sets []map[string]any) map[string]any {
 }
 
 // incDec is the source framework's incrementOrDecrement(Each).
-func (meta *Meta[T]) incDec(ctx context.Context, conn *database.Connection, m *T, columns, extra map[string]any, inc bool) (int64, error) {
+func (meta *Meta[T]) incDec(ctx context.Context, conn *database.Connection, m T, columns, extra map[string]any, inc bool) (int64, error) {
 	q := newQ(meta, conn)
 	if !meta.State(m).Exists {
 		return qIncDecEach(ctx, q, columns, extra, inc)
@@ -327,9 +328,9 @@ func (meta *Meta[T]) incDec(ctx context.Context, conn *database.Connection, m *T
 
 // syncOriginalColumns records the current values of the columns idx as
 // their original ones (the source framework's syncOriginalAttributes).
-func (meta *Meta[T]) syncOriginalColumns(m *T, idx []int) {
+func (meta *Meta[T]) syncOriginalColumns(m T, idx []int) {
 	o := meta.orig(m)
-	if !meta.Track || o == nil {
+	if !meta.Track || isNil(o) {
 		return
 	}
 	for _, i := range idx {
@@ -492,9 +493,9 @@ func (q *Q[T]) IncrementOrCreate(ctx context.Context, attrs map[string]any, colu
 	}
 	values[column] = def
 	m, err := q.FirstOrCreate(ctx, attrs, values)
-	if err != nil || q.meta.State(&m).WasRecentlyCreated {
+	if err != nil || q.meta.State(m).WasRecentlyCreated {
 		return m, err
 	}
-	_, err = q.meta.incDec(ctx, q.conn, &m, map[string]any{column: step}, maps.Clone(extra), true)
+	_, err = q.meta.incDec(ctx, q.conn, m, map[string]any{column: step}, maps.Clone(extra), true)
 	return m, err
 }

@@ -284,7 +284,7 @@ func TestControllerMakeModel(t *testing.T) {
 	// The model did not exist: it was generated (yes is the default).
 	e.has("app/models/foo.go", "type Foo struct")
 	e.has("app/http/controllers/foo_controller.go", append(methods(resourceMethods...),
-		`models "example.com/shop/app/models"`, `routebind.Get[models.Foo](c, "foo")`)...)
+		`models "example.com/shop/app/models"`, `routebind.Get[*models.Foo](c, "foo")`)...)
 }
 
 func TestControllerMakeModelAndParent(t *testing.T) {
@@ -292,7 +292,7 @@ func TestControllerMakeModelAndParent(t *testing.T) {
 	e.ok("make:controller", "FooController", "--model=Foo", "--parent=Bar")
 	e.has("app/models/bar.go", "type Bar struct")
 	e.has("app/http/controllers/foo_controller.go", append(methods(resourceMethods...),
-		`routebind.Get[models.Bar](c, "bar")`, `routebind.Get[models.Foo](c, "foo")`)...)
+		`routebind.Get[*models.Bar](c, "bar")`, `routebind.Get[*models.Foo](c, "foo")`)...)
 }
 
 func TestControllerMakeAPI(t *testing.T) {
@@ -313,7 +313,7 @@ func TestControllerMakeAPIAndModel(t *testing.T) {
 	e := newEnv(t)
 	e.ok("make:controller", "FooController", "--model=Foo", "--api")
 	e.has("app/http/controllers/foo_controller.go", append(methods("Index", "Store", "Show", "Update", "Destroy"),
-		`routebind.Get[models.Foo](c, "foo")`)...)
+		`routebind.Get[*models.Foo](c, "foo")`)...)
 	e.lacks("app/http/controllers/foo_controller.go", methods("Create", "Edit")...)
 }
 
@@ -461,7 +461,7 @@ func TestFactoryMake(t *testing.T) {
 	e := newEnv(t)
 	e.ok("make:factory", "FooFactory")
 	e.has("database/factories/foo_factory.go", "package factories", `models "example.com/shop/app/models"`,
-		"factory.New(func(f *factory.F) models.Foo")
+		"factory.New(func(f *factory.F) *models.Foo")
 }
 
 // --- InterfaceMakeCommandTest ----------------------------------------------------
@@ -774,7 +774,7 @@ func TestModelMakeAll(t *testing.T) {
 	e.has("database/factories/foo_factory.go")
 	e.has("database/seeders/foo_seeder.go")
 	e.has("app/policies/foo_policy.go", "models.Foo")
-	e.has("app/http/controllers/foo_controller.go", "routebind.Get[models.Foo]", "requests.StoreFooRequest")
+	e.has("app/http/controllers/foo_controller.go", "routebind.Get[*models.Foo]", "requests.StoreFooRequest")
 	e.has("app/http/requests/store_foo_request.go")
 	e.has("app/http/requests/update_foo_request.go")
 	if got := e.glob("database/migrations/*_create_foos_table.go"); len(got) != 1 {

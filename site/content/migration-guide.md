@@ -13,7 +13,7 @@ Golara follows the source framework's design and names closely, so most of what 
 | `$request` | `c *http.Ctx`, which is also the `context.Context` |
 | Controllers returning responses | Handlers `func(c *http.Ctx) error` that write the response |
 | Eloquent models | Strata models: structs with `//golara:model`, plus `golara gen models` |
-| `Post::where(...)->get()` | `strata.Query[Post](ctx).Where(...).Get(ctx)` |
+| `Post::where(...)->get()` | `strata.Query[*Post](ctx).Where(...).Get(ctx)` |
 | Blade (`.blade.php`) | Katana (`.katana.html`), same directives, Go expressions; `golara katana:convert` |
 | `view('posts.index', $data)` | `c.View(200, "posts.index", data)` or the typed `http.RenderView` |
 | `artisan` | Two tools: `golara` (create, generate, serve) and the application binary (`go run ./cmd/app migrate`) |
@@ -35,7 +35,7 @@ Golara follows the source framework's design and names closely, so most of what 
 
 - **`config:cache`, `route:cache`, `view:cache`, `event:cache`, `optimize`.** The application is compiled: routes and configuration are built once at boot, templates and event discovery are compiled into the binary. There is nothing to cache.
 - **Macros (`Macroable`).** Go types cannot gain methods at run time. Write a function, or a type that wraps the framework's.
-- **Runtime reflection: autowiring, method injection, implicit model binding by type-hint, attribute discovery.** Each is replaced by an explicit registration (`routebind.Model[Post](r, "post")`, `container.Bind`) or by generated code (`gen di`, `gen events`, `gen policies`, `gen models`).
+- **Runtime reflection: autowiring, method injection, implicit model binding by type-hint, attribute discovery.** Each is replaced by an explicit registration (`routebind.Model[*Post](r, "post")`, `container.Bind`) or by generated code (`gen di`, `gen events`, `gen policies`, `gen models`).
 - **Magic attributes and accessors on models.** Fields are typed struct fields; computed attributes are methods (`appends=` adds them to JSON).
 - **Dynamic `__call`-style APIs** (`whereTitle(...)`, `$user->posts`). Use `Where(PostColTitle, ...)` and the generated `UserRel.Posts`.
 - **Mutable global state per request** (the `Context` facade, `Auth::setUser`). Request state lives in the context and the `*http.Ctx`.
@@ -69,7 +69,7 @@ public function show(Post $post) {
 r.Get("/posts/{post}", controllers.PostController{}.Show).As("posts.show")
 
 func (PostController) Show(c *http.Ctx) error {
-	post, _ := routebind.Get[models.Post](c, "post")
+	post, _ := routebind.Get[*models.Post](c, "post")
 	return http.RenderView(c, 200, views.PostsShow, views.PostsShowData{Post: *post})
 }
 ```
@@ -97,7 +97,7 @@ $posts = Post::where('user_id', $id)->latest()->take(10)->get();
 ```
 
 ```go ignore
-posts, err := strata.Query[models.Post](ctx).Where(models.PostColUserID, id).Latest().Limit(10).Get(ctx)
+posts, err := strata.Query[*models.Post](ctx).Where(models.PostColUserID, id).Latest().Limit(10).Get(ctx)
 ```
 
 A template:

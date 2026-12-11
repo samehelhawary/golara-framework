@@ -15,23 +15,23 @@ func TestIntegrationMorphRelations(t *testing.T) {
 			ctx, _, log := mpPrepare(t, conn, driver)
 			w := mpSeed(ctx, t)
 
-			posts, err := Query[mpPost](ctx).With("comments", "image").OrderBy("id").Get(ctx)
+			posts, err := Query[*mpPost](ctx).With("comments", "image").OrderBy("id").Get(ctx)
 			must(t, err)
 			if b := commentBodies(posts[0].Comments); !slices.Equal(b, []string{"p1-a", "p1-b"}) || posts[0].Image == nil {
 				t.Errorf("morphMany/morphOne: %v %v", b, posts[0].Image)
 			}
 
 			log.reset()
-			comments, err := Query[mpComment](ctx).Where("commentable_type", "!=", "").
+			comments, err := Query[*mpComment](ctx).Where("commentable_type", "!=", "").
 				With(RelMorphWith(mpCommentable, map[string][]any{"post": {"author"}})).OrderBy("id").Get(ctx)
 			must(t, err)
 			if log.count() != 4 {
 				t.Errorf("morphTo eager: %d queries %q", log.count(), log.sql)
 			}
-			if p, ok := As[mpPost](comments[0].Commentable); !ok || p.Author == nil {
+			if p, ok := As[*mpPost](comments[0].Commentable); !ok || p.Author == nil {
 				t.Errorf("morphTo post = %+v", comments[0].Commentable)
 			}
-			if v, ok := As[mpVideo](comments[1].Commentable); !ok || v.ID != w.video1.ID {
+			if v, ok := As[*mpVideo](comments[1].Commentable); !ok || v.ID != w.video1.ID {
 				t.Errorf("morphTo video = %+v", comments[1].Commentable)
 			}
 
@@ -42,15 +42,15 @@ func TestIntegrationMorphRelations(t *testing.T) {
 			if len(ch.Attached) != 1 || len(ch.Detached) != 1 {
 				t.Errorf("sync = %+v", ch)
 			}
-			tags, err := Query[mpTag](ctx).With("posts", "videos").OrderBy("id").Get(ctx)
+			tags, err := Query[*mpTag](ctx).With("posts", "videos").OrderBy("id").Get(ctx)
 			must(t, err)
 			if len(tags[0].Posts) != 0 || len(tags[1].Posts) != 1 || len(tags[2].Posts) != 1 || len(tags[2].Videos) != 1 {
 				t.Errorf("morphedByMany: %d %d %d %d", len(tags[0].Posts), len(tags[1].Posts), len(tags[2].Posts), len(tags[2].Videos))
 			}
 			got, err := mpPostTags.Get(ctx, &w.post1)
 			must(t, err)
-			if n := tagNames(got); !slices.Equal(n, []string{"php", "sql"}) || PivotOf(&got[0])["taggable_type"] != "post" {
-				t.Errorf("morphToMany = %v %v", n, PivotOf(&got[0]))
+			if n := tagNames(got); !slices.Equal(n, []string{"php", "sql"}) || PivotOf(got[0])["taggable_type"] != "post" {
+				t.Errorf("morphToMany = %v %v", n, PivotOf(got[0]))
 			}
 			n, err := mpPostTags.Detach(ctx, &w.post1)
 			must(t, err)

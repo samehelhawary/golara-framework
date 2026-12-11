@@ -35,7 +35,7 @@ type RelationAlias struct {
 
 // Alias names the aggregate column of rel:
 //
-//	strata.Query[User](ctx).WithCount(strata.Alias(UserRel.Posts.Constrain(published), "published_posts_count"))
+//	strata.Query[*User](ctx).WithCount(strata.Alias(UserRel.Posts.Constrain(published), "published_posts_count"))
 func Alias(rel any, as string) RelationAlias { return RelationAlias{Relation: rel, As: as} }
 
 // aggregateItem is one parsed relation of WithCount and the like.
@@ -283,9 +283,9 @@ func (q *Q[T]) WithAggregate(rel any, column any, fn string) *Q[T] {
 // Aggregate returns the aggregate name ("posts_count") loaded into m by
 // WithCount, LoadCount and the like; ok is false when m has none. An
 // aggregate the model has a ReadOnly field for is that field's value.
-func Aggregate[T any](m *T, name string) (any, bool) {
+func Aggregate[T any](m T, name string) (any, bool) {
 	meta, err := MetaOf[T]()
-	if err != nil || m == nil {
+	if err != nil || isNil(m) {
 		return nil, false
 	}
 	if st := meta.State(m); st.extra != nil {
@@ -302,7 +302,7 @@ func Aggregate[T any](m *T, name string) (any, bool) {
 }
 
 // AggregateInt returns an aggregate as an integer (counts, integer sums).
-func AggregateInt[T any](m *T, name string) (int64, bool) {
+func AggregateInt[T any](m T, name string) (int64, bool) {
 	v, ok := Aggregate(m, name)
 	if !ok || v == nil {
 		return 0, false
@@ -318,7 +318,7 @@ func AggregateInt[T any](m *T, name string) (int64, bool) {
 }
 
 // AggregateFloat returns an aggregate as a float (averages, sums).
-func AggregateFloat[T any](m *T, name string) (float64, bool) {
+func AggregateFloat[T any](m T, name string) (float64, bool) {
 	v, ok := Aggregate(m, name)
 	if !ok || v == nil {
 		return 0, false
@@ -328,7 +328,7 @@ func AggregateFloat[T any](m *T, name string) (float64, bool) {
 }
 
 // AggregateBool returns an aggregate as a bool (WithExists).
-func AggregateBool[T any](m *T, name string) (bool, bool) {
+func AggregateBool[T any](m T, name string) (bool, bool) {
 	v, ok := Aggregate(m, name)
 	if !ok || v == nil {
 		return false, false
@@ -339,12 +339,12 @@ func AggregateBool[T any](m *T, name string) (bool, bool) {
 
 // setAggregate stores an aggregate in m: in its field for name, else
 // with the model.
-func (meta *Meta[T]) setAggregate(m *T, name string, v any) error {
+func (meta *Meta[T]) setAggregate(m T, name string, v any) error {
 	if i, ok := meta.index[name]; ok {
 		if err := meta.set(m, i, v); err != nil {
 			return err
 		}
-		if orig, ok := meta.State(m).original.(*T); ok && orig != nil {
+		if orig, ok := meta.State(m).original.(T); ok && !isNil(orig) {
 			return meta.set(orig, i, v)
 		}
 		return nil
@@ -366,7 +366,7 @@ func (meta *Meta[T]) setAggregate(m *T, name string, v any) error {
 // loadAggregate loads aggregates of relations into models with one query
 // for all of them (the source's Collection::loadAggregate): the models'
 // keys with the aggregates, without global scopes on T.
-func loadAggregate[T any](ctx context.Context, models []*T, items []any, column any, fn string) error {
+func loadAggregate[T any](ctx context.Context, models []T, items []any, column any, fn string) error {
 	if len(models) == 0 || len(items) == 0 {
 		return nil
 	}
@@ -380,7 +380,7 @@ func loadAggregate[T any](ctx context.Context, models []*T, items []any, column 
 	}
 	keys := make([]any, 0, len(models))
 	for _, m := range models {
-		if m != nil {
+		if !isNil(m) {
 			keys = append(keys, meta.Value(m, meta.pk))
 		}
 	}
@@ -390,14 +390,14 @@ func loadAggregate[T any](ctx context.Context, models []*T, items []any, column 
 	if err != nil {
 		return err
 	}
-	byKey := make(map[any]*T, len(results))
+	byKey := make(map[any]T, len(results))
 	for i := range results {
-		if k, _, ok := matchKey(meta.Value(&results[i], meta.pk)); ok {
-			byKey[k] = &results[i]
+		if k, _, ok := matchKey(meta.Value(results[i], meta.pk)); ok {
+			byKey[k] = results[i]
 		}
 	}
 	for _, m := range models {
-		if m == nil {
+		if isNil(m) {
 			continue
 		}
 		k, _, ok := matchKey(meta.Value(m, meta.pk))
@@ -425,92 +425,84 @@ func loadAggregate[T any](ctx context.Context, models []*T, items []any, column 
 	return nil
 }
 
-func ptrsOf[T any](models []T) []*T {
-	out := make([]*T, len(models))
-	for i := range models {
-		out[i] = &models[i]
-	}
-	return out
-}
-
 // LoadCount loads the counts of related models into m, as WithCount
 // (the source's loadCount).
-func LoadCount[T any](ctx context.Context, m *T, rels ...any) error {
-	return loadAggregate(ctx, []*T{m}, rels, "*", "count")
+func LoadCount[T any](ctx context.Context, m T, rels ...any) error {
+	return loadAggregate(ctx, []T{m}, rels, "*", "count")
 }
 
 // LoadCountMany loads the counts of related models into every model of
 // models with one query.
 func LoadCountMany[T any](ctx context.Context, models []T, rels ...any) error {
-	return loadAggregate(ctx, ptrsOf(models), rels, "*", "count")
+	return loadAggregate(ctx, models, rels, "*", "count")
 }
 
 // LoadExists loads whether each relation has a related model into m.
-func LoadExists[T any](ctx context.Context, m *T, rels ...any) error {
-	return loadAggregate(ctx, []*T{m}, rels, "*", "exists")
+func LoadExists[T any](ctx context.Context, m T, rels ...any) error {
+	return loadAggregate(ctx, []T{m}, rels, "*", "exists")
 }
 
 // LoadExistsMany is LoadExists for every model of models, in one query.
 func LoadExistsMany[T any](ctx context.Context, models []T, rels ...any) error {
-	return loadAggregate(ctx, ptrsOf(models), rels, "*", "exists")
+	return loadAggregate(ctx, models, rels, "*", "exists")
 }
 
 // LoadMax loads the maximum of column over the related models into m.
-func LoadMax[T any](ctx context.Context, m *T, rel any, column any) error {
-	return loadAggregate(ctx, []*T{m}, []any{rel}, column, "max")
+func LoadMax[T any](ctx context.Context, m T, rel any, column any) error {
+	return loadAggregate(ctx, []T{m}, []any{rel}, column, "max")
 }
 
 // LoadMaxMany is LoadMax for every model of models, in one query.
 func LoadMaxMany[T any](ctx context.Context, models []T, rel any, column any) error {
-	return loadAggregate(ctx, ptrsOf(models), []any{rel}, column, "max")
+	return loadAggregate(ctx, models, []any{rel}, column, "max")
 }
 
 // LoadMin loads the minimum of column over the related models into m.
-func LoadMin[T any](ctx context.Context, m *T, rel any, column any) error {
-	return loadAggregate(ctx, []*T{m}, []any{rel}, column, "min")
+func LoadMin[T any](ctx context.Context, m T, rel any, column any) error {
+	return loadAggregate(ctx, []T{m}, []any{rel}, column, "min")
 }
 
 // LoadMinMany is LoadMin for every model of models, in one query.
 func LoadMinMany[T any](ctx context.Context, models []T, rel any, column any) error {
-	return loadAggregate(ctx, ptrsOf(models), []any{rel}, column, "min")
+	return loadAggregate(ctx, models, []any{rel}, column, "min")
 }
 
 // LoadSum loads the sum of column over the related models into m.
-func LoadSum[T any](ctx context.Context, m *T, rel any, column any) error {
-	return loadAggregate(ctx, []*T{m}, []any{rel}, column, "sum")
+func LoadSum[T any](ctx context.Context, m T, rel any, column any) error {
+	return loadAggregate(ctx, []T{m}, []any{rel}, column, "sum")
 }
 
 // LoadSumMany is LoadSum for every model of models, in one query.
 func LoadSumMany[T any](ctx context.Context, models []T, rel any, column any) error {
-	return loadAggregate(ctx, ptrsOf(models), []any{rel}, column, "sum")
+	return loadAggregate(ctx, models, []any{rel}, column, "sum")
 }
 
 // LoadAvg loads the average of column over the related models into m.
-func LoadAvg[T any](ctx context.Context, m *T, rel any, column any) error {
-	return loadAggregate(ctx, []*T{m}, []any{rel}, column, "avg")
+func LoadAvg[T any](ctx context.Context, m T, rel any, column any) error {
+	return loadAggregate(ctx, []T{m}, []any{rel}, column, "avg")
 }
 
 // LoadAvgMany is LoadAvg for every model of models, in one query.
 func LoadAvgMany[T any](ctx context.Context, models []T, rel any, column any) error {
-	return loadAggregate(ctx, ptrsOf(models), []any{rel}, column, "avg")
+	return loadAggregate(ctx, models, []any{rel}, column, "avg")
 }
 
 // LoadAggregate loads fn of column over the related models into m.
-func LoadAggregate[T any](ctx context.Context, m *T, rel any, column any, fn string) error {
-	return loadAggregate(ctx, []*T{m}, []any{rel}, column, strings.ToLower(fn))
+func LoadAggregate[T any](ctx context.Context, m T, rel any, column any, fn string) error {
+	return loadAggregate(ctx, []T{m}, []any{rel}, column, strings.ToLower(fn))
 }
 
 // LoadAggregateMany is LoadAggregate for every model of models, in one
 // query.
 func LoadAggregateMany[T any](ctx context.Context, models []T, rel any, column any, fn string) error {
-	return loadAggregate(ctx, ptrsOf(models), []any{rel}, column, strings.ToLower(fn))
+	return loadAggregate(ctx, models, []any{rel}, column, strings.ToLower(fn))
 }
 
 // loadAggregate implements morphModel for the models of one morph type.
 func (m *morphOf[T]) loadAggregate(ctx context.Context, models []any, items []any, column any, fn string) error {
-	ptrs := make([]*T, 0, len(models))
+	ptrs := make([]T, 0, len(models))
 	for _, x := range models {
-		if t, ok := x.(*T); ok && t != nil {
+		if t, ok := x.(T); ok && !isNil(t) {
 			ptrs = append(ptrs, t)
 		}
 	}
@@ -521,17 +513,17 @@ func (m *morphOf[T]) loadAggregate(ctx context.Context, models []any, items []an
 // relation of m has loaded: types maps morph aliases to WithCount items
 // for that type's model (the source's loadMorphCount). Models whose
 // relation is not loaded are skipped.
-func LoadMorphCount[T any](ctx context.Context, m *T, rel any, types map[string][]any) error {
-	return loadMorphCount(ctx, []*T{m}, rel, types)
+func LoadMorphCount[T any](ctx context.Context, m T, rel any, types map[string][]any) error {
+	return loadMorphCount(ctx, []T{m}, rel, types)
 }
 
 // LoadMorphCountMany is LoadMorphCount for every model of models: one
 // query per type.
 func LoadMorphCountMany[T any](ctx context.Context, models []T, rel any, types map[string][]any) error {
-	return loadMorphCount(ctx, ptrsOf(models), rel, types)
+	return loadMorphCount(ctx, models, rel, types)
 }
 
-func loadMorphCount[T any](ctx context.Context, models []*T, rel any, types map[string][]any) error {
+func loadMorphCount[T any](ctx context.Context, models []T, rel any, types map[string][]any) error {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return err
@@ -545,7 +537,7 @@ func loadMorphCount[T any](ctx context.Context, models []*T, rel any, types map[
 	}
 	groups := map[string][]any{}
 	for _, p := range models {
-		if p == nil {
+		if isNil(p) {
 			continue
 		}
 		if mv := r.morphValue(p); mv != nil && mv.Model != nil {

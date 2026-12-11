@@ -35,7 +35,7 @@ type authUser struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[authUser]{
+	strata.Register(&strata.Meta[*authUser]{
 		Name: "AuthUser", Table: "users", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "email", "password", "remember_token", "api_token"},
 		Ptr: func(m *authUser, i int) any {
@@ -118,7 +118,7 @@ func authApp(t *testing.T, provider string) (*App, string) {
 		WithRouting(authRoutes))
 	t.Cleanup(func() { _ = app.Shutdown(context.Background()) })
 	if provider == "strata" {
-		AuthModel[authUser](app, "AuthUser")
+		AuthModel[*authUser](app, "AuthUser")
 	}
 	app.Gate().Define("see-admin", gate.Func(func(_ context.Context, u auth.Authenticatable) gate.Response {
 		return gate.When(fmt.Sprint(u.AuthIdentifier()) == "1")
@@ -316,7 +316,7 @@ func TestAuthMiddlewareRedirects(t *testing.T) {
 	}, func(m *Middleware) {
 		m.RedirectTo(func(*http.Ctx) string { return "/signin" }, func(*http.Ctx) string { return "/app" })
 	})
-	AuthModel[authUser](app, "User")
+	AuthModel[*authUser](app, "User")
 	t.Cleanup(func() { auth.RedirectGuestsUsing(nil) })
 	cl := &client{t: t, app: app, cookies: map[string]string{}}
 	if w := cl.do("GET", "/home", nil); w.Code != 302 || w.Header().Get("Location") != "http://example.com/signin" && !strings.HasSuffix(w.Header().Get("Location"), "/signin") {

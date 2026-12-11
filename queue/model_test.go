@@ -27,14 +27,14 @@ type fakeModels struct {
 
 func (s *fakeModels) Identify(key, model any) (string, any, []string, string, error) {
 	u, ok := model.(*fakeUser)
-	if !ok || key != keyOf[fakeUser]() {
+	if !ok || key != modelKey[*fakeUser]() {
 		return "", nil, nil, "", fmt.Errorf("not a fake user: %T", model)
 	}
 	return "tests.User", u.ID, u.Rels, "testing", nil
 }
 
 func (s *fakeModels) IdentifyAll(key, models any) (string, []any, []string, string, error) {
-	us, ok := models.([]fakeUser)
+	us, ok := models.([]*fakeUser)
 	if !ok {
 		return "", nil, nil, "", fmt.Errorf("not fake users: %T", models)
 	}
@@ -64,15 +64,15 @@ func (s *fakeModels) LoadAll(_ context.Context, key any, ids []any, rels []strin
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loads++
-	var out []fakeUser
+	var out []*fakeUser
 	for _, id := range ids {
 		n, _ := id.(int64)
 		if name, ok := s.rows[n]; ok {
-			out = append(out, fakeUser{ID: n, Name: name, Rels: rels})
+			out = append(out, &fakeUser{ID: n, Name: name, Rels: rels})
 		}
 	}
 	if out == nil {
-		out = []fakeUser{}
+		out = []*fakeUser{}
 	}
 	return out, nil
 }
@@ -97,11 +97,11 @@ func TestModelRefJSON(t *testing.T) {
 	if string(b) != want {
 		t.Errorf("got  %s\nwant %s", b, want)
 	}
-	b, err = json.Marshal(Models([]fakeUser{{ID: 2}, {ID: 1}}))
+	b, err = json.Marshal(Models([]*fakeUser{{ID: 2}, {ID: 1}}))
 	if err != nil || string(b) != `{"class":"tests.User","id":[2,1],"relations":["posts"],"connection":"testing","collectionClass":null}` {
 		t.Errorf("collection %s %v", b, err)
 	}
-	b, _ = json.Marshal(Models[fakeUser](nil))
+	b, _ = json.Marshal(Models[*fakeUser](nil))
 	if string(b) != `{"class":"tests.User","id":[],"relations":["posts"],"connection":"testing","collectionClass":null}` {
 		t.Errorf("empty collection %s", b)
 	}
@@ -134,7 +134,7 @@ func TestModelRefJSON(t *testing.T) {
 func TestModelRefLoads(t *testing.T) {
 	s := useFakeModels(t)
 	ctx := context.Background()
-	var ref ModelRef[fakeUser]
+	var ref ModelRef[*fakeUser]
 	if err := json.Unmarshal([]byte(`{"class":"tests.User","id":2,"relations":["posts"],"connection":"testing"}`), &ref); err != nil {
 		t.Fatal(err)
 	}
@@ -150,17 +150,17 @@ func TestModelRefLoads(t *testing.T) {
 		t.Errorf("identifier %+v %v", id, err)
 	}
 	// A deleted model.
-	var gone ModelRef[fakeUser]
+	var gone ModelRef[*fakeUser]
 	_ = json.Unmarshal([]byte(`{"class":"tests.User","id":9}`), &gone)
 	if _, err := gone.Get(ctx); !errors.Is(err, ErrModelMissing) {
 		t.Errorf("missing: %v", err)
 	}
-	var broken ModelRef[fakeUser]
+	var broken ModelRef[*fakeUser]
 	_ = json.Unmarshal([]byte(`{"class":"tests.User","id":500}`), &broken)
 	if _, err := broken.Get(ctx); err == nil || errors.Is(err, ErrModelMissing) {
 		t.Errorf("store error: %v", err)
 	}
-	if _, err := (ModelRef[fakeUser]{}).Get(ctx); err == nil {
+	if _, err := (ModelRef[*fakeUser]{}).Get(ctx); err == nil {
 		t.Error("an empty reference loaded")
 	}
 	// A reference made from a model returns it without loading.
@@ -178,7 +178,7 @@ func TestModelsRefLoads(t *testing.T) {
 	// the order of the ids, the missing models left out
 	useFakeModels(t)
 	ctx := context.Background()
-	var refs ModelsRef[fakeUser]
+	var refs ModelsRef[*fakeUser]
 	if err := json.Unmarshal([]byte(`{"class":"tests.User","id":[3,9,1]}`), &refs); err != nil {
 		t.Fatal(err)
 	}
@@ -186,20 +186,20 @@ func TestModelsRefLoads(t *testing.T) {
 	if err != nil || len(us) != 2 || us[0].Name != "Bob" || us[1].Name != "Tim" {
 		t.Errorf("Get = %+v %v", us, err)
 	}
-	var empty ModelsRef[fakeUser]
+	var empty ModelsRef[*fakeUser]
 	_ = json.Unmarshal([]byte(`{"class":"tests.User","id":[]}`), &empty)
 	if us, err := empty.Get(ctx); err != nil || us == nil || len(us) != 0 {
 		t.Errorf("empty = %#v %v", us, err)
 	}
-	var one ModelsRef[fakeUser]
+	var one ModelsRef[*fakeUser]
 	_ = json.Unmarshal([]byte(`{"class":"tests.User","id":2}`), &one)
 	if us, _ := one.Get(ctx); len(us) != 1 {
 		t.Errorf("single id = %v", us)
 	}
-	if _, err := (ModelsRef[fakeUser]{}).Get(ctx); err == nil {
+	if _, err := (ModelsRef[*fakeUser]{}).Get(ctx); err == nil {
 		t.Error("an empty reference loaded")
 	}
-	ms := []fakeUser{{ID: 1}}
+	ms := []*fakeUser{{ID: 1}}
 	if got, _ := Models(ms).Get(ctx); len(got) != 1 {
 		t.Error("Models(ms).Get is not ms")
 	}
@@ -213,12 +213,12 @@ func TestModelsRefLoads(t *testing.T) {
 
 func TestModelRefWithoutStore(t *testing.T) {
 	UseModels(nil)
-	var ref ModelRef[fakeUser]
+	var ref ModelRef[*fakeUser]
 	_ = json.Unmarshal([]byte(`{"class":"x","id":1}`), &ref)
 	if _, err := ref.Get(context.Background()); !errors.Is(err, ErrNoModelStore) {
 		t.Errorf("Get: %v", err)
 	}
-	var refs ModelsRef[fakeUser]
+	var refs ModelsRef[*fakeUser]
 	_ = json.Unmarshal([]byte(`{"class":"x","id":[1]}`), &refs)
 	if _, err := refs.Get(context.Background()); !errors.Is(err, ErrNoModelStore) {
 		t.Errorf("Get all: %v", err)
@@ -226,7 +226,7 @@ func TestModelRefWithoutStore(t *testing.T) {
 	if _, err := json.Marshal(Model(&fakeUser{ID: 1})); !errors.Is(err, ErrNoModelStore) {
 		t.Errorf("Marshal: %v", err)
 	}
-	if _, err := json.Marshal(Models([]fakeUser{{ID: 1}})); !errors.Is(err, ErrNoModelStore) {
+	if _, err := json.Marshal(Models([]*fakeUser{{ID: 1}})); !errors.Is(err, ErrNoModelStore) {
 		t.Errorf("Marshal all: %v", err)
 	}
 }
@@ -238,15 +238,15 @@ func TestModelStoreErrors(t *testing.T) {
 	if _, err := json.Marshal(Model(&fakeUser{})); err == nil {
 		t.Error("identify error ignored")
 	}
-	if _, err := json.Marshal(Models([]fakeUser{})); err == nil {
+	if _, err := json.Marshal(Models([]*fakeUser{})); err == nil {
 		t.Error("identify all error ignored")
 	}
-	var ref ModelRef[fakeUser]
+	var ref ModelRef[*fakeUser]
 	_ = json.Unmarshal([]byte(`{"id":1}`), &ref)
 	if _, err := ref.Get(ctx); err == nil {
 		t.Error("a wrong model type was returned")
 	}
-	var refs ModelsRef[fakeUser]
+	var refs ModelsRef[*fakeUser]
 	_ = json.Unmarshal([]byte(`{"id":[1]}`), &refs)
 	if _, err := refs.Get(ctx); err == nil {
 		t.Error("wrong models were returned")
@@ -271,9 +271,9 @@ func (wrongModels) LoadAll(context.Context, any, []any, []string, string) (any, 
 
 // refJob is a job with model references that loads them before it runs.
 type refJob struct {
-	User   ModelRef[fakeUser]  `json:"user"`
-	Others ModelsRef[fakeUser] `json:"others"`
-	Delete bool                `json:"delete"`
+	User   ModelRef[*fakeUser]  `json:"user"`
+	Others ModelsRef[*fakeUser] `json:"others"`
+	Delete bool                 `json:"delete"`
 }
 
 func (j refJob) LoadModels(ctx context.Context) error { return LoadModels(ctx, j.User, j.Others) }
@@ -300,7 +300,7 @@ func TestModelJobs(t *testing.T) {
 	c, _ := m.Connection("memory")
 	ctx := context.Background()
 	takeListenerSeen()
-	if _, err := c.Push(ctx, refJob{User: Model(&fakeUser{ID: 1}), Others: Models([]fakeUser{{ID: 2}, {ID: 3}})}, ""); err != nil {
+	if _, err := c.Push(ctx, refJob{User: Model(&fakeUser{ID: 1}), Others: Models([]*fakeUser{{ID: 2}, {ID: 3}})}, ""); err != nil {
 		t.Fatal(err)
 	}
 	workOnce(t, m, "memory")
@@ -334,7 +334,7 @@ func TestModelJobs(t *testing.T) {
 
 // eventWithModel is an event holding a model, for a queued listener.
 type eventWithModel struct {
-	User ModelRef[fakeUser] `json:"user"`
+	User ModelRef[*fakeUser] `json:"user"`
 }
 
 func (e eventWithModel) LoadModels(ctx context.Context) error { return LoadModels(ctx, e.User) }

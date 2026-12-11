@@ -43,19 +43,19 @@ func TestIntegrationRelationQueries(t *testing.T) {
 			var queries []string
 			conn.Listen(func(_ context.Context, e database.QueryExecuted) { queries = append(queries, e.SQL) })
 
-			got, err := Query[rlUser](ctx).HasCount("posts", ">=", 2).OrWhereDoesntHave("posts.comments").OrderBy("id").Get(ctx)
+			got, err := Query[*rlUser](ctx).HasCount("posts", ">=", 2).OrWhereDoesntHave("posts.comments").OrderBy("id").Get(ctx)
 			must(t, err)
 			if !slices.Equal(userNames(got), []string{"u1", "u2", "u3"}) {
 				t.Fatalf("users %v", userNames(got))
 			}
-			got, err = Query[rlUser](ctx).WhereRelation("posts", "published", true).WhereHas("profile").Get(ctx)
+			got, err = Query[*rlUser](ctx).WhereRelation("posts", "published", true).WhereHas("profile").Get(ctx)
 			must(t, err)
 			if !slices.Equal(userNames(got), []string{"u1"}) {
 				t.Fatalf("published with profile %v", userNames(got))
 			}
 
 			queries = nil
-			users, err := Query[agUser](ctx).WithCount("posts").WithSum("posts", "id").WithAvg("posts", "id").
+			users, err := Query[*agUser](ctx).WithCount("posts").WithSum("posts", "id").WithAvg("posts", "id").
 				WithExists("profile").OrderBy("id").Get(ctx)
 			must(t, err)
 			if len(queries) != 1 {
@@ -64,20 +64,20 @@ func TestIntegrationRelationQueries(t *testing.T) {
 			if users[0].PostsCount != 3 || users[1].PostsCount != 1 || users[2].PostsCount != 0 {
 				t.Fatalf("posts_count %+v", users)
 			}
-			if n, ok := AggregateInt(&users[0], "posts_sum_id"); !ok || n != 6 {
+			if n, ok := AggregateInt(users[0], "posts_sum_id"); !ok || n != 6 {
 				t.Fatalf("posts_sum_id %d %v", n, ok)
 			}
-			if f, ok := AggregateFloat(&users[0], "posts_avg_id"); !ok || f != 2 {
+			if f, ok := AggregateFloat(users[0], "posts_avg_id"); !ok || f != 2 {
 				t.Fatalf("posts_avg_id %v %v", f, ok)
 			}
-			if b, ok := AggregateBool(&users[0], "profile_exists"); !ok || !b {
+			if b, ok := AggregateBool(users[0], "profile_exists"); !ok || !b {
 				t.Fatalf("profile_exists %v %v", b, ok)
 			}
-			if b, ok := AggregateBool(&users[1], "profile_exists"); !ok || b {
+			if b, ok := AggregateBool(users[1], "profile_exists"); !ok || b {
 				t.Fatalf("profile_exists u2 %v %v", b, ok)
 			}
 
-			fresh, err := Query[agUser](ctx).OrderBy("id").Get(ctx)
+			fresh, err := Query[*agUser](ctx).OrderBy("id").Get(ctx)
 			must(t, err)
 			queries = nil
 			must(t, LoadCountMany(ctx, fresh, "posts", "profile"))
@@ -86,29 +86,29 @@ func TestIntegrationRelationQueries(t *testing.T) {
 			}
 
 			one := int64(1)
-			for _, m := range []ebSelf{{Name: "root"}, {Name: "a", ParentID: &one}, {Name: "b", ParentID: &one}} {
-				must(t, Create(Unguarded(ctx), &m))
+			for _, m := range []*ebSelf{{Name: "root"}, {Name: "a", ParentID: &one}, {Name: "b", ParentID: &one}} {
+				must(t, Create(Unguarded(ctx), m))
 			}
-			roots, err := Query[ebSelf](ctx).WithCount("childFoos").DoesntHave("parentFoo").Get(ctx)
+			roots, err := Query[*ebSelf](ctx).WithCount("childFoos").DoesntHave("parentFoo").Get(ctx)
 			must(t, err)
-			if n, _ := AggregateInt(&roots[0], "child_foos_count"); len(roots) != 1 || n != 2 {
+			if n, _ := AggregateInt(roots[0], "child_foos_count"); len(roots) != 1 || n != 2 {
 				t.Fatalf("roots %+v", roots)
 			}
 
 			mctx, _, _ := mpPrepare(t, conn, driver)
 			mpSeed(mctx, t)
-			if _, err := Query[mpComment](mctx).WhereHasMorph("commentable", []string{"post", "video"}, func(any) {}).Get(mctx); err == nil {
+			if _, err := Query[*mpComment](mctx).WhereHasMorph("commentable", []string{"post", "video"}, func(any) {}).Get(mctx); err == nil {
 				t.Fatal("bad morph constraint")
 			}
-			comments, err := Query[mpComment](mctx).WhereMorphRelation("commentable", []string{"post", "video"}, "title", "v1").Get(mctx)
+			comments, err := Query[*mpComment](mctx).WhereMorphRelation("commentable", []string{"post", "video"}, "title", "v1").Get(mctx)
 			must(t, err)
 			if len(comments) != 2 {
 				t.Fatalf("v1 comments %+v", comments)
 			}
-			comments, err = Query[mpComment](mctx).With(RelMorphWithCount(mpCommentable, map[string][]any{"post": {"comments"}})).
+			comments, err = Query[*mpComment](mctx).With(RelMorphWithCount(mpCommentable, map[string][]any{"post": {"comments"}})).
 				WhereNotMorphedTo("commentable", "video").OrderBy("id").Get(mctx)
 			must(t, err)
-			p, _ := As[mpPost](comments[0].Commentable)
+			p, _ := As[*mpPost](comments[0].Commentable)
 			if n, _ := AggregateInt(p, "comments_count"); n != 2 {
 				t.Fatalf("post comments_count %d", n)
 			}

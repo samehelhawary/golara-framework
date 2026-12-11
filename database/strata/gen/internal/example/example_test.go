@@ -29,7 +29,7 @@ func TestGeneratedIsCurrent(t *testing.T) {
 }
 
 func TestRegisteredMeta(t *testing.T) {
-	m, err := strata.MetaOf[User]()
+	m, err := strata.MetaOf[*User]()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestRegisteredMeta(t *testing.T) {
 		len(m.Columns) != 18 || m.Columns[0] != UserCols.ID || m.Columns[6] != "is_admin" {
 		t.Errorf("meta = %+v", m)
 	}
-	p, err := strata.MetaOf[Post]()
+	p, err := strata.MetaOf[*Post]()
 	if err != nil || p.Table != "blog_posts" || p.Connection != "blog" || p.KeyType != "string" || p.Incrementing || p.Track || p.UpdatedAt != "" {
 		t.Errorf("post meta = %+v, %v", p, err)
 	}
@@ -89,9 +89,9 @@ func scanAll[T any](t testing.TB, db *sql.DB, query string) []T {
 	var out []T
 	dest := make([]any, len(cols))
 	for rows.Next() {
-		var v T
+		v := meta.New()
 		for i, j := range idx {
-			dest[i] = meta.Ptr(&v, j)
+			dest[i] = meta.Ptr(v, j)
 		}
 		if err := rows.Scan(dest...); err != nil {
 			t.Fatal(err)
@@ -116,7 +116,7 @@ func TestScanNullsAndValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	born := time.Date(1990, 5, 1, 0, 0, 0, 0, time.UTC)
-	meta, _ := strata.MetaOf[User]()
+	meta, _ := strata.MetaOf[*User]()
 	bio := "hello"
 	full := User{Name: "Taylor", Email: "t@example.com", Bio: &bio, Admin: true, Age: 40, Score: 9.5, Small: -3, Count: 7,
 		Meta: []byte{1, 2}, Born: born, Seen: &born, Role: "admin", Level: "high", Status: 3, Tags: Tags("ab")}
@@ -132,7 +132,7 @@ func TestScanNullsAndValues(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `update users set updated_at = '2024-01-02 03:04:05' where id = 2`); err != nil {
 		t.Fatal(err)
 	}
-	users := scanAll[User](t, db, "select * from users order by id")
+	users := scanAll[*User](t, db, "select * from users order by id")
 	if len(users) != 2 {
 		t.Fatalf("rows = %d", len(users))
 	}
@@ -163,7 +163,7 @@ func TestScanNullsAndValues(t *testing.T) {
 // TestAdapters drives every adapter through the driver value types the
 // supported databases return (MySQL's text protocol returns []byte).
 func TestAdapters(t *testing.T) {
-	meta, _ := strata.MetaOf[User]()
+	meta, _ := strata.MetaOf[*User]()
 	type scanner interface{ Scan(any) error }
 	var u User
 	cases := []struct {
@@ -223,7 +223,7 @@ func TestAdapters(t *testing.T) {
 // Scanned bytes are copied: the driver may reuse its buffer, and the
 // field must not alias another value's data.
 func TestBytesAreCopied(t *testing.T) {
-	meta, _ := strata.MetaOf[User]()
+	meta, _ := strata.MetaOf[*User]()
 	var u User
 	shared := []byte("abc")
 	u.Tags = shared
@@ -238,7 +238,7 @@ func TestBytesAreCopied(t *testing.T) {
 }
 
 func BenchmarkPtr(b *testing.B) {
-	meta, _ := strata.MetaOf[User]()
+	meta, _ := strata.MetaOf[*User]()
 	var u User
 	b.ReportAllocs()
 	for b.Loop() {
@@ -249,7 +249,7 @@ func BenchmarkPtr(b *testing.B) {
 }
 
 func BenchmarkScanAdapters(b *testing.B) {
-	meta, _ := strata.MetaOf[User]()
+	meta, _ := strata.MetaOf[*User]()
 	var u User
 	name, age, id := meta.Ptr(&u, 3).(interface{ Scan(any) error }), meta.Ptr(&u, 7).(interface{ Scan(any) error }), meta.Ptr(&u, 0).(interface{ Scan(any) error })
 	b.ReportAllocs()
@@ -261,7 +261,7 @@ func BenchmarkScanAdapters(b *testing.B) {
 }
 
 func TestPtrDoesNotAllocate(t *testing.T) {
-	meta, _ := strata.MetaOf[User]()
+	meta, _ := strata.MetaOf[*User]()
 	var u User
 	allocs := testing.AllocsPerRun(100, func() {
 		for i := range len(meta.Columns) {

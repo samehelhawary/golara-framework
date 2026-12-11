@@ -254,7 +254,7 @@ func TestSkipsAndRelations(t *testing.T) {
 	src, err := renderSrc(t, `//golara:model
 type M struct {
 	strata.IDModel
-	Posts []M `+"`rel:\"hasMany\"`"+`
+	Posts []*M `+"`rel:\"hasMany\"`"+`
 	Temp  string `+"`db:\"-\"`"+`
 	hidden string
 	A, B string
@@ -267,7 +267,7 @@ type M struct {
 		t.Errorf("skipped fields in output:\n%s", src)
 	}
 	// Relations are not columns; they are in MRel.
-	if !strings.Contains(src, "Posts *strata.Relation[M, M]") || !strings.Contains(src, "[]strata.Relationship[M]{MRel.Posts}") {
+	if !strings.Contains(src, "Posts *strata.Relation[*M, *M]") || !strings.Contains(src, "[]strata.Relationship[*M]{MRel.Posts}") {
 		t.Errorf("relation missing:\n%s", src)
 	}
 	if !strings.Contains(src, `MColA         = "a"`) || !strings.Contains(src, `MColB         = "b"`) {

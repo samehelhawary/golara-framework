@@ -40,12 +40,12 @@ func TestContextPayloadHandlesModels(t *testing.T) {
 	if n, _ := ctxdata.Get(restored, "number"); n != 55 {
 		t.Errorf("number %#v", n)
 	}
-	u, err := ContextModel[fakeUser](restored, "model")
+	u, err := ContextModel[*fakeUser](restored, "model")
 	if err != nil || u == nil || u.Name != "Tim" {
 		t.Errorf("model %+v %v", u, err)
 	}
 	// Before dehydrating, the reference returns its own model.
-	if u, _ := ContextModel[fakeUser](ctx, "model"); u == nil || u.ID != 1 {
+	if u, _ := ContextModel[*fakeUser](ctx, "model"); u == nil || u.ID != 1 {
 		t.Errorf("own model %+v", u)
 	}
 }
@@ -86,7 +86,7 @@ func TestContextIgnoresDeletedModels(t *testing.T) {
 	// test_it_ignores_deleted_models_within_collections_when_hydrating
 	s := useFakeModels(t)
 	ctx := ctxdata.Add(context.Background(), "model", Model(&fakeUser{ID: 1}))
-	ctx = ctxdata.Add(ctx, "models", Models([]fakeUser{{ID: 1}}))
+	ctx = ctxdata.Add(ctx, "models", Models([]*fakeUser{{ID: 1}}))
 	ctx = ctxdata.Add(ctx, "number", 55)
 	raw := contextField(ctx, t)
 	s.mu.Lock()
@@ -97,38 +97,38 @@ func TestContextIgnoresDeletedModels(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx = ctxdata.Import(context.Background(), data, hidden)
-	if u, err := ContextModel[fakeUser](ctx, "model"); u != nil || err != nil {
+	if u, err := ContextModel[*fakeUser](ctx, "model"); u != nil || err != nil {
 		t.Errorf("deleted model %+v %v", u, err)
 	}
-	if us, err := ContextModels[fakeUser](ctx, "models"); err != nil || us == nil || len(us) != 0 {
+	if us, err := ContextModels[*fakeUser](ctx, "models"); err != nil || us == nil || len(us) != 0 {
 		t.Errorf("deleted models %#v %v", us, err)
 	}
 	if n, _ := ctxdata.Get(ctx, "number"); n != 55 {
 		t.Errorf("number %v", n)
 	}
 	// Other lookups.
-	if u, err := ContextModel[fakeUser](ctx, "number"); u != nil || err != nil {
+	if u, err := ContextModel[*fakeUser](ctx, "number"); u != nil || err != nil {
 		t.Errorf("not a model %v %v", u, err)
 	}
-	if u, err := ContextModel[fakeUser](ctx, "nothing"); u != nil || err != nil {
+	if u, err := ContextModel[*fakeUser](ctx, "nothing"); u != nil || err != nil {
 		t.Errorf("missing %v %v", u, err)
 	}
-	if _, err := ContextModel[fakeUser](ctx, "models"); err == nil {
+	if _, err := ContextModel[*fakeUser](ctx, "models"); err == nil {
 		t.Error("a list read as one model")
 	}
-	if us, err := ContextModels[fakeUser](ctx, "nothing"); us != nil || err != nil {
+	if us, err := ContextModels[*fakeUser](ctx, "nothing"); us != nil || err != nil {
 		t.Errorf("missing list %v %v", us, err)
 	}
-	if us, err := ContextModels[fakeUser](ctx, "number"); us != nil || err != nil {
+	if us, err := ContextModels[*fakeUser](ctx, "number"); us != nil || err != nil {
 		t.Errorf("not a list %v %v", us, err)
 	}
 	// A single identifier read as a list.
 	one := ctxdata.Add(context.Background(), "m", ModelIdentifier{Class: "tests.User", ID: int64(2)})
-	if us, err := ContextModels[fakeUser](one, "m"); err != nil || len(us) != 1 {
+	if us, err := ContextModels[*fakeUser](one, "m"); err != nil || len(us) != 1 {
 		t.Errorf("single as list %v %v", us, err)
 	}
-	own := ctxdata.Add(context.Background(), "m", Models([]fakeUser{{ID: 7}}))
-	if us, _ := ContextModels[fakeUser](own, "m"); len(us) != 1 || us[0].ID != 7 {
+	own := ctxdata.Add(context.Background(), "m", Models([]*fakeUser{{ID: 7}}))
+	if us, _ := ContextModels[*fakeUser](own, "m"); len(us) != 1 || us[0].ID != 7 {
 		t.Errorf("own models %v", us)
 	}
 }

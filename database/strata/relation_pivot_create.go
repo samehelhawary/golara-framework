@@ -24,17 +24,17 @@ func relPivotFirstOrNew[P, R any](ctx context.Context, r *Relation[P, R], attrs,
 	if err != nil || ok {
 		return m, err
 	}
-	var made R
-	if err := r.rm.fillGuarded(ctx, &made, merged(attrs, values)); err != nil {
+	made := r.rm.New()
+	if err := r.rm.fillGuarded(ctx, made, merged(attrs, values)); err != nil {
 		return made, err
 	}
-	return made, relApplyPending(r, &made, nonNil(merged(attrs, values)))
+	return made, relApplyPending(r, made, nonNil(merged(attrs, values)))
 }
 
 // pivotFirstOrCreate returns the related model of p matching attrs; else
 // the R matching attrs, attached to p (an attach a unique constraint
 // rejects means it already is); else CreateOrFirst.
-func relPivotFirstOrCreate[P, R any](ctx context.Context, r *Relation[P, R], p *P, attrs, values, joining map[string]any) (R, error) {
+func relPivotFirstOrCreate[P, R any](ctx context.Context, r *Relation[P, R], p P, attrs, values, joining map[string]any) (R, error) {
 	m, ok, err := r.Query(ctx, p).Where(attrs).First(ctx)
 	if err != nil || ok {
 		return m, err
@@ -51,7 +51,7 @@ func relPivotFirstOrCreate[P, R any](ctx context.Context, r *Relation[P, R], p *
 		return relPivotCreateOrFirst(ctx, r, p, attrs, values, joining)
 	}
 	err = withSavepoint(ctx, conn, func(ctx context.Context) error {
-		return relAttachModel(ctx, r, p, &m, joining)
+		return relAttachModel(ctx, r, p, m, joining)
 	})
 	if err != nil && !database.IsUniqueConstraintViolation(err) {
 		return m, err
@@ -63,7 +63,7 @@ func relPivotFirstOrCreate[P, R any](ctx context.Context, r *Relation[P, R], p *
 // to p; when a unique constraint rejects the R, it attaches the R
 // matching attrs instead, and when that attach is rejected too, returns
 // the attached R matching attrs, read from the write connection.
-func relPivotCreateOrFirst[P, R any](ctx context.Context, r *Relation[P, R], p *P, attrs, values, joining map[string]any) (R, error) {
+func relPivotCreateOrFirst[P, R any](ctx context.Context, r *Relation[P, R], p P, attrs, values, joining map[string]any) (R, error) {
 	var m R
 	conn, err := relRelatedConn(ctx, r)
 	if err != nil {
@@ -86,7 +86,7 @@ func relPivotCreateOrFirst[P, R any](ctx context.Context, r *Relation[P, R], p *
 		return found, createErr
 	}
 	err = withSavepoint(ctx, conn, func(ctx context.Context) error {
-		return relAttachModel(ctx, r, p, &found, joining)
+		return relAttachModel(ctx, r, p, found, joining)
 	})
 	if err == nil || !database.IsUniqueConstraintViolation(err) {
 		return found, err
@@ -102,19 +102,19 @@ func relPivotCreateOrFirst[P, R any](ctx context.Context, r *Relation[P, R], p *
 }
 
 // createPivoted is Create with the joining pivot attributes.
-func relCreatePivoted[P, R any](ctx context.Context, r *Relation[P, R], p *P, attrs, joining map[string]any) (R, error) {
-	var m R
-	if err := r.rm.fillGuarded(ctx, &m, attrs); err != nil {
+func relCreatePivoted[P, R any](ctx context.Context, r *Relation[P, R], p P, attrs, joining map[string]any) (R, error) {
+	m := r.rm.New()
+	if err := r.rm.fillGuarded(ctx, m, attrs); err != nil {
 		return m, err
 	}
-	if err := relApplyPending(r, &m, nonNil(attrs)); err != nil {
+	if err := relApplyPending(r, m, nonNil(attrs)); err != nil {
 		return m, err
 	}
-	return m, relBelongsToManySave(ctx, r, p, &m, joining)
+	return m, relBelongsToManySave(ctx, r, p, m, joining)
 }
 
 // attachModel attaches the saved m to p with the joining attributes.
-func relAttachModel[P, R any](ctx context.Context, r *Relation[P, R], p *P, m *R, joining map[string]any) error {
+func relAttachModel[P, R any](ctx context.Context, r *Relation[P, R], p P, m R, joining map[string]any) error {
 	pr, err := relPivot(r)
 	if err != nil {
 		return err

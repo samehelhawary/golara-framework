@@ -62,12 +62,12 @@ func TestIntegrationWriteMore(t *testing.T) {
 				t.Errorf("events = %s", got)
 			}
 
-			got, err := Query[wmCounter](ctx).IncrementOrCreate(ctx, map[string]any{"name": "b"}, "foo", nil, 2, nil)
+			got, err := Query[*wmCounter](ctx).IncrementOrCreate(ctx, map[string]any{"name": "b"}, "foo", nil, 2, nil)
 			if err != nil || got.ID != other.ID || got.Foo != 4 {
 				t.Errorf("IncrementOrCreate existing = %+v %v", got, err)
 			}
-			got, err = Query[wmCounter](ctx).IncrementOrCreate(ctx, map[string]any{"name": "c"}, "foo", 7, nil, nil)
-			if err != nil || !WasRecentlyCreated(&got) || got.Foo != 7 {
+			got, err = Query[*wmCounter](ctx).IncrementOrCreate(ctx, map[string]any{"name": "c"}, "foo", 7, nil, nil)
+			if err != nil || !WasRecentlyCreated(got) || got.Foo != 7 {
 				t.Errorf("IncrementOrCreate new = %+v %v", got, err)
 			}
 
@@ -94,32 +94,32 @@ func TestIntegrationWriteMore(t *testing.T) {
 			}
 
 			log.reset()
-			must(t, Query[wmUnique](ctx).FillAndInsert(ctx, map[string]any{"name": "Taylor", "role": 1}, map[string]any{"name": "Nuno"}))
+			must(t, Query[*wmUnique](ctx).FillAndInsert(ctx, map[string]any{"name": "Taylor", "role": 1}, map[string]any{"name": "Nuno"}))
 			if log.count() != 1 {
 				t.Errorf("FillAndInsert queries = %d", log.count())
 			}
-			if n, err := Query[wmUnique](ctx).FillAndInsertOrIgnore(ctx, map[string]any{"name": "Taylor"}, map[string]any{"name": "Dries"}); err != nil || n != 1 {
+			if n, err := Query[*wmUnique](ctx).FillAndInsertOrIgnore(ctx, map[string]any{"name": "Taylor"}, map[string]any{"name": "Dries"}); err != nil || n != 1 {
 				t.Errorf("FillAndInsertOrIgnore = %d %v", n, err)
 			}
-			id, err := Query[wmUnique](ctx).FillAndInsertGetID(ctx, map[string]any{"name": "Chris"})
+			id, err := Query[*wmUnique](ctx).FillAndInsertGetID(ctx, map[string]any{"name": "Chris"})
 			// Insert-or-ignore may use up keys, so only the row is checked.
-			if c, ok, ferr := Query[wmUnique](ctx).Find(ctx, id); err != nil || ferr != nil || !ok || c.Name != "Chris" {
+			if c, ok, ferr := Query[*wmUnique](ctx).Find(ctx, id); err != nil || ferr != nil || !ok || c.Name != "Chris" {
 				t.Errorf("FillAndInsertGetID = %d %v %v", id, err, ferr)
 			}
-			us, err := Query[wmUnique](ctx).OrderBy("id").Get(ctx)
+			us, err := Query[*wmUnique](ctx).OrderBy("id").Get(ctx)
 			must(t, err)
 			if len(us) != 4 || us[0].UUID == "" || us[0].UUID == us[1].UUID || us[0].Role != 1 {
 				t.Errorf("unique rows = %+v", us)
 			}
 
 			parent := wmNode{Name: "parent"}
-			must(t, RelSet(wmNodeRel.Children, &parent, wmNode{Name: "c1"}, wmNode{Name: "c2"}))
+			must(t, RelSet(wmNodeRel.Children, &parent, &wmNode{Name: "c1"}, &wmNode{Name: "c2"}))
 			for i := range parent.Children {
-				must(t, RelSet(wmNodeRel.Parent, &parent.Children[i]))
+				must(t, RelSet(wmNodeRel.Parent, parent.Children[i]))
 				parent.Children[i].Parent = &parent
 			}
 			must(t, Push(ctx, &parent))
-			if n, _ := Query[wmNode](ctx).Count(ctx); n != 3 || parent.Children[1].ID == 0 {
+			if n, _ := Query[*wmNode](ctx).Count(ctx); n != 3 || parent.Children[1].ID == 0 {
 				t.Errorf("push = %d %+v", n, parent.Children)
 			}
 

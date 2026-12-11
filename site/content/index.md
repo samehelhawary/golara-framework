@@ -18,7 +18,7 @@ An application is configured once and then booted. Boot loads `.env`, builds the
 
 ```go
 func show(c *http.Ctx) error {
-	post, err := strata.FindOrFail[Post](c, c.Param("post"))
+	post, err := strata.FindOrFail[*Post](c, c.Param("post"))
 	if err != nil {
 		return err // a missing post renders 404
 	}

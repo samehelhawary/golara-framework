@@ -21,9 +21,9 @@ import (
 //	//golara:model
 //	type User struct {
 //		strata.IDModel
-//		Posts   []Post   `rel:"hasMany"`
+//		Posts   []*Post   `rel:"hasMany"`
 //		Profile *Profile `rel:"hasOne"`
-//		Roles   []Role   `rel:"belongsToMany,withPivot=expires_at,timestamps"`
+//		Roles   []*Role   `rel:"belongsToMany,withPivot=expires_at,timestamps"`
 //	}
 //
 //	//golara:model
@@ -34,12 +34,12 @@ import (
 //	}
 //
 //	var UserRel = struct {
-//		Posts   *strata.Relation[User, Post]
+//		Posts   *strata.Relation[*User, *Post]
 //		...
-//	}{Posts: &strata.Relation[User, Post]{Name: "posts", Kind: strata.HasMany,
-//		Many: func(m *User) *[]Post { return &m.Posts }}, ...}
+//	}{Posts: &strata.Relation[*User, *Post]{Name: "posts", Kind: strata.HasMany,
+//		Many: func(m *User) *[]*Post { return &m.Posts }}, ...}
 //
-// One relations (BelongsTo, HasOne) are *R fields: nil when there is no
+// One relations (BelongsTo, HasOne) are R fields: nil when there is no
 // related row (or a zero R with the withDefault option). Many relations
 // (HasMany, BelongsToMany) are []R fields.
 //
@@ -103,7 +103,7 @@ func (k RelKind) String() string {
 	return "unknown"
 }
 
-// one reports whether the kind loads a single model (a *R field; a
+// one reports whether the kind loads a single model (a R field; a
 // *Morph field for MorphTo).
 func (k RelKind) one() bool {
 	return k == BelongsTo || k == HasOne || k == HasOneThrough || k == MorphOne || k == MorphTo
@@ -133,11 +133,11 @@ type Relationship[P any] interface {
 	relationship(P)
 
 	// The runtime's view, implemented by *Relation[P, R] for its R.
-	eagerLoad(ctx context.Context, conn *database.Connection, parents []*P, n *eagerNode[P]) error
-	loadMissing(ctx context.Context, conn *database.Connection, parents []*P, n *eagerNode[P]) error
-	isLoaded(p *P) bool
-	unset(p *P)
-	touchRelated(ctx context.Context, p *P, seen map[touchKey]bool) error
+	eagerLoad(ctx context.Context, conn *database.Connection, parents []P, n *eagerNode[P]) error
+	loadMissing(ctx context.Context, conn *database.Connection, parents []P, n *eagerNode[P]) error
+	isLoaded(p P) bool
+	unset(p P)
+	touchRelated(ctx context.Context, p P, seen map[touchKey]bool) error
 	touches() bool
 
 	// Existence queries and aggregates (relation_exists.go,
@@ -146,15 +146,15 @@ type Relationship[P any] interface {
 	aggregateQuery(conn *database.Connection, p parentRef, column any, fn string, constrain any) (*query.Builder, error)
 	relatedKeys(v any) (relatedKeySet, bool, error)
 	morphParts() (typeColumn, idColumn, ownerKey string, err error)
-	morphValue(p *P) *Morph
+	morphValue(p P) *Morph
 	eagerConstraint(fn any) (any, error)
 
 	// Serialization (serialize.go).
-	appendJSON(e *jsonEnc, p *P) error
+	appendJSON(e *jsonEnc, p P) error
 
 	// Queued references (queueable.go).
-	queueRelations(p *P) []string
-	mapValue(enc *mapEnc, p *P) (any, error)
+	queueRelations(p P) []string
+	mapValue(enc *mapEnc, p P) (any, error)
 }
 
 // Relation describes one relation from model P to model R. The generator
@@ -256,10 +256,10 @@ type Relation[P, R any] struct {
 
 	// One returns the field of a one relation (BelongsTo, HasOne,
 	// HasOneThrough, MorphOne; for MorphTo R is Morph).
-	One func(p *P) **R
+	One func(p P) *R
 	// Many returns the field of a many relation (HasMany, BelongsToMany,
 	// HasManyThrough, MorphMany, MorphToMany, MorphedByMany).
-	Many func(p *P) *[]R
+	Many func(p P) *[]R
 
 	// index is the relation's position in Meta[P].Relations, found when
 	// the relation is resolved (-1 when it is not listed there); it
@@ -450,7 +450,7 @@ func relRelatedConn[P, R any](ctx context.Context, r *Relation[P, R]) (*database
 // Add constraints and run it like any query:
 //
 //	posts, err := UserRel.Posts.Query(ctx, &user).Where("published", true).Get(ctx)
-func (r *Relation[P, R]) Query(ctx context.Context, p *P) *Q[R] {
+func (r *Relation[P, R]) Query(ctx context.Context, p P) *Q[R] {
 	if err := r.Resolve(); err != nil {
 		return errQ[R](err)
 	}
@@ -481,13 +481,13 @@ func (r *Relation[P, R]) Query(ctx context.Context, p *P) *Q[R] {
 }
 
 // Get runs the relation's query for p and returns the related models.
-func (r *Relation[P, R]) Get(ctx context.Context, p *P) ([]R, error) {
+func (r *Relation[P, R]) Get(ctx context.Context, p P) ([]R, error) {
 	return r.Query(ctx, p).Get(ctx)
 }
 
 // First runs the relation's query for p and returns the first related
 // model; ok is false when there is none.
-func (r *Relation[P, R]) First(ctx context.Context, p *P) (R, bool, error) {
+func (r *Relation[P, R]) First(ctx context.Context, p P) (R, bool, error) {
 	return r.Query(ctx, p).First(ctx)
 }
 
@@ -495,23 +495,23 @@ func (r *Relation[P, R]) First(ctx context.Context, p *P) (R, bool, error) {
 
 // RelLoaded reports whether the relation was loaded into p (the source
 // framework's relationLoaded).
-func RelLoaded[P, R any](r *Relation[P, R], p *P) bool { return r.isLoaded(p) }
+func RelLoaded[P, R any](r *Relation[P, R], p P) bool { return r.isLoaded(p) }
 
-func (r *Relation[P, R]) isLoaded(p *P) bool {
+func (r *Relation[P, R]) isLoaded(p P) bool {
 	return r.Resolve() == nil && r.index >= 0 && r.pm.State(p).relationLoaded(r.index)
 }
 
 // RelSet stores related models in p's field and marks the relation loaded
 // (the source framework's setRelation): for a one relation the first
 // model, or nil without models.
-func RelSet[P, R any](r *Relation[P, R], p *P, related ...R) error {
+func RelSet[P, R any](r *Relation[P, R], p P, related ...R) error {
 	if err := r.Resolve(); err != nil {
 		return err
 	}
 	if r.Kind.one() {
-		var v *R
+		var v R
 		if len(related) > 0 {
-			v = &related[0]
+			v = related[0]
 		}
 		*r.One(p) = v
 	} else {
@@ -526,14 +526,14 @@ func RelSet[P, R any](r *Relation[P, R], p *P, related ...R) error {
 
 // RelUnset clears p's field and marks the relation as not loaded (the
 // source framework's unsetRelation).
-func RelUnset[P, R any](r *Relation[P, R], p *P) { r.unset(p) }
+func RelUnset[P, R any](r *Relation[P, R], p P) { r.unset(p) }
 
-func (r *Relation[P, R]) unset(p *P) {
+func (r *Relation[P, R]) unset(p P) {
 	if r.Resolve() != nil {
 		return
 	}
 	if r.Kind.one() {
-		*r.One(p) = nil
+		*r.One(p) = *new(R)
 	} else {
 		*r.Many(p) = nil
 	}
@@ -542,7 +542,7 @@ func (r *Relation[P, R]) unset(p *P) {
 	}
 }
 
-func relMarkLoaded[P, R any](r *Relation[P, R], p *P) {
+func relMarkLoaded[P, R any](r *Relation[P, R], p P) {
 	if r.index >= 0 {
 		r.pm.State(p).setRelationLoaded(r.index, true)
 	}
@@ -585,7 +585,7 @@ func (meta *Meta[T]) relationByName(name string) (Relationship[T], bool) {
 }
 
 // RelationLoaded reports whether the relation name was loaded into m.
-func RelationLoaded[T any](m *T, name string) bool {
+func RelationLoaded[T any](m T, name string) bool {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return false
@@ -597,7 +597,7 @@ func RelationLoaded[T any](m *T, name string) bool {
 // UnsetRelation clears the named relations of m, or all of them without
 // names (the source framework's unsetRelation and unsetRelations). A
 // relation that does not resolve is left alone.
-func UnsetRelation[T any](m *T, names ...string) error {
+func UnsetRelation[T any](m T, names ...string) error {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return err
@@ -670,7 +670,7 @@ func valuerValue(v driver.Valuer) (out driver.Value, err error) {
 
 // keysOf returns the distinct non-NULL values of column col of the
 // models, sorted, as the source framework's getKeys.
-func keysOf[T any](meta *Meta[T], models []*T, col int) []any {
+func keysOf[T any](meta *Meta[T], models []T, col int) []any {
 	type kv struct{ norm, bind any }
 	seen := make(map[any]struct{}, len(models))
 	keys := make([]kv, 0, len(models))

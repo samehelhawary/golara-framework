@@ -17,7 +17,7 @@ import (
 	"github.com/samehelhawary/golara-framework/support/str"
 )
 
-func wmFresh(ctx context.Context, t *testing.T, m *wmCounter) wmCounter {
+func wmFresh(ctx context.Context, t *testing.T, m *wmCounter) *wmCounter {
 	t.Helper()
 	f, ok, err := Fresh(ctx, m)
 	if err != nil || !ok {
@@ -90,7 +90,7 @@ func TestModelIncrementEach(t *testing.T) {
 	if err != nil || n != 2 {
 		t.Fatalf("every row = %d %v", n, err)
 	}
-	foos, err := Query[wmCounter](ctx).OrderBy("id").Pluck(ctx, "foo")
+	foos, err := Query[*wmCounter](ctx).OrderBy("id").Pluck(ctx, "foo")
 	if err != nil || fmt.Sprint(foos) != "[6 3]" {
 		t.Errorf("foos = %v %v", foos, err)
 	}
@@ -101,7 +101,7 @@ func TestModelIncrementEach(t *testing.T) {
 	if n, err := Increment(ctx, &wmCounter{}, "bar", 1); err != nil || n != 2 {
 		t.Errorf("Increment every row = %d %v", n, err)
 	}
-	if n, err := Query[wmCounter](ctx).Where("name", "b").DecrementEach(ctx, map[string]any{"bar": 1}, map[string]any{"category": 3}); err != nil || n != 1 {
+	if n, err := Query[*wmCounter](ctx).Where("name", "b").DecrementEach(ctx, map[string]any{"bar": 1}, map[string]any{"category": 3}); err != nil || n != 1 {
 		t.Errorf("Q.DecrementEach = %d %v", n, err)
 	}
 	if f := wmFresh(ctx, t, &other); f.Bar != 5 || f.Category == nil || *f.Category != 3 {
@@ -214,7 +214,7 @@ func TestModelIncrementKinds(t *testing.T) {
 	if _, err := Increment(ctx, &unregistered{}, "x", 1); err == nil {
 		t.Error("unregistered")
 	}
-	if _, err := Query[unregistered](ctx).IncrementEach(ctx, map[string]any{"x": 1}); err == nil {
+	if _, err := Query[*unregistered](ctx).IncrementEach(ctx, map[string]any{"x": 1}); err == nil {
 		t.Error("unregistered Q")
 	}
 
@@ -260,29 +260,29 @@ func (badValuer) Value() (driver.Value, error) { return nil, errors.New("bad") }
 // testIncrementOrCreateMethodExtraParametersArePassedWhenCreating
 func TestIncrementOrCreate(t *testing.T) {
 	ctx, _, _ := wmSetup(t)
-	q := func() *Q[wmCounter] { return Query[wmCounter](ctx) }
+	q := func() *Q[*wmCounter] { return Query[*wmCounter](ctx) }
 
 	created, err := q().IncrementOrCreate(ctx, map[string]any{"name": "foo"}, "foo", nil, nil, nil)
-	if err != nil || !WasRecentlyCreated(&created) || created.Foo != 1 || created.CreatedAt.IsZero() {
+	if err != nil || !WasRecentlyCreated(created) || created.Foo != 1 || created.CreatedAt.IsZero() {
 		t.Fatalf("creates = %+v %v", created, err)
 	}
 	got, err := q().IncrementOrCreate(ctx, map[string]any{"name": "foo"}, "foo", nil, nil, nil)
-	if err != nil || WasRecentlyCreated(&got) || got.ID != created.ID || got.Foo != 2 || wmFresh(ctx, t, &got).Foo != 2 {
+	if err != nil || WasRecentlyCreated(got) || got.ID != created.ID || got.Foo != 2 || wmFresh(ctx, t, got).Foo != 2 {
 		t.Fatalf("increments = %+v %v", got, err)
 	}
 	got, err = q().IncrementOrCreate(ctx, map[string]any{"name": "foo"}, "foo", nil, 2, map[string]any{"bar": 9})
-	if err != nil || got.Foo != 4 || got.Bar != 9 || wmFresh(ctx, t, &got).Bar != 9 {
+	if err != nil || got.Foo != 4 || got.Bar != 9 || wmFresh(ctx, t, got).Bar != 9 {
 		t.Fatalf("parameters = %+v %v", got, err)
 	}
 	extra, err := q().IncrementOrCreate(ctx, map[string]any{"name": "bar"}, "foo", 1, 2, map[string]any{"bar": 7})
-	if err != nil || !WasRecentlyCreated(&extra) || extra.Foo != 1 || extra.Bar != 7 {
+	if err != nil || !WasRecentlyCreated(extra) || extra.Foo != 1 || extra.Bar != 7 {
 		t.Fatalf("extra when creating = %+v %v", extra, err)
 	}
 	// An empty column is "count", which counters do not have.
 	if _, err := q().IncrementOrCreate(ctx, map[string]any{"name": "baz"}, "", nil, nil, nil); err == nil {
 		t.Error("default column count")
 	}
-	if _, err := Query[unregistered](ctx).IncrementOrCreate(ctx, nil, "x", nil, nil, nil); err == nil {
+	if _, err := Query[*unregistered](ctx).IncrementOrCreate(ctx, nil, "x", nil, nil, nil); err == nil {
 		t.Error("unregistered")
 	}
 }
@@ -318,11 +318,11 @@ func TestIncrementOrCreateReadsTheWriter(t *testing.T) {
 	}
 	err = conn.Insert(ctx, "insert into wm_counters (name, foo, created_at, updated_at) values ('foo', 1, '2026-01-01 00:00:00', '2026-01-01 00:00:00')")
 	must(t, err)
-	got, err := Query[wmCounter](ctx).IncrementOrCreate(ctx, map[string]any{"name": "foo"}, "foo", nil, nil, nil)
-	if err != nil || WasRecentlyCreated(&got) || got.ID != 1 || got.Foo != 2 {
+	got, err := Query[*wmCounter](ctx).IncrementOrCreate(ctx, map[string]any{"name": "foo"}, "foo", nil, nil, nil)
+	if err != nil || WasRecentlyCreated(got) || got.ID != 1 || got.Foo != 2 {
 		t.Fatalf("got %+v %v", got, err)
 	}
-	f, _, err := Query[wmCounter](ctx).UseWritePDO().Find(ctx, 1)
+	f, _, err := Query[*wmCounter](ctx).UseWritePDO().Find(ctx, 1)
 	if err != nil || f.Foo != 2 {
 		t.Errorf("writer row = %+v", f)
 	}
@@ -352,7 +352,7 @@ func TestSaveOrIgnore(t *testing.T) {
 			t.Errorf("conflict events = %s", got)
 		}
 	}
-	if n, _ := Query[wmCounter](ctx).Count(ctx); n != 1 {
+	if n, _ := Query[*wmCounter](ctx).Count(ctx); n != 1 {
 		t.Errorf("count = %d", n)
 	}
 
@@ -364,14 +364,14 @@ func TestSaveOrIgnore(t *testing.T) {
 	}
 	halt := errors.New("halt")
 	for _, e := range []Event{Saving, Creating, Created, Saved} {
-		FlushEventListeners[wmCounter]()
+		FlushEventListeners[*wmCounter]()
 		On(e, func(context.Context, *wmCounter) error { return halt })
 		c := wmCounter{Name: "halt-" + e.String()}
 		if _, err := SaveOrIgnore(ctx, &c); !errors.Is(err, halt) {
 			t.Errorf("%s halt = %v", e, err)
 		}
 	}
-	FlushEventListeners[wmCounter]()
+	FlushEventListeners[*wmCounter]()
 	if _, err := SaveOrIgnore(ctx, &wmCounter{Name: "x"}, []string{}...); err != nil {
 		t.Errorf("empty variadic = %v", err)
 	}
@@ -386,7 +386,7 @@ func TestSaveOrIgnore(t *testing.T) {
 // Source: DatabaseEloquentModelTest::testInsertOrIgnoreProcessWithNonIncrementing
 func TestSaveOrIgnoreNonIncrementing(t *testing.T) {
 	ctx, _, _ := wmSetup(t)
-	meta, _ := MetaOf[wmNode]()
+	meta, _ := MetaOf[*wmNode]()
 	meta.Incrementing = false
 	t.Cleanup(func() { meta.Incrementing = true })
 	n := wmNode{ID: 7, Name: "taylor"}
@@ -415,14 +415,14 @@ func TestPush(t *testing.T) {
 	}
 
 	one := wmNode{Name: "one"}
-	must(t, RelSet(wmNodeRel.Parent, &one, wmNode{Name: "related1"}))
+	must(t, RelSet(wmNodeRel.Parent, &one, &wmNode{Name: "related1"}))
 	must(t, Push(ctx, &one))
 	if one.ID != 3 || one.Parent.ID != 4 || !Exists(one.Parent) {
 		t.Fatalf("one relation = %+v %+v", one, one.Parent)
 	}
 
 	many := wmNode{Name: "many"}
-	must(t, RelSet(wmNodeRel.Children, &many, wmNode{Name: "related1b"}, wmNode{Name: "related2"}))
+	must(t, RelSet(wmNodeRel.Children, &many, &wmNode{Name: "related1b"}, &wmNode{Name: "related2"}))
 	must(t, Push(ctx, &many))
 	if many.ID != 5 || many.Children[0].ID != 6 || many.Children[1].ID != 7 {
 		t.Fatalf("many relation = %+v", many)
@@ -432,7 +432,7 @@ func TestPush(t *testing.T) {
 	many.Children[0].Name = "renamed"
 	many.Name = "many2"
 	must(t, PushQuietly(ctx, &many))
-	got, err := FindOrFail[wmNode](ctx, 6)
+	got, err := FindOrFail[*wmNode](ctx, 6)
 	if err != nil || got.Name != "renamed" {
 		t.Errorf("nested change = %+v %v", got, err)
 	}
@@ -440,9 +440,9 @@ func TestPush(t *testing.T) {
 		t.Error("unregistered")
 	}
 	bad := wmNode{Name: "bad"}
-	must(t, RelSet(wmNodeRel.Children, &bad, wmNode{Name: strings.Repeat("x", 3)}))
-	FlushEventListeners[wmNode]()
-	t.Cleanup(FlushEventListeners[wmNode])
+	must(t, RelSet(wmNodeRel.Children, &bad, &wmNode{Name: strings.Repeat("x", 3)}))
+	FlushEventListeners[*wmNode]()
+	t.Cleanup(FlushEventListeners[*wmNode])
 	halt := errors.New("halt")
 	On(Saving, func(_ context.Context, n *wmNode) error {
 		if n.Name == "xxx" {
@@ -458,7 +458,7 @@ func TestPush(t *testing.T) {
 		t.Errorf("own error = %v", err)
 	}
 	bad3 := wmNode{Name: "bad3"}
-	must(t, RelSet(wmNodeRel.Parent, &bad3, wmNode{Name: "xxx"}))
+	must(t, RelSet(wmNodeRel.Parent, &bad3, &wmNode{Name: "xxx"}))
 	if err := Push(ctx, &bad3); !errors.Is(err, halt) {
 		t.Errorf("one error = %v", err)
 	}
@@ -470,11 +470,11 @@ func TestPushCircularRelations(t *testing.T) {
 	parent := &wmNode{ID: 1, Name: "parent"}
 	must(t, RelSet(wmNodeRel.Parent, parent))
 	parent.Parent = parent
-	children := []wmNode{{ID: 2, ParentID: 1, Name: "c1"}, {ID: 3, ParentID: 1, Name: "c2"}}
+	children := []*wmNode{{ID: 2, ParentID: 1, Name: "c1"}, {ID: 3, ParentID: 1, Name: "c2"}}
 	for i := range children {
-		must(t, RelSet(wmNodeRel.Parent, &children[i]))
+		must(t, RelSet(wmNodeRel.Parent, children[i]))
 		children[i].Parent = parent
-		must(t, RelSet(wmNodeRel.Children, &children[i]))
+		must(t, RelSet(wmNodeRel.Children, children[i]))
 	}
 	must(t, RelSet(wmNodeRel.Children, parent))
 	parent.Children = children
@@ -483,7 +483,7 @@ func TestPushCircularRelations(t *testing.T) {
 	if log.count() != 3 {
 		t.Errorf("queries = %d: %v", log.count(), log.sql)
 	}
-	if n, _ := Query[wmNode](ctx).Count(ctx); n != 3 {
+	if n, _ := Query[*wmNode](ctx).Count(ctx); n != 3 {
 		t.Errorf("rows = %d", n)
 	}
 }
@@ -493,9 +493,9 @@ func TestPushCircularRelations(t *testing.T) {
 func TestPushMorphAndPivot(t *testing.T) {
 	ctx, _, _ := mpSetup(t)
 	c := mpComment{Body: "hi"}
-	must(t, RelSet(mpCommentable, &c, Morph{Type: "post", Model: &mpPost{Title: "p"}}))
+	must(t, RelSet(mpCommentable, &c, &Morph{Type: "post", Model: &mpPost{Title: "p"}}))
 	must(t, Push(ctx, &c))
-	p, _ := As[mpPost](c.Commentable)
+	p, _ := As[*mpPost](c.Commentable)
 	if c.ID == 0 || p.ID == 0 {
 		t.Errorf("morph push = %+v %+v", c, p)
 	}
@@ -503,13 +503,13 @@ func TestPushMorphAndPivot(t *testing.T) {
 	must(t, RelSet(mpCommentable, &none))
 	must(t, Push(ctx, &none))
 	odd := mpComment{Body: "odd"}
-	must(t, RelSet(mpCommentable, &odd, Morph{Type: "nope", Model: &mpPost{}}))
+	must(t, RelSet(mpCommentable, &odd, &Morph{Type: "nope", Model: &mpPost{}}))
 	must(t, Push(ctx, &odd))
 	wrong := mpComment{Body: "wrong"}
-	must(t, RelSet(mpCommentable, &wrong, Morph{Type: "post", Model: &mpVideo{}}))
+	must(t, RelSet(mpCommentable, &wrong, &Morph{Type: "post", Model: &mpVideo{}}))
 	must(t, Push(ctx, &wrong))
 	post := mpPost{Title: "tagged"}
-	must(t, RelSet(mpPostTags, &post, mpTag{Name: "go"}))
+	must(t, RelSet(mpPostTags, &post, &mpTag{Name: "go"}))
 	must(t, Push(ctx, &post))
 	if post.Tags[0].ID == 0 {
 		t.Errorf("pivot push = %+v", post.Tags)
@@ -530,7 +530,7 @@ func TestDiscardChanges(t *testing.T) {
 
 	c := wmCounter{Name: "a", Foo: 1}
 	must(t, Create(ctx, &c))
-	must(t, RelSet(wmNodeRel.Children, &n, wmNode{Name: "kept"}))
+	must(t, RelSet(wmNodeRel.Children, &n, &wmNode{Name: "kept"}))
 	c.Foo = 9
 	c.Name = "b"
 	if !IsDirty(&c) {
@@ -543,7 +543,7 @@ func TestDiscardChanges(t *testing.T) {
 	// Relations stay as they are.
 	saved := wmNode{Name: "n"}
 	must(t, Create(ctx, &saved))
-	must(t, RelSet(wmNodeRel.Children, &saved, wmNode{Name: "kept"}))
+	must(t, RelSet(wmNodeRel.Children, &saved, &wmNode{Name: "kept"}))
 	saved.Name = "changed"
 	must(t, DiscardChanges(&saved))
 	if saved.Name != "n" || len(saved.Children) != 1 || !wmNodeRel.Children.isLoaded(&saved) {
@@ -608,7 +608,7 @@ func TestHandleDiscardedAttributeViolation(t *testing.T) {
 		PreventSilentlyDiscardingAttributes(false)
 		HandleDiscardedAttributeViolationUsing(nil)
 	})
-	cm, _ := MetaOf[wmCounter]()
+	cm, _ := MetaOf[*wmCounter]()
 	cm.Guarded = []string{"name", "foo"}
 	t.Cleanup(func() { cm.Guarded = nil })
 	var p wmCounter
@@ -618,7 +618,7 @@ func TestHandleDiscardedAttributeViolation(t *testing.T) {
 		t.Errorf("handler = %T %v %v %d", gotModel, gotKeys, gotErr, p.Bar)
 	}
 	var u testUser
-	meta, _ := MetaOf[testUser]()
+	meta, _ := MetaOf[*testUser]()
 	meta.Fillable = []string{"name"}
 	t.Cleanup(func() { meta.Fillable = nil })
 	must(t, Fill(&u, map[string]any{"name": "n", "email": "e"}))
@@ -636,7 +636,7 @@ func TestHandleDiscardedAttributeViolation(t *testing.T) {
 func TestFillAndInsert(t *testing.T) {
 	ctx, log, _ := wmSetup(t)
 	log.reset()
-	must(t, Query[wmCounter](ctx).FillAndInsert(ctx,
+	must(t, Query[*wmCounter](ctx).FillAndInsert(ctx,
 		map[string]any{"name": "taylor"},
 		map[string]any{"name": "nuno", "amount": "1.5"},
 		map[string]any{"name": "tim", "created_at": "2025-01-02 02:00:55", "updated_at": "2025-02-19 11:41:13"},
@@ -644,7 +644,7 @@ func TestFillAndInsert(t *testing.T) {
 	if log.count() != 1 {
 		t.Errorf("queries = %d", log.count())
 	}
-	all, err := Query[wmCounter](ctx).OrderBy("id").Get(ctx)
+	all, err := Query[*wmCounter](ctx).OrderBy("id").Get(ctx)
 	must(t, err)
 	if len(all) != 3 || all[0].ID != 1 || all[1].Amount.String() != "1.50" {
 		t.Fatalf("rows = %+v", all)
@@ -660,31 +660,31 @@ func TestFillAndInsert(t *testing.T) {
 	}
 
 	log.reset()
-	must(t, Query[wmDoc](ctx).FillAndInsert(ctx,
+	must(t, Query[*wmDoc](ctx).FillAndInsert(ctx,
 		map[string]any{"id": 1, "data": map[string]any{"album": "Keep It Like a Secret"}},
 		map[string]any{"id": 2, "data": `{"album":"You In Reverse"}`},
 	))
-	docs, err := Query[wmDoc](ctx).OrderBy("id").Get(ctx)
+	docs, err := Query[*wmDoc](ctx).OrderBy("id").Get(ctx)
 	must(t, err)
 	if log.count() != 2 || len(docs) != 2 || docs[0].Data.V["album"] != "Keep It Like a Secret" || docs[1].Data.V["album"] != "You In Reverse" {
 		t.Errorf("json rows = %+v (%d queries)", docs, log.count())
 	}
-	if err := Query[wmCounter](ctx).FillAndInsert(ctx); err != nil {
+	if err := Query[*wmCounter](ctx).FillAndInsert(ctx); err != nil {
 		t.Errorf("no rows = %v", err)
 	}
-	if err := Query[wmCounter](ctx).FillAndInsert(ctx, map[string]any{"nope": 1}); err == nil {
+	if err := Query[*wmCounter](ctx).FillAndInsert(ctx, map[string]any{"nope": 1}); err == nil {
 		t.Error("unknown column")
 	}
-	if err := Query[unregistered](ctx).FillAndInsert(ctx, map[string]any{}); err == nil {
+	if err := Query[*unregistered](ctx).FillAndInsert(ctx, map[string]any{}); err == nil {
 		t.Error("unregistered")
 	}
-	if _, err := Query[unregistered](ctx).FillAndInsertOrIgnore(ctx, map[string]any{}); err == nil {
+	if _, err := Query[*unregistered](ctx).FillAndInsertOrIgnore(ctx, map[string]any{}); err == nil {
 		t.Error("unregistered or ignore")
 	}
-	if _, err := Query[unregistered](ctx).FillAndInsertGetID(ctx, map[string]any{}); err == nil {
+	if _, err := Query[*unregistered](ctx).FillAndInsertGetID(ctx, map[string]any{}); err == nil {
 		t.Error("unregistered get id")
 	}
-	if n, err := Query[wmCounter](ctx).FillAndInsertOrIgnore(ctx); n != 0 || err != nil {
+	if n, err := Query[*wmCounter](ctx).FillAndInsertOrIgnore(ctx); n != 0 || err != nil {
 		t.Errorf("or ignore no rows = %d %v", n, err)
 	}
 }
@@ -702,13 +702,13 @@ func fakeUUIDs(t *testing.T, ids ...string) {
 func TestFillAndInsertWithUniqueStringIDs(t *testing.T) {
 	ctx, _, _ := wmSetup(t)
 	fakeUUIDs(t, "00000000-0000-7000-0000-000000000000", "11111111-0000-7000-0000-000000000000", "22222222-0000-7000-0000-000000000000")
-	must(t, Query[wmUnique](ctx).FillAndInsert(ctx,
+	must(t, Query[*wmUnique](ctx).FillAndInsert(ctx,
 		map[string]any{"name": "Taylor", "role": 1, "role_string": "admin"},
 		map[string]any{"name": "Nuno", "role": 1, "role_string": "admin"},
 		map[string]any{"name": "Dries", "uuid": "bbbb0000-0000-7000-0000-000000000000"},
 		map[string]any{"name": "Chris"},
 	))
-	got, err := Query[wmUnique](ctx).OrderBy("id").Get(ctx)
+	got, err := Query[*wmUnique](ctx).OrderBy("id").Get(ctx)
 	must(t, err)
 	want := []string{"00000000-0000-7000-0000-000000000000", "11111111-0000-7000-0000-000000000000", "bbbb0000-0000-7000-0000-000000000000", "22222222-0000-7000-0000-000000000000"}
 	for i, u := range got {
@@ -725,18 +725,18 @@ func TestFillAndInsertWithUniqueStringIDs(t *testing.T) {
 func TestFillAndInsertOrIgnore(t *testing.T) {
 	ctx, _, _ := wmSetup(t)
 	fakeUUIDs(t, "00000000-0000-7000-0000-000000000000", "11111111-0000-7000-0000-000000000000", "22222222-0000-7000-0000-000000000000")
-	n, err := Query[wmUnique](ctx).FillAndInsertOrIgnore(ctx, map[string]any{"id": 1, "name": "Taylor", "role": 1})
+	n, err := Query[*wmUnique](ctx).FillAndInsertOrIgnore(ctx, map[string]any{"id": 1, "name": "Taylor", "role": 1})
 	if err != nil || n != 1 {
 		t.Fatalf("first = %d %v", n, err)
 	}
-	n, err = Query[wmUnique](ctx).FillAndInsertOrIgnore(ctx,
+	n, err = Query[*wmUnique](ctx).FillAndInsertOrIgnore(ctx,
 		map[string]any{"id": 1, "name": "Taylor", "role": 1},
 		map[string]any{"id": 2, "name": "Nuno"},
 	)
 	if err != nil || n != 1 {
 		t.Fatalf("second = %d %v", n, err)
 	}
-	got, err := Query[wmUnique](ctx).OrderBy("id").Get(ctx)
+	got, err := Query[*wmUnique](ctx).OrderBy("id").Get(ctx)
 	must(t, err)
 	if len(got) != 2 || got[0].UUID != "00000000-0000-7000-0000-000000000000" || got[1].UUID != "22222222-0000-7000-0000-000000000000" || got[1].Role != 0 {
 		t.Errorf("rows = %+v", got)
@@ -748,15 +748,15 @@ func TestFillAndInsertGetID(t *testing.T) {
 	ctx, log, _ := wmSetup(t)
 	fakeUUIDs(t, "00000000-0000-7000-0000-000000000000")
 	log.reset()
-	id, err := Query[wmUnique](ctx).FillAndInsertGetID(ctx, map[string]any{"name": "Taylor", "role": 1, "role_string": "admin"})
+	id, err := Query[*wmUnique](ctx).FillAndInsertGetID(ctx, map[string]any{"name": "Taylor", "role": 1, "role_string": "admin"})
 	if err != nil || id != 1 || log.count() != 1 {
 		t.Fatalf("id = %d %v (%d queries)", id, err, log.count())
 	}
-	sole, err := Query[wmUnique](ctx).Sole(ctx)
+	sole, err := Query[*wmUnique](ctx).Sole(ctx)
 	if err != nil || sole.ID != id || sole.UUID != "00000000-0000-7000-0000-000000000000" {
 		t.Errorf("sole = %+v %v", sole, err)
 	}
-	if _, err := Query[wmUnique](ctx).FillAndInsertGetID(ctx, map[string]any{"nope": 1}); err == nil {
+	if _, err := Query[*wmUnique](ctx).FillAndInsertGetID(ctx, map[string]any{"nope": 1}); err == nil {
 		t.Error("unknown column")
 	}
 }

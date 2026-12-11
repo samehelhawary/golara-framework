@@ -22,19 +22,19 @@ import (
 func QueueableClass[T any]() string { return className[T]() }
 
 func className[T any]() string {
-	return strings.TrimPrefix(fmt.Sprintf("%T", (*T)(nil)), "*")
+	return strings.TrimPrefix(fmt.Sprintf("%T", *new(T)), "*")
 }
 
 // QueueableID returns the identifier stored for m (the source framework's
 // getQueueableId): its primary key.
-func QueueableID[T any](m *T) any { return Key(m) }
+func QueueableID[T any](m T) any { return Key(m) }
 
 // QueueableIDs returns the identifiers of models, in order (the source
 // framework's getQueueableIds): each model's QueueableID.
 func QueueableIDs[T any](models []T) []any {
 	ids := make([]any, len(models))
 	for i := range models {
-		ids[i] = QueueableID(&models[i])
+		ids[i] = QueueableID(models[i])
 	}
 	return ids
 }
@@ -43,7 +43,7 @@ func QueueableIDs[T any](models []T) []any {
 // dotted paths ("posts", "posts.comments"): the relations a queued
 // reference loads again (the source framework's getQueueableRelations).
 // Morph-to relations are listed without nesting.
-func QueueableRelations[T any](m *T) []string {
+func QueueableRelations[T any](m T) []string {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return nil
@@ -63,7 +63,7 @@ func QueueableRelationsAll[T any](models []T) []string {
 	return meta.queueRelationsAll(models)
 }
 
-func (meta *Meta[T]) queueRelations(m *T) []string {
+func (meta *Meta[T]) queueRelations(m T) []string {
 	var out []string
 	for _, rel := range meta.Relations {
 		if !rel.isLoaded(m) {
@@ -82,9 +82,9 @@ func (meta *Meta[T]) queueRelationsAll(models []T) []string {
 	if len(models) == 0 {
 		return []string{}
 	}
-	common := meta.queueRelations(&models[0])
+	common := meta.queueRelations(models[0])
 	for i := 1; i < len(models) && len(common) > 0; i++ {
-		rels := meta.queueRelations(&models[i])
+		rels := meta.queueRelations(models[i])
 		common = slices.DeleteFunc(common, func(r string) bool { return !slices.Contains(rels, r) })
 	}
 	if common == nil {
@@ -95,14 +95,14 @@ func (meta *Meta[T]) queueRelationsAll(models []T) []string {
 
 // queueRelations returns the relations loaded on the models of r in p,
 // for nested queueable relations.
-func (r *Relation[P, R]) queueRelations(p *P) []string {
+func (r *Relation[P, R]) queueRelations(p P) []string {
 	meta, err := MetaOf[R]()
 	if err != nil || r.Resolve() != nil {
 		return nil
 	}
 	if r.Kind.one() {
 		v := *r.One(p)
-		if v == nil {
+		if isNil(v) {
 			return nil
 		}
 		return meta.queueRelations(v)
@@ -131,7 +131,7 @@ func (meta *Meta[T]) queueConnection() string {
 
 // QueueModels returns the model store of queued model references; the
 // application installs it with queue.UseModels. Its methods take the
-// registry key of a model type T (any((*T)(nil))) and work with *T and
+// registry key of a model type T (a typed nil T) and work with T and
 // []T values.
 func QueueModels() ModelStore { return ModelStore{} }
 
@@ -160,7 +160,7 @@ func queueableFor(key any) (queueable, error) {
 	return m.(queueable), nil
 }
 
-// Identify returns what a queued reference stores for model, a *T.
+// Identify returns what a queued reference stores for model, a T.
 func (ModelStore) Identify(key, model any) (class string, id any, relations []string, connection string, err error) {
 	q, err := queueableFor(key)
 	if err != nil {
@@ -178,7 +178,7 @@ func (ModelStore) IdentifyAll(key, models any) (class string, ids []any, relatio
 	return q.qIdentifyAll(models)
 }
 
-// Load loads the model with key id and its relations, as a *T; found is
+// Load loads the model with key id and its relations, as a T; found is
 // false when the row is gone. Global scopes do not apply, as in the
 // source framework's newQueryForRestoration, and the write connection is
 // used.
@@ -201,8 +201,8 @@ func (ModelStore) LoadAll(ctx context.Context, key any, ids []any, relations []s
 }
 
 func (meta *Meta[T]) qIdentify(model any) (string, any, []string, string, error) {
-	m, ok := model.(*T)
-	if !ok || m == nil {
+	m, ok := model.(T)
+	if !ok || isNil(m) {
 		return "", nil, nil, "", fmt.Errorf("strata: queueable model of %s is %T", meta.Name, model)
 	}
 	rels := meta.queueRelations(m)
@@ -219,7 +219,7 @@ func (meta *Meta[T]) qIdentifyAll(models any) (string, []any, []string, string, 
 	}
 	ids := make([]any, len(ms))
 	for i := range ms {
-		ids[i] = meta.key(&ms[i])
+		ids[i] = meta.key(ms[i])
 	}
 	return className[T](), ids, meta.queueRelationsAll(ms), meta.queueConnection(), nil
 }
@@ -248,7 +248,7 @@ func (meta *Meta[T]) qLoad(ctx context.Context, id any, relations []string, conn
 	if err != nil || !found {
 		return nil, found, err
 	}
-	return &m, true, nil
+	return m, true, nil
 }
 
 func (meta *Meta[T]) qLoadAll(ctx context.Context, ids []any, relations []string, connection string) (any, error) {
@@ -261,7 +261,7 @@ func (meta *Meta[T]) qLoadAll(ctx context.Context, ids []any, relations []string
 	}
 	byKey := make(map[string]int, len(ms))
 	for i := range ms {
-		byKey[fmt.Sprint(meta.key(&ms[i]))] = i
+		byKey[fmt.Sprint(meta.key(ms[i]))] = i
 	}
 	out := make([]T, 0, len(ids))
 	for _, id := range ids {

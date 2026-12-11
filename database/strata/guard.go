@@ -101,7 +101,7 @@ func (meta *Meta[T]) isGuarded(key string) bool {
 
 // fillGuarded is the source framework's fill: it assigns the fillable
 // attributes in key order and refuses or ignores the others.
-func (meta *Meta[T]) fillGuarded(ctx context.Context, m *T, attrs map[string]any) error {
+func (meta *Meta[T]) fillGuarded(ctx context.Context, m T, attrs map[string]any) error {
 	unguarded := isUnguarded(ctx)
 	keys := slices.Sorted(maps.Keys(attrs))
 	fillable := keys
@@ -139,7 +139,7 @@ func (meta *Meta[T]) fillGuarded(ctx context.Context, m *T, attrs map[string]any
 }
 
 // DiscardedAttributeHandler handles a mass-assignment violation in place
-// of returning it: model is the *T being filled and err the violation.
+// of returning it: model is the T being filled and err the violation.
 // Returning nil lets the fill go on; returning an error stops it.
 type DiscardedAttributeHandler func(model any, keys []string, err *MassAssignmentError) error
 
@@ -172,7 +172,7 @@ func discardViolation(model any, err *MassAssignmentError) error {
 // PreventSilentlyDiscardingAttributes is on. ForceFill skips the rules;
 // the attribute-map helpers that take a context (Q.Create, Update...)
 // also skip them in a context made by Unguarded.
-func Fill[T any](m *T, attrs map[string]any) error {
+func Fill[T any](m T, attrs map[string]any) error {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return err
@@ -182,7 +182,7 @@ func Fill[T any](m *T, attrs map[string]any) error {
 
 // ForceFill assigns attributes to m by column name without the
 // mass-assignment rules; an unknown column is an error.
-func ForceFill[T any](m *T, attrs map[string]any) error {
+func ForceFill[T any](m T, attrs map[string]any) error {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return err

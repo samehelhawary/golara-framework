@@ -150,7 +150,7 @@ func (m *Manager) Provider(driver string, f ProviderFactory) *Manager {
 // "model" option of a "strata" provider gives (the source framework's
 // model class name). foundation.AuthModel registers authprovider.New[T]:
 //
-//	m.Model("User", func(h auth.Hasher) auth.UserProvider { return authprovider.New[User](h) })
+//	m.Model("User", func(h auth.Hasher) auth.UserProvider { return authprovider.New[*User](h) })
 func (m *Manager) Model(name string, f ModelProviderFactory) *Manager {
 	m.mu.Lock()
 	m.models[name] = f

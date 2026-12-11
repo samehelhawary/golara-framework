@@ -102,7 +102,7 @@ func (q *Q[T]) FindManyOrFail(ctx context.Context, ids []any) ([]T, error) {
 	}
 	found := make(map[any]bool, len(items))
 	for i := range items {
-		found[normalizeKey(q.meta.key(&items[i]))] = true
+		found[normalizeKey(q.meta.key(items[i]))] = true
 	}
 	var missing []any
 	for _, id := range unique {
@@ -308,7 +308,7 @@ func qChunkByID[T any](ctx context.Context, q *Q[T], count int, fn func([]T, int
 			}
 			return false, err
 		}
-		last = q.meta.Value(&items[len(items)-1], idx)
+		last = q.meta.Value(items[len(items)-1], idx)
 		if len(items) != count {
 			return true, nil
 		}
@@ -467,13 +467,13 @@ func (q *Q[T]) CursorPaginateWith(ctx context.Context, o query.CursorOptions) (*
 		if !ok {
 			return nil, false
 		}
-		return meta.Value(&m, i), true
+		return meta.Value(m, i), true
 	}
 	retrieved := meta.firesRetrieved(ctx)
 	build := func(r database.Record) (T, error) {
 		m, err := meta.fromRecord(r)
 		if err == nil && retrieved {
-			err = fire(ctx, Retrieved, &m)
+			err = fire(ctx, Retrieved, m)
 		}
 		return m, err
 	}

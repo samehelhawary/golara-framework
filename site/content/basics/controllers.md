@@ -24,7 +24,7 @@ type UserController struct{}
 
 // Show shows the profile of a user.
 func (UserController) Show(c *http.Ctx) error {
-	user, err := strata.FindOrFail[User](c, c.Param("id"))
+	user, err := strata.FindOrFail[*User](c, c.Param("id"))
 	if err != nil {
 		return err
 	}

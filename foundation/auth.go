@@ -45,7 +45,7 @@ func (a *App) Passwords() *passwords.Manager {
 // the "model" option of a "strata" (or "eloquent") user provider in
 // config/auth ("User" in the default configuration):
 //
-//	foundation.AuthModel[models.User](app, "User")
+//	foundation.AuthModel[*models.User](app, "User")
 func AuthModel[T any](a *App, name string) {
 	a.Auth().Model(name, func(h auth.Hasher) auth.UserProvider { return authprovider.New[T](h) })
 }

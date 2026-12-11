@@ -145,17 +145,17 @@ func callHook(ctx context.Context, e Event, m any) (ok bool, err error) {
 // Listener handles a model event. An error from a listener of an "-ing"
 // event cancels the operation; any error stops the remaining listeners
 // and is returned by the operation.
-type Listener[T any] func(ctx context.Context, m *T) error
+type Listener[T any] func(ctx context.Context, m T) error
 
 // registry holds the per-model-type runtime registrations: event
 // listeners and global scopes. Registration is meant for boot time; reads
 // are lock-free.
 type registry[T any] struct {
 	mu sync.Mutex
-	// hooks has bit e set when *T declares the hook method of event e.
+	// hooks has bit e set when T declares the hook method of event e.
 	hooks     uint32
 	listeners atomic.Pointer[[numEvents][]Listener[T]]
-	// broadcasts is true when *T implements BroadcastsEvents.
+	// broadcasts is true when T implements BroadcastsEvents.
 	broadcasts bool
 	scopes     atomic.Pointer[[]globalScope[T]]
 	// names are the dispatcher names of the events, the source
@@ -172,7 +172,7 @@ func registryOf[T any]() *registry[T] {
 		return r.(*registry[T])
 	}
 	r := &registry[T]{broadcasts: isBroadcaster[T]()}
-	model := strings.TrimPrefix(fmt.Sprintf("%T", (*T)(nil)), "*")
+	model := strings.TrimPrefix(fmt.Sprintf("%T", *new(T)), "*")
 	for e := range numEvents {
 		if hasHook[T](e) {
 			r.hooks |= 1 << e
@@ -183,9 +183,9 @@ func registryOf[T any]() *registry[T] {
 	return actual.(*registry[T])
 }
 
-// hasHook reports whether *T declares the hook method of e.
+// hasHook reports whether T declares the hook method of e.
 func hasHook[T any](e Event) bool {
-	var m any = (*T)(nil)
+	var m any = *new(T)
 	switch e {
 	case Retrieved:
 		_, ok := m.(retrievedHook)
@@ -274,14 +274,14 @@ func eventsDisabled(ctx context.Context) bool {
 
 // fire runs the hook method and then the listeners of e on m, stopping
 // at the first error.
-func fire[T any](ctx context.Context, e Event, m *T) error {
+func fire[T any](ctx context.Context, e Event, m T) error {
 	if eventsDisabled(ctx) {
 		return nil
 	}
 	return registryOf[T]().fire(ctx, e, m)
 }
 
-func (r *registry[T]) fire(ctx context.Context, e Event, m *T) error {
+func (r *registry[T]) fire(ctx context.Context, e Event, m T) error {
 	if r.hooks&(1<<e) != 0 {
 		if _, err := callHook(ctx, e, m); err != nil {
 			return err
@@ -322,7 +322,7 @@ func On[T any](e Event, fn Listener[T]) {
 //	Deleting, Deleted, Trashed, Restoring, Restored, Replicating,
 //	ForceDeleting, ForceDeleted
 //
-// as func(ctx context.Context, m *T) error. It is an error for observer to
+// as func(ctx context.Context, m T) error. It is an error for observer to
 // declare none of them.
 func Observe[T any](observer any) error {
 	n := 0
@@ -351,91 +351,91 @@ func observerMethod[T any](o any, e Event) Listener[T] {
 	switch e {
 	case Retrieved:
 		if x, ok := o.(interface {
-			Retrieved(context.Context, *T) error
+			Retrieved(context.Context, T) error
 		}); ok {
 			return x.Retrieved
 		}
 	case Creating:
 		if x, ok := o.(interface {
-			Creating(context.Context, *T) error
+			Creating(context.Context, T) error
 		}); ok {
 			return x.Creating
 		}
 	case Created:
 		if x, ok := o.(interface {
-			Created(context.Context, *T) error
+			Created(context.Context, T) error
 		}); ok {
 			return x.Created
 		}
 	case Updating:
 		if x, ok := o.(interface {
-			Updating(context.Context, *T) error
+			Updating(context.Context, T) error
 		}); ok {
 			return x.Updating
 		}
 	case Updated:
 		if x, ok := o.(interface {
-			Updated(context.Context, *T) error
+			Updated(context.Context, T) error
 		}); ok {
 			return x.Updated
 		}
 	case Saving:
 		if x, ok := o.(interface {
-			Saving(context.Context, *T) error
+			Saving(context.Context, T) error
 		}); ok {
 			return x.Saving
 		}
 	case Saved:
 		if x, ok := o.(interface {
-			Saved(context.Context, *T) error
+			Saved(context.Context, T) error
 		}); ok {
 			return x.Saved
 		}
 	case Deleting:
 		if x, ok := o.(interface {
-			Deleting(context.Context, *T) error
+			Deleting(context.Context, T) error
 		}); ok {
 			return x.Deleting
 		}
 	case Deleted:
 		if x, ok := o.(interface {
-			Deleted(context.Context, *T) error
+			Deleted(context.Context, T) error
 		}); ok {
 			return x.Deleted
 		}
 	case Trashed:
 		if x, ok := o.(interface {
-			Trashed(context.Context, *T) error
+			Trashed(context.Context, T) error
 		}); ok {
 			return x.Trashed
 		}
 	case Restoring:
 		if x, ok := o.(interface {
-			Restoring(context.Context, *T) error
+			Restoring(context.Context, T) error
 		}); ok {
 			return x.Restoring
 		}
 	case Restored:
 		if x, ok := o.(interface {
-			Restored(context.Context, *T) error
+			Restored(context.Context, T) error
 		}); ok {
 			return x.Restored
 		}
 	case Replicating:
 		if x, ok := o.(interface {
-			Replicating(context.Context, *T) error
+			Replicating(context.Context, T) error
 		}); ok {
 			return x.Replicating
 		}
 	case ForceDeleting:
 		if x, ok := o.(interface {
-			ForceDeleting(context.Context, *T) error
+			ForceDeleting(context.Context, T) error
 		}); ok {
 			return x.ForceDeleting
 		}
 	case ForceDeleted:
 		if x, ok := o.(interface {
-			ForceDeleted(context.Context, *T) error
+			ForceDeleted(context.Context, T) error
 		}); ok {
 			return x.ForceDeleted
 		}
@@ -456,12 +456,12 @@ func FlushEventListeners[T any]() {
 // --- quiet operations ------------------------------------------------------------
 
 // SaveQuietly saves m without firing events.
-func SaveQuietly[T any](ctx context.Context, m *T) error { return Save(WithoutEvents(ctx), m) }
+func SaveQuietly[T any](ctx context.Context, m T) error { return Save(WithoutEvents(ctx), m) }
 
 // DeleteQuietly deletes m without firing events.
-func DeleteQuietly[T any](ctx context.Context, m *T) error { return Delete(WithoutEvents(ctx), m) }
+func DeleteQuietly[T any](ctx context.Context, m T) error { return Delete(WithoutEvents(ctx), m) }
 
 // UpdateQuietly fills m with attrs and saves it without firing events.
-func UpdateQuietly[T any](ctx context.Context, m *T, attrs map[string]any) error {
+func UpdateQuietly[T any](ctx context.Context, m T, attrs map[string]any) error {
 	return Update(WithoutEvents(ctx), m, attrs)
 }

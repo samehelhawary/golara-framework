@@ -22,21 +22,21 @@ func ({{ class }}) Store(c *http.Ctx) error {
 
 // Show displays the specified resource.
 func ({{ class }}) Show(c *http.Ctx) error {
-	{{ modelVariable }}, _ := routebind.Get[models.{{ model }}](c, "{{ modelVariable }}")
+	{{ modelVariable }}, _ := routebind.Get[*models.{{ model }}](c, "{{ modelVariable }}")
 	_ = {{ modelVariable }}
 	return nil
 }
 
 // Update updates the specified resource in storage.
 func ({{ class }}) Update(c *http.Ctx) error {
-	{{ modelVariable }}, _ := routebind.Get[models.{{ model }}](c, "{{ modelVariable }}")
+	{{ modelVariable }}, _ := routebind.Get[*models.{{ model }}](c, "{{ modelVariable }}")
 	_ = {{ modelVariable }}
 {{ updateValidation }}	return nil
 }
 
 // Destroy removes the specified resource from storage.
 func ({{ class }}) Destroy(c *http.Ctx) error {
-	{{ modelVariable }}, _ := routebind.Get[models.{{ model }}](c, "{{ modelVariable }}")
+	{{ modelVariable }}, _ := routebind.Get[*models.{{ model }}](c, "{{ modelVariable }}")
 	_ = {{ modelVariable }}
 	return nil
 }

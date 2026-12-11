@@ -50,7 +50,7 @@ func TestModelEventsThroughDispatcher(t *testing.T) {
 		t.Errorf("log = %q", log)
 	}
 	log = nil
-	if _, _, err := Find[testPost](ctx, p.ID); err != nil {
+	if _, _, err := Find[*testPost](ctx, p.ID); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(log, []string{"eloquent.retrieved: strata.testPost a"}) {
