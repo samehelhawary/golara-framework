@@ -57,7 +57,7 @@ func TestGeneratedWiring(t *stdtesting.T) {
 		t.Errorf("transient counters share id %d", a.ID)
 	}
 
-	// Scoped: one per scope, with the sibling built directly.
+	// Scoped: one per scope.
 	s1, s2 := c.NewScope(), c.NewScope()
 	r1, err := container.Make[*Report](s1)
 	if err != nil {
@@ -139,5 +139,27 @@ func TestLaterBindingsReplaceGeneratedOnes(t *stdtesting.T) {
 	app := gtest.NewApp(t, build, gtest.Config("app.key", testKey), gtest.Config("mail.from", "x@example.com"))
 	if got, err := container.Make[*Clock](app.Container()); err != nil || got != own {
 		t.Errorf("Make[*Clock] = %v, %v; want the later binding", got, err)
+	}
+}
+
+// A plain binding of the package replaced after RegisterDI reaches the
+// providers that depend on it: same-package dependencies are resolved
+// through the container, not by calling the generated factory.
+func TestLaterBindingsReachSamePackageDependents(t *stdtesting.T) {
+	build := func() *foundation.Builder {
+		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).
+			WithBindings(func(c *container.Container) {
+				if err := RegisterDI(c); err != nil {
+					t.Fatal(err)
+				}
+				container.Bind(c, func(container.Resolver) (Counter, error) { return Counter{ID: -7}, nil })
+			})
+	}
+	app := gtest.NewApp(t, build, gtest.Config("app.key", testKey), gtest.Config("mail.from", "x@example.com"))
+	s := app.Container().NewScope()
+	t.Cleanup(func() { _ = s.Close() })
+	r, err := container.Make[*Report](s)
+	if err != nil || r.Counter.ID != -7 {
+		t.Errorf("Report.Counter = %+v, %v; want the later binding", r, err)
 	}
 }

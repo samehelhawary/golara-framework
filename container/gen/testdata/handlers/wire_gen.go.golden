@@ -91,7 +91,7 @@ func (h Posts) ShowHandler() http.Handler {
 			return errors.HTTP(401, "Unauthenticated.")
 		}
 		var p6 *Repo
-		p6, err = diNewRepo(r)
+		p6, err = container.Make[*Repo](r)
 		if err != nil {
 			return err
 		}

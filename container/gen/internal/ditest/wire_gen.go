@@ -86,7 +86,7 @@ func diNewReport(r container.Resolver) (*Report, error) {
 	r = container.For[*Report](r)
 	var err error
 	var p0 Counter
-	p0, err = diNewCounter(r)
+	p0, err = container.Make[Counter](r)
 	if err != nil {
 		return zero, err
 	}

@@ -52,7 +52,7 @@ func TestGoldenContent(t *testing.T) {
 		`container.Alias[Doer, *stdhttp.Client](c, container.Named("main"))`,
 		`container.Scoped[*Wrap](c, diNewWrap, container.Tags("wraps"))`,
 		`container.MakeNamed[*stdhttp.Client](r, "main")`,
-		`v.W, err = diNewPlain(r)`,
+		`v.W, err = container.Make[Plain](r)`, // same-package deps go through the container too
 		`config.Get[errors2](app.Config(), "app.err")`,
 		"p1 := r",
 	} {

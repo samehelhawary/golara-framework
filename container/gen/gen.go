@@ -64,12 +64,11 @@
 // which registers every constructor and struct with its lifetime and
 // options; call it from Builder.WithBindings or a provider's Register. Each
 // handler method M gets a method MHandler() http.Handler that resolves its
-// parameters for every request and calls M. Dependencies on services the
-// package itself provides as plain bindings are built by calling their
-// generated factories directly, without a container lookup; everything
-// else goes through the container, so services from other packages, Extend
-// and the contextual bindings of container.When apply. Factories resolve
-// through container.For[T], so When[T, Need] bindings reach them.
+// parameters for every request and calls M. Every dependency is resolved
+// through the container, also those the package provides itself, so
+// Extend, later bindings that replace generated ones and the contextual
+// bindings of container.When apply. Factories resolve through
+// container.For[T], so When[T, Need] bindings reach them.
 //
 // Cycles among the package's providers and parameters that cannot be
 // injected are reported at generation time with their position.
@@ -648,12 +647,6 @@ func (p *parsed) local(d dep) *provider {
 	return nil
 }
 
-// direct reports whether a dependency on pr can call its factory instead
-// of the container: a plain, unconditional binding.
-func direct(pr *provider) bool {
-	return pr != nil && pr.lifetime == "bind" && len(pr.envs) == 0 && len(pr.tags) == 0
-}
-
 func (p *parsed) validate() error {
 	seen := map[string]*provider{}
 	for _, pr := range p.providers {
@@ -957,10 +950,6 @@ func (p *parsed) resolve(w *bytes.Buffer, d dep, target string, declare bool, re
 	}
 	switch d.src.kind {
 	case "":
-		if l := p.local(d); direct(l) {
-			withErr(factoryName(l) + "(r)")
-			return
-		}
 		withErr(fmt.Sprintf("%s.Make[%s](r)", ctr, d.tstr))
 	case "named":
 		withErr(fmt.Sprintf("%s.MakeNamed[%s](r, %q)", ctr, d.tstr, d.src.arg))

@@ -61,7 +61,7 @@ func NewCounter() Counter {
 	return Counter{ID: counters}
 }
 
-// Report depends on a transient sibling, which it builds directly.
+// Report depends on a transient sibling, resolved through the container.
 type Report struct {
 	Counter Counter
 	R       container.Resolver
