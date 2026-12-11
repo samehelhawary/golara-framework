@@ -32,6 +32,7 @@ import (
 	"github.com/samehelhawary/golara-framework/foundation/maintenance"
 	"github.com/samehelhawary/golara-framework/hash"
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/image"
 	"github.com/samehelhawary/golara-framework/queue"
 	"github.com/samehelhawary/golara-framework/redis"
 	"github.com/samehelhawary/golara-framework/session"
@@ -86,6 +87,7 @@ type App struct {
 	gate        *gate.Gate
 	hash        *hash.Manager
 	storage     *filesystem.Manager
+	images      *image.Manager
 	auth        *authServices
 
 	encrypter    *crypt.Encrypter

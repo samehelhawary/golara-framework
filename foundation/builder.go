@@ -311,6 +311,7 @@ func (b *Builder) loadConfiguration(_ context.Context, a *App) error {
 		"hashing":  defaultHashingConfig(e),
 
 		"filesystems": defaultFilesystemsConfig(e, a),
+		"images":      defaultImagesConfig(e),
 		// The source framework's config/session.php defaults, except the
 		// driver: the source defaults to "database" because its application
 		// skeleton ships the sessions migration. Golara keeps "file" until
@@ -432,6 +433,7 @@ func (b *Builder) registerProviders(_ context.Context, a *App) error {
 	if err := a.registerFilesystem(); err != nil {
 		return err
 	}
+	a.registerImages()
 	a.registerRedisLimiters()
 	a.registerSessionDrivers()
 	a.registerAuth()
