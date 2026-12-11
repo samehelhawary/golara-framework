@@ -38,6 +38,10 @@ func (m *Manager) handlerFor(name string, cfg map[string]any, path []string) (sl
 		return m.stream(cfg, m.stdout)
 	case "syslog":
 		return m.syslog(cfg)
+	case "slack":
+		return m.slack(cfg)
+	case "papertrail":
+		return m.papertrail(cfg)
 	case "null":
 		return slog.DiscardHandler, nil
 	case "stack":

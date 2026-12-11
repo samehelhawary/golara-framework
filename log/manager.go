@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/samehelhawary/golara-framework/config"
+	"github.com/samehelhawary/golara-framework/http/client"
 	"github.com/samehelhawary/golara-framework/support/chrono"
 )
 
@@ -51,6 +52,7 @@ type Manager struct {
 	clock  chrono.Clock
 	stdout io.Writer
 	stderr io.Writer
+	http   *client.Factory
 	shared sharedContext
 
 	mu       sync.Mutex

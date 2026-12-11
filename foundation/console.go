@@ -85,7 +85,7 @@ func (a *App) Console() *console.Application {
 		}
 		c := console.New(name, Version)
 		c.SetBasePath(a.BasePath())
-		c.SetMutex(&console.FileMutex{Dir: a.StoragePath("framework", "locks")})
+		c.SetMutex(newIsolationMutex(a))
 		if err := c.Register(frameworkCommands(a)...); err != nil {
 			panic(err) // the framework signatures are constant
 		}
@@ -118,7 +118,8 @@ func (a *App) RunWith(ctx context.Context, args []string, stdin io.Reader, stdou
 }
 
 // MaintenanceMode returns the maintenance mode driver selected by the
-// app.maintenance.driver configuration ("file" by default).
+// app.maintenance.driver configuration: "file" (the default), "array" or
+// "cache" (with app.maintenance.store).
 func (a *App) MaintenanceMode() maintenance.Mode { return a.maintenance }
 
 // IsDownForMaintenance reports whether the application is in maintenance
@@ -135,6 +136,7 @@ func (b *Builder) bootMaintenance(a *App) error {
 	m := maintenance.NewManager(a.StoragePath(), func() string {
 		return config.Get[string](a.config, "app.maintenance.driver")
 	})
+	a.extendMaintenance(m)
 	mode, err := m.Driver()
 	if err != nil {
 		return fmt.Errorf("foundation: maintenance mode: %w", err)

@@ -25,7 +25,8 @@ type Logger interface {
 //  2. Skip the error when it should not be reported: it was already
 //     reported (with DontReportDuplicates), it implements ShouldntReport,
 //     its type was passed to DontReport, a DontReportWhen callback matches,
-//     or the Throttle function rejects it.
+//     the Throttle function rejects it, or a ThrottleUsing callback's
+//     Lottery or rate limit drops it.
 //  3. If the error implements SelfReporter and its Report method returns
 //     true, stop.
 //  4. Run the Report callbacks whose type matches. A callback that returns
@@ -40,6 +41,12 @@ type Handler struct {
 	levels     []func(error) (slog.Level, bool)
 	contexts   []func(context.Context, error) []slog.Attr
 	throttle   func(context.Context, error) bool
+	throttles  []func(context.Context, error) Throttle
+	limiter    func() (RateLimiter, error)
+	localOnce  sync.Once
+	local      *memoryLimiter
+
+	keepThrottleKeys bool
 
 	withoutDuplicates bool
 	recent            recentSet
@@ -179,12 +186,16 @@ func (h *Handler) Report(ctx context.Context, err error) {
 		return
 	}
 	throttle := h.throttle
+	throttles, limiter, keepKeys := h.throttles, h.limiter, h.keepThrottleKeys
 	callbacks := h.callbacks
 	logger := h.logger
 	withoutDuplicates := h.withoutDuplicates
 	h.mu.RUnlock()
 
 	if throttle != nil && !throttle(ctx, err) {
+		return
+	}
+	if h.throttled(ctx, err, throttles, limiter, keepKeys) {
 		return
 	}
 	if withoutDuplicates && !h.recent.add(err) {

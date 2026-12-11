@@ -386,6 +386,7 @@ func (b *Builder) handleExceptions(_ context.Context, a *App) error {
 		a.logCloser = closer
 	}
 	a.handler = errors.NewHandler(a.logger)
+	a.registerCacheLeftovers() // before WithExceptions, which may override it
 	// As in the source framework, errors that carry an HTTP status are
 	// part of normal control flow and are not reported.
 	errors.DontReport[*errors.HTTPError](a.handler)

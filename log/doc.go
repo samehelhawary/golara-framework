@@ -11,8 +11,18 @@
 //	    stderr: {driver: stderr, level: warning, format: json}
 //
 // The drivers are single, daily, monthly, stderr, stdout, errorlog, syslog
-// (Unix only), null and stack, plus custom drivers registered with Extend.
-// The slack driver arrives with the HTTP client in a later phase.
+// (Unix only), slack, papertrail, null and stack, plus custom drivers
+// registered with Extend.
+//
+// The slack driver posts each record to an incoming webhook (url) with the
+// payload of the source framework's Slack handler: an attachment with the
+// level color and the context as fields, or plain text with attachment:
+// false. It sends through the http/client package (WithHTTPClient, or the
+// default factory, so client.Fake captures it).
+//
+// The papertrail driver sends RFC 5424 syslog lines to host:port over UDP
+// (the default), or over tcp or tls (transport), one newline-framed line per
+// message, as the source framework's SyslogUdpHandler channel does.
 //
 // Every channel writes through a handler that adds context attributes to
 // each record. These are the values added with ctxdata.Add and the manager's
