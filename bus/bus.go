@@ -22,6 +22,8 @@ type Dispatcher struct {
 	noAfterResult atomic.Bool
 	reportF       func(ctx context.Context, err error)
 	chains        chainSupport // chains and batches (chain.go)
+	// fake, when set, records dispatches instead (fake.go).
+	fake atomic.Pointer[BusFake]
 }
 
 // New returns a dispatcher pushing jobs through m.
@@ -100,6 +102,13 @@ func (d *Dispatcher) Dispatch(ctx context.Context, job queue.Handler, opts ...Op
 }
 
 func (d *Dispatcher) dispatch(ctx context.Context, job queue.Handler, o options) error {
+	if f := d.fake.Load(); f != nil && f.ShouldFake(job) {
+		kind := kindDispatched
+		if o.sync {
+			kind = kindSync
+		}
+		return f.record(ctx, job, o, kind)
+	}
 	if o.sync {
 		return d.push(ctx, job, o)
 	}
@@ -172,6 +181,9 @@ func (d *Dispatcher) DispatchSync(ctx context.Context, job queue.Handler, opts .
 // DispatchNow runs job's Handle at once through the pipes, without the
 // queue: no payload, no events, no retries.
 func (d *Dispatcher) DispatchNow(ctx context.Context, job queue.Handler) error {
+	if f := d.fake.Load(); f != nil && f.ShouldFake(job) {
+		return f.record(ctx, job, options{}, kindDispatched)
+	}
 	var pipes []Pipe
 	if p := d.pipes.Load(); p != nil {
 		pipes = *p
@@ -203,6 +215,10 @@ func (d *Dispatcher) DispatchUnless(ctx context.Context, cond bool, job queue.Ha
 // response (or command), through concurrency.Defer; errors are reported.
 // After WithoutDispatchingAfterResponses it runs at once.
 func (d *Dispatcher) DispatchAfterResponse(ctx context.Context, job queue.Handler, opts ...Option) {
+	if f := d.fake.Load(); f != nil && f.ShouldFake(job) {
+		f.reportErr(f.record(ctx, job, build(opts), kindAfterResponse))
+		return
+	}
 	// A unique job takes its lock now, as the source's PendingDispatch.
 	l, acquired, err := d.queues.AcquireUniqueLock(ctx, job)
 	if err != nil || !acquired {
@@ -285,7 +301,13 @@ func Dispatch[J queue.Handler](ctx context.Context, job J, opts ...Option) error
 
 // DispatchSync runs job at once on the sync connection.
 func DispatchSync[J queue.Handler](ctx context.Context, job J, opts ...Option) error {
-	return Dispatch(ctx, job, append(opts, OnConnection("sync"))...)
+	d := From(ctx)
+	if d == nil {
+		return ErrNoDispatcher
+	}
+	o := build(opts)
+	o.connection, o.sync, o.key = "sync", true, queue.KeyFor[J]()
+	return d.dispatch(ctx, job, o)
 }
 
 // DispatchNow runs job's Handle at once through the pipes.

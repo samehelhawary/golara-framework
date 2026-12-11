@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
+	"sync/atomic"
 )
 
 // Logger is what the Handler writes reports to. *slog.Logger implements it.
@@ -33,6 +34,9 @@ type Logger interface {
 //     false stops the pipeline.
 //  5. Log the error at its Level, with Context attributes.
 type Handler struct {
+	// fake, when set, records reports instead of the pipeline (see Fake).
+	fake atomic.Pointer[ReportFake]
+
 	mu         sync.RWMutex
 	logger     Logger
 	mappers    []func(error) (error, bool)
@@ -177,6 +181,9 @@ func (h *Handler) ShouldReport(err error) bool {
 // ignored.
 func (h *Handler) Report(ctx context.Context, err error) {
 	if err == nil {
+		return
+	}
+	if f := h.fake.Load(); f != nil && f.intercept(err) {
 		return
 	}
 	h.mu.RLock()

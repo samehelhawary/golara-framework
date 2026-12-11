@@ -81,6 +81,8 @@ type Manager struct {
 	sig signalState
 	// jobHooks: chains and batches (hooks.go).
 	jobHooks atomic.Pointer[JobHooks]
+	// fake, when set, records pushes instead (fake.go).
+	fake atomic.Pointer[QueueFake]
 }
 
 // PayloadHook adds fields to every payload the manager creates, the

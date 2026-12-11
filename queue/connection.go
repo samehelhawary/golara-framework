@@ -134,6 +134,13 @@ func (c *Connection) Later(ctx context.Context, delay time.Duration, job Handler
 // error is returned; an after-commit job waits for the transaction in
 // ctx, and its id is "" when it waits.
 func (c *Connection) PushJob(ctx context.Context, job Handler, o PushOptions) (string, error) {
+	if f := c.m.fake.Load(); f != nil {
+		return f.push(ctx, c, job, o, func() (string, error) { return c.pushJob(ctx, job, o) })
+	}
+	return c.pushJob(ctx, job, o)
+}
+
+func (c *Connection) pushJob(ctx context.Context, job Handler, o PushOptions) (string, error) {
 	if fp, ok := c.driver.(jobPusher); ok {
 		return fp.pushJob(ctx, job, o)
 	}
@@ -196,6 +203,9 @@ func (c *Connection) enqueue(ctx context.Context, job Handler, p *Payload, raw [
 
 // PushRaw pushes an encoded payload.
 func (c *Connection) PushRaw(ctx context.Context, payload []byte, queue string, delay time.Duration) (string, error) {
+	if f := c.m.fake.Load(); f != nil {
+		return f.pushRaw(c, payload, queue, delay)
+	}
 	return c.driver.Push(ctx, c.QueueName(queue), payload, delay)
 }
 

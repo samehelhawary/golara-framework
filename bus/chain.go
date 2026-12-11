@@ -348,6 +348,9 @@ func (d *Dispatcher) UseBatchRepository(r BatchRepository) { d.chains.repo.Store
 
 // batchRepository returns the repository, an in-memory one by default.
 func (d *Dispatcher) batchRepository() BatchRepository {
+	if f := d.fake.Load(); f != nil {
+		return f.repo
+	}
 	d.chains.once.Do(func() {
 		if d.chains.repo.Load() == nil {
 			var r BatchRepository = NewMemoryBatchRepository()

@@ -72,6 +72,7 @@ func (k *kernel) ServeHTTP(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 // Errors that carry an HTTP status (*errors.HTTPError) are not reported, as
 // in the source framework.
 func (a *App) renderError(c *http.Ctx, err error) {
+	errors.RunRenderHook(c, err)
 	a.handler.Report(c, err)
 	if c.W.Written() {
 		return

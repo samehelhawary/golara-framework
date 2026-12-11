@@ -27,6 +27,10 @@ func WithPayloadEdit(ctx context.Context, fn func(*Payload)) context.Context {
 	return context.WithValue(ctx, payloadEditKey{}, &payloadEdit{fn: fn})
 }
 
+// ApplyPayloadEdit runs the payload edit in ctx on p, once, as the next
+// push would: fakes use it to see the chain or batch a dispatch carries.
+func ApplyPayloadEdit(ctx context.Context, p *Payload) { applyPayloadEdit(ctx, p) }
+
 func applyPayloadEdit(ctx context.Context, p *Payload) {
 	if e, ok := ctx.Value(payloadEditKey{}).(*payloadEdit); ok && e.used.CompareAndSwap(false, true) {
 		e.fn(p)

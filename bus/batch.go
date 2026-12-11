@@ -535,6 +535,9 @@ func (pb *PendingBatch) Dispatch(ctx context.Context) (*Batch, error) {
 	if err != nil {
 		return nil, err
 	}
+	if f := d.fake.Load(); f != nil {
+		return f.recordBatch(ctx, pb, false)
+	}
 	b, err := pb.store(ctx, d)
 	if err != nil {
 		return nil, err
@@ -570,6 +573,9 @@ func (pb *PendingBatch) DispatchAfterResponse(ctx context.Context) (*Batch, erro
 	d, err := pb.dispatcher(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if f := d.fake.Load(); f != nil {
+		return f.recordBatch(ctx, pb, true)
 	}
 	b, err := pb.store(ctx, d)
 	if err != nil {
