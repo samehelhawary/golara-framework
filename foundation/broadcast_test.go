@@ -1,0 +1,105 @@
+package foundation
+
+import (
+	"context"
+	stdhttp "net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/samehelhawary/golara-framework/broadcast"
+	"github.com/samehelhawary/golara-framework/container"
+	"github.com/samehelhawary/golara-framework/events"
+	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/routing"
+)
+
+type tenantShipped struct {
+	ID int `json:"id"`
+}
+
+func (tenantShipped) BroadcastOn() []broadcast.Channel {
+	return []broadcast.Channel{broadcast.Private("tenants.1")}
+}
+
+type tenant struct{ ID string }
+
+// Source: BroadcastServiceProvider (the manager binding),
+// ApplicationBuilder::withBroadcasting (the routes and channels),
+// config/broadcasting.php.
+func TestBroadcastWiring(t *testing.T) {
+	env := map[string]string{"BROADCAST_CONNECTION": "log", "QUEUE_CONNECTION": "sync"}
+	app := mustCreate(t, Configure(BasePath(t.TempDir())).
+		WithEnvLookup(func(k string) (string, bool) { v, ok := env[k]; return v, ok }).
+		WithRouting(func(r *routing.Router) {
+			routing.Bind(r, "tenant", func(_ *http.Ctx, b routing.Binding) (*tenant, error) {
+				return &tenant{ID: b.Value}, nil
+			})
+		}).
+		WithBroadcasting(func(m *broadcast.Manager) {
+			m.Channel("tenants.{tenant}", func(_ context.Context, _ any, p broadcast.Params) (any, error) {
+				tn, _ := broadcast.Param[*tenant](p, "tenant")
+				return tn != nil && tn.ID == "1", nil
+			})
+		}, broadcast.RouteMiddleware("api")))
+
+	m := app.Broadcast()
+	if m == nil || broadcast.Default() != m || m.DefaultDriver() != "log" {
+		t.Fatalf("manager = %v (default %v)", m, broadcast.Default())
+	}
+	if got, err := container.Make[*broadcast.Manager](app.Container()); err != nil || got != m {
+		t.Errorf("container binding = %v, %v", got, err)
+	}
+	for _, name := range []string{"log", "null"} {
+		if _, err := m.Connection(name); err != nil {
+			t.Errorf("connection %s: %v", name, err)
+		}
+	}
+	if _, err := m.Connection("redis"); err != nil {
+		t.Errorf("redis connection: %v", err)
+	}
+	if _, err := m.Connection("pusher"); err == nil || !strings.Contains(err.Error(), "Driver [pusher] is not supported") {
+		t.Errorf("pusher without contrib = %v", err)
+	}
+
+	// Dispatched broadcast events go through the manager.
+	rec := broadcast.NewRecorder()
+	m.Set("log", rec)
+	if err := events.DispatchTo(context.Background(), app.Events(), tenantShipped{ID: 9}); err != nil {
+		t.Fatal(err)
+	}
+	if msgs := rec.Messages(); len(msgs) != 1 || msgs[0].Channels[0] != "private-tenants.1" {
+		t.Errorf("broadcasts = %+v", msgs)
+	}
+
+	// The auth route binds the channel parameter through the router.
+	m.Set("log", broadcast.NewRedisBroadcaster(nil, "", ""))
+	m.Channels().ResolveUsersUsing(func(*http.Ctx, string) (any, error) { return &tenant{ID: "u"}, nil })
+	for channel, status := range map[string]int{"private-tenants.1": 200, "private-tenants.2": 403} {
+		req := httptest.NewRequest(stdhttp.MethodPost, "/broadcasting/auth",
+			strings.NewReader(url.Values{"channel_name": {channel}}.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		app.Handler().ServeHTTP(w, req)
+		if w.Code != status {
+			t.Errorf("%s: %d %s", channel, w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestBroadcastDefaultConfig(t *testing.T) {
+	app := mustCreate(t, Configure(BasePath(t.TempDir())).WithEnvLookup(noEnv))
+	if app.Broadcast().DefaultDriver() != "null" {
+		t.Errorf("default = %q", app.Broadcast().DefaultDriver())
+	}
+	cfg := broadcast.ConfigFromRepository(app.Config())
+	pusher := cfg.Connections["pusher"]
+	opts, _ := pusher["options"].(map[string]any)
+	if pusher["driver"] != "pusher" || opts["host"] != "api-mt1.pusher.com" || opts["useTLS"] != true {
+		t.Errorf("pusher config = %v", pusher)
+	}
+	if len(cfg.Connections) != 6 {
+		t.Errorf("connections = %v", cfg.Connections)
+	}
+}

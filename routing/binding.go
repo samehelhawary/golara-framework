@@ -57,6 +57,19 @@ func (r *Router) HasBinding(param string) bool {
 	return ok
 }
 
+// ResolveBinding resolves a parameter with the resolver registered by
+// Bind, outside a route: broadcasting binds channel parameters this way
+// (the source framework's BindingRegistrar::getBindingCallback). bound is
+// false when no resolver is registered for param.
+func (r *Router) ResolveBinding(c *http.Ctx, param, value string) (v any, bound bool, err error) {
+	resolve, ok := r.binders[param]
+	if !ok {
+		return nil, false, nil
+	}
+	v, err = resolve(c, Binding{Param: param, Value: value})
+	return v, true, err
+}
+
 type boundKey struct{ param string }
 
 // Model returns the value bound to a route parameter by SubstituteBindings.

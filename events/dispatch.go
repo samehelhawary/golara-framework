@@ -75,7 +75,7 @@ func dispatchT[E any](ctx context.Context, d *Dispatcher, e E, halt bool) (any, 
 	}
 	t := d.tab.Load()
 	g := t.typed[typeKey[E]()]
-	if t.dynamic() || d.fake.Load() != nil || d.deferring.Load() > 0 || (g != nil && g.afterCommit) {
+	if t.dynamic() || d.fake.Load() != nil || d.deferring.Load() > 0 || (g != nil && g.afterCommit) || broadcasts[E](d) {
 		return d.dispatchValue(ctx, any(e), g, false, halt)
 	}
 	if g == nil {
@@ -163,6 +163,13 @@ func (d *Dispatcher) dispatchValue(ctx context.Context, ev any, g *group, lookup
 }
 
 func (d *Dispatcher) invoke(ctx context.Context, ev any, g *group, lookup, halt bool, nameFn func() string) (any, error) {
+	// As in the source framework, a broadcast event is handed to
+	// broadcasting before its listeners run.
+	if h := d.broadcast.Load(); h != nil && h.match(ev) {
+		if err := h.fn(ctx, ev); err != nil {
+			return nil, err
+		}
+	}
 	t := d.tab.Load()
 	if g == nil && lookup {
 		for _, cand := range t.typed {

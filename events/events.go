@@ -135,6 +135,7 @@ type Dispatcher struct {
 	deferring atomic.Int32
 	queue     atomic.Pointer[QueueFunc]
 	report    atomic.Pointer[func(context.Context, error)]
+	broadcast atomic.Pointer[broadcastHook]
 }
 
 // New returns an empty dispatcher.

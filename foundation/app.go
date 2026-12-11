@@ -18,6 +18,7 @@ import (
 	"github.com/samehelhawary/golara-framework/log"
 
 	"github.com/samehelhawary/golara-framework/auth/gate"
+	"github.com/samehelhawary/golara-framework/broadcast"
 	"github.com/samehelhawary/golara-framework/bus"
 	"github.com/samehelhawary/golara-framework/cache"
 	"github.com/samehelhawary/golara-framework/cache/ratelimit"
@@ -88,6 +89,7 @@ type App struct {
 	hash        *hash.Manager
 	storage     *filesystem.Manager
 	images      *image.Manager
+	broadcast   *broadcast.Manager
 	auth        *authServices
 
 	encrypter    *crypt.Encrypter
