@@ -20,13 +20,23 @@ type FailedConfig struct {
 	Path string
 	// Limit is how many jobs the file driver keeps (100 by default).
 	Limit int
+	// Application is the application name (app.name), which drivers such
+	// as dynamodb store with each job.
+	Application string
+	// Options is the whole queue.failed section, for drivers registered
+	// with ExtendFailed.
+	Options map[string]any
 }
 
 // NewFailedJobProvider returns the failed-job store cfg selects, following
 // the source framework's QueueServiceProvider. db resolves the database
 // drivers' connections; locks, when not nil, gives the lock store the
-// file driver uses. The dynamodb driver is not built in.
+// file driver uses. Other drivers, such as contrib/aws's dynamodb, are
+// registered with ExtendFailed.
 func NewFailedJobProvider(cfg FailedConfig, db DBResolver, locks func() cache.LockProvider) (FailedJobProvider, error) {
+	if f, ok := failedDriver(cfg.Driver); ok {
+		return f(context.Background(), cfg)
+	}
 	switch cfg.Driver {
 	case "null":
 		return NullFailedJobProvider{}, nil

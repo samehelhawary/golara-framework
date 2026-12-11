@@ -27,8 +27,22 @@ func batchQueueCommands(a *App) []console.Command {
 // table; the default "memory" driver keeps them in the process, which
 // serves the sync, background and deferred connections until the
 // application skeleton ships the table (the source defaults to database).
+// Drivers registered with bus.ExtendBatches, such as contrib/aws's
+// dynamodb, are selected by name.
 func (a *App) batchRepository() bus.BatchRepository {
 	driver, _ := a.config.String("queue.batching.driver")
+	if f, ok := bus.BatchDriver(driver); ok {
+		opts, _ := a.config.Map("queue.batching")
+		r, err := f(context.Background(), bus.BatchConfig{
+			Driver:      driver,
+			Application: config.Get[string](a.config, "app.name"),
+			Options:     opts,
+		})
+		if err != nil {
+			return bus.BatchRepositoryError{Err: err}
+		}
+		return r
+	}
 	switch driver {
 	case "database":
 		conn := config.Get[string](a.config, "queue.batching.database")

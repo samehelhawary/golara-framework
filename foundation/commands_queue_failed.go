@@ -65,6 +65,8 @@ func failedJobsConfig(a *App) queue.FailedConfig {
 		Path:     config.Get[string](r, "queue.failed.path"),
 		Limit:    config.Get[int](r, "queue.failed.limit"),
 	}
+	cfg.Application = config.Get[string](r, "app.name")
+	cfg.Options, _ = r.Map("queue.failed")
 	if cfg.Path == "" {
 		cfg.Path = a.StoragePath("framework", "cache", "failed-jobs.json")
 	}
