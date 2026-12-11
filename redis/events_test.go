@@ -141,7 +141,9 @@ func TestCommandExecutedEvent(t *testing.T) {
 	names := make([]string, len(got))
 	for i, e := range got {
 		names[i] = e.Command
-		if e.ConnectionName != "default" || e.Time <= 0 {
+		// Time may be 0: Go's monotonic clock on Windows ticks in about
+		// half a millisecond, longer than a local command takes.
+		if e.ConnectionName != "default" || e.Time < 0 {
 			t.Errorf("event %d = %+v", i, e)
 		}
 	}
