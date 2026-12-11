@@ -17,10 +17,10 @@ import (
 type elUser struct {
 	Model
 	ID       int64
-	Posts    []elPost
+	Posts    []*elPost
 	Latest   *elPost
-	Roles    []elRole
-	Comments []elComment
+	Roles    []*elRole
+	Comments []*elComment
 }
 
 type elPost struct {
@@ -44,43 +44,43 @@ type elRole struct {
 }
 
 var elUserRel = struct {
-	Posts    *Relation[elUser, elPost]
-	Latest   *Relation[elUser, elPost]
-	Roles    *Relation[elUser, elRole]
-	Comments *Relation[elUser, elComment]
+	Posts    *Relation[*elUser, *elPost]
+	Latest   *Relation[*elUser, *elPost]
+	Roles    *Relation[*elUser, *elRole]
+	Comments *Relation[*elUser, *elComment]
 }{
-	Posts:  &Relation[elUser, elPost]{Name: "posts", Kind: HasMany, Many: func(m *elUser) *[]elPost { return &m.Posts }},
-	Latest: &Relation[elUser, elPost]{Name: "latest", Kind: HasOne, One: func(m *elUser) **elPost { return &m.Latest }},
-	Roles: &Relation[elUser, elRole]{Name: "roles", Kind: BelongsToMany, Table: "el_role_user",
-		Many: func(m *elUser) *[]elRole { return &m.Roles }},
-	Comments: &Relation[elUser, elComment]{Name: "comments", Kind: HasManyThrough, Through: ThroughOf[elPost](),
-		Many: func(m *elUser) *[]elComment { return &m.Comments }},
+	Posts:  &Relation[*elUser, *elPost]{Name: "posts", Kind: HasMany, Many: func(m *elUser) *[]*elPost { return &m.Posts }},
+	Latest: &Relation[*elUser, *elPost]{Name: "latest", Kind: HasOne, One: func(m *elUser) **elPost { return &m.Latest }},
+	Roles: &Relation[*elUser, *elRole]{Name: "roles", Kind: BelongsToMany, Table: "el_role_user",
+		Many: func(m *elUser) *[]*elRole { return &m.Roles }},
+	Comments: &Relation[*elUser, *elComment]{Name: "comments", Kind: HasManyThrough, Through: ThroughOf[*elPost](),
+		Many: func(m *elUser) *[]*elComment { return &m.Comments }},
 }
 
 func init() {
-	Register(&Meta[elUser]{
+	Register(&Meta[*elUser]{
 		Name: "User", Table: "el_users", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns:   []string{"id"},
-		Relations: []Relationship[elUser]{elUserRel.Posts, elUserRel.Latest, elUserRel.Roles, elUserRel.Comments},
+		Relations: []Relationship[*elUser]{elUserRel.Posts, elUserRel.Latest, elUserRel.Roles, elUserRel.Comments},
 		Ptr:       func(m *elUser, _ int) any { return &m.ID },
 		Value:     func(m *elUser, _ int) any { return m.ID },
 		State:     func(m *elUser) *State { return m.StrataState() },
 	})
-	Register(&Meta[elPost]{
+	Register(&Meta[*elPost]{
 		Name: "Post", Table: "el_posts", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "user_id", "created_at"},
 		Ptr:     func(m *elPost, i int) any { return []any{&m.ID, &m.UserID, &m.CreatedAt}[i] },
 		Value:   func(m *elPost, i int) any { return []any{m.ID, m.UserID, m.CreatedAt}[i] },
 		State:   func(m *elPost) *State { return m.StrataState() },
 	})
-	Register(&Meta[elComment]{
+	Register(&Meta[*elComment]{
 		Name: "Comment", Table: "el_comments", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "post_id", "created_at"},
 		Ptr:     func(m *elComment, i int) any { return []any{&m.ID, &m.PostID, &m.CreatedAt}[i] },
 		Value:   func(m *elComment, i int) any { return []any{m.ID, m.PostID, m.CreatedAt}[i] },
 		State:   func(m *elComment) *State { return m.StrataState() },
 	})
-	Register(&Meta[elRole]{
+	Register(&Meta[*elRole]{
 		Name: "Role", Table: "el_roles", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "created_at"},
 		Ptr:     func(m *elRole, i int) any { return []any{&m.ID, &m.CreatedAt}[i] },
@@ -141,7 +141,7 @@ func elIDs[T any](models []T) []int64 {
 	meta, _ := MetaOf[T]()
 	out := make([]int64, len(models))
 	for i := range models {
-		out[i], _ = meta.Value(&models[i], 0).(int64)
+		out[i], _ = meta.Value(models[i], 0).(int64)
 	}
 	return out
 }
@@ -166,23 +166,23 @@ func runEagerLimits(t *testing.T, conn *database.Connection) {
 	cases := []struct {
 		name   string
 		with   any
-		ids    func(u elUser) []int64
+		ids    func(u *elUser) []int64
 		u1, u2 []int64
 	}{
-		{"belongsToMany", elUserRel.Roles.Constrain(func(q *Q[elRole]) { q.Latest("created_at").Limit(2) }),
-			func(u elUser) []int64 { return elIDs(u.Roles) }, []int64{3, 2}, []int64{6, 5}},
-		{"belongsToManyWithOffset", elUserRel.Roles.Constrain(func(q *Q[elRole]) { q.Latest("created_at").Limit(2).Offset(1) }),
-			func(u elUser) []int64 { return elIDs(u.Roles) }, []int64{2, 1}, []int64{5, 4}},
-		{"hasMany", elUserRel.Posts.Constrain(func(q *Q[elPost]) { q.Latest("created_at").Limit(2) }),
-			func(u elUser) []int64 { return elIDs(u.Posts) }, []int64{3, 2}, []int64{6, 5}},
-		{"hasManyWithOffset", elUserRel.Posts.Constrain(func(q *Q[elPost]) { q.Latest("created_at").Take(2).Skip(1) }),
-			func(u elUser) []int64 { return elIDs(u.Posts) }, []int64{2, 1}, []int64{5, 4}},
-		{"hasManyThrough", elUserRel.Comments.Constrain(func(q *Q[elComment]) { q.Latest("el_comments.created_at").Limit(2) }),
-			func(u elUser) []int64 { return elIDs(u.Comments) }, []int64{3, 2}, []int64{6, 5}},
-		{"hasManyThroughWithOffset", elUserRel.Comments.Constrain(func(q *Q[elComment]) { q.Latest("el_comments.created_at").Limit(2).Offset(1) }),
-			func(u elUser) []int64 { return elIDs(u.Comments) }, []int64{2, 1}, []int64{5, 4}},
-		{"hasOne", elUserRel.Latest.Constrain(func(q *Q[elPost]) { q.Latest("created_at").Limit(1) }),
-			func(u elUser) []int64 {
+		{"belongsToMany", elUserRel.Roles.Constrain(func(q *Q[*elRole]) { q.Latest("created_at").Limit(2) }),
+			func(u *elUser) []int64 { return elIDs(u.Roles) }, []int64{3, 2}, []int64{6, 5}},
+		{"belongsToManyWithOffset", elUserRel.Roles.Constrain(func(q *Q[*elRole]) { q.Latest("created_at").Limit(2).Offset(1) }),
+			func(u *elUser) []int64 { return elIDs(u.Roles) }, []int64{2, 1}, []int64{5, 4}},
+		{"hasMany", elUserRel.Posts.Constrain(func(q *Q[*elPost]) { q.Latest("created_at").Limit(2) }),
+			func(u *elUser) []int64 { return elIDs(u.Posts) }, []int64{3, 2}, []int64{6, 5}},
+		{"hasManyWithOffset", elUserRel.Posts.Constrain(func(q *Q[*elPost]) { q.Latest("created_at").Take(2).Skip(1) }),
+			func(u *elUser) []int64 { return elIDs(u.Posts) }, []int64{2, 1}, []int64{5, 4}},
+		{"hasManyThrough", elUserRel.Comments.Constrain(func(q *Q[*elComment]) { q.Latest("el_comments.created_at").Limit(2) }),
+			func(u *elUser) []int64 { return elIDs(u.Comments) }, []int64{3, 2}, []int64{6, 5}},
+		{"hasManyThroughWithOffset", elUserRel.Comments.Constrain(func(q *Q[*elComment]) { q.Latest("el_comments.created_at").Limit(2).Offset(1) }),
+			func(u *elUser) []int64 { return elIDs(u.Comments) }, []int64{2, 1}, []int64{5, 4}},
+		{"hasOne", elUserRel.Latest.Constrain(func(q *Q[*elPost]) { q.Latest("created_at").Limit(1) }),
+			func(u *elUser) []int64 {
 				if u.Latest == nil {
 					return nil
 				}
@@ -192,7 +192,7 @@ func runEagerLimits(t *testing.T, conn *database.Connection) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			log.reset()
-			users, err := Query[elUser](ctx).With(c.with).OrderBy("id").Get(ctx)
+			users, err := Query[*elUser](ctx).With(c.with).OrderBy("id").Get(ctx)
 			must(t, err)
 			if len(users) != 2 {
 				t.Fatalf("users = %d", len(users))
@@ -219,32 +219,32 @@ func TestEagerLimitSQL(t *testing.T) {
 		with any
 		sql  string
 	}{
-		{elUserRel.Posts.Constrain(func(q *Q[elPost]) { q.Latest("created_at").Limit(2) }),
+		{elUserRel.Posts.Constrain(func(q *Q[*elPost]) { q.Latest("created_at").Limit(2) }),
 			`select * from (select *, row_number() over (partition by "el_posts"."user_id" order by "created_at" desc) as "laravel_row" from "el_posts" where "el_posts"."user_id" in (?, ?)) as "laravel_table" where "laravel_row" <= 2 order by "laravel_row"`},
-		{elUserRel.Posts.Constrain(func(q *Q[elPost]) { q.Limit(2).Offset(1) }),
+		{elUserRel.Posts.Constrain(func(q *Q[*elPost]) { q.Limit(2).Offset(1) }),
 			`select * from (select *, row_number() over (partition by "el_posts"."user_id") as "laravel_row" from "el_posts" where "el_posts"."user_id" in (?, ?)) as "laravel_table" where "laravel_row" <= 3 and "laravel_row" > 1 order by "laravel_row"`},
-		{elUserRel.Roles.Constrain(func(q *Q[elRole]) { q.Limit(1) }),
+		{elUserRel.Roles.Constrain(func(q *Q[*elRole]) { q.Limit(1) }),
 			`row_number() over (partition by "el_role_user"."user_id") as "laravel_row"`},
-		{elUserRel.Comments.Constrain(func(q *Q[elComment]) { q.Limit(1) }),
+		{elUserRel.Comments.Constrain(func(q *Q[*elComment]) { q.Limit(1) }),
 			`row_number() over (partition by "el_posts"."user_id") as "laravel_row"`},
 	} {
 		log.reset()
-		_, err := Query[elUser](ctx).With(c.with).Get(ctx)
+		_, err := Query[*elUser](ctx).With(c.with).Get(ctx)
 		must(t, err)
 		if log.count() != 2 || !strings.Contains(log.sql[1], c.sql) {
 			t.Errorf("eager SQL = %q\nwant %q", log.sql, c.sql)
 		}
 	}
 	// An offset alone stays a plain offset, as in the source.
-	rq := Query[elPost](ctx).Offset(1)
+	rq := Query[*elPost](ctx).Offset(1)
 	relEagerLimit(elUserRel.Posts, rq)
 	if cl := rq.Builder().Clauses(); cl.GroupLimit != nil || !cl.HasOffset {
 		t.Errorf("offset alone: group limit %v, offset %v", cl.GroupLimit, cl.HasOffset)
 	}
 	// A limit on a relation query for one parent stays a plain limit.
-	u, err := FindOrFail[elUser](ctx, 1)
+	u, err := FindOrFail[*elUser](ctx, 1)
 	must(t, err)
-	sqlText, err := elUserRel.Posts.Query(ctx, &u).Limit(2).ToSQL()
+	sqlText, err := elUserRel.Posts.Query(ctx, u).Limit(2).ToSQL()
 	must(t, err)
 	if strings.Contains(sqlText, "laravel_row") || !strings.HasSuffix(sqlText, "limit 2") {
 		t.Errorf("single-parent SQL = %s", sqlText)
@@ -277,9 +277,9 @@ func TestEagerLimitLegacyColumn(t *testing.T) {
 			qc = legacyConn{conn}
 		}
 		b := func() *query.Builder { return query.NewBuilder(qc, query.MySQLGrammar{}, nil) }
-		posts, _ := relGroupLimitColumn(elUserRel.Posts, &Q[elPost]{b: b()})
-		roles, _ := relGroupLimitColumn(elUserRel.Roles, &Q[elRole]{b: b()})
-		comments, _ := relGroupLimitColumn(elUserRel.Comments, &Q[elComment]{b: b()})
+		posts, _ := relGroupLimitColumn(elUserRel.Posts, &Q[*elPost]{b: b()})
+		roles, _ := relGroupLimitColumn(elUserRel.Roles, &Q[*elRole]{b: b()})
+		comments, _ := relGroupLimitColumn(elUserRel.Comments, &Q[*elComment]{b: b()})
 		got := posts + "," + roles + "," + comments
 		want := "el_posts.user_id,el_role_user.user_id,el_posts.user_id"
 		if legacy {
@@ -290,9 +290,9 @@ func TestEagerLimitLegacyColumn(t *testing.T) {
 		}
 	}
 	// Kinds without a per-parent limit keep the plain limit.
-	bt := &Relation[elPost, elUser]{Name: "user", Kind: BelongsTo, One: func(*elPost) **elUser { return nil }}
+	bt := &Relation[*elPost, *elUser]{Name: "user", Kind: BelongsTo, One: func(*elPost) **elUser { return nil }}
 	must(t, bt.Resolve())
-	if _, ok := relGroupLimitColumn(bt, &Q[elUser]{b: query.NewBuilder(conn, query.SQLiteGrammar{}, nil)}); ok {
+	if _, ok := relGroupLimitColumn(bt, &Q[*elUser]{b: query.NewBuilder(conn, query.SQLiteGrammar{}, nil)}); ok {
 		t.Error("belongsTo has a group limit column")
 	}
 }
@@ -304,9 +304,9 @@ func TestEagerLimitMorph(t *testing.T) {
 	ctx, _, log := mpSetup(t)
 	mpSeed(ctx, t)
 	log.reset()
-	posts, err := Query[mpPost](ctx).With(
-		mpPostComments.Constrain(func(q *Q[mpComment]) { q.OrderByDesc("id").Limit(1) }),
-		mpPostTags.Constrain(func(q *Q[mpTag]) { q.OrderBy("mp_tags.id").Limit(1) }),
+	posts, err := Query[*mpPost](ctx).With(
+		mpPostComments.Constrain(func(q *Q[*mpComment]) { q.OrderByDesc("id").Limit(1) }),
+		mpPostTags.Constrain(func(q *Q[*mpTag]) { q.OrderBy("mp_tags.id").Limit(1) }),
 	).OrderBy("id").Get(ctx)
 	must(t, err)
 	if log.count() != 3 ||
@@ -327,7 +327,7 @@ func TestEagerLimitBelongsTo(t *testing.T) {
 	ctx, _, log := rlSetup(t)
 	rlSeed(ctx, t, 2, 2, 0)
 	log.reset()
-	_, err := Query[rlPost](ctx).With(rlPostRel.Author.Constrain(func(q *Q[rlUser]) { q.Limit(1) })).Get(ctx)
+	_, err := Query[*rlPost](ctx).With(rlPostRel.Author.Constrain(func(q *Q[*rlUser]) { q.Limit(1) })).Get(ctx)
 	must(t, err)
 	if log.count() != 2 || strings.Contains(log.sql[1], "laravel_row") || !strings.HasSuffix(log.sql[1], "limit 1") {
 		t.Errorf("queries = %q", log.sql)

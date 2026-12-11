@@ -9,17 +9,17 @@ import "context"
 // like the source framework it saves each model as it is. Every model is
 // saved at most once, so relations that loop back to a model already
 // pushed (a parent loaded into its children) are safe.
-func Push[T any](ctx context.Context, m *T) error {
+func Push[T any](ctx context.Context, m T) error {
 	return pushModel(ctx, m, map[any]bool{})
 }
 
 // PushQuietly is Push without model events.
-func PushQuietly[T any](ctx context.Context, m *T) error {
+func PushQuietly[T any](ctx context.Context, m T) error {
 	return Push(WithoutEvents(ctx), m)
 }
 
-func pushModel[T any](ctx context.Context, m *T, seen map[any]bool) error {
-	if m == nil || seen[m] {
+func pushModel[T any](ctx context.Context, m T, seen map[any]bool) error {
+	if isNil(m) || seen[m] {
 		return nil
 	}
 	seen[m] = true
@@ -47,7 +47,7 @@ func pushModel[T any](ctx context.Context, m *T, seen map[any]bool) error {
 // pusher pushes the models of a loaded relation (implemented by
 // *Relation[P, R]).
 type pusher[P any] interface {
-	pushRelated(ctx context.Context, p *P, seen map[any]bool) error
+	pushRelated(ctx context.Context, p P, seen map[any]bool) error
 }
 
 // morphPusher pushes a MorphTo target (implemented by *morphOf[T]).
@@ -56,14 +56,14 @@ type morphPusher interface {
 }
 
 func (m *morphOf[T]) push(ctx context.Context, model any, seen map[any]bool) error {
-	t, ok := model.(*T)
+	t, ok := model.(T)
 	if !ok {
 		return nil
 	}
 	return pushModel(ctx, t, seen)
 }
 
-func (r *Relation[P, R]) pushRelated(ctx context.Context, p *P, seen map[any]bool) error {
+func (r *Relation[P, R]) pushRelated(ctx context.Context, p P, seen map[any]bool) error {
 	if !r.isLoaded(p) {
 		return nil
 	}
@@ -86,7 +86,7 @@ func (r *Relation[P, R]) pushRelated(ctx context.Context, p *P, seen map[any]boo
 	}
 	s := *r.Many(p)
 	for i := range s {
-		if err := pushModel(ctx, &s[i], seen); err != nil {
+		if err := pushModel(ctx, s[i], seen); err != nil {
 			return err
 		}
 	}

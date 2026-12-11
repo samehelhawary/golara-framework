@@ -56,7 +56,9 @@ func TestGoSnippetsCompile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.RemoveAll(dir) })
+	if os.Getenv("DOCSITE_KEEP") == "" {
+		t.Cleanup(func() { os.RemoveAll(dir) })
+	}
 	gens, origin, err := s.WritePackages(dir)
 	if err != nil {
 		t.Fatal(err)

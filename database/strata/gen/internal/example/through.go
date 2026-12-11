@@ -10,11 +10,11 @@ import (
 //golara:model
 type Region struct {
 	orm.IDModel
-	Name        string `db:"name" fillable:""`
-	Sales       []Sale `rel:"hasManyThrough,through=Store"`
-	FirstSale   *Sale  `rel:"hasOneThrough,through=Store,withDefault"`
-	LatestSale  *Sale  `rel:"hasOneThrough,through=Store,latestOfMany"`
-	BiggestSale *Sale  `rel:"hasOneThrough,through=Store,ofMany=amount|id:max"`
+	Name        string  `db:"name" fillable:""`
+	Sales       []*Sale `rel:"hasManyThrough,through=Store"`
+	FirstSale   *Sale   `rel:"hasOneThrough,through=Store,withDefault"`
+	LatestSale  *Sale   `rel:"hasOneThrough,through=Store,latestOfMany"`
+	BiggestSale *Sale   `rel:"hasOneThrough,through=Store,ofMany=amount|id:max"`
 }
 
 // Store belongs to a region; it has its latest and its biggest sale.

@@ -37,7 +37,7 @@ func TestIntegrationThroughAndOfMany(t *testing.T) {
 				must(t, conn.Statement(ctx, s))
 			}
 
-			countries, err := Query[thCountry](ctx).With("posts.comments", "firstPost", "anyPost").OrderBy("id").Get(ctx)
+			countries, err := Query[*thCountry](ctx).With("posts.comments", "firstPost", "anyPost").OrderBy("id").Get(ctx)
 			must(t, err)
 			if got := thTitles(countries[0].Posts); got != "p1,p2,p3" {
 				t.Errorf("egypt posts = %s", got)
@@ -46,19 +46,19 @@ func TestIntegrationThroughAndOfMany(t *testing.T) {
 				countries[2].FirstPost != nil || countries[2].AnyPost == nil {
 				t.Errorf("countries = %+v", countries)
 			}
-			all, err := thCountryRel.Posts.Query(ctx, &countries[0]).WithTrashedParents().OrderBy("th_posts.id").Get(ctx)
+			all, err := thCountryRel.Posts.Query(ctx, countries[0]).WithTrashedParents().OrderBy("th_posts.id").Get(ctx)
 			must(t, err)
 			if got := thTitles(all); got != "p1,p2,p3,p5" {
 				t.Errorf("with trashed = %s", got)
 			}
 
-			users, err := Query[thUser](ctx).With("latestLogin", "th_logins", "topPrice", "cheapPrice").OrderBy("id").Get(ctx)
+			users, err := Query[*thUser](ctx).With("latestLogin", "th_logins", "topPrice", "cheapPrice").OrderBy("id").Get(ctx)
 			must(t, err)
 			if users[0].LatestLogin.ID != 3 || users[0].FirstLogin.ID != 1 || users[0].TopPrice.ID != 3 || users[0].CheapPrice.ID != 1 ||
 				users[1].TopPrice.ID != 5 || users[2].LatestLogin != nil || users[2].CheapPrice == nil {
 				t.Errorf("one of many = %+v / %+v / %+v", users[0], users[1], users[2])
 			}
-			top, ok, err := thUserRel.TopPrice.First(ctx, &users[0])
+			top, ok, err := thUserRel.TopPrice.First(ctx, users[0])
 			if err != nil || !ok || top.ID != 3 {
 				t.Errorf("top price = %+v %v %v", top, ok, err)
 			}

@@ -25,7 +25,7 @@ func newUniqueID(kind string) (string, error) {
 
 // setUniqueIDs gives every empty unique ID column a new ID, the source
 // framework's setUniqueIds, run before the creating event.
-func (meta *Meta[T]) setUniqueIDs(m *T) error {
+func (meta *Meta[T]) setUniqueIDs(m T) error {
 	if meta.UniqueIDs == "" {
 		return nil
 	}

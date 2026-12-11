@@ -26,21 +26,21 @@ import (
 //		Commentable     *strata.Morph `rel:"morphTo"`
 //	}
 //
-//	post, ok := strata.As[Post](comment.Commentable)
+//	post, ok := strata.As[*Post](comment.Commentable)
 type Morph struct {
 	// Type is the morph alias of the model (see MorphAlias).
 	Type string
-	// Model is a *T of the model type registered for Type.
+	// Model is a T of the model type registered for Type.
 	Model any
 }
 
-// As returns the model of a MorphTo field as a *T; ok is false when m is
+// As returns the model of a MorphTo field as a T; ok is false when m is
 // nil or holds another type.
-func As[T any](m *Morph) (*T, bool) {
+func As[T any](m *Morph) (T, bool) {
 	if m == nil {
-		return nil, false
+		return *new(T), false
 	}
-	t, ok := m.Model.(*T)
+	t, ok := m.Model.(T)
 	return t, ok
 }
 
@@ -53,7 +53,7 @@ func As[T any](m *Morph) (*T, bool) {
 // constraint of a string path, or build it with Relation.MorphWith and
 // MorphConstrain:
 //
-//	strata.Query[Comment](ctx).With(map[string]any{
+//	strata.Query[*Comment](ctx).With(map[string]any{
 //		"commentable": strata.MorphTypes{With: map[string][]any{"post": {"author"}}},
 //	})
 //
@@ -198,7 +198,7 @@ func relResolveMorph[P, R any](r *Relation[P, R]) error {
 	}
 	var ok bool
 	if r.Kind == MorphTo {
-		if _, ok = any((*R)(nil)).(*Morph); !ok {
+		if _, ok = any(*new(R)).(*Morph); !ok {
 			return fail("the related type must be strata.Morph")
 		}
 		if _, ok = pm.column(r.MorphType); !ok {
@@ -282,7 +282,7 @@ func relMorphClass[P, R any](r *Relation[P, R]) (string, error) {
 // to p's key and P's alias (MorphOne, MorphMany), or the pivot query
 // (MorphToMany, MorphedByMany). A MorphTo relation has no single related
 // type, so its query fails; use MorphQuery.
-func relMorphQuery[P, R any](ctx context.Context, r *Relation[P, R], p *P) *Q[R] {
+func relMorphQuery[P, R any](ctx context.Context, r *Relation[P, R], p P) *Q[R] {
 	switch r.Kind {
 	case MorphTo:
 		return errQ[R](fmt.Errorf("strata: %s.%s is a morphTo relation: query it with strata.MorphQuery[T]", r.pm.Name, r.Name))
@@ -313,7 +313,7 @@ func relMorphQuery[P, R any](ctx context.Context, r *Relation[P, R], p *P) *Q[R]
 // points at, as a query for T (the source framework's
 // $comment->commentable()): a *ClassMorphViolationError when T has no
 // alias, and an error when p points at another type.
-func MorphQuery[T, P any](ctx context.Context, r *Relation[P, Morph], p *P) *Q[T] {
+func MorphQuery[T, P any](ctx context.Context, r *Relation[P, *Morph], p P) *Q[T] {
 	if err := r.Resolve(); err != nil {
 		return errQ[T](err)
 	}
@@ -348,7 +348,7 @@ func mustMeta[T any]() *Meta[T] {
 }
 
 // morphTypeOf returns the type column value of p ("" when NULL).
-func relMorphTypeOf[P, R any](r *Relation[P, R], p *P) (string, error) {
+func relMorphTypeOf[P, R any](r *Relation[P, R], p P) (string, error) {
 	i, _ := r.pm.column(r.MorphType)
 	v := r.pm.Value(p, i)
 	if s, ok := v.(*string); ok {
@@ -366,7 +366,7 @@ func relMorphTypeOf[P, R any](r *Relation[P, R], p *P) (string, error) {
 // --- eager loading -----------------------------------------------------------
 
 // morphEager eager loads a morph relation for all parents.
-func relMorphEager[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection, parents []*P, n *eagerNode[P]) error {
+func relMorphEager[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection, parents []P, n *eagerNode[P]) error {
 	switch r.Kind {
 	case MorphTo:
 		return relMorphToEager(ctx, r, conn, parents, n)
@@ -416,7 +416,7 @@ func relMorphEager[P, R any](ctx context.Context, r *Relation[P, R], conn *datab
 		// The first result of a key wins, as for HasOne.
 		dict := make(map[any]int, len(results))
 		for i := range results {
-			if k, _, ok := matchKey(r.rm.Value(&results[i], r.rCol)); ok {
+			if k, _, ok := matchKey(r.rm.Value(results[i], r.rCol)); ok {
 				if _, seen := dict[k]; !seen {
 					dict[k] = i
 				}
@@ -431,19 +431,19 @@ func relMorphEager[P, R any](ctx context.Context, r *Relation[P, R], conn *datab
 // morphMatchOne assigns MorphOne results, and the default model (with its
 // morph id and type set, as the source's MorphOne::newRelatedInstanceFor)
 // to parents without one when the relation has WithDefault.
-func relMorphMatchOne[P, R any](r *Relation[P, R], parents []*P, results []R, dict map[any]int, alias string) {
+func relMorphMatchOne[P, R any](r *Relation[P, R], parents []P, results []R, dict map[any]int, alias string) {
 	if r.Kind != MorphOne {
 		return
 	}
 	for _, p := range parents {
 		if k, _, ok := matchKey(r.pm.Value(p, r.pCol)); ok {
 			if i, found := dict[k]; found {
-				*r.One(p) = &results[i]
+				*r.One(p) = results[i]
 				continue
 			}
 		}
 		if r.WithDefault {
-			m := new(R)
+			m := r.rm.New()
 			_ = r.rm.set(m, r.rCol, r.pm.Value(p, r.pCol))
 			if i, ok := r.rm.column(r.MorphType); ok {
 				_ = r.rm.set(m, i, alias)
@@ -470,21 +470,21 @@ func relMorphSpec[P, R any](r *Relation[P, R], n *eagerNode[P]) (MorphTypes, err
 }
 
 // setMorphField stores m in p's MorphTo field.
-func relSetMorphField[P, R any](r *Relation[P, R], p *P, m *Morph) {
-	if v, ok := any(m).(*R); ok {
+func relSetMorphField[P, R any](r *Relation[P, R], p P, m *Morph) {
+	if v, ok := any(m).(R); ok {
 		*r.One(p) = v
 	}
 }
 
 // morphField returns p's MorphTo field.
-func relMorphField[P, R any](r *Relation[P, R], p *P) *Morph {
+func relMorphField[P, R any](r *Relation[P, R], p P) *Morph {
 	m, _ := any(*r.One(p)).(*Morph)
 	return m
 }
 
 // morphKey returns the normalized and bind values of p's morph id for
 // the model type entry: text ids match integer keys.
-func relMorphKey[P, R any](r *Relation[P, R], p *P, entry morphModel) (norm, bind any, ok bool) {
+func relMorphKey[P, R any](r *Relation[P, R], p P, entry morphModel) (norm, bind any, ok bool) {
 	norm, bind, ok = matchKey(r.pm.Value(p, r.pCol))
 	if !ok {
 		return nil, nil, false
@@ -502,7 +502,7 @@ func relMorphKey[P, R any](r *Relation[P, R], p *P, entry morphModel) (norm, bin
 // morphToEager loads the MorphTo relation of all parents: one query per
 // morph type (the source framework's MorphTo::getEager), on the parents'
 // connection unless the type's model names its own.
-func relMorphToEager[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection, parents []*P, n *eagerNode[P]) error {
+func relMorphToEager[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection, parents []P, n *eagerNode[P]) error {
 	spec, err := relMorphSpec(r, n)
 	if err != nil {
 		return err
@@ -576,8 +576,8 @@ func relMorphToEager[P, R any](ctx context.Context, r *Relation[P, R], conn *dat
 // morphToLoadMissing loads the MorphTo relation where it is missing and
 // passes the nested loads on to the models of those that have it,
 // grouped by type.
-func relMorphToLoadMissing[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection, parents []*P, n *eagerNode[P]) error {
-	var need, have []*P
+func relMorphToLoadMissing[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection, parents []P, n *eagerNode[P]) error {
+	var need, have []P
 	for _, p := range parents {
 		if r.isLoaded(p) {
 			have = append(have, p)
@@ -626,7 +626,7 @@ func relMorphToLoadMissing[P, R any](ctx context.Context, r *Relation[P, R], con
 
 // setMorphForeign sets m's morph id to p's key and its morph type to P's
 // alias (MorphOne and MorphMany saves, the source's setForeignAttributesForCreate).
-func relSetMorphForeign[P, R any](r *Relation[P, R], p *P, m *R) error {
+func relSetMorphForeign[P, R any](r *Relation[P, R], p P, m R) error {
 	alias, err := relMorphClass(r)
 	if err != nil {
 		return err
@@ -642,11 +642,11 @@ func relSetMorphForeign[P, R any](r *Relation[P, R], p *P, m *R) error {
 // framework's $comment->commentable()->associate($post)): the type column
 // gets T's alias, the id column m's owner key, and the field m. It does
 // not save p.
-func AssociateMorph[P, T any](r *Relation[P, Morph], p *P, m *T) error {
+func AssociateMorph[P, T any](r *Relation[P, *Morph], p P, m T) error {
 	if err := relNeed(r, "AssociateMorph", MorphTo); err != nil {
 		return err
 	}
-	if m == nil {
+	if isNil(m) {
 		return DissociateMorph(r, p)
 	}
 	alias, err := MorphAliasOf[T]()
@@ -673,7 +673,7 @@ func AssociateMorph[P, T any](r *Relation[P, Morph], p *P, m *T) error {
 // DissociateMorph clears p's MorphTo relation r: both columns become
 // NULL (their zero value) and the field nil, marked loaded (the source's
 // dissociate). It does not save p.
-func DissociateMorph[P any](r *Relation[P, Morph], p *P) error {
+func DissociateMorph[P any](r *Relation[P, *Morph], p P) error {
 	if err := relNeed(r, "DissociateMorph", MorphTo); err != nil {
 		return err
 	}
@@ -693,7 +693,7 @@ func DissociateMorph[P any](r *Relation[P, Morph], p *P) error {
 // source's MorphTo::touch, a raw update of its update timestamp), then,
 // when that model is loaded, fires saved on it and touches its owners.
 // Unlike BelongsTo it does not load the model to do so.
-func relTouchMorphTo[P, R any](ctx context.Context, r *Relation[P, R], p *P, seen map[touchKey]bool) error {
+func relTouchMorphTo[P, R any](ctx context.Context, r *Relation[P, R], p P, seen map[touchKey]bool) error {
 	if off, _ := ctx.Value(withoutTouchingKey{}).(touchOff); off.all {
 		// Touching is off for every model: skip before resolving the type.
 		return nil

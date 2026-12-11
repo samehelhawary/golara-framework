@@ -29,11 +29,11 @@ func TestGeneratedMorphRelations(t *testing.T) {
 		t.Errorf("cover %+v reactable %+v", PhotoRel.Cover, ReactionRel.Reactable)
 	}
 	var r Reaction
-	if p, ok := strata.As[Photo](r.Reactable); ok || p != nil {
+	if p, ok := strata.As[*Photo](r.Reactable); ok || p != nil {
 		t.Errorf("empty morph = %v", p)
 	}
 	r.Reactable = &strata.Morph{Type: "photo", Model: &Photo{Title: "x"}}
-	if p, ok := strata.As[Photo](r.Reactable); !ok || p.Title != "x" {
+	if p, ok := strata.As[*Photo](r.Reactable); !ok || p.Title != "x" {
 		t.Errorf("As = %v %v", p, ok)
 	}
 }

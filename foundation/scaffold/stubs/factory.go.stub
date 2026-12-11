@@ -7,8 +7,8 @@ import (
 )
 
 // {{ factory }}Factory makes models.{{ model }} models.
-var {{ factory }}Factory = factory.New(func(f *factory.F) models.{{ model }} {
-	return models.{{ model }}{
+var {{ factory }}Factory = factory.New(func(f *factory.F) *models.{{ model }} {
+	return &models.{{ model }}{
 		//
 	}
 })

@@ -54,7 +54,7 @@ type apBare struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[apUser]{
+	strata.Register(&strata.Meta[*apUser]{
 		Name: "User", Table: "ap_users", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Timestamps: true, UpdatedAt: "updated_at",
 		Columns: []string{"id", "email", "password", "remember_token", "active", "updated_at"},
@@ -66,14 +66,14 @@ func init() {
 		},
 		State: func(m *apUser) *strata.State { return m.StrataState() },
 	})
-	strata.Register(&strata.Meta[apMember]{
+	strata.Register(&strata.Meta[*apMember]{
 		Name: "Member", Table: "ap_members", PrimaryKey: "email", KeyType: "string", Track: true,
 		Columns: []string{"email", "password", "token"},
 		Ptr:     func(m *apMember, i int) any { return []any{&m.Email, &m.Password, &m.Token}[i] },
 		Value:   func(m *apMember, i int) any { return []any{m.Email, m.Password, m.Token}[i] },
 		State:   func(m *apMember) *strata.State { return m.StrataState() },
 	})
-	strata.Register(&strata.Meta[apBare]{
+	strata.Register(&strata.Meta[*apBare]{
 		Name: "Bare", Table: "ap_bare", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Columns: []string{"id"},
 		Ptr:     func(m *apBare, i int) any { return &m.ID },
@@ -144,7 +144,7 @@ func must(t *testing.T, err error) {
 
 func user(t *testing.T, a auth.Authenticatable) *apUser {
 	t.Helper()
-	m, ok := ModelOf[apUser](a)
+	m, ok := ModelOf[*apUser](a)
 	if !ok {
 		t.Fatalf("not an apUser: %T", a)
 	}
@@ -155,7 +155,7 @@ func user(t *testing.T, a auth.Authenticatable) *apUser {
 // testRetrievingWithOnlyPasswordCredentialReturnsNull.
 func TestRetrieve(t *testing.T) {
 	ctx, log, _ := setup(t)
-	p := New[apUser](hasher{})
+	p := New[*apUser](hasher{})
 	a, err := p.RetrieveByID(ctx, 1)
 	must(t, err)
 	if u := user(t, a); u.Email != "taylor@example.com" || a.AuthIdentifier() != int64(1) || a.AuthIdentifierName() != "id" {
@@ -178,7 +178,7 @@ func TestRetrieve(t *testing.T) {
 	// Arrays become "in"; closures constrain the query.
 	a, err = p.RetrieveByCredentials(ctx, auth.Credentials{
 		"email":  []string{"off@example.com", "nobody@example.com"},
-		"active": func(q *strata.Q[apUser]) { q.Where("active", false) },
+		"active": func(q *strata.Q[*apUser]) { q.Where("active", false) },
 	})
 	must(t, err)
 	if user(t, a).ID != 2 {
@@ -190,7 +190,7 @@ func TestRetrieve(t *testing.T) {
 		}
 	}
 	// withQuery constrains every lookup.
-	p.WithQuery(func(q *strata.Q[apUser]) { q.Where("active", true) })
+	p.WithQuery(func(q *strata.Q[*apUser]) { q.Where("active", true) })
 	if a, _ := p.RetrieveByID(ctx, 2); a != nil {
 		t.Error("withQuery ignored")
 	}
@@ -200,7 +200,7 @@ func TestRetrieve(t *testing.T) {
 // testRetrieveByBadTokenReturnsNull, testRetrieveByTokenWithNullRememberTokenReturnsNull.
 func TestRetrieveByToken(t *testing.T) {
 	ctx, _, _ := setup(t)
-	p := New[apUser](hasher{})
+	p := New[*apUser](hasher{})
 	if a, err := p.RetrieveByToken(ctx, 1, "tok"); err != nil || a == nil || a.RememberToken() != "tok" {
 		t.Errorf("good token = %v, %v", a, err)
 	}
@@ -218,7 +218,7 @@ func TestRetrieveByToken(t *testing.T) {
 // saved without touching updated_at).
 func TestUpdateRememberToken(t *testing.T) {
 	ctx, log, clock := setup(t)
-	p := New[apUser](hasher{})
+	p := New[*apUser](hasher{})
 	a, err := p.RetrieveByID(ctx, 1)
 	must(t, err)
 	clock.Travel(time.Hour)
@@ -241,7 +241,7 @@ func TestUpdateRememberToken(t *testing.T) {
 // testCredentialValidationFailsGracefullyWithNullPassword.
 func TestValidateCredentials(t *testing.T) {
 	ctx, _, _ := setup(t)
-	p := New[apUser](hasher{})
+	p := New[*apUser](hasher{})
 	a, err := p.RetrieveByID(ctx, 1)
 	must(t, err)
 	for creds, want := range map[string]bool{"secret": true, "wrong": false} {
@@ -252,13 +252,13 @@ func TestValidateCredentials(t *testing.T) {
 	if ok, _ := p.ValidateCredentials(ctx, a, auth.Credentials{"password": nil}); ok {
 		t.Error("nil password validated")
 	}
-	members := New[apMember](hasher{})
+	members := New[*apMember](hasher{})
 	m, err := members.RetrieveByID(ctx, "m@example.com")
 	must(t, err)
 	if ok, err := members.ValidateCredentials(ctx, m, auth.Credentials{"password": "x"}); ok || err != nil {
 		t.Errorf("user without password = %v, %v", ok, err)
 	}
-	if _, err := New[apUser](nil).ValidateCredentials(ctx, a, auth.Credentials{"password": "secret"}); err == nil {
+	if _, err := New[*apUser](nil).ValidateCredentials(ctx, a, auth.Credentials{"password": "secret"}); err == nil {
 		t.Error("no hasher")
 	}
 }
@@ -267,7 +267,7 @@ func TestValidateCredentials(t *testing.T) {
 // testRehashPasswordIfRequiredWithForce.
 func TestRehashPasswordIfRequired(t *testing.T) {
 	ctx, log, _ := setup(t)
-	p := New[apUser](hasher{})
+	p := New[*apUser](hasher{})
 	a, err := p.RetrieveByID(ctx, 1)
 	must(t, err)
 	must(t, p.RehashPasswordIfRequired(ctx, a, auth.Credentials{"password": "secret"}, false))
@@ -283,17 +283,17 @@ func TestRehashPasswordIfRequired(t *testing.T) {
 	if user(t, a).Password != "v2:other" {
 		t.Error("force ignored")
 	}
-	if err := New[apUser](hasher{fail: true}).RehashPasswordIfRequired(ctx, a, auth.Credentials{"password": "x"}, true); err == nil {
+	if err := New[*apUser](hasher{fail: true}).RehashPasswordIfRequired(ctx, a, auth.Credentials{"password": "x"}, true); err == nil {
 		t.Error("hash error lost")
 	}
-	if err := New[apUser](nil).RehashPasswordIfRequired(ctx, a, nil, true); err == nil {
+	if err := New[*apUser](nil).RehashPasswordIfRequired(ctx, a, nil, true); err == nil {
 		t.Error("no hasher")
 	}
 	if err := p.RehashPasswordIfRequired(ctx, Wrap(&apMember{}), nil, true); err == nil {
 		t.Error("foreign user accepted")
 	}
 	// A model implementing Authenticatable: its own columns.
-	members := New[apMember](hasher{})
+	members := New[*apMember](hasher{})
 	m, err := members.RetrieveByID(ctx, "m@example.com")
 	must(t, err)
 	must(t, members.RehashPasswordIfRequired(ctx, m, auth.Credentials{"password": "pw"}, false))
@@ -307,14 +307,14 @@ func TestRehashPasswordIfRequired(t *testing.T) {
 
 // The default wrapper of a model without auth columns or registration.
 func TestUserDefaults(t *testing.T) {
-	b := &User[apBare]{Model: &apBare{ID: 3}}
+	b := &User[*apBare]{Model: &apBare{ID: 3}}
 	if b.AuthIdentifierName() != "id" || b.AuthIdentifier() != int64(3) || b.AuthPasswordName() != "password" ||
 		b.AuthPassword() != "" || b.RememberTokenName() != "" || b.RememberToken() != "" {
 		t.Errorf("bare = %+v", b)
 	}
 	b.SetRememberToken("ignored")
 	type unregistered struct{ strata.Model }
-	u := &User[unregistered]{Model: &unregistered{}}
+	u := &User[*unregistered]{Model: &unregistered{}}
 	if u.AuthIdentifierName() != "id" || u.RememberTokenName() != "" || u.AuthPassword() != "" {
 		t.Error("unregistered defaults")
 	}
@@ -323,16 +323,16 @@ func TestUserDefaults(t *testing.T) {
 	if w.AuthPassword() != "p" || w.RememberToken() != "t" {
 		t.Error("wrapped columns")
 	}
-	if _, ok := ModelOf[apUser](nil); ok {
+	if _, ok := ModelOf[*apUser](nil); ok {
 		t.Error("ModelOf(nil)")
 	}
-	if _, ok := ModelOf[apUser](&User[apUser]{}); ok {
+	if _, ok := ModelOf[*apUser](&User[*apUser]{}); ok {
 		t.Error("ModelOf(empty wrapper)")
 	}
-	if m, ok := ModelOf[apMember](Wrap(&apMember{Email: "e"})); !ok || m.Email != "e" {
+	if m, ok := ModelOf[*apMember](Wrap(&apMember{Email: "e"})); !ok || m.Email != "e" {
 		t.Error("ModelOf(member)")
 	}
-	p := New[apUser](hasher{})
+	p := New[*apUser](hasher{})
 	if p.Hasher() == nil || p.SetHasher(nil).Hasher() != nil {
 		t.Error("hasher accessors")
 	}
@@ -343,7 +343,7 @@ func TestUserDefaults(t *testing.T) {
 // it (the source framework passes the user model to policies).
 func TestGateReceivesWrappedModel(t *testing.T) {
 	model := &apUser{ID: 7, Email: "taylor@example.com"}
-	var user auth.Authenticatable = &User[apUser]{Model: model}
+	var user auth.Authenticatable = &User[*apUser]{Model: model}
 
 	g := gate.New().ForUser(user)
 	g.Define("edit", gate.Func1(func(_ context.Context, u *apUser, owner int64) gate.Response {
@@ -361,7 +361,7 @@ func TestGateReceivesWrappedModel(t *testing.T) {
 	if _, ok := gate.AsUser[*apMember](user); ok {
 		t.Error("a wrapped model of another type matched")
 	}
-	if u, ok := gate.AsUser[*User[apUser]](user); !ok || u.Model != model {
+	if u, ok := gate.AsUser[*User[*apUser]](user); !ok || u.Model != model {
 		t.Error("the wrapper itself should still match")
 	}
 }

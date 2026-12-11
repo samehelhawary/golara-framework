@@ -10,7 +10,7 @@ import (
 // HttpException and never reports it.
 func TestNotFoundErrorsAreNotReported(t *testing.T) {
 	h := errors.NewHandler(nil)
-	err := error(&NotFoundError[testUser]{Model: "User", IDs: []any{1}})
+	err := error(&NotFoundError[*testUser]{Model: "User", IDs: []any{1}})
 	if h.ShouldReport(err) {
 		t.Error("a model-not-found error should not be reported")
 	}

@@ -270,10 +270,11 @@ func identifierFromObject(o *phpserial.Object) ModelIdentifier {
 // job's context restored, loaded now. It returns nil when the key holds
 // no model or the model is gone, as the source framework restores a
 // deleted model as null.
-func ContextModel[T any](ctx context.Context, key string) (*T, error) {
+func ContextModel[T any](ctx context.Context, key string) (T, error) {
+	var zero T
 	v, ok := ctxdata.Get(ctx, key)
 	if !ok {
-		return nil, nil
+		return zero, nil
 	}
 	var ref ModelRef[T]
 	switch x := v.(type) {
@@ -281,15 +282,15 @@ func ContextModel[T any](ctx context.Context, key string) (*T, error) {
 		ref = x
 	case ModelIdentifier:
 		if x.IsCollection() {
-			return nil, fmt.Errorf("queue: context %q holds a list of models", key)
+			return zero, fmt.Errorf("queue: context %q holds a list of models", key)
 		}
 		ref = ModelRef[T]{id: x, state: &refState[T]{}}
 	default:
-		return nil, nil
+		return zero, nil
 	}
 	m, err := ref.Get(ctx)
 	if errors.Is(err, ErrModelMissing) {
-		return nil, nil
+		return zero, nil
 	}
 	return m, err
 }

@@ -21,15 +21,15 @@ type Factory[T any] struct {
 	named         map[string]state[T]
 	has           []Child[T]
 	parents       []Owner[T]
-	afterMaking   []func(m *T)
-	afterCreating []func(ctx context.Context, m *T) error
+	afterMaking   []func(m T)
+	afterCreating []func(ctx context.Context, m T) error
 	recycle       []any
 	connection    string
 	err           error
 }
 
 // state changes a made model.
-type state[T any] func(f *F, m *T) error
+type state[T any] func(f *F, m T) error
 
 // New returns a factory whose definition returns a new model (the
 // source's definition()).
@@ -125,7 +125,7 @@ func (f *Factory[T]) Trashed(at ...time.Time) *Factory[T] {
 		return f.fail(fmt.Errorf("factory: %s does not soft delete", meta.Name))
 	}
 	col := meta.SoftDelete
-	return f.State(func(fk *F, m *T) error {
+	return f.State(func(fk *F, m T) error {
 		t := strata.FreshTimestamp(fk.ctx).Add(-24 * time.Hour)
 		if len(at) > 0 {
 			t = at[0]
@@ -147,7 +147,7 @@ func (f *Factory[T]) Sequence(steps ...any) *Factory[T] {
 	if len(steps) == 0 {
 		return f
 	}
-	list := make([]func(*F, Seq, *T) error, len(steps))
+	list := make([]func(*F, Seq, T) error, len(steps))
 	for i, s := range steps {
 		st, err := f.toSeqStep(s)
 		if err != nil {
@@ -156,7 +156,7 @@ func (f *Factory[T]) Sequence(steps ...any) *Factory[T] {
 		list[i] = st
 	}
 	var index atomic.Int64
-	return f.State(state[T](func(fk *F, m *T) error {
+	return f.State(state[T](func(fk *F, m T) error {
 		i := int(index.Add(1) - 1)
 		return list[i%len(list)](fk, Seq{Index: i, Count: len(list)}, m)
 	}))
@@ -186,7 +186,7 @@ func (f *Factory[T]) CrossJoinSequence(groups ...[]any) *Factory[T] {
 	}
 	steps := make([]any, len(combos))
 	for i, combo := range combos {
-		parts := make([]func(*F, Seq, *T) error, len(combo))
+		parts := make([]func(*F, Seq, T) error, len(combo))
 		for j, s := range combo {
 			st, err := f.toSeqStep(s)
 			if err != nil {
@@ -194,7 +194,7 @@ func (f *Factory[T]) CrossJoinSequence(groups ...[]any) *Factory[T] {
 			}
 			parts[j] = st
 		}
-		steps[i] = func(fk *F, s Seq, m *T) error {
+		steps[i] = func(fk *F, s Seq, m T) error {
 			for _, p := range parts {
 				if err := p(fk, s, m); err != nil {
 					return err
@@ -208,7 +208,7 @@ func (f *Factory[T]) CrossJoinSequence(groups ...[]any) *Factory[T] {
 
 // AfterMaking adds a callback run on every made model (the source's
 // afterMaking); Create runs it before saving.
-func (f *Factory[T]) AfterMaking(fn func(m *T)) *Factory[T] {
+func (f *Factory[T]) AfterMaking(fn func(m T)) *Factory[T] {
 	c := f.clone()
 	c.afterMaking = append(c.afterMaking, fn)
 	return c
@@ -217,7 +217,7 @@ func (f *Factory[T]) AfterMaking(fn func(m *T)) *Factory[T] {
 // AfterCreating adds a callback run on every created model after it and
 // its children are saved (the source's afterCreating). For a model created
 // through Has, ParentOf(ctx) returns the parent.
-func (f *Factory[T]) AfterCreating(fn func(ctx context.Context, m *T) error) *Factory[T] {
+func (f *Factory[T]) AfterCreating(fn func(ctx context.Context, m T) error) *Factory[T] {
 	c := f.clone()
 	c.afterCreating = append(c.afterCreating, fn)
 	return c
@@ -274,18 +274,18 @@ func (f *Factory[T]) Connection(name string) *Factory[T] {
 func (f *Factory[T]) toState(s any) (state[T], error) {
 	switch v := s.(type) {
 	case nil:
-		return func(*F, *T) error { return nil }, nil
+		return func(*F, T) error { return nil }, nil
 	case state[T]:
 		return v, nil
-	case func(*T):
-		return func(_ *F, m *T) error { v(m); return nil }, nil
-	case func(*F, *T):
-		return func(fk *F, m *T) error { v(fk, m); return nil }, nil
-	case func(*F, *T) error:
+	case func(T):
+		return func(_ *F, m T) error { v(m); return nil }, nil
+	case func(*F, T):
+		return func(fk *F, m T) error { v(fk, m); return nil }, nil
+	case func(*F, T) error:
 		return v, nil
 	case map[string]any:
 		attrs := maps.Clone(v)
-		return func(_ *F, m *T) error { return strata.ForceFill(m, attrs) }, nil
+		return func(_ *F, m T) error { return strata.ForceFill(m, attrs) }, nil
 	case string:
 		st, ok := f.named[v]
 		if !ok {
@@ -297,16 +297,16 @@ func (f *Factory[T]) toState(s any) (state[T], error) {
 }
 
 // toSeqStep normalizes a sequence step.
-func (f *Factory[T]) toSeqStep(s any) (func(*F, Seq, *T) error, error) {
+func (f *Factory[T]) toSeqStep(s any) (func(*F, Seq, T) error, error) {
 	switch v := s.(type) {
-	case func(Seq, *T):
-		return func(_ *F, q Seq, m *T) error { v(q, m); return nil }, nil
-	case func(*F, Seq, *T) error:
+	case func(Seq, T):
+		return func(_ *F, q Seq, m T) error { v(q, m); return nil }, nil
+	case func(*F, Seq, T) error:
 		return v, nil
 	}
 	st, err := f.toState(s)
 	if err != nil {
 		return nil, err
 	}
-	return func(fk *F, _ Seq, m *T) error { return st(fk, m) }, nil
+	return func(fk *F, _ Seq, m T) error { return st(fk, m) }, nil
 }

@@ -147,15 +147,15 @@ func (w *walker) relation(d *decl, f *ast.Field, prefix, tag string) error {
 				elem = t.X
 			}
 		case *ast.ArrayType:
-			if !one && t.Len == nil {
-				elem = t.Elt
+			if s, ok := t.Elt.(*ast.StarExpr); ok && !one && t.Len == nil {
+				elem = s.X
 			}
 		}
 		if elem != nil && r.kind == "morphTo" && !w.isStrataMorph(d, elem) {
 			elem = nil
 		}
 		if elem == nil {
-			want := "[]Related"
+			want := "[]*Related"
 			switch {
 			case r.kind == "morphTo":
 				want = "*strata.Morph"

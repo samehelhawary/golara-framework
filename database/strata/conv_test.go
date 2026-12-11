@@ -231,11 +231,11 @@ func TestFillQueryOnAndSyncOriginal(t *testing.T) {
 		t.Error("Fill unregistered")
 	}
 	must(t, Save(ctx, &u))
-	got, err := QueryOn[testUser](conn).Get(ctx)
+	got, err := QueryOn[*testUser](conn).Get(ctx)
 	if err != nil || len(got) != 1 {
 		t.Fatalf("QueryOn = %v %v", got, err)
 	}
-	if _, err := QueryOn[unregistered](conn).Get(ctx); err == nil {
+	if _, err := QueryOn[*unregistered](conn).Get(ctx); err == nil {
 		t.Error("QueryOn unregistered")
 	}
 	u.Name = "b"
@@ -263,13 +263,13 @@ func TestNamedConnection(t *testing.T) {
 	setup(t)
 	ctx := context.Background()
 	type onOther struct{ Model }
-	Register(&Meta[onOther]{
+	Register(&Meta[*onOther]{
 		Name: "OnOther", Table: "others", PrimaryKey: "id", Connection: "missing",
 		Ptr:   func(*onOther, int) any { return nil },
 		Value: func(*onOther, int) any { return nil },
 		State: func(m *onOther) *State { return m.StrataState() },
 	})
-	if _, err := Query[onOther](ctx).Get(ctx); err == nil {
+	if _, err := Query[*onOther](ctx).Get(ctx); err == nil {
 		t.Error("query on a missing named connection")
 	}
 	if Key(&onOther{}) != nil {

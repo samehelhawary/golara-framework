@@ -58,7 +58,7 @@ type DatabaseRoute struct {
 //		}
 //		return nil
 //	}
-func ModelRoute[T any](m *T) DatabaseRoute {
+func ModelRoute[T any](m T) DatabaseRoute {
 	typ, err := strata.MorphAliasOf[T]()
 	if err != nil {
 		typ = strata.QueueableClass[T]()
@@ -112,7 +112,7 @@ func (DatabaseChannel) Send(ctx context.Context, d Delivery) (any, error) {
 	if route.Connection != "" {
 		qctx = database.WithConnection(ctx, route.Connection)
 	}
-	if err := strata.Query[DatabaseNotification](qctx).Insert(qctx, row); err != nil {
+	if err := strata.Query[*DatabaseNotification](qctx).Insert(qctx, row); err != nil {
 		return nil, err
 	}
 	n := &DatabaseNotification{
@@ -177,11 +177,11 @@ func (n *DatabaseNotification) Unread() bool { return n.ReadAt == nil }
 
 // NotificationsOf queries the notifications of a database route, newest
 // first (the source framework's HasDatabaseNotifications::notifications).
-func NotificationsOf(ctx context.Context, route DatabaseRoute) *strata.Q[DatabaseNotification] {
+func NotificationsOf(ctx context.Context, route DatabaseRoute) *strata.Q[*DatabaseNotification] {
 	if route.Connection != "" {
 		ctx = database.WithConnection(ctx, route.Connection)
 	}
-	return strata.Query[DatabaseNotification](ctx).
+	return strata.Query[*DatabaseNotification](ctx).
 		Where(DatabaseNotificationColNotifiableType, route.Type).
 		Where(DatabaseNotificationColNotifiableID, route.ID).
 		Latest()
@@ -189,29 +189,29 @@ func NotificationsOf(ctx context.Context, route DatabaseRoute) *strata.Q[Databas
 
 // UnreadNotificationsOf queries the unread notifications of route
 // (unreadNotifications and the unread scope).
-func UnreadNotificationsOf(ctx context.Context, route DatabaseRoute) *strata.Q[DatabaseNotification] {
+func UnreadNotificationsOf(ctx context.Context, route DatabaseRoute) *strata.Q[*DatabaseNotification] {
 	return NotificationsOf(ctx, route).WhereNull(DatabaseNotificationColReadAt)
 }
 
 // ReadNotificationsOf queries the read notifications of route
 // (readNotifications and the read scope).
-func ReadNotificationsOf(ctx context.Context, route DatabaseRoute) *strata.Q[DatabaseNotification] {
+func ReadNotificationsOf(ctx context.Context, route DatabaseRoute) *strata.Q[*DatabaseNotification] {
 	return NotificationsOf(ctx, route).WhereNotNull(DatabaseNotificationColReadAt)
 }
 
 // MarkAllAsRead marks notifications read in one update (the source
 // framework's DatabaseNotificationCollection::markAsRead).
-func MarkAllAsRead(ctx context.Context, notifications []DatabaseNotification) error {
+func MarkAllAsRead(ctx context.Context, notifications []*DatabaseNotification) error {
 	return markAll(ctx, notifications, true)
 }
 
 // MarkAllAsUnread marks notifications unread in one update (the
 // collection's markAsUnread).
-func MarkAllAsUnread(ctx context.Context, notifications []DatabaseNotification) error {
+func MarkAllAsUnread(ctx context.Context, notifications []*DatabaseNotification) error {
 	return markAll(ctx, notifications, false)
 }
 
-func markAll(ctx context.Context, ns []DatabaseNotification, read bool) error {
+func markAll(ctx context.Context, ns []*DatabaseNotification, read bool) error {
 	if len(ns) == 0 {
 		return nil
 	}
@@ -224,7 +224,7 @@ func markAll(ctx context.Context, ns []DatabaseNotification, read bool) error {
 		now := chrono.Now(ctx)
 		readAt = &now
 	}
-	_, err := strata.Query[DatabaseNotification](ctx).WhereIn(DatabaseNotificationColID, ids).
+	_, err := strata.Query[*DatabaseNotification](ctx).WhereIn(DatabaseNotificationColID, ids).
 		Update(ctx, map[string]any{DatabaseNotificationColReadAt: readAt})
 	if err != nil {
 		return err

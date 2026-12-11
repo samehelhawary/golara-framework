@@ -25,7 +25,7 @@ type runKey struct{}
 
 type parentKey struct{}
 
-// ParentOf returns the parent model (a *P) when ctx is the context of an
+// ParentOf returns the parent model (a P) when ctx is the context of an
 // AfterCreating callback of a model created through Has; nil otherwise.
 func ParentOf(ctx context.Context) any { return ctx.Value(parentKey{}) }
 
@@ -55,7 +55,7 @@ func (f *Factory[T]) size() int {
 // makeModels makes n models: the definition, the states, the extra states
 // of the call, the parents, then fk (a child relationship's foreign key);
 // then the AfterMaking callbacks.
-func (f *Factory[T]) makeModels(ctx context.Context, r *run, n int, parent any, extra []state[T], fk func(*T) error) ([]T, error) {
+func (f *Factory[T]) makeModels(ctx context.Context, r *run, n int, parent any, extra []state[T], fk func(T) error) ([]T, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -66,22 +66,22 @@ func (f *Factory[T]) makeModels(ctx context.Context, r *run, n int, parent any, 
 	for i := range out {
 		fk0 := &F{Faker: r.faker, Index: i, Count: n, Parent: parent, ctx: ctx}
 		m := f.def(fk0)
-		before := f.parentValues(&m)
+		before := f.parentValues(m)
 		for _, st := range f.states {
-			if err := st(fk0, &m); err != nil {
+			if err := st(fk0, m); err != nil {
 				return nil, err
 			}
 		}
 		for _, st := range extra {
-			if err := st(fk0, &m); err != nil {
+			if err := st(fk0, m); err != nil {
 				return nil, err
 			}
 		}
-		if err := f.applyParents(ctx, r, &m, before); err != nil {
+		if err := f.applyParents(ctx, r, m, before); err != nil {
 			return nil, err
 		}
 		if fk != nil {
-			if err := fk(&m); err != nil {
+			if err := fk(m); err != nil {
 				return nil, err
 			}
 		}
@@ -89,7 +89,7 @@ func (f *Factory[T]) makeModels(ctx context.Context, r *run, n int, parent any, 
 	}
 	for i := range out {
 		for _, fn := range f.afterMaking {
-			fn(&out[i])
+			fn(out[i])
 		}
 	}
 	return out, nil
@@ -97,7 +97,7 @@ func (f *Factory[T]) makeModels(ctx context.Context, r *run, n int, parent any, 
 
 // parentValues returns the foreign key values of every parent
 // relationship before the states run, to tell whether a state set them.
-func (f *Factory[T]) parentValues(m *T) [][]any {
+func (f *Factory[T]) parentValues(m T) [][]any {
 	if len(f.parents) == 0 {
 		return nil
 	}
@@ -111,7 +111,7 @@ func (f *Factory[T]) parentValues(m *T) [][]any {
 // applyParents resolves and associates the parents, the last one of each
 // relation winning; a parent whose foreign key a state changed is left
 // out, as a state overrides a for() parent in the source.
-func (f *Factory[T]) applyParents(ctx context.Context, r *run, m *T, before [][]any) error {
+func (f *Factory[T]) applyParents(ctx context.Context, r *run, m T, before [][]any) error {
 	for i, p := range f.parents {
 		if laterSameRelation(f.parents, i) || !sameValues(before[i], p.values(m)) {
 			continue
@@ -146,17 +146,17 @@ func sameValues(a, b []any) bool {
 
 // createModels makes n models, saves each and creates its children, then
 // runs the AfterCreating callbacks (the source's create and store).
-func (f *Factory[T]) createModels(ctx context.Context, r *run, n int, parent any, extra []state[T], fk func(*T) error) ([]T, error) {
+func (f *Factory[T]) createModels(ctx context.Context, r *run, n int, parent any, extra []state[T], fk func(T) error) ([]T, error) {
 	out, err := f.makeModels(ctx, r, n, parent, extra, fk)
 	if err != nil {
 		return nil, err
 	}
 	for i := range out {
-		if err := strata.Save(ctx, &out[i]); err != nil {
+		if err := strata.Save(ctx, out[i]); err != nil {
 			return nil, err
 		}
 		for _, c := range f.has {
-			if err := c.createFor(ctx, r, &out[i]); err != nil {
+			if err := c.createFor(ctx, r, out[i]); err != nil {
 				return nil, err
 			}
 		}
@@ -168,7 +168,7 @@ func (f *Factory[T]) createModels(ctx context.Context, r *run, n int, parent any
 		}
 		for i := range out {
 			for _, fn := range f.afterCreating {
-				if err := fn(cbCtx, &out[i]); err != nil {
+				if err := fn(cbCtx, out[i]); err != nil {
 					return nil, err
 				}
 			}
@@ -314,7 +314,7 @@ func (f *Factory[T]) Raw(ctx context.Context, states ...any) ([]map[string]any, 
 	for i := range ms {
 		row := make(map[string]any, len(meta.Columns))
 		for j, c := range meta.Columns {
-			row[c] = meta.Value(&ms[i], j)
+			row[c] = meta.Value(ms[i], j)
 		}
 		out[i] = row
 	}
@@ -366,7 +366,7 @@ func (f *Factory[T]) Insert(ctx context.Context, states ...any) error {
 			if skip[c] {
 				continue
 			}
-			v := meta.Value(&ms[i], j)
+			v := meta.Value(ms[i], j)
 			switch {
 			case c == meta.PrimaryKey && meta.Incrementing && isZero(v):
 				continue

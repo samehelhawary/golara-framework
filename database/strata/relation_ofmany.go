@@ -244,8 +244,8 @@ func relOneOfMany[P, R any](ctx context.Context, r *Relation[P, R], conn *databa
 // HasOne or MorphOne, the keys must match and m must be the row the
 // aggregate picks; for a HasOneThrough, p's key must be set and m must
 // be among the relation's rows. Other relations answer as Is.
-func RelIsCurrent[P, R any](ctx context.Context, r *Relation[P, R], p *P, m *R) (bool, error) {
-	if m == nil {
+func RelIsCurrent[P, R any](ctx context.Context, r *Relation[P, R], p P, m R) (bool, error) {
+	if isNil(m) {
 		return false, nil
 	}
 	if err := r.Resolve(); err != nil {

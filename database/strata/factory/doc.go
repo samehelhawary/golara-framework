@@ -19,15 +19,15 @@
 // State, Make and Create accept states in any of these forms, applied in
 // order after the definition:
 //
-//	func(m *T)                 change the model
-//	func(f *F, m *T)           change it with fake data or the index
-//	func(f *F, m *T) error     the same, failing the operation
+//	func(m T)                 change the model
+//	func(f *F, m T)           change it with fake data or the index
+//	func(f *F, m T) error     the same, failing the operation
 //	map[string]any             set columns by name (strata.ForceFill)
 //	string                     a state named with Define
 //
 // Sequence, ForEachSequence and CrossJoinSequence cycle through states as
 // the source's Sequence and CrossJoinSequence do; their steps may also be
-// func(s Seq, m *T).
+// func(s Seq, m T).
 //
 // # Relationships
 //

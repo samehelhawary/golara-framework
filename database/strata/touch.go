@@ -52,7 +52,7 @@ func isIgnoringTouch[R any](ctx context.Context, rm *Meta[R]) bool {
 // TouchOwners updates the update timestamp of the models m belongs to
 // through its relations with the touch option, and of their owners in
 // turn (the source framework's touchOwners). Save and Delete call it.
-func TouchOwners[T any](ctx context.Context, m *T) error {
+func TouchOwners[T any](ctx context.Context, m T) error {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return err
@@ -66,7 +66,7 @@ func (meta *Meta[T]) hasTouches() bool {
 	return len(meta.touching) > 0
 }
 
-func (meta *Meta[T]) touchOwners(ctx context.Context, m *T, seen map[touchKey]bool) error {
+func (meta *Meta[T]) touchOwners(ctx context.Context, m T, seen map[touchKey]bool) error {
 	if !meta.hasTouches() {
 		return nil
 	}
@@ -90,7 +90,7 @@ func (meta *Meta[T]) touchOwners(ctx context.Context, m *T, seen map[touchKey]bo
 // Relation::touch, a raw update of the update timestamp without global
 // scopes), then fires saved on the owner and touches its owners, loading
 // the owner only when it is not loaded and something would observe it.
-func (r *Relation[P, R]) touchRelated(ctx context.Context, p *P, seen map[touchKey]bool) error {
+func (r *Relation[P, R]) touchRelated(ctx context.Context, p P, seen map[touchKey]bool) error {
 	if err := r.Resolve(); err != nil {
 		return err
 	}
@@ -119,7 +119,7 @@ func (r *Relation[P, R]) touchRelated(ctx context.Context, p *P, seen map[touchK
 		return err
 	}
 	owner := *r.One(p)
-	if owner == nil || !r.isLoaded(p) {
+	if isNil(owner) || !r.isLoaded(p) {
 		if !registryOf[R]().has(Saved) && !r.rm.hasTouches() {
 			return nil
 		}
@@ -127,7 +127,7 @@ func (r *Relation[P, R]) touchRelated(ctx context.Context, p *P, seen map[touchK
 		if err != nil || !found {
 			return err
 		}
-		owner = &m
+		owner = m
 		*r.One(p) = owner
 		relMarkLoaded(r, p)
 	}
@@ -141,7 +141,7 @@ func (r *Relation[P, R]) touchRelated(ctx context.Context, p *P, seen map[touchK
 // BelongsToMany relation with the touch option (the update itself is the
 // BelongsToMany code's touchBelongsToMany), then touches their owners in
 // turn, as the source framework's touchOwners does for a collection.
-func relTouchBelongsToManyRelated[P, R any](ctx context.Context, r *Relation[P, R], p *P, seen map[touchKey]bool) error {
+func relTouchBelongsToManyRelated[P, R any](ctx context.Context, r *Relation[P, R], p P, seen map[touchKey]bool) error {
 	if isIgnoringTouch(ctx, r.rm) {
 		return nil
 	}
@@ -161,7 +161,7 @@ func relTouchBelongsToManyRelated[P, R any](ctx context.Context, r *Relation[P, 
 	}
 	related := *r.Many(p)
 	for i := range related {
-		if err := r.rm.touchOwners(ctx, &related[i], seen); err != nil {
+		if err := r.rm.touchOwners(ctx, related[i], seen); err != nil {
 			return err
 		}
 	}

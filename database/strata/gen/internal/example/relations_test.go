@@ -48,11 +48,11 @@ func TestGeneratedRelations(t *testing.T) {
 			member, err := TeamRel.Members.Create(ctx, &team, map[string]any{MemberColName: name + string(rune('1'+i))})
 			must(err)
 			if i == 0 {
-				_, err := MemberRel.Badge.Create(ctx, &member, map[string]any{BadgeColLabel: "captain"})
+				_, err := MemberRel.Badge.Create(ctx, member, map[string]any{BadgeColLabel: "captain"})
 				must(err)
 			}
 			for j := range 2 {
-				_, err := MemberRel.Notes.Create(ctx, &member, map[string]any{NoteColBody: "note" + string(rune('1'+j))})
+				_, err := MemberRel.Notes.Create(ctx, member, map[string]any{NoteColBody: "note" + string(rune('1'+j))})
 				must(err)
 			}
 		}
@@ -60,7 +60,7 @@ func TestGeneratedRelations(t *testing.T) {
 
 	var queries int
 	conn.Listen(func(context.Context, database.QueryExecuted) { queries++ })
-	teams, err := strata.Query[Team](ctx).
+	teams, err := strata.Query[*Team](ctx).
 		With(TeamRel.Members.With(MemberRel.Notes, MemberRel.Badge, "team")).
 		OrderBy(TeamColID).Get(ctx)
 	must(err)
@@ -83,10 +83,10 @@ func TestGeneratedRelations(t *testing.T) {
 	clock.Travel(time.Hour)
 	note := captain.Notes[0]
 	note.Body = "edited"
-	must(strata.Save(ctx, &note))
-	team, err := strata.FindOrFail[Team](ctx, teams[1].ID)
+	must(strata.Save(ctx, note))
+	team, err := strata.FindOrFail[*Team](ctx, teams[1].ID)
 	must(err)
-	member, err := strata.FindOrFail[Member](ctx, captain.ID)
+	member, err := strata.FindOrFail[*Member](ctx, captain.ID)
 	must(err)
 	if !team.UpdatedAt.Equal(clock.Now()) || !member.UpdatedAt.Equal(clock.Now()) {
 		t.Errorf("touched team %v member %v, want %v", team.UpdatedAt, member.UpdatedAt, clock.Now())
@@ -98,8 +98,8 @@ func TestGeneratedRelations(t *testing.T) {
 	if !ok || owner.ID != captain.ID {
 		t.Errorf("badge owner = %+v", owner)
 	}
-	must(strata.Load(ctx, &member, "notes", MemberRel.Team))
-	if len(member.Notes) != 2 || member.Team == nil || !strata.RelationLoaded(&member, "team") {
+	must(strata.Load(ctx, member, "notes", MemberRel.Team))
+	if len(member.Notes) != 2 || member.Team == nil || !strata.RelationLoaded(member, "team") {
 		t.Errorf("load = %+v", member)
 	}
 }
@@ -136,22 +136,22 @@ func TestGeneratedChaperoneAndAttributes(t *testing.T) {
 	if member.Team != &team {
 		t.Error("created member not linked to the team")
 	}
-	teams, err := strata.Query[Team](ctx).With(TeamRel.Roster).Get(ctx)
+	teams, err := strata.Query[*Team](ctx).With(TeamRel.Roster).Get(ctx)
 	must(err)
-	if teams[0].Roster[0].Team != &teams[0] {
+	if teams[0].Roster[0].Team != teams[0] {
 		t.Error("eager roster not linked")
 	}
-	draft, err := MemberRel.Drafts.Create(ctx, &member, nil)
+	draft, err := MemberRel.Drafts.Create(ctx, member, nil)
 	must(err)
-	if draft.Body != "new" || draft.Member != &member {
+	if draft.Body != "new" || draft.Member != member {
 		t.Errorf("draft = %+v", draft)
 	}
-	_, err = MemberRel.Notes.Create(ctx, &member, map[string]any{NoteColBody: "old"})
+	_, err = MemberRel.Notes.Create(ctx, member, map[string]any{NoteColBody: "old"})
 	must(err)
 	// Pending attributes are not conditions: both notes are drafts.
-	drafts, err := MemberRel.Drafts.Get(ctx, &member)
+	drafts, err := MemberRel.Drafts.Get(ctx, member)
 	must(err)
-	if len(drafts) != 2 || drafts[1].Member != &member {
+	if len(drafts) != 2 || drafts[1].Member != member {
 		t.Errorf("drafts = %d", len(drafts))
 	}
 }

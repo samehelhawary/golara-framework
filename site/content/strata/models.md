@@ -13,7 +13,7 @@ type User struct {
 	Name     string `db:"name" fillable:""`
 	Email    string `db:"email" fillable:""`
 	Password string `db:"password" hidden:""`
-	Posts    []Post `rel:"hasMany"`
+	Posts    []*Post `rel:"hasMany"`
 }
 
 //golara:model
@@ -37,18 +37,21 @@ It writes `zz_generated_models.go` with, for each model, the column-name constan
 - The table is the snake_case plural of the type (`posts`); `//golara:model table=articles` changes it.
 - A column is the `db` tag, or the snake_case field name.
 - Only fields tagged `fillable:""` are mass assignable; `hidden:""` fields are left out of JSON.
+- A one-relation field is a pointer (`User *User`); a many-relation field is a slice of pointers (`Posts []*Post`).
 - Other directive options: `softdeletes=deleted_at`, `uuid`, `ulid`, `notimestamps`, `connection=name`, `key=column`, `hidden=a|b`, `appends=a|b`.
 
 ## Retrieving models
 
+Model type arguments are pointers: `strata.Query[*Post]`, `strata.Find[*Post]`, `strata.Relation[*User, *Post]`. Queries return `*Post` and `[]*Post`, many-relation fields are `[]*Post`, and factories make `*Post`. Go compiles generic code once for all pointer type arguments but once per struct type argument, so this keeps build time and memory flat as an application gains models. A struct type argument (`strata.Query[Post]`) compiles, but every call returns an error naming the pointer type to use.
+
 ```go group=models
 func queries(ctx context.Context) error {
-	all, err := strata.All[Post](ctx)
+	all, err := strata.All[*Post](ctx)
 	if err != nil {
 		return err
 	}
 
-	posts, err := strata.Query[Post](ctx).
+	posts, err := strata.Query[*Post](ctx).
 		Where(PostColUserID, 1).
 		Latest().
 		Limit(10).
@@ -57,17 +60,17 @@ func queries(ctx context.Context) error {
 		return err
 	}
 
-	post, found, err := strata.Query[Post](ctx).Where(PostColTitle, "Hello").First(ctx)
+	post, found, err := strata.Query[*Post](ctx).Where(PostColTitle, "Hello").First(ctx)
 	if err != nil {
 		return err
 	}
 
-	byID, ok, err := strata.Find[Post](ctx, 1)      // ok is false when missing
+	byID, ok, err := strata.Find[*Post](ctx, 1)      // ok is false when missing
 	if err != nil || !ok {
 		return err
 	}
-	_, err = strata.FindOrFail[Post](ctx, 1)        // a 404 error when missing
-	count, _ := strata.Query[Post](ctx).Count(ctx)
+	_, err = strata.FindOrFail[*Post](ctx, 1)        // a 404 error when missing
+	count, _ := strata.Query[*Post](ctx).Count(ctx)
 
 	_, _, _, _, _, _ = all, posts, post, found, byID, count
 	return err
@@ -77,8 +80,8 @@ func queries(ctx context.Context) error {
 `strata.Query` has methods for the common clauses (`Where`, `OrWhere`, `WhereIn`, `WhereNull`, `WhereHas`, `With`, `OrderBy`, `Limit`, …). The rest of the [query builder](../database/queries.md)'s clauses are values applied with `Apply`, which keeps the chain:
 
 ```go group=models
-func recent(ctx context.Context) ([]Post, error) {
-	return strata.Query[Post](ctx).
+func recent(ctx context.Context) ([]*Post, error) {
+	return strata.Query[*Post](ctx).
 		Where(PostColUserID, 1).
 		Apply(strata.WhereJSONContains("tags", "go"), strata.OrWhereBetween("id", []any{1, 10})).
 		Get(ctx)
@@ -112,7 +115,7 @@ func writes(ctx context.Context) error {
 }
 ```
 
-`strata.Create[Post](ctx, attrs)` fills and saves in one call. `strata.Query[Post](ctx).Where(...).Update(ctx, values)` and `.Delete(ctx)` change many rows at once.
+`strata.Create[*Post](ctx, attrs)` fills and saves in one call. `strata.Query[*Post](ctx).Where(...).Update(ctx, values)` and `.Delete(ctx)` change many rows at once.
 
 ## Relationships
 
@@ -130,7 +133,7 @@ func relations(ctx context.Context, user *User) error {
 	}
 
 	// Eager loading avoids one query per post.
-	withAuthors, err := strata.Query[Post](ctx).With("user").Get(ctx)
+	withAuthors, err := strata.Query[*Post](ctx).With("user").Get(ctx)
 	if err != nil {
 		return err
 	}

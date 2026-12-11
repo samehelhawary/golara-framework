@@ -85,7 +85,7 @@ func TestHasBelongsToManyAndAttached(t *testing.T) {
 	if n := count(t, conn, "select count(*) from f_role_user where active > 50 and role_id in ("+itoa(roles[0].ID)+","+itoa(roles[1].ID)+")"); n != 4 {
 		t.Fatalf("existing models %d", n)
 	}
-	for _, src := range []any{&roles[0], roles[0], []*fRole{&roles[0]}} {
+	for _, src := range []any{roles[0], roles[0], []*fRole{roles[0]}} {
 		_, err = userFactory.Has(factory.Attached(fUserRel.Roles, src, nil)).Create(ctx)
 		must(t, err)
 	}
@@ -93,17 +93,17 @@ func TestHasBelongsToManyAndAttached(t *testing.T) {
 		t.Fatalf("roles[0] attached %d", n)
 	}
 
-	for name, c := range map[string]factory.Child[fUser]{
+	for name, c := range map[string]factory.Child[*fUser]{
 		"bad source": factory.Attached(fUserRel.Roles, 42),
 		"bad pivot":  factory.Attached(fUserRel.Roles, roleFactory, 42),
 		"bad kind":   factory.Children(fUserRel.Roles, roleFactory.State("nope")),
-		"hasMany":    factory.Attached(&strata.Relation[fUser, fRole]{Name: "x", Kind: strata.HasMany}, roleFactory),
+		"hasMany":    factory.Attached(&strata.Relation[*fUser, *fRole]{Name: "x", Kind: strata.HasMany}, roleFactory),
 	} {
 		if _, err := userFactory.Has(c).Create(ctx); err == nil {
 			t.Fatalf("%s: no error", name)
 		}
 	}
-	bt := &strata.Relation[fUser, fPost]{Name: "owner", Kind: strata.BelongsTo, ForeignKey: "id", One: func(*fUser) **fPost { return nil }}
+	bt := &strata.Relation[*fUser, *fPost]{Name: "owner", Kind: strata.BelongsTo, ForeignKey: "id", One: func(*fUser) **fPost { return nil }}
 	if _, err := userFactory.Has(factory.Children(bt, postFactory)).Create(ctx); err == nil {
 		t.Fatal("children through belongsTo")
 	}
@@ -128,12 +128,12 @@ func TestForParent(t *testing.T) {
 
 	owner, err := userFactory.CreateOne(ctx)
 	must(t, err)
-	p, err := postFactory.For(factory.Parent(fPostRel.Author, userFactory)).For(factory.Parent(fPostRel.Author, &owner)).CreateOne(ctx)
+	p, err := postFactory.For(factory.Parent(fPostRel.Author, userFactory)).For(factory.Parent(fPostRel.Author, owner)).CreateOne(ctx)
 	must(t, err)
 	if p.UserID != owner.ID {
 		t.Fatal("last parent of a relation wins")
 	}
-	p, err = postFactory.For(factory.Parent(fPostRel.Author, &owner)).CreateOne(ctx, map[string]any{"user_id": int64(999)})
+	p, err = postFactory.For(factory.Parent(fPostRel.Author, owner)).CreateOne(ctx, map[string]any{"user_id": int64(999)})
 	must(t, err)
 	if p.UserID != 999 {
 		t.Fatalf("state overrides parent: %d", p.UserID)
@@ -147,12 +147,12 @@ func TestForParent(t *testing.T) {
 		t.Fatal("make with parent")
 	}
 
-	for name, o := range map[string]factory.Owner[fPost]{
+	for name, o := range map[string]factory.Owner[*fPost]{
 		"bad source":    factory.Parent(fPostRel.Author, 42),
 		"factory error": factory.Parent(fPostRel.Author, userFactory.State("nope")),
-		"not belongsTo": factory.Parent(&strata.Relation[fPost, fUser]{Name: "x", Kind: strata.HasOne, One: func(*fPost) **fUser { return nil }}, userFactory),
-		"bad relation":  factory.Parent(&strata.Relation[fPost, fUser]{Name: "x"}, userFactory),
-		"nil factory":   factory.Parent(fPostRel.Author, (*factory.Factory[fUser])(nil)),
+		"not belongsTo": factory.Parent(&strata.Relation[*fPost, *fUser]{Name: "x", Kind: strata.HasOne, One: func(*fPost) **fUser { return nil }}, userFactory),
+		"bad relation":  factory.Parent(&strata.Relation[*fPost, *fUser]{Name: "x"}, userFactory),
+		"nil factory":   factory.Parent(fPostRel.Author, (*factory.Factory[*fUser])(nil)),
 	} {
 		if _, err := postFactory.For(o).MakeOne(ctx); err == nil {
 			t.Fatalf("%s: no error", name)
@@ -165,7 +165,7 @@ func TestRecycle(t *testing.T) {
 	users, err := userFactory.Count(2).Create(ctx)
 	must(t, err)
 	before := count(t, conn, "select count(*) from f_users")
-	for _, rec := range []any{users, []*fUser{&users[0]}, &users[1], users[0]} {
+	for _, rec := range []any{users, []*fUser{users[0]}, users[1], users[0]} {
 		ps, err := postFactory.Count(3).Recycle(rec).For(factory.Parent(fPostRel.Author, userFactory)).Create(ctx)
 		must(t, err)
 		if ps[0].UserID != users[0].ID && ps[0].UserID != users[1].ID {
@@ -191,8 +191,8 @@ func TestMorphParent(t *testing.T) {
 	ctx, conn := setup(t)
 	owner, err := userFactory.CreateOne(ctx)
 	must(t, err)
-	posts := postFactory.For(factory.Parent(fPostRel.Author, &owner))
-	cs, err := commentFactory.Count(2).For(factory.MorphParent[fComment, fPost](fCommentRel.Commentable, posts)).Create(ctx)
+	posts := postFactory.For(factory.Parent(fPostRel.Author, owner))
+	cs, err := commentFactory.Count(2).For(factory.MorphParent[*fComment, *fPost](fCommentRel.Commentable, posts)).Create(ctx)
 	must(t, err)
 	if cs[0].CommentableType != "post" || cs[0].CommentableID == 0 || cs[0].CommentableID != cs[1].CommentableID {
 		t.Fatalf("morph parent %+v", cs[0])
@@ -202,17 +202,17 @@ func TestMorphParent(t *testing.T) {
 	}
 	p, err := posts.CreateOne(ctx)
 	must(t, err)
-	for _, src := range []any{&p, p} {
-		c, err := commentFactory.For(factory.MorphParent[fComment, fPost](fCommentRel.Commentable, src)).MakeOne(ctx)
+	for _, src := range []any{p, p} {
+		c, err := commentFactory.For(factory.MorphParent[*fComment, *fPost](fCommentRel.Commentable, src)).MakeOne(ctx)
 		must(t, err)
 		if c.CommentableID != p.ID {
 			t.Fatalf("morph model %d", c.CommentableID)
 		}
 	}
-	if _, err := commentFactory.For(factory.MorphParent[fComment, fPost](fCommentRel.Commentable, 42)).MakeOne(ctx); err == nil {
+	if _, err := commentFactory.For(factory.MorphParent[*fComment, *fPost](fCommentRel.Commentable, 42)).MakeOne(ctx); err == nil {
 		t.Fatal("bad morph source")
 	}
-	if _, err := commentFactory.For(factory.MorphParent[fComment, fRole](fCommentRel.Commentable, roleFactory)).Create(ctx); err == nil {
+	if _, err := commentFactory.For(factory.MorphParent[*fComment, *fRole](fCommentRel.Commentable, roleFactory)).Create(ctx); err == nil {
 		t.Fatal("morph parent without alias")
 	}
 }

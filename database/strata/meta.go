@@ -2,14 +2,17 @@ package strata
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/samehelhawary/golara-framework/internal/reflectx"
 )
 
 // This file is the contract between "golara gen models" and the strata
-// runtime. The generator writes, for every //golara:model struct T, an
-// init function that calls Register with a *Meta[T]; the runtime reads
-// only the Meta, never the struct through reflection.
+// runtime. The generator writes, for every //golara:model struct Post,
+// an init function that calls Register with a *Meta[*Post]; the runtime
+// reads only the Meta, never the struct through reflection.
 //
 // Columns are addressed by their index in Meta.Columns. The generator
 // emits the column constants, field pointers and values in that order.
@@ -96,19 +99,29 @@ type Meta[T any] struct {
 	// time with layout ("" for the default), without boxing the basic
 	// values (the strata.AppendJSON* helpers). The generator emits it;
 	// without it MarshalJSON encodes the values Value returns.
-	AppendJSON func(b []byte, m *T, i int, layout string) ([]byte, error)
+	AppendJSON func(b []byte, m T, i int, layout string) ([]byte, error)
 
 	// Ptr returns a scan destination for column i, for sql.Rows.Scan:
 	// normally a pointer to the field. A column whose Go type cannot hold
 	// NULL may return a NULL-tolerant destination that stores the zero
 	// value instead (the generator decides; it must not allocate per row
 	// for common types).
-	Ptr func(m *T, i int) any
+	Ptr func(m T, i int) any
 	// Value returns the value of column i, for inserts, updates and
 	// dirty checks.
-	Value func(m *T, i int) any
+	Value func(m T, i int) any
 	// State returns the model's embedded runtime state (see Model).
-	State func(m *T) *State
+	State func(m T) *State
+	// New returns a new zero model: new(Post).
+	New func() T
+	// Copy copies src into dst: *dst = *src.
+	Copy func(dst, src T)
+	// NewN returns the first of n new zero models stored contiguously,
+	// one allocation: &make([]Post, n)[0]. Scanning hands out the rows
+	// of a result from such blocks.
+	NewN func(n int) T
+	// Register fills New, Copy and NewN when they are nil, using
+	// reflection; generated code sets them.
 
 	// The runtime fills these lazily; generated code leaves them unset.
 	serialOnce sync.Once
@@ -121,6 +134,9 @@ type Meta[T any] struct {
 	readonly []bool
 	// touching lists the relations with the touch option.
 	touching []Relationship[T]
+	// size is the size of the model struct, to step through a NewN
+	// block; Register sets it.
+	size uintptr
 }
 
 // State is the per-instance runtime state of a model, embedded through
@@ -137,7 +153,7 @@ type State struct {
 	// PreventLazyLoading is on: loading one of their relations on its own
 	// is a lazy-loading violation.
 	lazyGuard bool
-	// original is a copy of the model as last loaded or saved (a *T with
+	// original is a copy of the model as last loaded or saved (a T with
 	// a cleared State); nil when tracking is off or before loading. Read
 	// it with OriginalModel or GetOriginal.
 	original any
@@ -198,7 +214,7 @@ type Append[T any] struct {
 	// Name is the output key ("full_name").
 	Name string
 	// Value returns the value for m.
-	Value func(m *T) any
+	Value func(m T) any
 }
 
 // Model is embedded by models. It carries the runtime State; the key and
@@ -256,6 +272,11 @@ func metaKey[T any]() any { return (*T)(nil) }
 // Register installs the Meta of model type T. Generated code calls it
 // from init; registering a type twice replaces the earlier Meta.
 func Register[T any](m *Meta[T]) {
+	if name := fmt.Sprintf("%T", *new(T)); name == "" || name[0] != '*' {
+		panic("strata: Register[" + name + "]: model type arguments are pointers, as Register[*" + name + "]")
+	}
+	defaultAllocators(m)
+	m.size = reflectx.ElemSize[T]()
 	metasMu.Lock()
 	defer metasMu.Unlock()
 	metas[metaKey[T]()] = m
@@ -269,6 +290,9 @@ func MetaOf[T any]() (*Meta[T], error) {
 	metasMu.RUnlock()
 	if !ok {
 		var zero T
+		if name := fmt.Sprintf("%T", zero); !strings.HasPrefix(name, "*") {
+			return nil, fmt.Errorf("strata: %s is not a model type: model type arguments are pointers, as *%s", name, name)
+		}
 		return nil, fmt.Errorf("strata: %T is not a registered model; mark it //golara:model and run \"golara gen models\"", zero)
 	}
 	return m.(*Meta[T]), nil

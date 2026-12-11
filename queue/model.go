@@ -107,8 +107,8 @@ func normalizeKey(v any) any {
 
 // ModelStore identifies and loads models for references; strata provides
 // it (strata.QueueModels) and the application installs it with UseModels.
-// key is the registry key of the model type T, any((*T)(nil)); a model
-// is a *T and a list of models a []T.
+// key is the registry key of the model type T (a model pointer such as
+// *Post), any((*T)(nil)); a model is a T and a list of models a []T.
 type ModelStore interface {
 	Identify(key, model any) (class string, id any, relations []string, connection string, err error)
 	IdentifyAll(key, models any) (class string, ids []any, relations []string, connection string, err error)
@@ -117,6 +117,9 @@ type ModelStore interface {
 }
 
 var modelStore atomic.Pointer[ModelStore]
+
+// modelKey is the registry key of the model type T: a typed nil *T.
+func modelKey[T any]() any { return (*T)(nil) }
 
 // UseModels installs the model store of model references; nil removes
 // it. It is process-wide: not for parallel tests.
@@ -152,26 +155,27 @@ type ModelRef[T any] struct {
 
 type refState[T any] struct {
 	mu     sync.Mutex
-	model  *T
+	model  T
 	loaded bool
 }
 
-// Model returns a reference to m, a model of a registered strata type.
-func Model[T any](m *T) ModelRef[T] {
+// Model returns a reference to m, a model of a registered strata type
+// (a *Post).
+func Model[T any](m T) ModelRef[T] {
 	return ModelRef[T]{state: &refState[T]{model: m, loaded: true}}
 }
 
 // Identifier returns the model's identifier: the stored one for a
 // decoded reference, else the model's current one.
 func (r ModelRef[T]) Identifier() (ModelIdentifier, error) {
-	if r.state == nil || !r.state.loaded || r.state.model == nil {
+	if r.state == nil || !r.state.loaded || any(r.state.model) == any(*new(T)) {
 		return r.id, nil
 	}
 	s, err := models()
 	if err != nil {
 		return ModelIdentifier{}, err
 	}
-	class, id, rels, conn, err := s.Identify(keyOf[T](), r.state.model)
+	class, id, rels, conn, err := s.Identify(modelKey[T](), r.state.model)
 	if err != nil {
 		return ModelIdentifier{}, err
 	}
@@ -180,9 +184,10 @@ func (r ModelRef[T]) Identifier() (ModelIdentifier, error) {
 
 // Get returns the model, loading it once with the relations it had when
 // it was queued; the error wraps ErrModelMissing when the row is gone.
-func (r ModelRef[T]) Get(ctx context.Context) (*T, error) {
+func (r ModelRef[T]) Get(ctx context.Context) (T, error) {
+	var zero T
 	if r.state == nil {
-		return nil, fmt.Errorf("queue: empty model reference")
+		return zero, fmt.Errorf("queue: empty model reference")
 	}
 	r.state.mu.Lock()
 	defer r.state.mu.Unlock()
@@ -191,18 +196,18 @@ func (r ModelRef[T]) Get(ctx context.Context) (*T, error) {
 	}
 	s, err := models()
 	if err != nil {
-		return nil, err
+		return zero, err
 	}
-	v, found, err := s.Load(ctx, keyOf[T](), r.id.ID, r.id.Relations, r.id.Connection)
+	v, found, err := s.Load(ctx, modelKey[T](), r.id.ID, r.id.Relations, r.id.Connection)
 	if err != nil {
-		return nil, err
+		return zero, err
 	}
 	if !found {
-		return nil, fmt.Errorf("%w: no query results for model [%s] %v", ErrModelMissing, r.id.Class, r.id.ID)
+		return zero, fmt.Errorf("%w: no query results for model [%s] %v", ErrModelMissing, r.id.Class, r.id.ID)
 	}
-	m, ok := v.(*T)
+	m, ok := v.(T)
 	if !ok {
-		return nil, fmt.Errorf("queue: model store returned %T for %s", v, r.id.Class)
+		return zero, fmt.Errorf("queue: model store returned %T for %s", v, r.id.Class)
 	}
 	r.state.model, r.state.loaded = m, true
 	return m, nil
@@ -247,7 +252,8 @@ type refsState[T any] struct {
 	loaded bool
 }
 
-// Models returns a reference to ms, models of a registered strata type.
+// Models returns a reference to ms, models of a registered strata type
+// ([]*Post).
 func Models[T any](ms []T) ModelsRef[T] {
 	return ModelsRef[T]{state: &refsState[T]{models: ms, loaded: true}}
 }
@@ -265,7 +271,7 @@ func (r ModelsRef[T]) Identifier() (ModelIdentifier, error) {
 	if ms == nil {
 		ms = []T{}
 	}
-	class, ids, rels, conn, err := s.IdentifyAll(keyOf[T](), ms)
+	class, ids, rels, conn, err := s.IdentifyAll(modelKey[T](), ms)
 	if err != nil {
 		return ModelIdentifier{}, err
 	}
@@ -294,7 +300,7 @@ func (r ModelsRef[T]) Get(ctx context.Context) ([]T, error) {
 	if err != nil {
 		return nil, err
 	}
-	v, err := s.LoadAll(ctx, keyOf[T](), ids, r.id.Relations, r.id.Connection)
+	v, err := s.LoadAll(ctx, modelKey[T](), ids, r.id.Relations, r.id.Connection)
 	if err != nil {
 		return nil, err
 	}

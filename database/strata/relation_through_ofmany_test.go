@@ -72,21 +72,21 @@ type otPrice struct {
 
 // otThrough returns a HasOneThrough one-of-many relation from otUser to R
 // through otIntermediate on the source test's keys.
-func otThrough[R any](name, agg, column string, attrs map[string]any, one func(*otUser) **R) *Relation[otUser, R] {
-	return &Relation[otUser, R]{Name: name, Kind: HasOneThrough, Through: ThroughOf[otIntermediate](),
+func otThrough[R any](name, agg, column string, attrs map[string]any, one func(*otUser) *R) *Relation[*otUser, R] {
+	return &Relation[*otUser, R]{Name: name, Kind: HasOneThrough, Through: ThroughOf[*otIntermediate](),
 		FirstKey: "user_id", SecondKey: "intermediate_id", OfMany: agg, OfManyColumn: column, Attributes: attrs, One: one}
 }
 
 var otUserRel = struct {
-	LatestLogin        *Relation[otUser, otLogin]
-	LatestLoginSD      *Relation[otUser, otLoginSD]
-	FirstLogin         *Relation[otUser, otLogin]
-	FooState           *Relation[otUser, otState]
-	LastUpdatedFoo     *Relation[otUser, otState]
-	LatestUpdCreated   *Relation[otUser, otState]
-	Price              *Relation[otUser, otPrice]
-	PriceWithoutKey    *Relation[otUser, otPrice]
-	PriceWithKeyColumn *Relation[otUser, otPrice]
+	LatestLogin        *Relation[*otUser, *otLogin]
+	LatestLoginSD      *Relation[*otUser, *otLoginSD]
+	FirstLogin         *Relation[*otUser, *otLogin]
+	FooState           *Relation[*otUser, *otState]
+	LastUpdatedFoo     *Relation[*otUser, *otState]
+	LatestUpdCreated   *Relation[*otUser, *otState]
+	Price              *Relation[*otUser, *otPrice]
+	PriceWithoutKey    *Relation[*otUser, *otPrice]
+	PriceWithKeyColumn *Relation[*otUser, *otPrice]
 }{
 	LatestLogin:   otThrough("latest_login", "max", "", nil, func(m *otUser) **otLogin { return &m.LatestLogin }),
 	LatestLoginSD: otThrough("latest_login_with_soft_deletes", "max", "", nil, func(m *otUser) **otLoginSD { return &m.LatestLoginSD }),
@@ -105,7 +105,7 @@ var otUserRel = struct {
 func init() {
 	thRegister("OtUser", "ot_users", []string{"id"},
 		func(m *otUser) []any { return []any{&m.ID} }, func(m *otUser) *State { return m.StrataState() },
-		[]Relationship[otUser]{otUserRel.LatestLogin, otUserRel.LatestLoginSD, otUserRel.FirstLogin, otUserRel.FooState,
+		[]Relationship[*otUser]{otUserRel.LatestLogin, otUserRel.LatestLoginSD, otUserRel.FirstLogin, otUserRel.FooState,
 			otUserRel.LastUpdatedFoo, otUserRel.LatestUpdCreated, otUserRel.Price, otUserRel.PriceWithoutKey, otUserRel.PriceWithKeyColumn}, "")
 	thRegister("OtIntermediate", "ot_intermediates", []string{"id", "user_id", "deleted_at"},
 		func(m *otIntermediate) []any { return []any{&m.ID, &m.UserID, &m.DeletedAt} }, func(m *otIntermediate) *State { return m.StrataState() }, nil, "deleted_at")
@@ -134,7 +134,7 @@ var otTables = []string{
 func otSetup(t testing.TB, seed ...string) (context.Context, *queryLog) {
 	t.Helper()
 	ctx, _, log := rlSetup(t)
-	conn, err := (&Meta[otUser]{}).conn(ctx)
+	conn, err := (&Meta[*otUser]{}).conn(ctx)
 	must(t, err)
 	for _, s := range append(append([]string{}, otTables...), seed...) {
 		must(t, conn.Statement(ctx, s))
@@ -150,9 +150,9 @@ var otUserWith2 = []string{
 	`insert into ot_intermediates (user_id) values (1), (1)`,
 }
 
-func otUser1(ctx context.Context, t *testing.T) otUser {
+func otUser1(ctx context.Context, t *testing.T) *otUser {
 	t.Helper()
-	u, err := FindOrFail[otUser](ctx, 1)
+	u, err := FindOrFail[*otUser](ctx, 1)
 	must(t, err)
 	return u
 }
@@ -169,8 +169,8 @@ func TestThroughOfManyResolve(t *testing.T) {
 	if err := col.Resolve(); err == nil || !strings.Contains(err.Error(), `has no column "nope"`) {
 		t.Errorf("bad column: %v", err)
 	}
-	many := &Relation[otUser, otLogin]{Name: "x", Kind: HasManyThrough, Through: ThroughOf[otIntermediate](), FirstKey: "user_id",
-		SecondKey: "intermediate_id", OfMany: "max", Many: func(*otUser) *[]otLogin { return nil }}
+	many := &Relation[*otUser, *otLogin]{Name: "x", Kind: HasManyThrough, Through: ThroughOf[*otIntermediate](), FirstKey: "user_id",
+		SecondKey: "intermediate_id", OfMany: "max", Many: func(*otUser) *[]*otLogin { return nil }}
 	if err := many.Resolve(); err == nil || !strings.Contains(err.Error(), "a hasManyThrough relation cannot be one of many") {
 		t.Errorf("many through: %v", err)
 	}
@@ -202,7 +202,7 @@ func TestThroughOfManyResolve(t *testing.T) {
 func TestThroughOfManyQuery(t *testing.T) {
 	ctx, _ := otSetup(t, otUserWith2...)
 	u := otUser1(ctx, t)
-	sql, err := otUserRel.LatestLogin.Query(ctx, &u).ToSQL()
+	sql, err := otUserRel.LatestLogin.Query(ctx, u).ToSQL()
 	must(t, err)
 	want := `select "ot_logins".*, "ot_intermediates"."user_id" as "laravel_through_key" from "ot_logins" inner join "ot_intermediates" on "ot_intermediates"."id" = "ot_logins"."intermediate_id" ` +
 		`inner join (select max("ot_logins"."id") as "id_aggregate", "ot_intermediates"."user_id" from "ot_logins" inner join "ot_intermediates" on "ot_intermediates"."id" = "ot_logins"."intermediate_id" ` +
@@ -211,7 +211,7 @@ func TestThroughOfManyQuery(t *testing.T) {
 	if sql != want {
 		t.Errorf("sql =\n%s\nwant\n%s", sql, want)
 	}
-	sql, err = otUserRel.Price.Query(ctx, &u).ToSQL()
+	sql, err = otUserRel.Price.Query(ctx, u).ToSQL()
 	must(t, err)
 	want = `select "ot_prices".*, "ot_intermediates"."user_id" as "laravel_through_key" from "ot_prices" inner join "ot_intermediates" on "ot_intermediates"."id" = "ot_prices"."intermediate_id" ` +
 		`inner join (select max("ot_prices"."id") as "id_aggregate", min("ot_prices"."published_at") as "published_at_aggregate", "ot_intermediates"."user_id" from "ot_prices" ` +
@@ -230,7 +230,7 @@ func TestThroughOfManyQuery(t *testing.T) {
 // Source: DatabaseEloquentHasOneThroughOfManyTest::testCorrectLatestOfManyExistenceQuery.
 func TestThroughOfManyExistenceQuery(t *testing.T) {
 	ctx, _ := otSetup(t)
-	sql, err := Query[otUser](ctx).Has("latest_login").ToSQL()
+	sql, err := Query[*otUser](ctx).Has("latest_login").ToSQL()
 	must(t, err)
 	want := `select * from "ot_users" where exists (select * from "ot_logins" inner join "ot_intermediates" on "ot_intermediates"."id" = "ot_logins"."intermediate_id" ` +
 		`inner join (select max("ot_logins"."id") as "id_aggregate", "ot_intermediates"."user_id" from "ot_logins" inner join "ot_intermediates" on "ot_intermediates"."id" = "ot_logins"."intermediate_id" ` +
@@ -254,7 +254,7 @@ func TestThroughOfManyEager(t *testing.T) {
 		// user 2: intermediate 4 at 05-01, 3 at 04-01.
 		`insert into ot_prices (intermediate_id, published_at) values (2, '2021-05-01'), (1, '2021-05-01'), (1, '2021-04-01'), (4, '2021-05-01'), (3, '2021-04-01')`,
 	)
-	users, err := Query[otUser](ctx).With("latest_login", "price").OrderBy("id").Get(ctx)
+	users, err := Query[*otUser](ctx).With("latest_login", "price").OrderBy("id").Get(ctx)
 	must(t, err)
 	if log.count() != 3 {
 		t.Fatalf("%d queries: %q", log.count(), log.sql)
@@ -265,15 +265,15 @@ func TestThroughOfManyEager(t *testing.T) {
 	if users[0].LatestLogin == nil || users[0].LatestLogin.ID != 2 || users[1].LatestLogin == nil || users[1].LatestLogin.ID != 3 || users[2].LatestLogin != nil {
 		t.Errorf("latest = %+v %+v %+v", users[0].LatestLogin, users[1].LatestLogin, users[2].LatestLogin)
 	}
-	if !RelLoaded(otUserRel.LatestLogin, &users[0]) || !RelLoaded(otUserRel.LatestLogin, &users[2]) {
+	if !RelLoaded(otUserRel.LatestLogin, users[0]) || !RelLoaded(otUserRel.LatestLogin, users[2]) {
 		t.Errorf("not marked loaded")
 	}
 	if users[0].Price == nil || users[0].Price.ID != 2 || users[1].Price == nil || users[1].Price.ID != 4 || users[2].Price != nil {
 		t.Errorf("price = %+v %+v %+v", users[0].Price, users[1].Price, users[2].Price)
 	}
 	// An eager constraint applies to the outer query.
-	users, err = Query[otUser](ctx).With(map[string]any{
-		"latest_login:id,intermediate_id": func(q *Q[otLogin]) { q.Where("ot_logins.id", "!=", 2) },
+	users, err = Query[*otUser](ctx).With(map[string]any{
+		"latest_login:id,intermediate_id": func(q *Q[*otLogin]) { q.Where("ot_logins.id", "!=", 2) },
 	}).OrderBy("id").Get(ctx)
 	must(t, err)
 	if users[0].LatestLogin != nil || users[1].LatestLogin == nil || users[1].LatestLogin.ID != 3 {
@@ -290,45 +290,45 @@ func TestThroughOfManyResults(t *testing.T) {
 	// the first.
 	ctx, _ := otSetup(t, append(otUserWith2, `insert into ot_logins (intermediate_id) values (2), (1)`)...)
 	u := otUser1(ctx, t)
-	latest, ok, err := otUserRel.LatestLogin.First(ctx, &u)
+	latest, ok, err := otUserRel.LatestLogin.First(ctx, u)
 	if err != nil || !ok || latest.ID != 2 {
 		t.Fatalf("latest = %+v %v %v", latest, ok, err)
 	}
 	// The aggregate columns stay out of the model: it round-trips clean.
-	if IsDirty(&latest) || !Exists(&latest) || latest.IntermediateID != 1 {
+	if IsDirty(latest) || !Exists(latest) || latest.IntermediateID != 1 {
 		t.Errorf("latest = %+v", latest)
 	}
-	if v := otUserRel.LatestLogin.rm.State(&latest).throughKeyValue(); v == nil {
+	if v := otUserRel.LatestLogin.rm.State(latest).throughKeyValue(); v == nil {
 		t.Errorf("through key missing")
 	}
-	got, err := otUserRel.LatestLogin.Get(ctx, &u)
+	got, err := otUserRel.LatestLogin.Get(ctx, u)
 	if err != nil || len(got) != 1 || got[0].ID != 2 {
 		t.Errorf("get = %+v %v", got, err)
 	}
-	got, err = otUserRel.LatestLogin.Query(ctx, &u).WhereKey(1).Get(ctx)
+	got, err = otUserRel.LatestLogin.Query(ctx, u).WhereKey(1).Get(ctx)
 	if err != nil || len(got) != 0 {
 		t.Errorf("constrained get = %+v %v", got, err)
 	}
-	_, ok, err = otUserRel.LatestLogin.Query(ctx, &u).WhereKey(1).First(ctx)
+	_, ok, err = otUserRel.LatestLogin.Query(ctx, u).WhereKey(1).First(ctx)
 	if err != nil || ok {
 		t.Errorf("constrained first = %v %v", ok, err)
 	}
-	n, err := otUserRel.LatestLogin.Query(ctx, &u).Count(ctx)
+	n, err := otUserRel.LatestLogin.Query(ctx, u).Count(ctx)
 	if err != nil || n != 1 {
 		t.Errorf("count = %d %v", n, err)
 	}
 	for id, want := range map[int64]bool{1: false, 2: true} {
-		ok, err := otUserRel.LatestLogin.Query(ctx, &u).WhereKey(id).Exists(ctx)
+		ok, err := otUserRel.LatestLogin.Query(ctx, u).WhereKey(id).Exists(ctx)
 		if err != nil || ok != want {
 			t.Errorf("exists %d = %v %v", id, ok, err)
 		}
 	}
-	first, ok, err := otUserRel.FirstLogin.First(ctx, &u)
+	first, ok, err := otUserRel.FirstLogin.First(ctx, u)
 	if err != nil || !ok || first.ID != 1 {
 		t.Errorf("first = %+v %v %v", first, ok, err)
 	}
 	// Lazy loading through the generic loader.
-	must(t, Load(ctx, &u, "latest_login", "first_login"))
+	must(t, Load(ctx, u, "latest_login", "first_login"))
 	if u.LatestLogin == nil || u.LatestLogin.ID != 2 || u.FirstLogin == nil || u.FirstLogin.ID != 1 {
 		t.Errorf("loaded = %+v %+v", u.LatestLogin, u.FirstLogin)
 	}
@@ -343,21 +343,21 @@ func TestThroughOfManyColumns(t *testing.T) {
 		`insert into ot_states (state, type, intermediate_id, created_at, updated_at) values ('state', 'type', 2, '2023-01-01', '2023-01-03'), ('state', 'type', 1, '2023-01-01', '2023-01-02')`,
 	)...)
 	u := otUser1(ctx, t)
-	for name, r := range map[string]*Relation[otUser, otPrice]{
+	for name, r := range map[string]*Relation[*otUser, *otPrice]{
 		"shortcut":    otUserRel.PriceWithKeyColumn,
 		"without key": otUserRel.PriceWithoutKey,
 		"aggregates":  otUserRel.Price,
 	} {
-		p, ok, err := r.First(ctx, &u)
+		p, ok, err := r.First(ctx, u)
 		if err != nil || !ok || p.ID != 2 {
 			t.Errorf("%s: %+v %v %v", name, p, ok, err)
 		}
 	}
-	s, ok, err := otUserRel.LatestUpdCreated.First(ctx, &u)
+	s, ok, err := otUserRel.LatestUpdCreated.First(ctx, u)
 	if err != nil || !ok || s.ID != 1 {
 		t.Errorf("two aggregates = %+v %v %v", s, ok, err)
 	}
-	sql, err := otUserRel.LatestUpdCreated.Query(ctx, &u).ToSQL()
+	sql, err := otUserRel.LatestUpdCreated.Query(ctx, u).ToSQL()
 	must(t, err)
 	if !strings.Contains(sql, `select max("ot_states"."id") as "id_aggregate", min("ot_states"."created_at") as "created_at_aggregate", min("ot_states"."updated_at") as "updated_at_aggregate"`) {
 		t.Errorf("three levels = %s", sql)
@@ -371,14 +371,14 @@ func TestThroughOfManyColumns(t *testing.T) {
 func TestThroughOfManyConstraints(t *testing.T) {
 	ctx, _ := otSetup(t, otUserWith2...)
 	u := otUser1(ctx, t)
-	users, err := Query[otUser](ctx).WithExists("foo_state", "latest_login").Get(ctx)
+	users, err := Query[*otUser](ctx).WithExists("foo_state", "latest_login").Get(ctx)
 	must(t, err)
 	for _, rel := range []string{"foo_state", "latest_login"} {
-		if v, ok := AggregateBool(&users[0], rel+"_exists"); !ok || v {
+		if v, ok := AggregateBool(users[0], rel+"_exists"); !ok || v {
 			t.Errorf("%s exists = %v %v", rel, v, ok)
 		}
 	}
-	conn, err := (&Meta[otUser]{}).conn(ctx)
+	conn, err := (&Meta[*otUser]{}).conn(ctx)
 	must(t, err)
 	for _, s := range []string{
 		`insert into ot_logins (intermediate_id) values (1)`,
@@ -386,22 +386,22 @@ func TestThroughOfManyConstraints(t *testing.T) {
 	} {
 		must(t, conn.Statement(ctx, s))
 	}
-	users, err = Query[otUser](ctx).WithExists("foo_state", "latest_login").Get(ctx)
+	users, err = Query[*otUser](ctx).WithExists("foo_state", "latest_login").Get(ctx)
 	must(t, err)
 	for _, rel := range []string{"foo_state", "latest_login"} {
-		if v, ok := AggregateBool(&users[0], rel+"_exists"); !ok || !v {
+		if v, ok := AggregateBool(users[0], rel+"_exists"); !ok || !v {
 			t.Errorf("%s exists = %v %v", rel, v, ok)
 		}
 	}
-	foo, ok, err := otUserRel.FooState.First(ctx, &u)
+	foo, ok, err := otUserRel.FooState.First(ctx, u)
 	if err != nil || !ok || foo.ID != 2 {
 		t.Errorf("foo state = %+v %v %v", foo, ok, err)
 	}
-	last, ok, err := otUserRel.LastUpdatedFoo.First(ctx, &u)
+	last, ok, err := otUserRel.LastUpdatedFoo.First(ctx, u)
 	if err != nil || !ok || last.ID != 2 {
 		t.Errorf("last updated foo = %+v %v %v", last, ok, err)
 	}
-	sql, err := otUserRel.FooState.Query(ctx, &u).ToSQL()
+	sql, err := otUserRel.FooState.Query(ctx, u).ToSQL()
 	must(t, err)
 	if strings.Count(sql, `"ot_states"."type" = ?`) != 2 {
 		t.Errorf("constraint not in both queries: %s", sql)
@@ -413,22 +413,22 @@ func TestThroughOfManyConstraints(t *testing.T) {
 func TestThroughOfManyHas(t *testing.T) {
 	ctx, _ := otSetup(t, append(otUserWith2, `insert into ot_logins (intermediate_id) values (1), (2)`)...)
 	for id, want := range map[int64]bool{1: false, 2: true} {
-		found, err := Query[otUser](ctx).WhereHas("latest_login", func(q *Q[otLogin]) { q.Where("ot_logins.id", id) }).Exists(ctx)
+		found, err := Query[*otUser](ctx).WhereHas("latest_login", func(q *Q[*otLogin]) { q.Where("ot_logins.id", id) }).Exists(ctx)
 		if err != nil || found != want {
 			t.Errorf("whereHas %d = %v %v", id, found, err)
 		}
 	}
-	u, ok, err := Query[otUser](ctx).WithWhereHas("latest_login", func(q *Q[otLogin]) { q.Where("ot_logins.id", 2) }).First(ctx)
-	if err != nil || !ok || !RelLoaded(otUserRel.LatestLogin, &u) || u.LatestLogin == nil || u.LatestLogin.ID != 2 {
+	u, ok, err := Query[*otUser](ctx).WithWhereHas("latest_login", func(q *Q[*otLogin]) { q.Where("ot_logins.id", 2) }).First(ctx)
+	if err != nil || !ok || !RelLoaded(otUserRel.LatestLogin, u) || u.LatestLogin == nil || u.LatestLogin.ID != 2 {
 		t.Errorf("withWhereHas = %+v %v %v", u, ok, err)
 	}
-	found, err := Query[otUser](ctx).WithWhereHas("latest_login", func(q *Q[otLogin]) { q.Where("ot_logins.id", 1) }).Exists(ctx)
+	found, err := Query[*otUser](ctx).WithWhereHas("latest_login", func(q *Q[*otLogin]) { q.Where("ot_logins.id", 1) }).Exists(ctx)
 	if err != nil || found {
 		t.Errorf("withWhereHas previous = %v %v", found, err)
 	}
-	users, err := Query[otUser](ctx).WithCount("latest_login").Get(ctx)
+	users, err := Query[*otUser](ctx).WithCount("latest_login").Get(ctx)
 	must(t, err)
-	if n, ok := AggregateInt(&users[0], "latest_login_count"); !ok || n != 1 {
+	if n, ok := AggregateInt(users[0], "latest_login_count"); !ok || n != 1 {
 		t.Errorf("count = %d %v", n, ok)
 	}
 }
@@ -443,28 +443,28 @@ func TestThroughOfManyIsCurrent(t *testing.T) {
 		`insert into ot_logins (intermediate_id) values (2), (1), (3)`,
 	)
 	u := otUser1(ctx, t)
-	other, err := FindOrFail[otUser](ctx, 2)
+	other, err := FindOrFail[*otUser](ctx, 2)
 	must(t, err)
-	logins, err := Query[otLogin](ctx).OrderBy("id").Get(ctx)
+	logins, err := Query[*otLogin](ctx).OrderBy("id").Get(ctx)
 	must(t, err)
 	for _, c := range []struct {
 		user  *otUser
 		login int
 		want  bool
-	}{{&u, 0, false}, {&u, 1, true}, {&u, 2, false}, {&other, 2, true}, {&other, 1, false}} {
-		got, err := RelIsCurrent(ctx, otUserRel.LatestLogin, c.user, &logins[c.login])
+	}{{u, 0, false}, {u, 1, true}, {u, 2, false}, {other, 2, true}, {other, 1, false}} {
+		got, err := RelIsCurrent(ctx, otUserRel.LatestLogin, c.user, logins[c.login])
 		if err != nil || got != c.want {
 			t.Errorf("user %d login %d: %v %v, want %v", c.user.ID, logins[c.login].ID, got, err, c.want)
 		}
 	}
-	if ok, err := RelIsCurrent(ctx, otUserRel.LatestLogin, &u, nil); ok || err != nil {
+	if ok, err := RelIsCurrent(ctx, otUserRel.LatestLogin, u, nil); ok || err != nil {
 		t.Errorf("nil = %v %v", ok, err)
 	}
-	if ok, err := RelIsCurrent(ctx, otUserRel.LatestLogin, &otUser{}, &logins[1]); ok || err != nil {
+	if ok, err := RelIsCurrent(ctx, otUserRel.LatestLogin, &otUser{}, logins[1]); ok || err != nil {
 		t.Errorf("no parent key = %v %v", ok, err)
 	}
 	bad := otThrough("x", "avg", "", nil, func(m *otUser) **otLogin { return &m.LatestLogin })
-	if _, err := RelIsCurrent(ctx, bad, &u, &logins[1]); err == nil {
+	if _, err := RelIsCurrent(ctx, bad, u, logins[1]); err == nil {
 		t.Errorf("unresolved relation: no error")
 	}
 }
@@ -473,27 +473,27 @@ func TestThroughOfManyIsCurrent(t *testing.T) {
 // and other relations answer as Is.
 func TestIsCurrentHasOne(t *testing.T) {
 	ctx, _ := thSetup(t)
-	u, err := FindOrFail[thUser](ctx, 1)
+	u, err := FindOrFail[*thUser](ctx, 1)
 	must(t, err)
-	logins, err := Query[thLogin](ctx).OrderBy("id").Get(ctx)
+	logins, err := Query[*thLogin](ctx).OrderBy("id").Get(ctx)
 	must(t, err)
 	for i, want := range []bool{false, false, true, false} {
-		got, err := RelIsCurrent(ctx, thUserRel.LatestLogin, &u, &logins[i])
+		got, err := RelIsCurrent(ctx, thUserRel.LatestLogin, u, logins[i])
 		if err != nil || got != want {
 			t.Errorf("login %d: %v %v, want %v", logins[i].ID, got, err, want)
 		}
 	}
-	posts, err := Query[thPost](ctx).OrderBy("id").Get(ctx)
+	posts, err := Query[*thPost](ctx).OrderBy("id").Get(ctx)
 	must(t, err)
-	c, err := FindOrFail[thCountry](ctx, 1)
+	c, err := FindOrFail[*thCountry](ctx, 1)
 	must(t, err)
-	if ok, err := RelIsCurrent(ctx, thCountryRel.FirstPost, &c, &posts[0]); !ok || err != nil {
+	if ok, err := RelIsCurrent(ctx, thCountryRel.FirstPost, c, posts[0]); !ok || err != nil {
 		t.Errorf("through first post = %v %v", ok, err)
 	}
-	if ok, err := RelIsCurrent(ctx, thCountryRel.FirstPost, &c, &posts[3]); ok || err != nil {
+	if ok, err := RelIsCurrent(ctx, thCountryRel.FirstPost, c, posts[3]); ok || err != nil {
 		t.Errorf("other country's post = %v %v", ok, err)
 	}
-	if ok, err := RelIsCurrent(ctx, thUserRel.Posts, &u, &posts[0]); ok || err != nil {
+	if ok, err := RelIsCurrent(ctx, thUserRel.Posts, u, posts[0]); ok || err != nil {
 		t.Errorf("many relation = %v %v", ok, err)
 	}
 }
@@ -504,29 +504,29 @@ func TestIsCurrentHasOne(t *testing.T) {
 func TestThroughOfManySoftDeletes(t *testing.T) {
 	ctx, _ := otSetup(t, append(otUserWith2, `insert into ot_logins (intermediate_id) values (1), (2)`)...)
 	u := otUser1(ctx, t)
-	l, ok, err := otUserRel.LatestLoginSD.First(ctx, &u)
+	l, ok, err := otUserRel.LatestLoginSD.First(ctx, u)
 	if err != nil || !ok || l.ID != 2 {
 		t.Fatalf("latest = %+v %v %v", l, ok, err)
 	}
-	conn, err := (&Meta[otUser]{}).conn(ctx)
+	conn, err := (&Meta[*otUser]{}).conn(ctx)
 	must(t, err)
 	must(t, conn.Statement(ctx, `update ot_logins set deleted_at = '2026-01-01 00:00:00' where id = 2`))
-	l, ok, err = otUserRel.LatestLoginSD.First(ctx, &u)
+	l, ok, err = otUserRel.LatestLoginSD.First(ctx, u)
 	if err != nil || !ok || l.ID != 1 {
 		t.Errorf("latest after trashing = %+v %v %v", l, ok, err)
 	}
 	// Without R's soft deletes the trashed login is still the latest;
 	// trashing its intermediate leaves it out.
-	plain, ok, err := otUserRel.LatestLogin.First(ctx, &u)
+	plain, ok, err := otUserRel.LatestLogin.First(ctx, u)
 	if err != nil || !ok || plain.ID != 2 {
 		t.Errorf("latest without soft deletes = %+v %v %v", plain, ok, err)
 	}
 	must(t, conn.Statement(ctx, `update ot_intermediates set deleted_at = '2026-01-01 00:00:00' where id = 2`))
-	plain, ok, err = otUserRel.LatestLogin.First(ctx, &u)
+	plain, ok, err = otUserRel.LatestLogin.First(ctx, u)
 	if err != nil || !ok || plain.ID != 1 {
 		t.Errorf("latest with trashed intermediate = %+v %v %v", plain, ok, err)
 	}
-	users, err := Query[otUser](ctx).With("latest_login").Get(ctx)
+	users, err := Query[*otUser](ctx).With("latest_login").Get(ctx)
 	must(t, err)
 	if users[0].LatestLogin == nil || users[0].LatestLogin.ID != 1 {
 		t.Errorf("eager with trashed intermediate = %+v", users[0].LatestLogin)
@@ -539,7 +539,7 @@ func TestThroughOfManySoftDeletes(t *testing.T) {
 // qualifyOneOfManyJoinWithThroughParentAlias).
 func TestThroughOfManySelfExistence(t *testing.T) {
 	ctx, _ := otSetup(t)
-	conn, err := (&Meta[otUser]{}).conn(ctx)
+	conn, err := (&Meta[*otUser]{}).conn(ctx)
 	must(t, err)
 	r := otUserRel.LatestLogin
 	must(t, r.Resolve())

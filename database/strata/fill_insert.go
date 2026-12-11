@@ -22,7 +22,8 @@ func (q *Q[T]) FillForInsert(ctx context.Context, values ...map[string]any) ([]q
 	omitKey := meta.Incrementing && pk >= 0
 	now := FreshTimestamp(ctx)
 	for j, attrs := range values {
-		m := &models[j]
+		m := meta.New()
+		models[j] = m
 		if err := meta.fill(m, attrs); err != nil {
 			return nil, err
 		}
@@ -38,7 +39,7 @@ func (q *Q[T]) FillForInsert(ctx context.Context, values ...map[string]any) ([]q
 	}
 	rows := make([]query.Row, len(models))
 	for j := range models {
-		rows[j] = meta.insertRow(&models[j], pk, omitKey)
+		rows[j] = meta.insertRow(models[j], pk, omitKey)
 	}
 	return rows, nil
 }

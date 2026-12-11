@@ -9,6 +9,7 @@ import (
 	"github.com/samehelhawary/golara-framework/database/strata"
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/internal/bufpool"
+	"github.com/samehelhawary/golara-framework/internal/reflectx"
 )
 
 // --- global wrapping -----------------------------------------------------------
@@ -135,10 +136,12 @@ func (r *Resource[T]) PaginationInformation(fn func(c *http.Ctx, paginated, def 
 	return r
 }
 
-// Make returns the resource for m, ready to respond.
-func (r *Resource[T]) Make(m T) *Item[T] { return &Item[T]{r: r, m: m} }
+// Make returns the resource for m, ready to respond; a nil model pointer
+// is written as null.
+func (r *Resource[T]) Make(m T) *Item[T] { return &Item[T]{r: r, m: m, null: isNilValue(m)} }
 
-// MakePtr returns the resource for *m; a nil m is written as null.
+// MakePtr returns the resource for *m, for a resource of non-pointer
+// values; a nil m is written as null.
 func (r *Resource[T]) MakePtr(m *T) *Item[T] {
 	if m == nil {
 		return &Item[T]{r: r, null: true}
@@ -225,7 +228,7 @@ func (it *Item[T]) Respond(c *http.Ctx) error {
 		return err
 	}
 	status := it.resp.status
-	if status == 0 && !it.null && recentlyCreated(&it.m) {
+	if status == 0 && !it.null && recentlyCreated(it.m) {
 		status = stdhttp.StatusCreated
 	}
 	return send(c, b, status, it.resp.headers, it.r.response)
@@ -235,24 +238,26 @@ func (it *Item[T]) Respond(c *http.Ctx) error {
 // strata.Model).
 type stateful interface{ StrataState() *strata.State }
 
-// recentlyCreated reports whether the value is a model (or a pointer to
-// one) inserted by its last save.
-func recentlyCreated[T any](m *T) (created bool) {
-	if strata.WasRecentlyCreated(m) {
-		return true
+// recentlyCreated reports whether the value is a model pointer inserted
+// by its last save.
+func recentlyCreated(m any) (created bool) {
+	s, ok := m.(stateful)
+	if !ok {
+		return false
 	}
-	if s, ok := any(*m).(stateful); ok {
-		// T is a pointer to a model; a nil one panics on the promoted
-		// method, and counts as not created.
-		defer func() {
-			if recover() != nil {
-				created = false
-			}
-		}()
-		return s.StrataState().WasRecentlyCreated
-	}
-	return false
+	// A nil model pointer panics on the promoted method, and counts as
+	// not created.
+	defer func() {
+		if recover() != nil {
+			created = false
+		}
+	}()
+	return s.StrataState().WasRecentlyCreated
 }
+
+// isNilValue reports whether v is nil or a nil pointer, map, slice or
+// func.
+func isNilValue(v any) bool { return reflectx.IsNil(v) }
 
 // send writes a prepared body.
 func send(c *http.Ctx, b *bytes.Buffer, status int, headers [][2]string, hook func(*http.Ctx)) error {

@@ -127,7 +127,7 @@ type PostController struct{ Controller }
 
 // Index lists the posts, newest first.
 func (PostController) Index(c *http.Ctx) error {
-	posts, err := strata.Query[models.Post](c).Latest().Get(c)
+	posts, err := strata.Query[*models.Post](c).Latest().Get(c)
 	if err != nil {
 		return err
 	}
@@ -158,13 +158,13 @@ func (PostController) Store(c *http.Ctx) error {
 
 // Show displays one post.
 func (PostController) Show(c *http.Ctx) error {
-	post, _ := routebind.Get[models.Post](c, "post")
+	post, _ := routebind.Get[*models.Post](c, "post")
 	return http.RenderView(c, 200, views.PostsShow, views.PostsShowData{Post: *post})
 }
 
 // Edit shows the form for editing a post.
 func (PostController) Edit(c *http.Ctx) error {
-	post, _ := routebind.Get[models.Post](c, "post")
+	post, _ := routebind.Get[*models.Post](c, "post")
 	if err := gate.Authorize(c, "update", post); err != nil {
 		return err
 	}
@@ -175,7 +175,7 @@ func (PostController) Edit(c *http.Ctx) error {
 
 // Update validates and saves the changes.
 func (PostController) Update(c *http.Ctx) error {
-	post, _ := routebind.Get[models.Post](c, "post")
+	post, _ := routebind.Get[*models.Post](c, "post")
 	if err := gate.Authorize(c, "update", post); err != nil {
 		return err
 	}
@@ -192,7 +192,7 @@ func (PostController) Update(c *http.Ctx) error {
 
 // Destroy deletes a post.
 func (PostController) Destroy(c *http.Ctx) error {
-	post, _ := routebind.Get[models.Post](c, "post")
+	post, _ := routebind.Get[*models.Post](c, "post")
 	if err := gate.Authorize(c, "delete", post); err != nil {
 		return err
 	}
@@ -213,7 +213,7 @@ Create `resources/views/posts/index.katana.html`:
 
 ```html
 @use("example.com/blog/app/models")
-@props(posts []models.Post)
+@props(posts []*models.Post)
 @extends("layouts.app", {title: "Posts"})
 @section("content")
 <section class="panel">
@@ -343,7 +343,7 @@ In `app/providers/app_service_provider.go`, register the policies and the route 
 ```go ignore
 func (AppServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
 	policies.RegisterPolicies(app.Gate())
-	routebind.Model[models.Post](app.Router(), "post")
+	routebind.Model[*models.Post](app.Router(), "post")
 	return nil
 }
 ```

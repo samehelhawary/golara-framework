@@ -61,9 +61,9 @@ func verificationURL(t *testing.T, app *gtest.App, user *models.User, hash strin
 // reload reads the user from the database again.
 func reload(t *testing.T, app *gtest.App, user *models.User) *models.User {
 	t.Helper()
-	u, ok, err := strata.Find[models.User](app.Context(), user.ID)
+	u, ok, err := strata.Find[*models.User](app.Context(), user.ID)
 	if err != nil || !ok {
 		t.Fatalf("reload user %d: %v (found %v)", user.ID, err, ok)
 	}
-	return &u
+	return u
 }

@@ -23,35 +23,35 @@ func TestRelationErrors(t *testing.T) {
 		"unsupported":     {"X *Team `rel:\"belongsTo,table=t\"`", `option "table" is not supported by belongsTo relations`},
 		"flag with value": {"X *Team `rel:\"belongsTo,touch=1\"`", "option touch takes no value"},
 		"missing value":   {"X *Team `rel:\"belongsTo,foreignKey=\"`", "option foreignKey needs a value"},
-		"one as slice":    {"X []Team `rel:\"belongsTo\"`", "a belongsTo relation field must be *Related, not []Team"},
-		"many as pointer": {"X *Team `rel:\"hasMany\"`", "a hasMany relation field must be []Related, not *Team"},
-		"array":           {"X [2]Team `rel:\"hasMany\"`", "must be []Related, not [2]Team"},
+		"one as slice":    {"X []*Team `rel:\"belongsTo\"`", "a belongsTo relation field must be *Related, not []*Team"},
+		"many as pointer": {"X *Team `rel:\"hasMany\"`", "a hasMany relation field must be []*Related, not *Team"},
+		"array":           {"X [2]Team `rel:\"hasMany\"`", "must be []*Related, not [2]Team"},
 		"unexported":      {"x *Team `rel:\"belongsTo\"`", "relation field x must be exported"},
 		"embedded":        {"*Team `rel:\"belongsTo\"`", "a rel tag needs a named field"},
 		"not a model":     {"X *Plain `rel:\"belongsTo\"`", "related type Plain is not a //golara:model struct"},
 		"unknown type":    {"X *Nope `rel:\"belongsTo\"`", "related type Nope is not a //golara:model struct"},
 		"not imported":    {"X *other.T `rel:\"belongsTo\"`", "package other of other.T is not imported"},
-		"not named":       {"X []map[string]int `rel:\"hasMany\"`", "related type map[string]int must be a named struct type"},
-		"no through":      {"X []Team `rel:\"hasManyThrough\"`", "hasManyThrough relations need the through=Model option"},
-		"bad through":     {"X []Team `rel:\"hasManyThrough,through=a(\"`", "through=a( is not a type name"},
-		"through unknown": {"X []Team `rel:\"hasManyThrough,through=Nope\"`", "related type Nope is not a //golara:model struct"},
-		"no morph name":   {"X []Team `rel:\"morphMany\"`", "morphMany relations need the name= option"},
+		"not named":       {"X []*map[string]int `rel:\"hasMany\"`", "related type map[string]int must be a named struct type"},
+		"no through":      {"X []*Team `rel:\"hasManyThrough\"`", "hasManyThrough relations need the through=Model option"},
+		"bad through":     {"X []*Team `rel:\"hasManyThrough,through=a(\"`", "through=a( is not a type name"},
+		"through unknown": {"X []*Team `rel:\"hasManyThrough,through=Nope\"`", "related type Nope is not a //golara:model struct"},
+		"no morph name":   {"X []*Team `rel:\"morphMany\"`", "morphMany relations need the name= option"},
 		"morphTo type":    {"X *Team `rel:\"morphTo\"`", "a morphTo relation field must be *strata.Morph, not *Team"},
-		"morphTo slice":   {"X []strata.Morph `rel:\"morphTo\"`", "must be *strata.Morph"},
+		"morphTo slice":   {"X []*strata.Morph `rel:\"morphTo\"`", "must be *strata.Morph"},
 		"morphTo other":   {"X *strata.Model `rel:\"morphTo\"`", "must be *strata.Morph"},
 		"morphTo ident":   {"X *Morph `rel:\"morphTo\"`", "must be *strata.Morph"},
 		"two of many":     {"X *Team `rel:\"hasOne,latestOfMany,oldestOfMany\"`", "options latestOfMany and oldestOfMany cannot be combined"},
 		"bad of many":     {"X *Team `rel:\"hasOne,ofMany=price:avg\"`", "option ofMany needs column:max or column:min"},
 		"of many no col":  {"X *Team `rel:\"hasOne,ofMany=max\"`", "option ofMany needs column:max or column:min"},
 		"empty latest":    {"X *Team `rel:\"hasOne,latestOfMany=\"`", "option latestOfMany needs a column after ="},
-		"of many on many": {"X []Team `rel:\"hasMany,latestOfMany\"`", `option "latestOfMany" is not supported by hasMany relations`},
-		"of many through": {"X []Team `rel:\"hasManyThrough,through=Member,ofMany=id:max\"`", `option "ofMany" is not supported by hasManyThrough relations`},
-		"pending alone":   {"X []Team `rel:\"hasMany,pendingAttributes\"`", "option pendingAttributes needs withAttributes"},
-		"bad attributes":  {"X []Team `rel:\"hasMany,withAttributes=type\"`", "option withAttributes needs column:value pairs"},
-		"chaperone value": {"X []Team `rel:\"hasMany,chaperone=x\"`", "option chaperone takes no value"},
+		"of many on many": {"X []*Team `rel:\"hasMany,latestOfMany\"`", `option "latestOfMany" is not supported by hasMany relations`},
+		"of many through": {"X []*Team `rel:\"hasManyThrough,through=Member,ofMany=id:max\"`", `option "ofMany" is not supported by hasManyThrough relations`},
+		"pending alone":   {"X []*Team `rel:\"hasMany,pendingAttributes\"`", "option pendingAttributes needs withAttributes"},
+		"bad attributes":  {"X []*Team `rel:\"hasMany,withAttributes=type\"`", "option withAttributes needs column:value pairs"},
+		"chaperone value": {"X []*Team `rel:\"hasMany,chaperone=x\"`", "option chaperone takes no value"},
 		"inverse on bt":   {"X *Team `rel:\"belongsTo,inverse=x\"`", `option "inverse" is not supported by belongsTo relations`},
-		"morph one many":  {"X []Team `rel:\"morphOne,name=x\"`", "a morphOne relation field must be *Related"},
-		"twice":           {"X *Team `rel:\"belongsTo\"`\n\tx2 int\n\tX2 *Team `rel:\"belongsTo\"`\n\tX3 []Team `rel:\"hasMany\"`\n\tXx []Team `rel:\"hasMany\"`\n\tXX []Team `rel:\"hasMany\"`", "relation xx is declared twice"},
+		"morph one many":  {"X []*Team `rel:\"morphOne,name=x\"`", "a morphOne relation field must be *Related"},
+		"twice":           {"X *Team `rel:\"belongsTo\"`\n\tx2 int\n\tX2 *Team `rel:\"belongsTo\"`\n\tX3 []*Team `rel:\"hasMany\"`\n\tXx []*Team `rel:\"hasMany\"`\n\tXX []*Team `rel:\"hasMany\"`", "relation xx is declared twice"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			body := relModels + "\t" + tc.field + "\n}\n\ntype Plain struct{}\n"
@@ -88,7 +88,7 @@ import (
 //golara:model
 type B struct {
 	strata.IDModel
-	Y []models.Thing ` + "`rel:\"hasMany\"`" + `
+	Y []*models.Thing ` + "`rel:\"hasMany\"`" + `
 }
 `})
 	src, _, err := Render(dir, DefaultOutput)
@@ -96,7 +96,7 @@ type B struct {
 		t.Fatal(err)
 	}
 	out := string(src)
-	for _, want := range []string{"\t\"example.com/models\"\n", "\tshop \"example.com/shop/models\"\n", "[]strata.Relationship[B]{BRel.Y}"} {
+	for _, want := range []string{"\t\"example.com/models\"\n", "\tshop \"example.com/shop/models\"\n", "[]strata.Relationship[*B]{BRel.Y}"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
@@ -139,7 +139,7 @@ type A struct {
 import shop "example.com/other"
 
 type Inner struct {
-	Y []shop.Thing ` + "`rel:\"hasMany\"`" + `
+	Y []*shop.Thing ` + "`rel:\"hasMany\"`" + `
 }
 `})
 	if _, _, err := Render(clash, DefaultOutput); err == nil || !strings.Contains(err.Error(), "package name shop is used for both") {
@@ -188,8 +188,8 @@ func TestRenderRelationAttributes(t *testing.T) {
 	src, err := renderSrc(t, `//golara:model
 type M struct {
 	strata.IDModel
-	Kids  []M `+"`rel:\"hasMany,chaperone,withAttributes=type:kid|age:3\"`"+`
-	Tags  []M `+"`rel:\"belongsToMany,withPivotValue=pinned:true\"`"+`
+	Kids  []*M `+"`rel:\"hasMany,chaperone,withAttributes=type:kid|age:3\"`"+`
+	Tags  []*M `+"`rel:\"belongsToMany,withPivotValue=pinned:true\"`"+`
 	First *M  `+"`rel:\"hasOne,inverse=parent,withAttributes=x:null,pendingAttributes\"`"+`
 }
 `)

@@ -44,7 +44,7 @@ func TestIntegrationThroughOfMany(t *testing.T) {
 			} {
 				must(t, conn.Statement(ctx, s))
 			}
-			users, err := Query[otUser](ctx).With("latest_login", "price", "latest_updated_latest_created_state", "foo_state").
+			users, err := Query[*otUser](ctx).With("latest_login", "price", "latest_updated_latest_created_state", "foo_state").
 				WithCount("latest_login").OrderBy("id").Get(ctx)
 			must(t, err)
 			if users[0].LatestLogin == nil || users[0].LatestLogin.ID != 2 || users[1].LatestLogin == nil || users[1].LatestLogin.ID != 3 || users[2].LatestLogin != nil {
@@ -57,15 +57,15 @@ func TestIntegrationThroughOfMany(t *testing.T) {
 				t.Errorf("states = %+v %+v", users[0].LatestUpdCreated, users[0].FooState)
 			}
 			for i, want := range []int64{1, 1, 0} {
-				if n, ok := AggregateInt(&users[i], "latest_login_count"); !ok || n != want {
+				if n, ok := AggregateInt(users[i], "latest_login_count"); !ok || n != want {
 					t.Errorf("user %d count = %d %v", i+1, n, ok)
 				}
 			}
-			p, ok, err := otUserRel.Price.First(ctx, &users[1])
+			p, ok, err := otUserRel.Price.First(ctx, users[1])
 			if err != nil || !ok || p.ID != 4 {
 				t.Errorf("price first = %+v %v %v", p, ok, err)
 			}
-			cur, err := RelIsCurrent(ctx, otUserRel.LatestLogin, &users[0], users[0].LatestLogin)
+			cur, err := RelIsCurrent(ctx, otUserRel.LatestLogin, users[0], users[0].LatestLogin)
 			if err != nil || !cur {
 				t.Errorf("is current = %v %v", cur, err)
 			}

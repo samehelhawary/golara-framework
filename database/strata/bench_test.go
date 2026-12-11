@@ -28,7 +28,7 @@ type benchRow struct {
 }
 
 func init() {
-	Register(&Meta[benchRow]{
+	Register(&Meta[*benchRow]{
 		Name: "Bench", Table: "bench", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Columns: []string{"id", "name", "email", "votes", "bio", "active", "score", "created_at"},
 		Ptr: func(m *benchRow, i int) any {
@@ -83,7 +83,7 @@ func BenchmarkScan10k(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		rows, err := Query[benchRow](ctx).Get(ctx)
+		rows, err := Query[*benchRow](ctx).Get(ctx)
 		if err != nil || len(rows) != 10000 {
 			b.Fatal(err, len(rows))
 		}
@@ -96,18 +96,18 @@ func BenchmarkScan10kRaw(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		c := Query[benchRow](ctx).Connection()
+		c := Query[*benchRow](ctx).Connection()
 		rows, err := c.Query(ctx, `select * from "bench"`)
 		if err != nil {
 			b.Fatal(err)
 		}
-		var out []benchRow
+		var out []*benchRow
 		for rows.Next() {
 			var m benchRow
 			if err := rows.Scan(&m.ID, &m.Name, &m.Email, &m.Votes, &m.Bio, &m.Active, &m.Score, &m.CreatedAt); err != nil {
 				b.Fatal(err)
 			}
-			out = append(out, m)
+			out = append(out, &m)
 		}
 		_ = rows.Close()
 		if len(out) != 10000 {
@@ -121,8 +121,8 @@ func BenchmarkScan10kRaw(b *testing.B) {
 type trackedBenchRow struct{ benchRow }
 
 func init() {
-	base, _ := MetaOf[benchRow]()
-	Register(&Meta[trackedBenchRow]{
+	base, _ := MetaOf[*benchRow]()
+	Register(&Meta[*trackedBenchRow]{
 		Name: "TrackedBench", Table: "bench", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Columns: base.Columns, Track: true,
 		Ptr:   func(m *trackedBenchRow, i int) any { return base.Ptr(&m.benchRow, i) },
@@ -137,7 +137,7 @@ func BenchmarkScan10kTracked(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		rows, err := Query[trackedBenchRow](ctx).Get(ctx)
+		rows, err := Query[*trackedBenchRow](ctx).Get(ctx)
 		if err != nil || len(rows) != 10000 {
 			b.Fatal(err, len(rows))
 		}

@@ -13,21 +13,21 @@ import (
 func ModelKeys[T any](models []T) []any {
 	out := make([]any, len(models))
 	for i := range models {
-		out[i] = Key(&models[i])
+		out[i] = Key(models[i])
 	}
 	return out
 }
 
 // FindIn returns the model of models whose key is key (the source's
 // Collection::find); ok is false when there is none.
-func FindIn[T any](models []T, key any) (*T, bool) {
+func FindIn[T any](models []T, key any) (T, bool) {
 	k := dictKey(key)
 	for i := range models {
-		if dictKey(Key(&models[i])) == k {
-			return &models[i], true
+		if dictKey(Key(models[i])) == k {
+			return models[i], true
 		}
 	}
-	return nil, false
+	return *new(T), false
 }
 
 // ContainsKey reports whether a model of models has key (the source's
@@ -39,10 +39,10 @@ func ContainsKey[T any](models []T, key any) bool {
 
 // Dictionary maps the keys of models (normalized, so an int key and its
 // string form are one entry) to the models (the source's getDictionary).
-func Dictionary[T any](models []T) map[any]*T {
-	out := make(map[any]*T, len(models))
+func Dictionary[T any](models []T) map[any]T {
+	out := make(map[any]T, len(models))
 	for i := range models {
-		out[dictKey(Key(&models[i]))] = &models[i]
+		out[dictKey(Key(models[i]))] = models[i]
 	}
 	return out
 }
@@ -72,7 +72,7 @@ func UniqueModels[T any](models []T) []T {
 	seen := map[any]bool{}
 	out := make([]T, 0, len(models))
 	for i := range models {
-		k := dictKey(Key(&models[i]))
+		k := dictKey(Key(models[i]))
 		if !seen[k] {
 			seen[k] = true
 			out = append(out, models[i])
@@ -87,7 +87,7 @@ func DuplicateModels[T any](models []T) []T {
 	seen := map[any]bool{}
 	var out []T
 	for i := range models {
-		k := dictKey(Key(&models[i]))
+		k := dictKey(Key(models[i]))
 		if seen[k] {
 			out = append(out, models[i])
 		}
@@ -115,10 +115,10 @@ func MergeModels[T any](a, b []T) []T {
 	copy(out, a)
 	at := map[any]int{}
 	for i := range out {
-		at[dictKey(Key(&out[i]))] = i
+		at[dictKey(Key(out[i]))] = i
 	}
 	for i := range b {
-		k := dictKey(Key(&b[i]))
+		k := dictKey(Key(b[i]))
 		if j, ok := at[k]; ok {
 			out[j] = b[i]
 			continue
@@ -157,7 +157,7 @@ func keySet(keys []any) map[any]bool {
 func filterByKeys[T any, V any](models []T, set map[any]V, keep bool) []T {
 	var out []T
 	for i := range models {
-		_, in := set[dictKey(Key(&models[i]))]
+		_, in := set[dictKey(Key(models[i]))]
 		if in == keep {
 			out = append(out, models[i])
 		}
@@ -186,8 +186,8 @@ func FreshModels[T any](ctx context.Context, models []T, with ...any) ([]T, erro
 	byKey := Dictionary(found)
 	out := make([]T, 0, len(found))
 	for i := range models {
-		if m, ok := byKey[dictKey(Key(&models[i]))]; ok {
-			out = append(out, *m)
+		if m, ok := byKey[dictKey(Key(models[i]))]; ok {
+			out = append(out, m)
 		}
 	}
 	return out, nil

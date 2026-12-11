@@ -65,7 +65,7 @@ var registerDB = sync.OnceFunc(func() {
 		}
 		return query.Table(c, "db_tags").Insert(ctx, map[string]any{"id": 7})
 	}))
-	strata.Register(&strata.Meta[dbPost]{
+	strata.Register(&strata.Meta[*dbPost]{
 		Name: "Post", Table: "db_posts", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		SoftDelete: "deleted_at",
 		Columns:    []string{"id", "title", "deleted_at"},
@@ -73,7 +73,7 @@ var registerDB = sync.OnceFunc(func() {
 		Value:      func(m *dbPost, i int) any { return []any{m.ID, m.Title, m.DeletedAt}[i] },
 		State:      func(m *dbPost) *strata.State { return m.StrataState() },
 	})
-	strata.Register(&strata.Meta[dbTag]{
+	strata.Register(&strata.Meta[*dbTag]{
 		Name: "Tag", Table: "db_tags", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Columns: []string{"id"},
 		Ptr:     func(m *dbTag, i int) any { return &m.ID },

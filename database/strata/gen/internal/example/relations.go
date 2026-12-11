@@ -12,11 +12,11 @@ import (
 //golara:model appends=display_name
 type Team struct {
 	orm.IDModel
-	Name         string   `db:"name" fillable:""`
-	MembersCount int64    `db:"members_count" readonly:""`
-	Members      []Member `rel:"hasMany"`
+	Name         string    `db:"name" fillable:""`
+	MembersCount int64     `db:"members_count" readonly:""`
+	Members      []*Member `rel:"hasMany"`
 	// Roster is Members chaperoned: each member links back to the team.
-	Roster []Member `rel:"hasMany,chaperone"`
+	Roster []*Member `rel:"hasMany,chaperone"`
 }
 
 // DisplayName is the display_name append of Team.
@@ -30,14 +30,14 @@ func (t Team) DisplayName() string { return "Team " + t.Name }
 //golara:model hidden=created_at|updated_at
 type Member struct {
 	orm.IDModel
-	TeamID int64  `db:"team_id"`
-	Name   string `db:"name" fillable:""`
-	Team   *Team  `rel:"belongsTo,touch"`
-	Badge  *Badge `rel:"hasOne,foreignKey=owner_id,withDefault"`
-	Notes  []Note `rel:"hasMany"`
+	TeamID int64   `db:"team_id"`
+	Name   string  `db:"name" fillable:""`
+	Team   *Team   `rel:"belongsTo,touch"`
+	Badge  *Badge  `rel:"hasOne,foreignKey=owner_id,withDefault"`
+	Notes  []*Note `rel:"hasMany"`
 	// Drafts are notes made with the body "new", linked back to the
 	// member.
-	Drafts []Note `rel:"hasMany,inverse=member,withAttributes=body:new,pendingAttributes"`
+	Drafts []*Note `rel:"hasMany,inverse=member,withAttributes=body:new,pendingAttributes"`
 }
 
 // Badge belongs to a member through a custom foreign key.

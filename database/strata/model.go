@@ -74,7 +74,7 @@ func (meta *Meta[T]) keyIndex() int {
 }
 
 // key returns the primary key value of m, or nil.
-func (meta *Meta[T]) key(m *T) any {
+func (meta *Meta[T]) key(m T) any {
 	if i := meta.keyIndex(); i >= 0 {
 		return meta.Value(m, i)
 	}
@@ -90,7 +90,7 @@ func (meta *Meta[T]) qualify(column string) string {
 }
 
 // set assigns a value to column i of m.
-func (meta *Meta[T]) set(m *T, i int, v any) error {
+func (meta *Meta[T]) set(m T, i int, v any) error {
 	if err := assign(meta.Ptr(m, i), v); err != nil {
 		return fmt.Errorf("strata: %s.%s: %w", meta.Name, meta.Columns[i], err)
 	}
@@ -98,7 +98,7 @@ func (meta *Meta[T]) set(m *T, i int, v any) error {
 }
 
 // fill assigns attributes by column name; unknown columns are an error.
-func (meta *Meta[T]) fill(m *T, attrs map[string]any) error {
+func (meta *Meta[T]) fill(m T, attrs map[string]any) error {
 	for c, v := range attrs {
 		i, ok := meta.column(c)
 		if !ok {
@@ -112,7 +112,7 @@ func (meta *Meta[T]) fill(m *T, attrs map[string]any) error {
 }
 
 // Key returns the primary key value of m (the source framework's getKey).
-func Key[T any](m *T) any {
+func Key[T any](m T) any {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return nil
@@ -121,13 +121,13 @@ func Key[T any](m *T) any {
 }
 
 // Exists reports whether m was loaded from or saved to the database.
-func Exists[T any](m *T) bool {
+func Exists[T any](m T) bool {
 	meta, err := MetaOf[T]()
 	return err == nil && meta.State(m).Exists
 }
 
 // WasRecentlyCreated reports whether m was inserted by its last save.
-func WasRecentlyCreated[T any](m *T) bool {
+func WasRecentlyCreated[T any](m T) bool {
 	meta, err := MetaOf[T]()
 	return err == nil && meta.State(m).WasRecentlyCreated
 }

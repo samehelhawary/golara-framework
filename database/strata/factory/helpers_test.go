@@ -21,8 +21,8 @@ type fUser struct {
 	Name    string
 	Email   string
 	Role    string
-	Posts   []fPost
-	Roles   []fRole
+	Posts   []*fPost
+	Roles   []*fRole
 	Profile *fProfile
 }
 
@@ -32,7 +32,7 @@ type fPost struct {
 	UserID   int64
 	Title    string
 	Author   *fUser
-	Comments []fComment
+	Comments []*fComment
 }
 
 type fRole struct {
@@ -62,39 +62,39 @@ type fTicket struct {
 }
 
 var fUserRel = struct {
-	Posts   *strata.Relation[fUser, fPost]
-	Roles   *strata.Relation[fUser, fRole]
-	Profile *strata.Relation[fUser, fProfile]
+	Posts   *strata.Relation[*fUser, *fPost]
+	Roles   *strata.Relation[*fUser, *fRole]
+	Profile *strata.Relation[*fUser, *fProfile]
 }{
-	Posts:   &strata.Relation[fUser, fPost]{Name: "posts", Kind: strata.HasMany, Many: func(m *fUser) *[]fPost { return &m.Posts }},
-	Roles:   &strata.Relation[fUser, fRole]{Name: "roles", Kind: strata.BelongsToMany, Table: "f_role_user", ForeignPivotKey: "user_id", RelatedPivotKey: "role_id", PivotColumns: []string{"active"}, Many: func(m *fUser) *[]fRole { return &m.Roles }},
-	Profile: &strata.Relation[fUser, fProfile]{Name: "profile", Kind: strata.HasOne, One: func(m *fUser) **fProfile { return &m.Profile }},
+	Posts:   &strata.Relation[*fUser, *fPost]{Name: "posts", Kind: strata.HasMany, Many: func(m *fUser) *[]*fPost { return &m.Posts }},
+	Roles:   &strata.Relation[*fUser, *fRole]{Name: "roles", Kind: strata.BelongsToMany, Table: "f_role_user", ForeignPivotKey: "user_id", RelatedPivotKey: "role_id", PivotColumns: []string{"active"}, Many: func(m *fUser) *[]*fRole { return &m.Roles }},
+	Profile: &strata.Relation[*fUser, *fProfile]{Name: "profile", Kind: strata.HasOne, One: func(m *fUser) **fProfile { return &m.Profile }},
 }
 
 var fPostRel = struct {
-	Author   *strata.Relation[fPost, fUser]
-	Comments *strata.Relation[fPost, fComment]
+	Author   *strata.Relation[*fPost, *fUser]
+	Comments *strata.Relation[*fPost, *fComment]
 }{
-	Author:   &strata.Relation[fPost, fUser]{Name: "author", Kind: strata.BelongsTo, ForeignKey: "user_id", One: func(m *fPost) **fUser { return &m.Author }},
-	Comments: &strata.Relation[fPost, fComment]{Name: "comments", Kind: strata.MorphMany, MorphName: "commentable", Many: func(m *fPost) *[]fComment { return &m.Comments }},
+	Author:   &strata.Relation[*fPost, *fUser]{Name: "author", Kind: strata.BelongsTo, ForeignKey: "user_id", One: func(m *fPost) **fUser { return &m.Author }},
+	Comments: &strata.Relation[*fPost, *fComment]{Name: "comments", Kind: strata.MorphMany, MorphName: "commentable", Many: func(m *fPost) *[]*fComment { return &m.Comments }},
 }
 
 var fCommentRel = struct {
-	Commentable *strata.Relation[fComment, strata.Morph]
+	Commentable *strata.Relation[*fComment, *strata.Morph]
 }{
-	Commentable: &strata.Relation[fComment, strata.Morph]{Name: "commentable", Kind: strata.MorphTo, One: func(m *fComment) **strata.Morph { return &m.Commentable }},
+	Commentable: &strata.Relation[*fComment, *strata.Morph]{Name: "commentable", Kind: strata.MorphTo, One: func(m *fComment) **strata.Morph { return &m.Commentable }},
 }
 
 // meta builds a Meta from the column names and a function returning the
 // field pointers in the same order.
-func meta[T any](name, table string, cols []string, fields func(m *T) []any, state func(m *T) *strata.State) *strata.Meta[T] {
+func meta[T any](name, table string, cols []string, fields func(m T) []any, state func(m T) *strata.State) *strata.Meta[T] {
 	return &strata.Meta[T]{
 		Name: name, Table: table, PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Timestamps: true, CreatedAt: "created_at", UpdatedAt: "updated_at", Track: true,
 		Columns:  cols,
 		Guarded:  []string{"*"},
-		Ptr:      func(m *T, i int) any { return fields(m)[i] },
-		Value:    func(m *T, i int) any { return deref(fields(m)[i]) },
+		Ptr:      func(m T, i int) any { return fields(m)[i] },
+		Value:    func(m T, i int) any { return deref(fields(m)[i]) },
 		State:    state,
 		Fillable: nil,
 	}
@@ -118,7 +118,7 @@ func init() {
 	u := meta("User", "f_users", []string{"id", "name", "email", "role", "created_at", "updated_at"},
 		func(m *fUser) []any { return []any{&m.ID, &m.Name, &m.Email, &m.Role, &m.CreatedAt, &m.UpdatedAt} },
 		func(m *fUser) *strata.State { return m.StrataState() })
-	u.Relations = []strata.Relationship[fUser]{fUserRel.Posts, fUserRel.Roles, fUserRel.Profile}
+	u.Relations = []strata.Relationship[*fUser]{fUserRel.Posts, fUserRel.Roles, fUserRel.Profile}
 	strata.Register(u)
 
 	p := meta("Post", "f_posts", []string{"id", "user_id", "title", "deleted_at", "created_at", "updated_at"},
@@ -127,7 +127,7 @@ func init() {
 		},
 		func(m *fPost) *strata.State { return m.StrataState() })
 	p.SoftDelete = "deleted_at"
-	p.Relations = []strata.Relationship[fPost]{fPostRel.Author, fPostRel.Comments}
+	p.Relations = []strata.Relationship[*fPost]{fPostRel.Author, fPostRel.Comments}
 	strata.Register(p)
 
 	strata.Register(meta("Role", "f_roles", []string{"id", "name", "created_at", "updated_at"},
@@ -145,7 +145,7 @@ func init() {
 			return []any{&m.ID, &m.CommentableType, &m.CommentableID, &m.Body, &m.CreatedAt, &m.UpdatedAt}
 		},
 		func(m *fComment) *strata.State { return m.StrataState() })
-	c.Relations = []strata.Relationship[fComment]{fCommentRel.Commentable}
+	c.Relations = []strata.Relationship[*fComment]{fCommentRel.Commentable}
 	strata.Register(c)
 
 	tk := meta("Ticket", "f_tickets", []string{"id", "title", "seen", "created_at", "updated_at"},
@@ -154,7 +154,7 @@ func init() {
 	tk.KeyType, tk.Incrementing, tk.UniqueIDs, tk.ReadOnly = "string", false, "ulid", []string{"seen"}
 	strata.Register(tk)
 
-	strata.MorphAlias[fPost]("post")
+	strata.MorphAlias[*fPost]("post")
 }
 
 var tables = []string{
@@ -208,17 +208,17 @@ func count(t *testing.T, conn *database.Connection, sql string) int64 {
 }
 
 var (
-	userFactory = factory.New(func(f *factory.F) fUser {
-		return fUser{Name: f.Name(), Email: f.Email(), Role: "member"}
+	userFactory = factory.New(func(f *factory.F) *fUser {
+		return &fUser{Name: f.Name(), Email: f.Email(), Role: "member"}
 	}).Define("admin", func(u *fUser) { u.Role = "admin" })
 
-	postFactory = factory.New(func(f *factory.F) fPost {
-		return fPost{Title: f.Sentence(3)}
+	postFactory = factory.New(func(f *factory.F) *fPost {
+		return &fPost{Title: f.Sentence(3)}
 	})
 
-	roleFactory = factory.New(func(f *factory.F) fRole { return fRole{Name: f.JobTitle()} })
+	roleFactory = factory.New(func(f *factory.F) *fRole { return &fRole{Name: f.JobTitle()} })
 
-	profileFactory = factory.New(func(f *factory.F) fProfile { return fProfile{Bio: f.Sentence(5)} })
+	profileFactory = factory.New(func(f *factory.F) *fProfile { return &fProfile{Bio: f.Sentence(5)} })
 
-	commentFactory = factory.New(func(f *factory.F) fComment { return fComment{Body: f.Sentence(4)} })
+	commentFactory = factory.New(func(f *factory.F) *fComment { return &fComment{Body: f.Sentence(4)} })
 )

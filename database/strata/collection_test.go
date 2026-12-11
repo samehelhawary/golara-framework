@@ -6,15 +6,15 @@ import (
 	"testing"
 )
 
-func ivTags(ids ...int64) []ivTag {
-	out := make([]ivTag, len(ids))
+func ivTags(ids ...int64) []*ivTag {
+	out := make([]*ivTag, len(ids))
 	for i, id := range ids {
-		out[i] = ivTag{ID: id, Name: "t"}
+		out[i] = &ivTag{ID: id, Name: "t"}
 	}
 	return out
 }
 
-func tagIDs(ms []ivTag) []int64 {
+func tagIDs(ms []*ivTag) []int64 {
 	out := make([]int64, len(ms))
 	for i := range ms {
 		out[i] = ms[i].ID
@@ -30,7 +30,7 @@ func tagIDs(ms []ivTag) []int64 {
 // testExceptReturnsCollectionWithoutGivenModelKeys, testWithNonScalarKey (modelKeys).
 func TestModelCollectionHelpers(t *testing.T) {
 	ms := ivTags(1, 2, 3)
-	if m, ok := FindIn(ms, "2"); !ok || m != &ms[1] {
+	if m, ok := FindIn(ms, "2"); !ok || m != ms[1] {
 		t.Error("FindIn by string key")
 	}
 	if _, ok := FindIn(ms, 9); ok || !ContainsKey(ms, int32(3)) || ContainsKey(ms, nil) {
@@ -39,7 +39,7 @@ func TestModelCollectionHelpers(t *testing.T) {
 	if !slices.Equal(ModelKeys(ms), []any{int64(1), int64(2), int64(3)}) {
 		t.Errorf("ModelKeys = %v", ModelKeys(ms))
 	}
-	if d := Dictionary(ms); len(d) != 3 || d[dictKey(int64(2))] != &ms[1] || d[dictKey("2")] != &ms[1] {
+	if d := Dictionary(ms); len(d) != 3 || d[dictKey(int64(2))] != ms[1] || d[dictKey("2")] != ms[1] {
 		t.Errorf("Dictionary = %v", d)
 	}
 	dup := append(ivTags(1, 2), ivTags(2, 1, 4)...)
@@ -70,18 +70,18 @@ func TestModelCollectionHelpers(t *testing.T) {
 // DatabaseEloquentIntegrationTest::testFreshMethodOnCollection.
 func TestFreshModelsAndQueryFor(t *testing.T) {
 	ctx, _, u := ivSetup(t)
-	if got, err := FreshModels[ivPost](ctx, nil); got != nil || err != nil {
+	if got, err := FreshModels[*ivPost](ctx, nil); got != nil || err != nil {
 		t.Error("fresh of no models")
 	}
-	if _, err := QueryFor[ivPost](ctx, nil); !errors.Is(err, ErrEmptyCollection) {
+	if _, err := QueryFor[*ivPost](ctx, nil); !errors.Is(err, ErrEmptyCollection) {
 		t.Errorf("QueryFor(nil) = %v", err)
 	}
 	posts, err := ivUserRel.Plain.Get(ctx, &u)
 	must(t, err)
 	slices.Reverse(posts)
-	_, err = Query[ivPost](ctx).WhereKey(2).Update(ctx, map[string]any{"title": "changed"})
+	_, err = Query[*ivPost](ctx).WhereKey(2).Update(ctx, map[string]any{"title": "changed"})
 	must(t, err)
-	must(t, Delete(ctx, &posts[0]))
+	must(t, Delete(ctx, posts[0]))
 	fresh, err := FreshModels(ctx, posts, "user")
 	must(t, err)
 	if len(fresh) != 2 || fresh[0].ID != 2 || fresh[0].Title != "changed" || fresh[1].ID != 1 || fresh[0].User == nil {
@@ -93,7 +93,7 @@ func TestFreshModelsAndQueryFor(t *testing.T) {
 	if sqlText != `select * from "iv_posts" where "iv_posts"."id" in (?, ?)` {
 		t.Errorf("sql = %s", sqlText)
 	}
-	if _, err := FreshModels(ctx, []ivNoMeta{{}}); err == nil {
+	if _, err := FreshModels(ctx, []*ivNoMeta{{}}); err == nil {
 		t.Error("fresh of an unregistered model")
 	}
 }

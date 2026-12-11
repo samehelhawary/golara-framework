@@ -211,7 +211,7 @@ func putEnc(e *jsonEnc) {
 
 // MarshalJSON encodes m as the source framework's toJson does (see the
 // file comment). Generated models call it from their MarshalJSON method.
-func MarshalJSON[T any](m *T) ([]byte, error) {
+func MarshalJSON[T any](m T) ([]byte, error) {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return nil, err
@@ -247,7 +247,7 @@ func MarshalJSONSlice[T any](models []T) ([]byte, error) {
 		if i > 0 {
 			e.b = append(e.b, ',')
 		}
-		if err := appendModel(e, meta, &models[i]); err != nil {
+		if err := appendModel(e, meta, models[i]); err != nil {
 			return nil, err
 		}
 	}
@@ -259,8 +259,8 @@ func MarshalJSONSlice[T any](models []T) ([]byte, error) {
 }
 
 // appendModel writes m as a JSON object.
-func appendModel[T any](e *jsonEnc, meta *Meta[T], m *T) error {
-	if m == nil {
+func appendModel[T any](e *jsonEnc, meta *Meta[T], m T) error {
+	if isNil(m) {
 		e.b = append(e.b, "null"...)
 		return nil
 	}
@@ -416,10 +416,10 @@ func (e *jsonEnc) pivot(x *stateExtra) error {
 
 // appendJSON writes the relation's value for p: the model or null for a
 // one relation, an array for a many relation.
-func (r *Relation[P, R]) appendJSON(e *jsonEnc, p *P) error {
+func (r *Relation[P, R]) appendJSON(e *jsonEnc, p P) error {
 	if r.Kind.one() {
 		v := *r.One(p)
-		if v == nil {
+		if isNil(v) {
 			e.b = append(e.b, "null"...)
 			return nil
 		}
@@ -434,7 +434,7 @@ func (r *Relation[P, R]) appendJSON(e *jsonEnc, p *P) error {
 		if i > 0 {
 			e.b = append(e.b, ',')
 		}
-		if err := appendModel(e, r.rm, &ms[i]); err != nil {
+		if err := appendModel(e, r.rm, ms[i]); err != nil {
 			return err
 		}
 	}
@@ -456,7 +456,7 @@ func appendMorph(e *jsonEnc, mo *Morph) error {
 }
 
 func (mo *morphOf[T]) appendJSON(e *jsonEnc, m any) error {
-	t, ok := m.(*T)
+	t, ok := m.(T)
 	if !ok {
 		return fmt.Errorf("strata: morph model %T is not a %s", m, mo.modelName())
 	}
@@ -468,7 +468,7 @@ func (mo *morphOf[T]) appendJSON(e *jsonEnc, m any) error {
 }
 
 func (mo *morphOf[T]) mapValue(enc *mapEnc, m any) (any, error) {
-	t, ok := m.(*T)
+	t, ok := m.(T)
 	if !ok {
 		return nil, fmt.Errorf("strata: morph model %T is not a %s", m, mo.modelName())
 	}
@@ -802,7 +802,7 @@ type mapEnc struct{ stack []any }
 // formatted strings and pointers dereferenced. A loaded one relation is a
 // *omap.Map (an untyped nil when empty), a many relation a []*omap.Map; casts keep
 // their Go value (they marshal themselves).
-func ToMap[T any](m *T) (*omap.Map[string, any], error) {
+func ToMap[T any](m T) (*omap.Map[string, any], error) {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return nil, err
@@ -819,15 +819,15 @@ func ToMaps[T any](models []T) ([]*omap.Map[string, any], error) {
 	out := make([]*omap.Map[string, any], len(models))
 	enc := &mapEnc{}
 	for i := range models {
-		if out[i], err = modelMap(enc, meta, &models[i]); err != nil {
+		if out[i], err = modelMap(enc, meta, models[i]); err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
 }
 
-func modelMap[T any](enc *mapEnc, meta *Meta[T], m *T) (*omap.Map[string, any], error) {
-	if m == nil {
+func modelMap[T any](enc *mapEnc, meta *Meta[T], m T) (*omap.Map[string, any], error) {
+	if isNil(m) {
 		return nil, nil
 	}
 	st := meta.State(m)
@@ -950,10 +950,10 @@ func mapTime(t time.Time, layout string) any {
 }
 
 // mapValue returns the relation's value for p in ToMap form.
-func (r *Relation[P, R]) mapValue(enc *mapEnc, p *P) (any, error) {
+func (r *Relation[P, R]) mapValue(enc *mapEnc, p P) (any, error) {
 	if r.Kind.one() {
 		v := *r.One(p)
-		if v == nil {
+		if isNil(v) {
 			return nil, nil
 		}
 		if mo, ok := any(v).(*Morph); ok {
@@ -971,7 +971,7 @@ func (r *Relation[P, R]) mapValue(enc *mapEnc, p *P) (any, error) {
 	ms := *r.Many(p)
 	out := make([]*omap.Map[string, any], len(ms))
 	for i := range ms {
-		om, err := modelMap(enc, r.rm, &ms[i])
+		om, err := modelMap(enc, r.rm, ms[i])
 		if err != nil {
 			return nil, err
 		}

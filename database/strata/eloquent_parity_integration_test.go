@@ -54,12 +54,12 @@ func runEloquentParity(ctx context.Context, t *testing.T, conn *database.Connect
 	}
 	_, err := ivUserRel.Featured.Create(ctx, &u, map[string]any{"title": "f"})
 	must(t, err)
-	users, err := Query[ivUser](ctx).With("posts", "featured").WithCount("featured").Get(ctx)
+	users, err := Query[*ivUser](ctx).With("posts", "featured").WithCount("featured").Get(ctx)
 	must(t, err)
-	if len(users[0].Posts) != 3 || users[0].Posts[2].User != &users[0] || len(users[0].Featured) != 1 {
+	if len(users[0].Posts) != 3 || users[0].Posts[2].User != users[0] || len(users[0].Featured) != 1 {
 		t.Errorf("posts %d featured %d", len(users[0].Posts), len(users[0].Featured))
 	}
-	if n, _ := AggregateInt(&users[0], "featured_count"); n != 1 {
+	if n, _ := AggregateInt(users[0], "featured_count"); n != 1 {
 		t.Errorf("featured_count = %d", n)
 	}
 

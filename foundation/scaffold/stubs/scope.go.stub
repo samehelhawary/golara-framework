@@ -5,7 +5,7 @@ import (
 )
 
 // {{ class }} is a global scope: add it to a model with
-// strata.AddGlobalScope[models.Post]("{{ name }}", {{ package }}.{{ class }}[models.Post]).
+// strata.AddGlobalScope[*models.Post]("{{ name }}", {{ package }}.{{ class }}[*models.Post]).
 func {{ class }}[T any](q *strata.Q[T]) {
 	//
 }

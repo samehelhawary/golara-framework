@@ -58,7 +58,7 @@ func TestGeneratedThroughAndOfMany(t *testing.T) {
 
 	queries := 0
 	database.Conn().Listen(func(context.Context, database.QueryExecuted) { queries++ })
-	regions, err := strata.Query[Region](ctx).With(RegionRel.Sales, RegionRel.FirstSale).OrderBy(RegionColID).Get(ctx)
+	regions, err := strata.Query[*Region](ctx).With(RegionRel.Sales, RegionRel.FirstSale).OrderBy(RegionColID).Get(ctx)
 	must(err)
 	if queries != 3 {
 		t.Errorf("%d queries, want 3", queries)
@@ -75,7 +75,7 @@ func TestGeneratedThroughAndOfMany(t *testing.T) {
 	}
 
 	queries = 0
-	stores, err := strata.Query[Store](ctx).With("latestSale", "biggestSale").OrderBy(StoreColID).Get(ctx)
+	stores, err := strata.Query[*Store](ctx).With("latestSale", "biggestSale").OrderBy(StoreColID).Get(ctx)
 	must(err)
 	if queries != 3 {
 		t.Errorf("%d queries, want 3", queries)
@@ -85,7 +85,7 @@ func TestGeneratedThroughAndOfMany(t *testing.T) {
 			t.Errorf("store %s: latest %+v biggest %+v", s.Name, s.LatestSale, s.BiggestSale)
 		}
 	}
-	latest, ok, err := StoreRel.LatestSale.First(ctx, &stores[1])
+	latest, ok, err := StoreRel.LatestSale.First(ctx, stores[1])
 	if err != nil || !ok || latest.ID != 6 {
 		t.Errorf("latest sale = %+v %v %v", latest, ok, err)
 	}
@@ -94,7 +94,7 @@ func TestGeneratedThroughAndOfMany(t *testing.T) {
 	// last one created, its biggest the newer 50 (ties broken on the
 	// key).
 	queries = 0
-	regions, err = strata.Query[Region](ctx).With(RegionRel.LatestSale, RegionRel.BiggestSale).OrderBy(RegionColID).Get(ctx)
+	regions, err = strata.Query[*Region](ctx).With(RegionRel.LatestSale, RegionRel.BiggestSale).OrderBy(RegionColID).Get(ctx)
 	must(err)
 	if queries != 3 {
 		t.Errorf("%d queries, want 3", queries)
@@ -107,7 +107,7 @@ func TestGeneratedThroughAndOfMany(t *testing.T) {
 	if err != nil || !ok || biggest.ID != 5 {
 		t.Errorf("biggest sale = %+v %v %v", biggest, ok, err)
 	}
-	withLatest, err := strata.Query[Region](ctx).Has(RegionRel.LatestSale).Count(ctx)
+	withLatest, err := strata.Query[*Region](ctx).Has(RegionRel.LatestSale).Count(ctx)
 	if err != nil || withLatest != 1 {
 		t.Errorf("regions with a latest sale = %d, %v", withLatest, err)
 	}

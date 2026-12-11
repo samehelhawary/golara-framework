@@ -38,13 +38,13 @@ func TestGeneratedSerialization(t *testing.T) {
 		member, err := TeamRel.Members.Create(ctx, &team, map[string]any{MemberColName: name})
 		must(err)
 		if name == "ann" {
-			_, err = MemberRel.Badge.Create(ctx, &member, map[string]any{BadgeColLabel: "captain"})
+			_, err = MemberRel.Badge.Create(ctx, member, map[string]any{BadgeColLabel: "captain"})
 			must(err)
-			_, err = MemberRel.Notes.Create(ctx, &member, map[string]any{NoteColBody: "hi"})
+			_, err = MemberRel.Notes.Create(ctx, member, map[string]any{NoteColBody: "hi"})
 			must(err)
 		}
 	}
-	teams, err := strata.Query[Team](ctx).WithCount("members").
+	teams, err := strata.Query[*Team](ctx).WithCount("members").
 		With(TeamRel.Members.With(MemberRel.Notes, MemberRel.Badge)).Get(ctx)
 	must(err)
 	const stamp = `"created_at":"2026-12-09T10:00:00.000000Z","updated_at":"2026-12-09T10:00:00.000000Z"`
@@ -59,19 +59,19 @@ func TestGeneratedSerialization(t *testing.T) {
 	if b, err := strata.MarshalJSONSlice(teams); err != nil || string(b) != want {
 		t.Errorf("MarshalJSONSlice = %s, %v", b, err)
 	}
-	if got := marshal(t, &teams[0]); "["+got+"]" != want {
+	if got := marshal(t, teams[0]); "["+got+"]" != want {
 		t.Errorf("pointer = %s", got)
 	}
-	m, err := strata.ToMap(&teams[0])
+	m, err := strata.ToMap(teams[0])
 	must(err)
 	if got := marshal(t, m); "["+got+"]" != want {
 		t.Errorf("ToMap = %s", got)
 	}
 
 	// Aggregates without a field follow the columns; instance overrides.
-	members, err := strata.Query[Member](ctx).WithCount("notes").OrderBy(MemberColID).Get(ctx)
+	members, err := strata.Query[*Member](ctx).WithCount("notes").OrderBy(MemberColID).Get(ctx)
 	must(err)
-	must(strata.MakeVisible(&members[0], MemberColCreatedAt))
+	must(strata.MakeVisible(members[0], MemberColCreatedAt))
 	if got := marshal(t, members); got != `[{"id":1,"created_at":"2026-12-09T10:00:00.000000Z","team_id":1,"name":"ann","notes_count":1},{"id":2,"team_id":1,"name":"bob","notes_count":0}]` {
 		t.Errorf("members = %s", got)
 	}
@@ -102,14 +102,14 @@ func TestGeneratedMorphSerialization(t *testing.T) {
 	must(strata.Create(ctx, &label))
 	must(PhotoRel.Labels.Attach(ctx, &photo, label.ID))
 
-	reactions, err := strata.Query[Reaction](ctx).With(ReactionRel.Reactable).Get(ctx)
+	reactions, err := strata.Query[*Reaction](ctx).With(ReactionRel.Reactable).Get(ctx)
 	must(err)
 	const stamp = `"created_at":"2026-12-09T10:00:00.000000Z","updated_at":"2026-12-09T10:00:00.000000Z"`
 	want := `[{"id":1,` + stamp + `,"reactable_type":"photo","reactable_id":1,"body":"wow","reactable":{"id":1,` + stamp + `,"title":"sunset"}}]`
 	if got := marshal(t, reactions); got != want {
 		t.Errorf("reactions =\n%s\nwant\n%s", got, want)
 	}
-	photos, err := strata.Query[Photo](ctx).With(PhotoRel.Labels).Get(ctx)
+	photos, err := strata.Query[*Photo](ctx).With(PhotoRel.Labels).Get(ctx)
 	must(err)
 	want = `[{"id":1,` + stamp + `,"title":"sunset","labels":[{"id":1,` + stamp + `,"name":"nature",` +
 		`"pivot":{"labelable_id":1,"label_id":1,"labelable_type":"photo"}}]}]`
@@ -137,7 +137,7 @@ func TestGeneratedThroughSerialization(t *testing.T) {
 	store := Store{RegionID: north.ID, Name: "a"}
 	must(strata.Create(ctx, &store))
 	must(strata.Create(ctx, &Sale{StoreID: store.ID, Amount: 5}))
-	regions, err := strata.Query[Region](ctx).With(RegionRel.Sales).Get(ctx)
+	regions, err := strata.Query[*Region](ctx).With(RegionRel.Sales).Get(ctx)
 	must(err)
 	const stamp = `"created_at":"2026-12-09T10:00:00.000000Z","updated_at":"2026-12-09T10:00:00.000000Z"`
 	want := `[{"id":1,` + stamp + `,"name":"north","sales":[{"id":1,` + stamp + `,"store_id":1,"amount":5,"laravel_through_key":1}]}]`

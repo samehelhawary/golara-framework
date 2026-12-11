@@ -23,7 +23,7 @@ const softDeleteScope = "softDeletes"
 // run, after the query's own constraints, with each scope's wheres
 // grouped so an "or" cannot escape it:
 //
-//	strata.AddGlobalScope[Post]("published", func(q *strata.Q[Post]) { q.Where("published", true) })
+//	strata.AddGlobalScope[*Post]("published", func(q *strata.Q[*Post]) { q.Where("published", true) })
 func AddGlobalScope[T any](name string, fn func(*Q[T])) {
 	if fn == nil {
 		return
@@ -108,10 +108,10 @@ func (q *Q[T]) RemovedScopes() []string {
 
 // Scope applies local scopes, query functions of the application such as
 //
-//	func Popular(q *strata.Q[Post]) { q.Where("votes", ">", 100) }
+//	func Popular(q *strata.Q[*Post]) { q.Where("votes", ">", 100) }
 //
 // grouping the wheres each one adds as the source framework does for
-// its scope methods, so strata.Query[Post](ctx).Where("a", 1).OrWhere("b", 2).Scope(Popular)
+// its scope methods, so strata.Query[*Post](ctx).Where("a", 1).OrWhere("b", 2).Scope(Popular)
 // keeps the "or" inside its own group.
 func (q *Q[T]) Scope(scopes ...func(*Q[T])) *Q[T] {
 	for _, fn := range scopes {

@@ -16,14 +16,14 @@ func TestWithCountSQL(t *testing.T) {
 	sub := `(select count(*) from ` + ebC + ` where ` + ebFoo + `)`
 	cases := []struct {
 		name string
-		q    *Q[ebParent]
+		q    *Q[*ebParent]
 		want string
 	}{
 		{"withCount", q.Clone().WithCount("foo"),
 			`select ` + ebP + `.*, ` + sub + ` as "foo_count" from ` + ebP},
 		{"select", q.Clone().Select("id").WithCount("foo"),
 			`select "id", ` + sub + ` as "foo_count" from ` + ebP},
-		{"second with constraint", q.Clone().WithCount("address", map[string]any{"foo": func(q *Q[ebClose]) { q.Where("active", false) }}),
+		{"second with constraint", q.Clone().WithCount("address", map[string]any{"foo": func(q *Q[*ebClose]) { q.Where("active", false) }}),
 			`select ` + ebP + `.*, ` + sub[:len(sub)-1] + `) as "address_count", (select count(*) from ` + ebC + ` where ` + ebFoo + ` and "active" = ?) as "foo_count" from ` + ebP},
 		{"rename", q.Clone().WithCount("foo as foo_bar"),
 			`select ` + ebP + `.*, ` + sub + ` as "foo_bar" from ` + ebP},
@@ -33,7 +33,7 @@ func TestWithCountSQL(t *testing.T) {
 			`select ` + ebP + `.*, ` + sub + ` as "foo_bar", ` + sub + ` as "foo_count" from ` + ebP},
 		{"alias", q.Clone().WithCount(Alias(ebParentFoo, "foo_bar")),
 			`select ` + ebP + `.*, ` + sub + ` as "foo_bar" from ` + ebP},
-		{"typed constraint", q.Clone().WithCount(Alias(ebParentFoo.Constrain(func(q *Q[ebClose]) { q.Where("bam", ">", "qux") }), "active_foo_count")),
+		{"typed constraint", q.Clone().WithCount(Alias(ebParentFoo.Constrain(func(q *Q[*ebClose]) { q.Where("bam", ">", "qux") }), "active_foo_count")),
 			`select ` + ebP + `.*, (select count(*) from ` + ebC + ` where ` + ebFoo + ` and "bam" > ?) as "active_foo_count" from ` + ebP},
 		{"relation", q.Clone().WithCount([]any{ebParentFoo}),
 			`select ` + ebP + `.*, ` + sub + ` as "foo_count" from ` + ebP},
@@ -75,7 +75,7 @@ func TestWithCountSQL(t *testing.T) {
 
 func TestWithCountBindingsAndHaving(t *testing.T) {
 	q := ebQuery(t)
-	b := q.Clone().Where("bar", "baz").WithCount(map[string]any{"foo": func(q *Q[ebClose]) {
+	b := q.Clone().Where("bar", "baz").WithCount(map[string]any{"foo": func(q *Q[*ebClose]) {
 		q.Where("bam", ">", "qux")
 	}}).Having("foo_count", ">=", 1)
 	wantSQL(t, b, `select `+ebP+`.*, (select count(*) from `+ebC+` where `+ebFoo+` and "bam" > ?) as "foo_count" from `+ebP+` where "bar" = ? having "foo_count" >= ?`)
@@ -83,33 +83,33 @@ func TestWithCountBindingsAndHaving(t *testing.T) {
 
 	// A constraint with bindings in its own select: they are dropped with
 	// the extra column.
-	b = q.Clone().WithExists(map[string]any{"foo": func(q *Q[ebClose]) {
-		q.Apply(SelectSub(Query[ebParent](t.Context()).Where("bam", "=", 3).SelectRaw("count(0)"), "bam_3_count"))
+	b = q.Clone().WithExists(map[string]any{"foo": func(q *Q[*ebClose]) {
+		q.Apply(SelectSub(Query[*ebParent](t.Context()).Where("bam", "=", 3).SelectRaw("count(0)"), "bam_3_count"))
 	}})
 	wantSQL(t, b, `select `+ebP+`.*, exists(select * from `+ebC+` where `+ebFoo+`) as "foo_exists" from `+ebP)
 	wantBindings(t, b)
-	b = q.Clone().WithCount(map[string]any{"foo": func(q *Q[ebClose]) {
-		q.Apply(SelectSub(Query[ebParent](t.Context()).Where("bam", "=", 3).SelectRaw("count(0)"), "bam_3_count"))
+	b = q.Clone().WithCount(map[string]any{"foo": func(q *Q[*ebClose]) {
+		q.Apply(SelectSub(Query[*ebParent](t.Context()).Where("bam", "=", 3).SelectRaw("count(0)"), "bam_3_count"))
 	}})
 	wantSQL(t, b, `select `+ebP+`.*, (select count(*) from `+ebC+` where `+ebFoo+`) as "foo_count" from `+ebP)
 	wantBindings(t, b)
 
 	// Orders of the related query are dropped.
-	b = q.Clone().WithCount(map[string]any{"foo": func(q *Q[ebClose]) { q.OrderBy("price") }})
+	b = q.Clone().WithCount(map[string]any{"foo": func(q *Q[*ebClose]) { q.OrderBy("price") }})
 	wantSQL(t, b, `select `+ebP+`.*, (select count(*) from `+ebC+` where `+ebFoo+`) as "foo_count" from `+ebP)
 }
 
 func TestWithCountGlobalScope(t *testing.T) {
 	q := ebQuery(t)
-	AddGlobalScope("withCount", func(q *Q[ebClose]) { q.AddSelect("id") })
-	defer FlushGlobalScopes[ebClose]()
+	AddGlobalScope("withCount", func(q *Q[*ebClose]) { q.AddSelect("id") })
+	defer FlushGlobalScopes[*ebClose]()
 	wantSQL(t, q.Clone().Select("id").WithCount("foo"),
 		`select "id", (select count(*) from `+ebC+` where `+ebFoo+`) as "foo_count" from `+ebP)
 }
 
 func TestWithAggregateSelfRelationSQL(t *testing.T) {
 	setup(t)
-	q := Query[ebSelf](t.Context())
+	q := Query[*ebSelf](t.Context())
 	wantSQL(t, q.Clone().WithMin("childFoos", "created_at"),
 		`select "self_related_stubs".*, (select min("self_alias_hash"."created_at") from "self_related_stubs" as "self_alias_hash" where "self_related_stubs"."id" = "self_alias_hash"."parent_id") as "child_foos_min_created_at" from "self_related_stubs"`)
 	wantSQL(t, q.Clone().WithExists("childFoos"),
@@ -120,7 +120,7 @@ func TestWithAggregateSelfRelationSQL(t *testing.T) {
 	if got := selfAlias.FindAllString(raw, -1); len(got) != 3 || got[0] != got[1] || got[1] != got[2] {
 		t.Fatalf("aliases %v in %s", got, raw)
 	}
-	wantSQL(t, q.Clone().WithCount(map[string]any{"childFoos": func(q *Q[ebSelf]) { q.Where("enum_value", 1) }}),
+	wantSQL(t, q.Clone().WithCount(map[string]any{"childFoos": func(q *Q[*ebSelf]) { q.Where("enum_value", 1) }}),
 		`select "self_related_stubs".*, (select count(*) from "self_related_stubs" as "self_alias_hash" where "self_related_stubs"."id" = "self_alias_hash"."parent_id" and "enum_value" = ?) as "child_foos_count" from "self_related_stubs"`)
 	wantSQL(t, q.Clone().WithCount("parentFoo", "childBars"),
 		`select "self_related_stubs".*, (select count(*) from "self_related_stubs" as "self_alias_hash" where "self_alias_hash"."id" = "self_related_stubs"."parent_id") as "parent_foo_count", (select count(*) from "self_related_stubs" as "self_alias_hash" inner join "self_pivot" on "self_alias_hash"."id" = "self_pivot"."child_id" where "self_related_stubs"."id" = "self_pivot"."parent_id") as "child_bars_count" from "self_related_stubs"`)
@@ -155,7 +155,7 @@ func TestWithAggregateErrors(t *testing.T) {
 	if err := q.Clone().WithCount("nope").Err(); !errors.As(err, &nf) {
 		t.Fatalf("unknown: %v", err)
 	}
-	for name, b := range map[string]*Q[ebParent]{
+	for name, b := range map[string]*Q[*ebParent]{
 		"unknown in list":  q.Clone().WithCount([]string{"foo", "nope"}),
 		"unknown in map":   q.Clone().WithCount(map[string]any{"nope": nil}),
 		"unknown in slice": q.Clone().WithCount([]any{"nope"}),
@@ -163,9 +163,9 @@ func TestWithAggregateErrors(t *testing.T) {
 		"bad item":         q.Clone().WithCount(3),
 		"morphTo":          q.Clone().WithCount("morph"),
 		"bad constraint":   q.Clone().WithCount(map[string]any{"foo": 3}),
-		"wrong constraint": q.Clone().WithCount(map[string]any{"foo": func(*Q[ebFar]) {}}),
-		"failing sub":      q.Clone().WithExists(map[string]any{"foo": func(q *Q[ebClose]) { q.Where("a", "nope", 1, 2) }}),
-		"failing scope":    q.Clone().WithCount(map[string]any{"foo": func(q *Q[ebClose]) { qFail(q, errors.New("boom")) }}),
+		"wrong constraint": q.Clone().WithCount(map[string]any{"foo": func(*Q[*ebFar]) {}}),
+		"failing sub":      q.Clone().WithExists(map[string]any{"foo": func(q *Q[*ebClose]) { q.Where("a", "nope", 1, 2) }}),
+		"failing scope":    q.Clone().WithCount(map[string]any{"foo": func(q *Q[*ebClose]) { qFail(q, errors.New("boom")) }}),
 	} {
 		if b.Err() == nil {
 			t.Errorf("%s: no error", name)

@@ -12,53 +12,53 @@ type {{ class }} struct{ {{ base }} }
 
 // Index displays a listing of the resource.
 func ({{ class }}) Index(c *http.Ctx) error {
-	{{ parentModelVariable }}, _ := routebind.Get[models.{{ parentModel }}](c, "{{ parentModelVariable }}")
+	{{ parentModelVariable }}, _ := routebind.Get[*models.{{ parentModel }}](c, "{{ parentModelVariable }}")
 	_ = {{ parentModelVariable }}
 	return nil
 }
 
 // Create shows the form for creating a new resource.
 func ({{ class }}) Create(c *http.Ctx) error {
-	{{ parentModelVariable }}, _ := routebind.Get[models.{{ parentModel }}](c, "{{ parentModelVariable }}")
+	{{ parentModelVariable }}, _ := routebind.Get[*models.{{ parentModel }}](c, "{{ parentModelVariable }}")
 	_ = {{ parentModelVariable }}
 	return nil
 }
 
 // Store stores a newly created resource in storage.
 func ({{ class }}) Store(c *http.Ctx) error {
-	{{ parentModelVariable }}, _ := routebind.Get[models.{{ parentModel }}](c, "{{ parentModelVariable }}")
+	{{ parentModelVariable }}, _ := routebind.Get[*models.{{ parentModel }}](c, "{{ parentModelVariable }}")
 	_ = {{ parentModelVariable }}
 {{ storeValidation }}	return nil
 }
 
 // Show displays the specified resource.
 func ({{ class }}) Show(c *http.Ctx) error {
-	{{ parentModelVariable }}, _ := routebind.Get[models.{{ parentModel }}](c, "{{ parentModelVariable }}")
-	{{ modelVariable }}, _ := routebind.Get[models.{{ model }}](c, "{{ modelVariable }}")
+	{{ parentModelVariable }}, _ := routebind.Get[*models.{{ parentModel }}](c, "{{ parentModelVariable }}")
+	{{ modelVariable }}, _ := routebind.Get[*models.{{ model }}](c, "{{ modelVariable }}")
 	_, _ = {{ parentModelVariable }}, {{ modelVariable }}
 	return nil
 }
 
 // Edit shows the form for editing the specified resource.
 func ({{ class }}) Edit(c *http.Ctx) error {
-	{{ parentModelVariable }}, _ := routebind.Get[models.{{ parentModel }}](c, "{{ parentModelVariable }}")
-	{{ modelVariable }}, _ := routebind.Get[models.{{ model }}](c, "{{ modelVariable }}")
+	{{ parentModelVariable }}, _ := routebind.Get[*models.{{ parentModel }}](c, "{{ parentModelVariable }}")
+	{{ modelVariable }}, _ := routebind.Get[*models.{{ model }}](c, "{{ modelVariable }}")
 	_, _ = {{ parentModelVariable }}, {{ modelVariable }}
 	return nil
 }
 
 // Update updates the specified resource in storage.
 func ({{ class }}) Update(c *http.Ctx) error {
-	{{ parentModelVariable }}, _ := routebind.Get[models.{{ parentModel }}](c, "{{ parentModelVariable }}")
-	{{ modelVariable }}, _ := routebind.Get[models.{{ model }}](c, "{{ modelVariable }}")
+	{{ parentModelVariable }}, _ := routebind.Get[*models.{{ parentModel }}](c, "{{ parentModelVariable }}")
+	{{ modelVariable }}, _ := routebind.Get[*models.{{ model }}](c, "{{ modelVariable }}")
 	_, _ = {{ parentModelVariable }}, {{ modelVariable }}
 {{ updateValidation }}	return nil
 }
 
 // Destroy removes the specified resource from storage.
 func ({{ class }}) Destroy(c *http.Ctx) error {
-	{{ parentModelVariable }}, _ := routebind.Get[models.{{ parentModel }}](c, "{{ parentModelVariable }}")
-	{{ modelVariable }}, _ := routebind.Get[models.{{ model }}](c, "{{ modelVariable }}")
+	{{ parentModelVariable }}, _ := routebind.Get[*models.{{ parentModel }}](c, "{{ parentModelVariable }}")
+	{{ modelVariable }}, _ := routebind.Get[*models.{{ model }}](c, "{{ modelVariable }}")
 	_, _ = {{ parentModelVariable }}, {{ modelVariable }}
 	return nil
 }

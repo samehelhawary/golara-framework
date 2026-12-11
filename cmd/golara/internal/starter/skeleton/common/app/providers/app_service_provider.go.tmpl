@@ -15,7 +15,7 @@ type AppServiceProvider struct{}
 // Register registers services.
 func (AppServiceProvider) Register(app *foundation.App) error {
 	// The "users" provider of config/auth signs in models.User.
-	foundation.AuthModel[models.User](app, "User")
+	foundation.AuthModel[*models.User](app, "User")
 	return nil
 }
 

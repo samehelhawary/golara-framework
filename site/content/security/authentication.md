@@ -19,7 +19,7 @@ type User struct {
 func App() *foundation.Builder {
 	return foundation.Configure(foundation.BasePath(".")).
 		Booted(func(app *foundation.App) error {
-			foundation.AuthModel[User](app, "User")
+			foundation.AuthModel[*User](app, "User")
 			return nil
 		})
 }
@@ -74,7 +74,7 @@ func profile(c *http.Ctx) error {
 	if err != nil {
 		return err
 	}
-	user, _ := authprovider.ModelOf[User](u) // the *User model
+	user, _ := authprovider.ModelOf[*User](u) // the *User model
 	return c.JSON(200, user)
 }
 ```

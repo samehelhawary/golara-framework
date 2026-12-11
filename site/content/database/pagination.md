@@ -14,7 +14,7 @@ type Post struct {
 
 ```go group=pg
 func index(c *http.Ctx) error {
-	posts, err := strata.Query[Post](c).Latest().Paginate(c, 15, 0)
+	posts, err := strata.Query[*Post](c).Latest().Paginate(c, 15, 0)
 	if err != nil {
 		return err
 	}
@@ -48,11 +48,11 @@ func index(c *http.Ctx) error {
 
 ```go group=pg
 func feeds(c *http.Ctx) error {
-	simple, err := strata.Query[Post](c).OrderBy("id").SimplePaginate(c, 15, 0)
+	simple, err := strata.Query[*Post](c).OrderBy("id").SimplePaginate(c, 15, 0)
 	if err != nil {
 		return err
 	}
-	cursor, err := strata.Query[Post](c).OrderBy("id").CursorPaginate(c, 15, nil) // nil reads ?cursor=
+	cursor, err := strata.Query[*Post](c).OrderBy("id").CursorPaginate(c, 15, nil) // nil reads ?cursor=
 	if err != nil {
 		return err
 	}
@@ -94,7 +94,7 @@ The URL of the links can be changed:
 
 ```go group=pg
 func links(c *http.Ctx) error {
-	posts, err := strata.Query[Post](c).Paginate(c, 15, 0)
+	posts, err := strata.Query[*Post](c).Paginate(c, 15, 0)
 	if err != nil {
 		return err
 	}
@@ -113,7 +113,7 @@ func links(c *http.Ctx) error {
 `Links()` renders the page links as HTML, styled for Tailwind by default:
 
 ```html
-@props(posts *pagination.LengthAware[models.Post])
+@props(posts *pagination.LengthAware[*models.Post])
 
 @foreach(posts.Items() as post)
     <p>{{ post.Title }}</p>

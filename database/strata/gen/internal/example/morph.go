@@ -14,10 +14,10 @@ import (
 //golara:model
 type Photo struct {
 	orm.IDModel
-	Title     string     `db:"title" fillable:""`
-	Reactions []Reaction `rel:"morphMany,name=reactable"`
-	Cover     *Cover     `rel:"morphOne,name=coverable,latestOfMany"`
-	Labels    []Label    `rel:"morphToMany,name=labelable"`
+	Title     string      `db:"title" fillable:""`
+	Reactions []*Reaction `rel:"morphMany,name=reactable"`
+	Cover     *Cover      `rel:"morphOne,name=coverable,latestOfMany"`
+	Labels    []*Label    `rel:"morphToMany,name=labelable"`
 }
 
 // Clip is reactable.
@@ -25,8 +25,8 @@ type Photo struct {
 //golara:model
 type Clip struct {
 	orm.IDModel
-	Title     string     `db:"title" fillable:""`
-	Reactions []Reaction `rel:"morphMany,name=reactable"`
+	Title     string      `db:"title" fillable:""`
+	Reactions []*Reaction `rel:"morphMany,name=reactable"`
 }
 
 // Reaction belongs to a photo or a clip.
@@ -56,7 +56,7 @@ type Cover struct {
 //golara:model
 type Label struct {
 	orm.IDModel
-	Name   string  `db:"name" fillable:""`
-	Secret string  `db:"secret" hidden:""`
-	Photos []Photo `rel:"morphedByMany,name=labelable"`
+	Name   string   `db:"name" fillable:""`
+	Secret string   `db:"secret" hidden:""`
+	Photos []*Photo `rel:"morphedByMany,name=labelable"`
 }

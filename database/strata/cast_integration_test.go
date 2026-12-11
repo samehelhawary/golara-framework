@@ -14,8 +14,8 @@ type intCast castModel
 
 // registerIntCast is called by cast_test.go's init, after castModel's.
 func registerIntCast() {
-	cm, _ := MetaOf[castModel]()
-	Register(&Meta[intCast]{
+	cm, _ := MetaOf[*castModel]()
+	Register(&Meta[*intCast]{
 		Name: "Cast", Table: "strata_casts", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: cm.Columns,
 		Ptr:     func(m *intCast, i int) any { return cm.Ptr((*castModel)(m), i) },
@@ -48,7 +48,7 @@ func TestIntegrationCasts(t *testing.T) {
 			var empty intCast
 			must(t, Create(bg, &empty))
 
-			got, err := FindOrFail[intCast](bg, m.ID)
+			got, err := FindOrFail[*intCast](bg, m.ID)
 			must(t, err)
 			if got.Options.V["a"] != 1.0 || got.Secret.V != "s3cret" || got.Secrets.V["pin"] != "1234" || got.Price.String() != "12.35" {
 				t.Errorf("got %+v", got)
@@ -57,24 +57,24 @@ func TestIntegrationCasts(t *testing.T) {
 				t.Errorf("born %v ref %v emb %v roles %v", got.Born, got.Ref, got.Emb, got.Roles)
 			}
 			// The database reformats the JSON (key order, spaces): still clean.
-			if IsDirty(&got) {
-				t.Errorf("loaded model is dirty: %v", GetDirty(&got))
+			if IsDirty(got) {
+				t.Errorf("loaded model is dirty: %v", GetDirty(got))
 			}
 			got.Options.V["a"] = 2.0
 			got.Born = DateOf(time.Date(2000, 1, 2, 0, 0, 0, 0, time.UTC))
-			must(t, Save(bg, &got))
-			again, err := FindOrFail[intCast](bg, m.ID)
+			must(t, Save(bg, got))
+			again, err := FindOrFail[*intCast](bg, m.ID)
 			must(t, err)
-			if again.Options.V["a"] != 2.0 || again.Born.Year() != 2000 || IsDirty(&again) {
-				t.Errorf("after save %+v dirty %v", again, GetDirty(&again))
+			if again.Options.V["a"] != 2.0 || again.Born.Year() != 2000 || IsDirty(again) {
+				t.Errorf("after save %+v dirty %v", again, GetDirty(again))
 			}
 
-			null, err := FindOrFail[intCast](bg, empty.ID)
+			null, err := FindOrFail[*intCast](bg, empty.ID)
 			must(t, err)
-			if null.Options.V != nil || null.Price.Valid || !null.Born.IsZero() || null.Ref.String() != "00000000-0000-0000-0000-000000000000" || IsDirty(&null) {
-				t.Errorf("null row %+v dirty %v", null, GetDirty(&null))
+			if null.Options.V != nil || null.Price.Valid || !null.Born.IsZero() || null.Ref.String() != "00000000-0000-0000-0000-000000000000" || IsDirty(null) {
+				t.Errorf("null row %+v dirty %v", null, GetDirty(null))
 			}
-			if n, err := Query[intCast](bg).WhereNull("options").Count(bg); err != nil || n != 1 {
+			if n, err := Query[*intCast](bg).WhereNull("options").Count(bg); err != nil || n != 1 {
 				t.Errorf("null options rows = %d, %v", n, err)
 			}
 		})
@@ -89,7 +89,7 @@ type vecRow struct {
 }
 
 func init() {
-	Register(&Meta[vecRow]{
+	Register(&Meta[*vecRow]{
 		Name: "Vec", Table: "strata_vectors", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "emb"},
 		Ptr:     func(m *vecRow, i int) any { return []any{&m.ID, &m.Emb}[i] },
@@ -126,9 +126,9 @@ func TestIntegrationMariaDBVector(t *testing.T) {
 
 	v := vecRow{Emb: MariaDBVector{1, 2.5, -3}}
 	must(t, Create(bg, &v))
-	got, err := FindOrFail[vecRow](bg, v.ID)
+	got, err := FindOrFail[*vecRow](bg, v.ID)
 	must(t, err)
-	if len(got.Emb) != 3 || got.Emb[1] != 2.5 || IsDirty(&got) {
+	if len(got.Emb) != 3 || got.Emb[1] != 2.5 || IsDirty(got) {
 		t.Errorf("emb = %v", got.Emb)
 	}
 	text, err := conn.Scalar(bg, "select vec_totext(emb) from strata_vectors")
@@ -148,7 +148,7 @@ type pgVecRow struct {
 }
 
 func init() {
-	Register(&Meta[pgVecRow]{
+	Register(&Meta[*pgVecRow]{
 		Name: "PgVec", Table: "strata_pgvectors", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "emb", "opt", "name"},
 		Ptr:     func(m *pgVecRow, i int) any { return []any{&m.ID, &m.Emb, &m.Opt, &m.Name}[i] },
@@ -173,10 +173,10 @@ func TestIntegrationPgVector(t *testing.T) {
 	must(t, Create(bg, &a))
 	must(t, Create(bg, &b))
 
-	got, err := FindOrFail[pgVecRow](bg, a.ID)
+	got, err := FindOrFail[*pgVecRow](bg, a.ID)
 	must(t, err)
-	if len(got.Emb) != 3 || got.Emb[0] != 1 || got.Emb[1] != 2.5 || got.Emb[2] != -3 || got.Opt != nil || IsDirty(&got) {
-		t.Errorf("a = %+v dirty %v", got, GetDirty(&got))
+	if len(got.Emb) != 3 || got.Emb[0] != 1 || got.Emb[1] != 2.5 || got.Emb[2] != -3 || got.Opt != nil || IsDirty(got) {
+		t.Errorf("a = %+v dirty %v", got, GetDirty(got))
 	}
 	text, err := conn.Scalar(bg, "select emb::text from strata_pgvectors where id = ?", a.ID)
 	must(t, err)
@@ -186,18 +186,18 @@ func TestIntegrationPgVector(t *testing.T) {
 
 	// Changing the vector marks it dirty and saves only that column.
 	got.Opt = Vector{1, 1, 1}
-	if !IsDirty(&got, "opt") || IsDirty(&got, "emb") {
-		t.Errorf("dirty = %v", GetDirty(&got))
+	if !IsDirty(got, "opt") || IsDirty(got, "emb") {
+		t.Errorf("dirty = %v", GetDirty(got))
 	}
-	must(t, Save(bg, &got))
-	again, err := FindOrFail[pgVecRow](bg, a.ID)
+	must(t, Save(bg, got))
+	again, err := FindOrFail[*pgVecRow](bg, a.ID)
 	must(t, err)
-	if len(again.Opt) != 3 || again.Opt[2] != 1 || IsDirty(&again) {
+	if len(again.Opt) != 3 || again.Opt[2] != 1 || IsDirty(again) {
 		t.Errorf("after save %+v", again)
 	}
 
 	// Nearest neighbour by L2 distance, with the vector as a binding.
-	q := Query[pgVecRow](bg)
+	q := Query[*pgVecRow](bg)
 	q.Builder().OrderByRaw("emb <-> ?::vector", Vector{9, 9, 9})
 	near, ok, err := q.First(bg)
 	must(t, err)

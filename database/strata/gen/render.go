@@ -87,7 +87,7 @@ func writeModel(w *bytes.Buffer, m *model, used map[string]bool) {
 	}
 	w.WriteString("}\n\n")
 
-	fmt.Fprintf(w, "func init() {\n\tstrata.Register(&strata.Meta[%s]{\n", m.name)
+	fmt.Fprintf(w, "func init() {\n\tstrata.Register(&strata.Meta[*%s]{\n", m.name)
 	fmt.Fprintf(w, "\t\tName: %q,\n\t\tTable: %q,\n", m.name, m.table)
 	if m.connection != "" {
 		fmt.Fprintf(w, "\t\tConnection: %q,\n", m.connection)
@@ -108,7 +108,7 @@ func writeModel(w *bytes.Buffer, m *model, used map[string]bool) {
 	fmt.Fprintf(w, "\t\tTrack: %t,\n", m.track)
 	writeLifecycle(w, m, names)
 	if len(m.relations) > 0 {
-		fmt.Fprintf(w, "\t\tRelations: []strata.Relationship[%s]{", m.name)
+		fmt.Fprintf(w, "\t\tRelations: []strata.Relationship[*%s]{", m.name)
 		for i, r := range m.relations {
 			if i > 0 {
 				w.WriteString(", ")
@@ -140,6 +140,9 @@ func writeModel(w *bytes.Buffer, m *model, used map[string]bool) {
 	w.WriteString("\t\t\t}\n\t\t\treturn nil\n\t\t},\n")
 	writeAppendJSON(w, m)
 	fmt.Fprintf(w, "\t\tState: func(m *%s) *strata.State { return m.StrataState() },\n", m.name)
+	fmt.Fprintf(w, "\t\tNew: func() *%s { return new(%s) },\n", m.name, m.name)
+	fmt.Fprintf(w, "\t\tNewN: func(n int) *%s { return &make([]%s, n)[0] },\n", m.name, m.name)
+	fmt.Fprintf(w, "\t\tCopy: func(dst, src *%s) { *dst = *src },\n", m.name)
 	w.WriteString("\t})\n}\n\n")
 	if !m.noJSON {
 		fmt.Fprintf(w, "// MarshalJSON encodes %s as the source framework's toJson.\n", m.name)
@@ -172,7 +175,7 @@ func writeSerialization(w *bytes.Buffer, m *model, list func([]string) string) {
 		fmt.Fprintf(w, "\t\tVisible: %s,\n", list(visible))
 	}
 	if len(m.appends) > 0 {
-		fmt.Fprintf(w, "\t\tAppends: []strata.Append[%s]{\n", m.name)
+		fmt.Fprintf(w, "\t\tAppends: []strata.Append[*%s]{\n", m.name)
 		for _, a := range m.appends {
 			fmt.Fprintf(w, "\t\t\t{Name: %q, Value: func(m *%s) any { return m.%s() }},\n", a, m.name, appendMethod(a))
 		}
@@ -449,11 +452,11 @@ func writeRelations(w *bytes.Buffer, m *model) {
 	}
 	fmt.Fprintf(w, "// %sRel holds the relations of %s.\nvar %sRel = struct {\n", m.name, m.name, m.name)
 	for _, r := range m.relations {
-		fmt.Fprintf(w, "\t%s *strata.Relation[%s, %s]\n", r.field, m.name, r.related)
+		fmt.Fprintf(w, "\t%s *strata.Relation[*%s, *%s]\n", r.field, m.name, r.related)
 	}
 	w.WriteString("}{\n")
 	for _, r := range m.relations {
-		fmt.Fprintf(w, "\t%s: &strata.Relation[%s, %s]{\n", r.field, m.name, r.related)
+		fmt.Fprintf(w, "\t%s: &strata.Relation[*%s, *%s]{\n", r.field, m.name, r.related)
 		fmt.Fprintf(w, "\t\tName: %q,\n\t\tKind: %s,\n", r.name, relKinds[r.kind])
 		str := func(field, v string) {
 			if v != "" {
@@ -486,7 +489,7 @@ func writeRelations(w *bytes.Buffer, m *model) {
 			w.WriteString("\t\tWithDefault: true,\n")
 		}
 		if r.through != "" {
-			fmt.Fprintf(w, "\t\tThrough: strata.ThroughOf[%s](),\n", r.through)
+			fmt.Fprintf(w, "\t\tThrough: strata.ThroughOf[*%s](),\n", r.through)
 		}
 		str("FirstKey", r.firstKey)
 		str("SecondKey", r.secondKey)
@@ -508,7 +511,7 @@ func writeRelations(w *bytes.Buffer, m *model) {
 		if slices.Contains(oneKinds, r.kind) {
 			fmt.Fprintf(w, "\t\tOne: func(m *%s) **%s { return &m.%s },\n", m.name, r.related, r.path)
 		} else {
-			fmt.Fprintf(w, "\t\tMany: func(m *%s) *[]%s { return &m.%s },\n", m.name, r.related, r.path)
+			fmt.Fprintf(w, "\t\tMany: func(m *%s) *[]*%s { return &m.%s },\n", m.name, r.related, r.path)
 		}
 		w.WriteString("\t},\n")
 	}

@@ -14,8 +14,8 @@ import (
 type intUser testUser
 
 func init() {
-	um, _ := MetaOf[testUser]()
-	Register(&Meta[intUser]{
+	um, _ := MetaOf[*testUser]()
+	Register(&Meta[*intUser]{
 		Name: "User", Table: "strata_users", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Timestamps: true, CreatedAt: "created_at", UpdatedAt: "updated_at", Track: true, Columns: um.Columns,
 		Ptr:   func(m *intUser, i int) any { return um.Ptr((*testUser)(m), i) },
@@ -86,39 +86,39 @@ func TestIntegration(t *testing.T) {
 			if u.ID != 1 || v.ID != 2 {
 				t.Fatalf("insert ids = %d %d", u.ID, v.ID)
 			}
-			got, err := FindOrFail[intUser](ctx, 1)
+			got, err := FindOrFail[*intUser](ctx, 1)
 			must(t, err)
-			if got.Name != "a" || !got.Active || got.Score != 1.5 || !got.CreatedAt.Equal(t0.Truncate(time.Second)) || IsDirty(&got) {
-				t.Errorf("found = %+v dirty %v", got, GetDirty(&got))
+			if got.Name != "a" || !got.Active || got.Score != 1.5 || !got.CreatedAt.Equal(t0.Truncate(time.Second)) || IsDirty(got) {
+				t.Errorf("found = %+v dirty %v", got, GetDirty(got))
 			}
 			got.Votes = 3
-			must(t, Save(ctx, &got))
+			must(t, Save(ctx, got))
 
-			_, err = Query[intUser](ctx).Upsert(ctx, []map[string]any{
+			_, err = Query[*intUser](ctx).Upsert(ctx, []map[string]any{
 				{"email": "a@x", "name": "a2"}, {"email": "c@x", "name": "c"},
 			}, []string{"email"}, []any{"name"})
 			must(t, err)
-			if n, _ := Query[intUser](ctx).Count(ctx); n != 3 {
+			if n, _ := Query[*intUser](ctx).Count(ctx); n != 3 {
 				t.Errorf("count after upsert = %d", n)
 			}
 
-			e, err := Query[intUser](ctx).CreateOrFirst(ctx, map[string]any{"email": "a@x"}, map[string]any{"name": "dup"})
+			e, err := Query[*intUser](ctx).CreateOrFirst(ctx, map[string]any{"email": "a@x"}, map[string]any{"name": "dup"})
 			must(t, err)
 			if e.ID != 1 || e.Name != "a2" || e.Votes != 3 {
 				t.Errorf("CreateOrFirst = %+v", e)
 			}
 			must(t, conn.Transaction(ctx, func(ctx context.Context) error {
-				e, err := Query[intUser](ctx).CreateOrFirst(ctx, map[string]any{"email": "b@x"}, map[string]any{"name": "dup"})
+				e, err := Query[*intUser](ctx).CreateOrFirst(ctx, map[string]any{"email": "b@x"}, map[string]any{"name": "dup"})
 				if err != nil || e.ID != 2 {
 					t.Errorf("CreateOrFirst in tx = %+v %v", e, err)
 				}
 				// The transaction is still usable after the failed insert.
-				_, err = Query[intUser](ctx).Create(ctx, map[string]any{"email": "d@x", "name": "d"})
+				_, err = Query[*intUser](ctx).Create(ctx, map[string]any{"email": "d@x", "name": "d"})
 				return err
 			}))
-			up, err := Query[intUser](ctx).UpdateOrCreate(ctx, map[string]any{"email": "d@x"}, map[string]any{"votes": 9})
+			up, err := Query[*intUser](ctx).UpdateOrCreate(ctx, map[string]any{"email": "d@x"}, map[string]any{"votes": 9})
 			must(t, err)
-			if up.Votes != 9 || WasRecentlyCreated(&up) {
+			if up.Votes != 9 || WasRecentlyCreated(up) {
 				t.Errorf("UpdateOrCreate = %+v", up)
 			}
 		})

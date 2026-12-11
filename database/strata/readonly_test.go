@@ -27,7 +27,7 @@ type roCode struct {
 }
 
 func init() {
-	Register(&Meta[roAuthor]{
+	Register(&Meta[*roAuthor]{
 		Name: "Author", Table: "ro_authors", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns:  []string{"id", "name", "posts_count"},
 		ReadOnly: []string{"posts_count", "no_such_column"},
@@ -35,7 +35,7 @@ func init() {
 		Value:    func(m *roAuthor, i int) any { return []any{m.ID, m.Name, m.PostsCount}[i] },
 		State:    func(m *roAuthor) *State { return m.StrataState() },
 	})
-	Register(&Meta[roCode]{
+	Register(&Meta[*roCode]{
 		Name: "Code", Table: "ro_codes", PrimaryKey: "code", KeyType: "string", Track: true,
 		Columns:  []string{"code", "uses", "label"},
 		Guarded:  []string{"*"},
@@ -108,19 +108,19 @@ func TestReadOnlyScan(t *testing.T) {
 	for range 3 {
 		must(t, conn.Statement(ctx, "insert into ro_posts (author_id) values (?)", a.ID))
 	}
-	plain, err := FindOrFail[roAuthor](ctx, a.ID)
+	plain, err := FindOrFail[*roAuthor](ctx, a.ID)
 	must(t, err)
 	if plain.PostsCount != 0 {
 		t.Errorf("plain select count = %d", plain.PostsCount)
 	}
-	got, err := Query[roAuthor](ctx).Select("ro_authors.*").
+	got, err := Query[*roAuthor](ctx).Select("ro_authors.*").
 		SelectRaw("(select count(*) from ro_posts where ro_posts.author_id = ro_authors.id) as posts_count").FirstOrFail(ctx)
 	must(t, err)
-	if got.PostsCount != 3 || IsDirty(&got) {
-		t.Errorf("counted = %+v dirty %v", got, GetDirty(&got))
+	if got.PostsCount != 3 || IsDirty(got) {
+		t.Errorf("counted = %+v dirty %v", got, GetDirty(got))
 	}
 	// Replicate keeps the value, as the source copies every attribute.
-	c, err := Replicate(ctx, &got)
+	c, err := Replicate(ctx, got)
 	must(t, err)
 	if c.PostsCount != 3 || c.ID != 0 {
 		t.Errorf("replica = %+v", c)
@@ -140,7 +140,7 @@ func TestReadOnlyFill(t *testing.T) {
 	if a.PostsCount != 0 {
 		t.Errorf("unguarded fill = %+v", a)
 	}
-	if !IsFillable[roAuthor](ctx, "name") || IsFillable[roAuthor](ctx, "posts_count") || IsFillable[roAuthor](ctx, "ro_authors.posts_count") {
+	if !IsFillable[*roAuthor](ctx, "name") || IsFillable[*roAuthor](ctx, "posts_count") || IsFillable[*roAuthor](ctx, "ro_authors.posts_count") {
 		t.Error("IsFillable")
 	}
 	PreventSilentlyDiscardingAttributes(true)

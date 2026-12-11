@@ -50,7 +50,7 @@ var ProfileCols = struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[Profile]{
+	strata.Register(&strata.Meta[*Profile]{
 		Name:         "Profile",
 		Table:        "profiles",
 		PrimaryKey:   "id",
@@ -136,6 +136,9 @@ func init() {
 			return strata.AppendJSONValue(b, &m.Ref, layout)
 		},
 		State: func(m *Profile) *strata.State { return m.StrataState() },
+		New:   func() *Profile { return new(Profile) },
+		NewN:  func(n int) *Profile { return &make([]Profile, n)[0] },
+		Copy:  func(dst, src *Profile) { *dst = *src },
 	})
 }
 
@@ -170,7 +173,7 @@ var ArticleCols = struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[Article]{
+	strata.Register(&strata.Meta[*Article]{
 		Name:            "Article",
 		Table:           "articles",
 		PrimaryKey:      "id",
@@ -239,6 +242,9 @@ func init() {
 			return strconv.AppendInt(b, int64(m.Views), 10), nil
 		},
 		State: func(m *Article) *strata.State { return m.StrataState() },
+		New:   func() *Article { return new(Article) },
+		NewN:  func(n int) *Article { return &make([]Article, n)[0] },
+		Copy:  func(dst, src *Article) { *dst = *src },
 	})
 }
 
@@ -247,12 +253,12 @@ func (m Article) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // UserRel holds the relations of User.
 var UserRel = struct {
-	Posts *strata.Relation[User, Post]
+	Posts *strata.Relation[*User, *Post]
 }{
-	Posts: &strata.Relation[User, Post]{
+	Posts: &strata.Relation[*User, *Post]{
 		Name: "posts",
 		Kind: strata.HasMany,
-		Many: func(m *User) *[]Post { return &m.Posts },
+		Many: func(m *User) *[]*Post { return &m.Posts },
 	},
 }
 
@@ -320,7 +326,7 @@ var UserCols = struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[User]{
+	strata.Register(&strata.Meta[*User]{
 		Name:         "User",
 		Table:        "users",
 		PrimaryKey:   "id",
@@ -333,7 +339,7 @@ func init() {
 		Track:        true,
 		Fillable:     []string{UserColName, UserColEmail, UserColBio},
 		Guarded:      []string{"*"},
-		Relations:    []strata.Relationship[User]{UserRel.Posts},
+		Relations:    []strata.Relationship[*User]{UserRel.Posts},
 		Ptr: func(m *User, i int) any {
 			switch i {
 			case 0:
@@ -462,6 +468,9 @@ func init() {
 			return strata.AppendJSONBytes(b, []byte(m.Tags)), nil
 		},
 		State: func(m *User) *strata.State { return m.StrataState() },
+		New:   func() *User { return new(User) },
+		NewN:  func(n int) *User { return &make([]User, n)[0] },
+		Copy:  func(dst, src *User) { *dst = *src },
 	})
 }
 
@@ -493,7 +502,7 @@ var PostCols = struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[Post]{
+	strata.Register(&strata.Meta[*Post]{
 		Name:         "Post",
 		Table:        "blog_posts",
 		Connection:   "blog",
@@ -550,6 +559,9 @@ func init() {
 			return strata.AppendJSONString(b, m.Address.Zip), nil
 		},
 		State: func(m *Post) *strata.State { return m.StrataState() },
+		New:   func() *Post { return new(Post) },
+		NewN:  func(n int) *Post { return &make([]Post, n)[0] },
+		Copy:  func(dst, src *Post) { *dst = *src },
 	})
 }
 
@@ -572,7 +584,7 @@ var PostCommentCols = struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[PostComment]{
+	strata.Register(&strata.Meta[*PostComment]{
 		Name:         "PostComment",
 		Table:        "post_comments",
 		PrimaryKey:   "id",
@@ -608,6 +620,9 @@ func init() {
 			return strata.AppendJSONString(b, m.Body), nil
 		},
 		State: func(m *PostComment) *strata.State { return m.StrataState() },
+		New:   func() *PostComment { return new(PostComment) },
+		NewN:  func(n int) *PostComment { return &make([]PostComment, n)[0] },
+		Copy:  func(dst, src *PostComment) { *dst = *src },
 	})
 }
 
@@ -616,28 +631,28 @@ func (m PostComment) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&
 
 // PhotoRel holds the relations of Photo.
 var PhotoRel = struct {
-	Reactions *strata.Relation[Photo, Reaction]
-	Cover     *strata.Relation[Photo, Cover]
-	Labels    *strata.Relation[Photo, Label]
+	Reactions *strata.Relation[*Photo, *Reaction]
+	Cover     *strata.Relation[*Photo, *Cover]
+	Labels    *strata.Relation[*Photo, *Label]
 }{
-	Reactions: &strata.Relation[Photo, Reaction]{
+	Reactions: &strata.Relation[*Photo, *Reaction]{
 		Name:      "reactions",
 		Kind:      strata.MorphMany,
 		MorphName: "reactable",
-		Many:      func(m *Photo) *[]Reaction { return &m.Reactions },
+		Many:      func(m *Photo) *[]*Reaction { return &m.Reactions },
 	},
-	Cover: &strata.Relation[Photo, Cover]{
+	Cover: &strata.Relation[*Photo, *Cover]{
 		Name:      "cover",
 		Kind:      strata.MorphOne,
 		MorphName: "coverable",
 		OfMany:    "max",
 		One:       func(m *Photo) **Cover { return &m.Cover },
 	},
-	Labels: &strata.Relation[Photo, Label]{
+	Labels: &strata.Relation[*Photo, *Label]{
 		Name:      "labels",
 		Kind:      strata.MorphToMany,
 		MorphName: "labelable",
-		Many:      func(m *Photo) *[]Label { return &m.Labels },
+		Many:      func(m *Photo) *[]*Label { return &m.Labels },
 	},
 }
 
@@ -663,7 +678,7 @@ var PhotoCols = struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[Photo]{
+	strata.Register(&strata.Meta[*Photo]{
 		Name:         "Photo",
 		Table:        "photos",
 		PrimaryKey:   "id",
@@ -676,7 +691,7 @@ func init() {
 		Track:        true,
 		Fillable:     []string{PhotoColTitle},
 		Guarded:      []string{"*"},
-		Relations:    []strata.Relationship[Photo]{PhotoRel.Reactions, PhotoRel.Cover, PhotoRel.Labels},
+		Relations:    []strata.Relationship[*Photo]{PhotoRel.Reactions, PhotoRel.Cover, PhotoRel.Labels},
 		Ptr: func(m *Photo, i int) any {
 			switch i {
 			case 0:
@@ -715,6 +730,9 @@ func init() {
 			return strata.AppendJSONString(b, m.Title), nil
 		},
 		State: func(m *Photo) *strata.State { return m.StrataState() },
+		New:   func() *Photo { return new(Photo) },
+		NewN:  func(n int) *Photo { return &make([]Photo, n)[0] },
+		Copy:  func(dst, src *Photo) { *dst = *src },
 	})
 }
 
@@ -723,13 +741,13 @@ func (m Photo) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // ClipRel holds the relations of Clip.
 var ClipRel = struct {
-	Reactions *strata.Relation[Clip, Reaction]
+	Reactions *strata.Relation[*Clip, *Reaction]
 }{
-	Reactions: &strata.Relation[Clip, Reaction]{
+	Reactions: &strata.Relation[*Clip, *Reaction]{
 		Name:      "reactions",
 		Kind:      strata.MorphMany,
 		MorphName: "reactable",
-		Many:      func(m *Clip) *[]Reaction { return &m.Reactions },
+		Many:      func(m *Clip) *[]*Reaction { return &m.Reactions },
 	},
 }
 
@@ -755,7 +773,7 @@ var ClipCols = struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[Clip]{
+	strata.Register(&strata.Meta[*Clip]{
 		Name:         "Clip",
 		Table:        "clips",
 		PrimaryKey:   "id",
@@ -768,7 +786,7 @@ func init() {
 		Track:        true,
 		Fillable:     []string{ClipColTitle},
 		Guarded:      []string{"*"},
-		Relations:    []strata.Relationship[Clip]{ClipRel.Reactions},
+		Relations:    []strata.Relationship[*Clip]{ClipRel.Reactions},
 		Ptr: func(m *Clip, i int) any {
 			switch i {
 			case 0:
@@ -807,6 +825,9 @@ func init() {
 			return strata.AppendJSONString(b, m.Title), nil
 		},
 		State: func(m *Clip) *strata.State { return m.StrataState() },
+		New:   func() *Clip { return new(Clip) },
+		NewN:  func(n int) *Clip { return &make([]Clip, n)[0] },
+		Copy:  func(dst, src *Clip) { *dst = *src },
 	})
 }
 
@@ -815,9 +836,9 @@ func (m Clip) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // ReactionRel holds the relations of Reaction.
 var ReactionRel = struct {
-	Reactable *strata.Relation[Reaction, strata.Morph]
+	Reactable *strata.Relation[*Reaction, *strata.Morph]
 }{
-	Reactable: &strata.Relation[Reaction, strata.Morph]{
+	Reactable: &strata.Relation[*Reaction, *strata.Morph]{
 		Name:      "reactable",
 		Kind:      strata.MorphTo,
 		MorphName: "reactable",
@@ -853,7 +874,7 @@ var ReactionCols = struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[Reaction]{
+	strata.Register(&strata.Meta[*Reaction]{
 		Name:         "Reaction",
 		Table:        "reactions",
 		PrimaryKey:   "id",
@@ -866,7 +887,7 @@ func init() {
 		Track:        true,
 		Fillable:     []string{ReactionColBody},
 		Guarded:      []string{"*"},
-		Relations:    []strata.Relationship[Reaction]{ReactionRel.Reactable},
+		Relations:    []strata.Relationship[*Reaction]{ReactionRel.Reactable},
 		Ptr: func(m *Reaction, i int) any {
 			switch i {
 			case 0:
@@ -917,6 +938,9 @@ func init() {
 			return strata.AppendJSONString(b, m.Body), nil
 		},
 		State: func(m *Reaction) *strata.State { return m.StrataState() },
+		New:   func() *Reaction { return new(Reaction) },
+		NewN:  func(n int) *Reaction { return &make([]Reaction, n)[0] },
+		Copy:  func(dst, src *Reaction) { *dst = *src },
 	})
 }
 
@@ -925,9 +949,9 @@ func (m Reaction) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) 
 
 // CoverRel holds the relations of Cover.
 var CoverRel = struct {
-	Coverable *strata.Relation[Cover, strata.Morph]
+	Coverable *strata.Relation[*Cover, *strata.Morph]
 }{
-	Coverable: &strata.Relation[Cover, strata.Morph]{
+	Coverable: &strata.Relation[*Cover, *strata.Morph]{
 		Name:      "coverable",
 		Kind:      strata.MorphTo,
 		MorphName: "coverable",
@@ -963,7 +987,7 @@ var CoverCols = struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[Cover]{
+	strata.Register(&strata.Meta[*Cover]{
 		Name:         "Cover",
 		Table:        "covers",
 		PrimaryKey:   "id",
@@ -976,7 +1000,7 @@ func init() {
 		Track:        true,
 		Fillable:     []string{CoverColURL},
 		Guarded:      []string{"*"},
-		Relations:    []strata.Relationship[Cover]{CoverRel.Coverable},
+		Relations:    []strata.Relationship[*Cover]{CoverRel.Coverable},
 		Ptr: func(m *Cover, i int) any {
 			switch i {
 			case 0:
@@ -1027,6 +1051,9 @@ func init() {
 			return strata.AppendJSONString(b, m.URL), nil
 		},
 		State: func(m *Cover) *strata.State { return m.StrataState() },
+		New:   func() *Cover { return new(Cover) },
+		NewN:  func(n int) *Cover { return &make([]Cover, n)[0] },
+		Copy:  func(dst, src *Cover) { *dst = *src },
 	})
 }
 
@@ -1035,13 +1062,13 @@ func (m Cover) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // LabelRel holds the relations of Label.
 var LabelRel = struct {
-	Photos *strata.Relation[Label, Photo]
+	Photos *strata.Relation[*Label, *Photo]
 }{
-	Photos: &strata.Relation[Label, Photo]{
+	Photos: &strata.Relation[*Label, *Photo]{
 		Name:      "photos",
 		Kind:      strata.MorphedByMany,
 		MorphName: "labelable",
-		Many:      func(m *Label) *[]Photo { return &m.Photos },
+		Many:      func(m *Label) *[]*Photo { return &m.Photos },
 	},
 }
 
@@ -1070,7 +1097,7 @@ var LabelCols = struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[Label]{
+	strata.Register(&strata.Meta[*Label]{
 		Name:         "Label",
 		Table:        "labels",
 		PrimaryKey:   "id",
@@ -1084,7 +1111,7 @@ func init() {
 		Fillable:     []string{LabelColName},
 		Guarded:      []string{"*"},
 		Hidden:       []string{LabelColSecret},
-		Relations:    []strata.Relationship[Label]{LabelRel.Photos},
+		Relations:    []strata.Relationship[*Label]{LabelRel.Photos},
 		Ptr: func(m *Label, i int) any {
 			switch i {
 			case 0:
@@ -1129,6 +1156,9 @@ func init() {
 			return strata.AppendJSONString(b, m.Secret), nil
 		},
 		State: func(m *Label) *strata.State { return m.StrataState() },
+		New:   func() *Label { return new(Label) },
+		NewN:  func(n int) *Label { return &make([]Label, n)[0] },
+		Copy:  func(dst, src *Label) { *dst = *src },
 	})
 }
 
@@ -1137,19 +1167,19 @@ func (m Label) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // TeamRel holds the relations of Team.
 var TeamRel = struct {
-	Members *strata.Relation[Team, Member]
-	Roster  *strata.Relation[Team, Member]
+	Members *strata.Relation[*Team, *Member]
+	Roster  *strata.Relation[*Team, *Member]
 }{
-	Members: &strata.Relation[Team, Member]{
+	Members: &strata.Relation[*Team, *Member]{
 		Name: "members",
 		Kind: strata.HasMany,
-		Many: func(m *Team) *[]Member { return &m.Members },
+		Many: func(m *Team) *[]*Member { return &m.Members },
 	},
-	Roster: &strata.Relation[Team, Member]{
+	Roster: &strata.Relation[*Team, *Member]{
 		Name:      "roster",
 		Kind:      strata.HasMany,
 		Chaperone: true,
-		Many:      func(m *Team) *[]Member { return &m.Roster },
+		Many:      func(m *Team) *[]*Member { return &m.Roster },
 	},
 }
 
@@ -1178,7 +1208,7 @@ var TeamCols = struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[Team]{
+	strata.Register(&strata.Meta[*Team]{
 		Name:         "Team",
 		Table:        "teams",
 		PrimaryKey:   "id",
@@ -1192,10 +1222,10 @@ func init() {
 		Fillable:     []string{TeamColName},
 		Guarded:      []string{"*"},
 		ReadOnly:     []string{TeamColMembersCount},
-		Appends: []strata.Append[Team]{
+		Appends: []strata.Append[*Team]{
 			{Name: "display_name", Value: func(m *Team) any { return m.DisplayName() }},
 		},
-		Relations: []strata.Relationship[Team]{TeamRel.Members, TeamRel.Roster},
+		Relations: []strata.Relationship[*Team]{TeamRel.Members, TeamRel.Roster},
 		Ptr: func(m *Team, i int) any {
 			switch i {
 			case 0:
@@ -1240,6 +1270,9 @@ func init() {
 			return strconv.AppendInt(b, m.MembersCount, 10), nil
 		},
 		State: func(m *Team) *strata.State { return m.StrataState() },
+		New:   func() *Team { return new(Team) },
+		NewN:  func(n int) *Team { return &make([]Team, n)[0] },
+		Copy:  func(dst, src *Team) { *dst = *src },
 	})
 }
 
@@ -1248,36 +1281,36 @@ func (m Team) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // MemberRel holds the relations of Member.
 var MemberRel = struct {
-	Team   *strata.Relation[Member, Team]
-	Badge  *strata.Relation[Member, Badge]
-	Notes  *strata.Relation[Member, Note]
-	Drafts *strata.Relation[Member, Note]
+	Team   *strata.Relation[*Member, *Team]
+	Badge  *strata.Relation[*Member, *Badge]
+	Notes  *strata.Relation[*Member, *Note]
+	Drafts *strata.Relation[*Member, *Note]
 }{
-	Team: &strata.Relation[Member, Team]{
+	Team: &strata.Relation[*Member, *Team]{
 		Name:  "team",
 		Kind:  strata.BelongsTo,
 		Touch: true,
 		One:   func(m *Member) **Team { return &m.Team },
 	},
-	Badge: &strata.Relation[Member, Badge]{
+	Badge: &strata.Relation[*Member, *Badge]{
 		Name:        "badge",
 		Kind:        strata.HasOne,
 		ForeignKey:  "owner_id",
 		WithDefault: true,
 		One:         func(m *Member) **Badge { return &m.Badge },
 	},
-	Notes: &strata.Relation[Member, Note]{
+	Notes: &strata.Relation[*Member, *Note]{
 		Name: "notes",
 		Kind: strata.HasMany,
-		Many: func(m *Member) *[]Note { return &m.Notes },
+		Many: func(m *Member) *[]*Note { return &m.Notes },
 	},
-	Drafts: &strata.Relation[Member, Note]{
+	Drafts: &strata.Relation[*Member, *Note]{
 		Name:              "drafts",
 		Kind:              strata.HasMany,
 		Inverse:           "member",
 		Attributes:        map[string]any{"body": "new"},
 		PendingAttributes: true,
-		Many:              func(m *Member) *[]Note { return &m.Drafts },
+		Many:              func(m *Member) *[]*Note { return &m.Drafts },
 	},
 }
 
@@ -1306,7 +1339,7 @@ var MemberCols = struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[Member]{
+	strata.Register(&strata.Meta[*Member]{
 		Name:         "Member",
 		Table:        "members",
 		PrimaryKey:   "id",
@@ -1320,7 +1353,7 @@ func init() {
 		Fillable:     []string{MemberColName},
 		Guarded:      []string{"*"},
 		Hidden:       []string{MemberColCreatedAt, MemberColUpdatedAt},
-		Relations:    []strata.Relationship[Member]{MemberRel.Team, MemberRel.Badge, MemberRel.Notes, MemberRel.Drafts},
+		Relations:    []strata.Relationship[*Member]{MemberRel.Team, MemberRel.Badge, MemberRel.Notes, MemberRel.Drafts},
 		Ptr: func(m *Member, i int) any {
 			switch i {
 			case 0:
@@ -1365,6 +1398,9 @@ func init() {
 			return strata.AppendJSONString(b, m.Name), nil
 		},
 		State: func(m *Member) *strata.State { return m.StrataState() },
+		New:   func() *Member { return new(Member) },
+		NewN:  func(n int) *Member { return &make([]Member, n)[0] },
+		Copy:  func(dst, src *Member) { *dst = *src },
 	})
 }
 
@@ -1373,9 +1409,9 @@ func (m Member) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // BadgeRel holds the relations of Badge.
 var BadgeRel = struct {
-	Owner *strata.Relation[Badge, Member]
+	Owner *strata.Relation[*Badge, *Member]
 }{
-	Owner: &strata.Relation[Badge, Member]{
+	Owner: &strata.Relation[*Badge, *Member]{
 		Name:       "owner",
 		Kind:       strata.BelongsTo,
 		ForeignKey: "owner_id",
@@ -1408,7 +1444,7 @@ var BadgeCols = struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[Badge]{
+	strata.Register(&strata.Meta[*Badge]{
 		Name:         "Badge",
 		Table:        "badges",
 		PrimaryKey:   "id",
@@ -1421,7 +1457,7 @@ func init() {
 		Track:        true,
 		Fillable:     []string{BadgeColLabel},
 		Guarded:      []string{"*"},
-		Relations:    []strata.Relationship[Badge]{BadgeRel.Owner},
+		Relations:    []strata.Relationship[*Badge]{BadgeRel.Owner},
 		Ptr: func(m *Badge, i int) any {
 			switch i {
 			case 0:
@@ -1466,6 +1502,9 @@ func init() {
 			return strata.AppendJSONString(b, m.Label), nil
 		},
 		State: func(m *Badge) *strata.State { return m.StrataState() },
+		New:   func() *Badge { return new(Badge) },
+		NewN:  func(n int) *Badge { return &make([]Badge, n)[0] },
+		Copy:  func(dst, src *Badge) { *dst = *src },
 	})
 }
 
@@ -1474,9 +1513,9 @@ func (m Badge) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // NoteRel holds the relations of Note.
 var NoteRel = struct {
-	Member *strata.Relation[Note, Member]
+	Member *strata.Relation[*Note, *Member]
 }{
-	Member: &strata.Relation[Note, Member]{
+	Member: &strata.Relation[*Note, *Member]{
 		Name:  "member",
 		Kind:  strata.BelongsTo,
 		Touch: true,
@@ -1509,7 +1548,7 @@ var NoteCols = struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[Note]{
+	strata.Register(&strata.Meta[*Note]{
 		Name:         "Note",
 		Table:        "notes",
 		PrimaryKey:   "id",
@@ -1523,7 +1562,7 @@ func init() {
 		Fillable:     []string{NoteColBody},
 		Guarded:      []string{"*"},
 		DateFormat:   "2006-01-02 15:04",
-		Relations:    []strata.Relationship[Note]{NoteRel.Member},
+		Relations:    []strata.Relationship[*Note]{NoteRel.Member},
 		Ptr: func(m *Note, i int) any {
 			switch i {
 			case 0:
@@ -1568,6 +1607,9 @@ func init() {
 			return strata.AppendJSONString(b, m.Body), nil
 		},
 		State: func(m *Note) *strata.State { return m.StrataState() },
+		New:   func() *Note { return new(Note) },
+		NewN:  func(n int) *Note { return &make([]Note, n)[0] },
+		Copy:  func(dst, src *Note) { *dst = *src },
 	})
 }
 
@@ -1576,35 +1618,35 @@ func (m Note) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // RegionRel holds the relations of Region.
 var RegionRel = struct {
-	Sales       *strata.Relation[Region, Sale]
-	FirstSale   *strata.Relation[Region, Sale]
-	LatestSale  *strata.Relation[Region, Sale]
-	BiggestSale *strata.Relation[Region, Sale]
+	Sales       *strata.Relation[*Region, *Sale]
+	FirstSale   *strata.Relation[*Region, *Sale]
+	LatestSale  *strata.Relation[*Region, *Sale]
+	BiggestSale *strata.Relation[*Region, *Sale]
 }{
-	Sales: &strata.Relation[Region, Sale]{
+	Sales: &strata.Relation[*Region, *Sale]{
 		Name:    "sales",
 		Kind:    strata.HasManyThrough,
-		Through: strata.ThroughOf[Store](),
-		Many:    func(m *Region) *[]Sale { return &m.Sales },
+		Through: strata.ThroughOf[*Store](),
+		Many:    func(m *Region) *[]*Sale { return &m.Sales },
 	},
-	FirstSale: &strata.Relation[Region, Sale]{
+	FirstSale: &strata.Relation[*Region, *Sale]{
 		Name:        "firstSale",
 		Kind:        strata.HasOneThrough,
 		WithDefault: true,
-		Through:     strata.ThroughOf[Store](),
+		Through:     strata.ThroughOf[*Store](),
 		One:         func(m *Region) **Sale { return &m.FirstSale },
 	},
-	LatestSale: &strata.Relation[Region, Sale]{
+	LatestSale: &strata.Relation[*Region, *Sale]{
 		Name:    "latestSale",
 		Kind:    strata.HasOneThrough,
-		Through: strata.ThroughOf[Store](),
+		Through: strata.ThroughOf[*Store](),
 		OfMany:  "max",
 		One:     func(m *Region) **Sale { return &m.LatestSale },
 	},
-	BiggestSale: &strata.Relation[Region, Sale]{
+	BiggestSale: &strata.Relation[*Region, *Sale]{
 		Name:         "biggestSale",
 		Kind:         strata.HasOneThrough,
-		Through:      strata.ThroughOf[Store](),
+		Through:      strata.ThroughOf[*Store](),
 		OfMany:       "max",
 		OfManyColumn: "amount|id",
 		One:          func(m *Region) **Sale { return &m.BiggestSale },
@@ -1633,7 +1675,7 @@ var RegionCols = struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[Region]{
+	strata.Register(&strata.Meta[*Region]{
 		Name:         "Region",
 		Table:        "regions",
 		PrimaryKey:   "id",
@@ -1646,7 +1688,7 @@ func init() {
 		Track:        true,
 		Fillable:     []string{RegionColName},
 		Guarded:      []string{"*"},
-		Relations:    []strata.Relationship[Region]{RegionRel.Sales, RegionRel.FirstSale, RegionRel.LatestSale, RegionRel.BiggestSale},
+		Relations:    []strata.Relationship[*Region]{RegionRel.Sales, RegionRel.FirstSale, RegionRel.LatestSale, RegionRel.BiggestSale},
 		Ptr: func(m *Region, i int) any {
 			switch i {
 			case 0:
@@ -1685,6 +1727,9 @@ func init() {
 			return strata.AppendJSONString(b, m.Name), nil
 		},
 		State: func(m *Region) *strata.State { return m.StrataState() },
+		New:   func() *Region { return new(Region) },
+		NewN:  func(n int) *Region { return &make([]Region, n)[0] },
+		Copy:  func(dst, src *Region) { *dst = *src },
 	})
 }
 
@@ -1693,16 +1738,16 @@ func (m Region) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
 // StoreRel holds the relations of Store.
 var StoreRel = struct {
-	LatestSale  *strata.Relation[Store, Sale]
-	BiggestSale *strata.Relation[Store, Sale]
+	LatestSale  *strata.Relation[*Store, *Sale]
+	BiggestSale *strata.Relation[*Store, *Sale]
 }{
-	LatestSale: &strata.Relation[Store, Sale]{
+	LatestSale: &strata.Relation[*Store, *Sale]{
 		Name:   "latestSale",
 		Kind:   strata.HasOne,
 		OfMany: "max",
 		One:    func(m *Store) **Sale { return &m.LatestSale },
 	},
-	BiggestSale: &strata.Relation[Store, Sale]{
+	BiggestSale: &strata.Relation[*Store, *Sale]{
 		Name:         "biggestSale",
 		Kind:         strata.HasOne,
 		OfMany:       "max",
@@ -1736,7 +1781,7 @@ var StoreCols = struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[Store]{
+	strata.Register(&strata.Meta[*Store]{
 		Name:         "Store",
 		Table:        "stores",
 		PrimaryKey:   "id",
@@ -1749,7 +1794,7 @@ func init() {
 		Track:        true,
 		Fillable:     []string{StoreColName},
 		Guarded:      []string{"*"},
-		Relations:    []strata.Relationship[Store]{StoreRel.LatestSale, StoreRel.BiggestSale},
+		Relations:    []strata.Relationship[*Store]{StoreRel.LatestSale, StoreRel.BiggestSale},
 		Ptr: func(m *Store, i int) any {
 			switch i {
 			case 0:
@@ -1794,6 +1839,9 @@ func init() {
 			return strata.AppendJSONString(b, m.Name), nil
 		},
 		State: func(m *Store) *strata.State { return m.StrataState() },
+		New:   func() *Store { return new(Store) },
+		NewN:  func(n int) *Store { return &make([]Store, n)[0] },
+		Copy:  func(dst, src *Store) { *dst = *src },
 	})
 }
 
@@ -1825,7 +1873,7 @@ var SaleCols = struct {
 }
 
 func init() {
-	strata.Register(&strata.Meta[Sale]{
+	strata.Register(&strata.Meta[*Sale]{
 		Name:         "Sale",
 		Table:        "sales",
 		PrimaryKey:   "id",
@@ -1882,6 +1930,9 @@ func init() {
 			return strconv.AppendInt(b, m.Amount, 10), nil
 		},
 		State: func(m *Sale) *strata.State { return m.StrataState() },
+		New:   func() *Sale { return new(Sale) },
+		NewN:  func(n int) *Sale { return &make([]Sale, n)[0] },
+		Copy:  func(dst, src *Sale) { *dst = *src },
 	})
 }
 

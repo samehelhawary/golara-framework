@@ -157,16 +157,16 @@ type Post struct {
 }
 
 func Routes(r *routing.Router) {
-	routebind.Model[Post](r, "post")
+	routebind.Model[*Post](r, "post")
 
 	r.Get("/posts/{post}", func(c *http.Ctx) error {
-		post, _ := routebind.Get[Post](c, "post")
+		post, _ := routebind.Get[*Post](c, "post")
 		return c.JSON(200, post)
 	}).Middleware("bindings")
 
 	// Bind by another column: {post:slug}.
 	r.Get("/blog/{post:slug}", func(c *http.Ctx) error {
-		post, _ := routebind.Get[Post](c, "post")
+		post, _ := routebind.Get[*Post](c, "post")
 		return c.String(200, post.Title)
 	}).Middleware("bindings")
 }

@@ -101,7 +101,7 @@ import (
 )
 
 // PostObserver observes Post models. Register it at boot with
-// strata.Observe[Post](PostObserver{}).
+// strata.Observe[*Post](PostObserver{}).
 type PostObserver struct{}
 
 // Created handles the Post "created" event.

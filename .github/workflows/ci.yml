@@ -48,14 +48,8 @@ jobs:
         if: runner.os == 'Linux'
         run: go run ./internal/tools/dev test -race -cover
       - name: Test
-        if: runner.os == 'Windows'
+        if: runner.os != 'Linux'
         run: go run ./internal/tools/dev test
-      # Compiling database/strata's tests needs about 10 GB of memory, more
-      # than the 7 GB macOS runners have; they run on Linux and Windows.
-      # Remove the exclusion once the Strata compile-cost work lands.
-      - name: Test
-        if: runner.os == 'macOS'
-        run: go run ./internal/tools/dev test -exclude '/database/strata$'
 
   vuln:
     name: Vulnerabilities

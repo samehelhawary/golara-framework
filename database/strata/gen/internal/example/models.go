@@ -31,7 +31,7 @@ type User struct {
 	Status  Status     `db:"status"`
 	Tags    Tags       `db:"tags"`
 	Temp    string     `db:"-"`
-	Posts   []Post     `rel:"hasMany"`
+	Posts   []*Post    `rel:"hasMany"`
 	private string     // unexported: not a column
 }
 

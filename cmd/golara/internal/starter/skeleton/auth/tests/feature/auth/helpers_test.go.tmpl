@@ -27,7 +27,7 @@ func createUser(t *testing.T, app *gtest.App, states ...any) *models.User {
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
-	return &u
+	return u
 }
 
 // sentTo returns the notifications of type N sent to the user (matched by

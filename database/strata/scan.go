@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"iter"
 	"slices"
+	"unsafe"
 
 	"github.com/samehelhawary/golara-framework/database"
 	"github.com/samehelhawary/golara-framework/events"
@@ -40,9 +41,10 @@ type scanner[T any] struct {
 	dest []any
 	// retrieved is set when the model has a retrieved hook or listener.
 	retrieved bool
-	// snap is a block of original copies, handed out per row so a page
-	// of rows costs one allocation instead of one per row.
-	snap []T
+	// models and snap are blocks of new models and of original copies,
+	// handed out per row so a result costs one allocation per block
+	// instead of one per row.
+	models, snap modelBlock
 	// aggs are the result columns of relation aggregates the model has
 	// no field for, scanned into aggVals and kept with the model; empty
 	// unless the query selected aggregates.
@@ -87,7 +89,36 @@ func (meta *Meta[T]) firesRetrieved(ctx context.Context) bool {
 }
 
 // scan reads the current row into m and marks it as existing.
-func (s *scanner[T]) scan(rows *sql.Rows, m *T) error {
+// modelBlock is a block of contiguous models from Meta.NewN: base is
+// the first, i the next to hand out, n the count, next the size of the
+// next block.
+type modelBlock struct {
+	base       unsafe.Pointer
+	i, n, next int
+}
+
+// newModel returns a new zero model for the next row.
+func (s *scanner[T]) newModel() T { return s.take(&s.models) }
+
+// take hands out the next model of b, allocating a block of growing size
+// (2, 8, 32 ... 4096 models) when it is used up.
+func (s *scanner[T]) take(b *modelBlock) T {
+	if b.i == b.n {
+		switch {
+		case b.next == 0:
+			b.next = 2
+		case b.next < 4096:
+			b.next *= 4
+		}
+		first := s.meta.NewN(b.next)
+		b.base, b.i, b.n = *(*unsafe.Pointer)(unsafe.Pointer(&first)), 0, b.next
+	}
+	p := unsafe.Add(b.base, uintptr(b.i)*s.meta.size)
+	b.i++
+	return *(*T)(unsafe.Pointer(&p))
+}
+
+func (s *scanner[T]) scan(rows *sql.Rows, m T) error {
 	for j, i := range s.plan {
 		if i < 0 {
 			s.dest[j] = sink
@@ -107,12 +138,8 @@ func (s *scanner[T]) scan(rows *sql.Rows, m *T) error {
 		s.keepAggregates(st)
 	}
 	if s.meta.Track {
-		if len(s.snap) == 0 {
-			s.snap = make([]T, 64)
-		}
-		orig := &s.snap[0]
-		s.snap = s.snap[1:]
-		*orig = *m
+		orig := s.take(&s.snap)
+		s.meta.Copy(orig, m)
 		*s.meta.State(orig) = State{}
 		st.original = orig
 	}
@@ -180,11 +207,15 @@ func (q *Q[T]) Get(ctx context.Context) ([]T, error) {
 	}
 	var out []T
 	for rows.Next() {
-		var zero T
-		out = append(out, zero)
-		if err := s.scan(rows, &out[len(out)-1]); err != nil {
+		m := s.newModel()
+		if err := s.scan(rows, m); err != nil {
 			return nil, err
 		}
+		if len(out) == cap(out) {
+			// Grow by the block just started: two allocations per block.
+			out = slices.Grow(out, s.models.n)
+		}
+		out = append(out, m)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -216,13 +247,13 @@ func (q *Q[T]) Cursor(ctx context.Context) iter.Seq2[T, error] {
 			return
 		}
 		for rows.Next() {
-			var m T
-			if err := s.scan(rows, &m); err != nil {
+			m := q.meta.New() // not from a block: the caller may keep only some
+			if err := s.scan(rows, m); err != nil {
 				yield(zero, err)
 				return
 			}
 			if preventLazy.Load() {
-				q.meta.State(&m).lazyGuard = true
+				q.meta.State(m).lazyGuard = true
 			}
 			if !yield(m, nil) {
 				return
@@ -236,15 +267,15 @@ func (q *Q[T]) Cursor(ctx context.Context) iter.Seq2[T, error] {
 
 // fromRecord builds a model from a query builder record.
 func (meta *Meta[T]) fromRecord(r database.Record) (T, error) {
-	var m T
+	m := meta.New()
 	for j, c := range r.Columns() {
 		if i, ok := meta.column(c); ok {
-			if err := meta.set(&m, i, r.Values()[j]); err != nil {
+			if err := meta.set(m, i, r.Values()[j]); err != nil {
 				return m, err
 			}
 		}
 	}
-	meta.State(&m).Exists = true
-	meta.syncOriginal(&m)
+	meta.State(m).Exists = true
+	meta.syncOriginal(m)
 	return m, nil
 }

@@ -6,12 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // A model is prunable when its pointer type declares one of
 //
-//	func (*Post) Prunable(q *strata.Q[Post]) *strata.Q[Post]     // the source's Prunable
-//	func (*Post) MassPrunable(q *strata.Q[Post]) *strata.Q[Post] // the source's MassPrunable
+//	func (*Post) Prunable(q *strata.Q[*Post]) *strata.Q[*Post]     // the source's Prunable
+//	func (*Post) MassPrunable(q *strata.Q[*Post]) *strata.Q[*Post] // the source's MassPrunable
 //
 // returning the query of the models to prune. Prunable models are loaded
 // and deleted one by one, so their events fire, after an optional
@@ -33,7 +34,7 @@ const DefaultPruneChunk = 1000
 // IsPrunable reports whether models of type T are prunable or mass
 // prunable.
 func IsPrunable[T any]() bool {
-	var m any = (*T)(nil)
+	var m any = *new(T)
 	_, ok := m.(prunableModel[T])
 	_, mass := m.(massPrunableModel[T])
 	return ok || mass
@@ -42,8 +43,7 @@ func IsPrunable[T any]() bool {
 // prunableQuery returns the model's prune query (trashed rows included for
 // a model that soft deletes) and whether it is mass prunable.
 func prunableQuery[T any](ctx context.Context) (*Q[T], bool, error) {
-	var zero T
-	var m any = &zero
+	var m any = *new(T)
 	q := Query[T](ctx)
 	var mass bool
 	switch p := m.(type) {
@@ -68,8 +68,7 @@ func modelName[T any]() string {
 	if meta, err := MetaOf[T](); err == nil {
 		return meta.Name
 	}
-	var zero T
-	return fmt.Sprintf("%T", zero)
+	return strings.TrimPrefix(fmt.Sprintf("%T", *new(T)), "*")
 }
 
 // Prune deletes the models of type T matched by its Prunable or
@@ -82,7 +81,7 @@ func Prune[T any](ctx context.Context, chunk int, progress func(total int64)) (i
 	if chunk <= 0 {
 		chunk = DefaultPruneChunk
 		var zero T
-		if c, ok := any(&zero).(prunableChunkSize); ok && c.PrunableChunkSize() > 0 {
+		if c, ok := any(zero).(prunableChunkSize); ok && c.PrunableChunkSize() > 0 {
 			chunk = c.PrunableChunkSize()
 		}
 	}
@@ -99,7 +98,7 @@ func Prune[T any](ctx context.Context, chunk int, progress func(total int64)) (i
 	)
 	_, err = q.ChunkByID(ctx, chunk, func(models []T, _ int) error {
 		for i := range models {
-			if err := pruneOne(ctx, &models[i]); err != nil {
+			if err := pruneOne(ctx, models[i]); err != nil {
 				errs = append(errs, err)
 				continue
 			}
@@ -118,7 +117,7 @@ func Prune[T any](ctx context.Context, chunk int, progress func(total int64)) (i
 
 // pruneOne runs the Pruning hook and deletes m, force deleting a model
 // that soft deletes (the source framework's prune).
-func pruneOne[T any](ctx context.Context, m *T) error {
+func pruneOne[T any](ctx context.Context, m T) error {
 	if h, ok := any(m).(pruningHook); ok {
 		if err := h.Pruning(ctx); err != nil {
 			return err

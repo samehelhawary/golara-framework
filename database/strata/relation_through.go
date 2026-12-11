@@ -16,7 +16,7 @@ import (
 //	//golara:model
 //	type Country struct {
 //		strata.IDModel
-//		Posts []Post `rel:"hasManyThrough,through=User"`
+//		Posts []*Post `rel:"hasManyThrough,through=User"`
 //	}
 //
 // selects "posts".*, "users"."country_id" as "laravel_through_key" from
@@ -145,14 +145,14 @@ func throughScanMeta[R any](related *Meta[R]) *Meta[R] {
 		Columns: cols, Track: related.Track,
 		SoftDelete: related.SoftDelete, UniqueIDs: related.UniqueIDs, UniqueIDColumns: related.UniqueIDColumns,
 		Relations: related.Relations, Fillable: related.Fillable, Guarded: related.Guarded,
-		State: state,
-		Ptr: func(m *R, i int) any {
+		State: state, New: related.New, Copy: related.Copy, NewN: related.NewN, size: related.size,
+		Ptr: func(m R, i int) any {
 			if i < n {
 				return related.Ptr(m, i)
 			}
 			return &throughKeyDest{st: state(m)}
 		},
-		Value: func(m *R, i int) any {
+		Value: func(m R, i int) any {
 			if i < n {
 				return related.Value(m, i)
 			}
@@ -246,7 +246,7 @@ func (q *Q[T]) WithTrashedParents() *Q[T] { return q.WithoutGlobalScope(throughS
 
 // throughQuery returns R joined to the intermediate table, constrained
 // to p (the source framework's HasOneOrManyThrough::addConstraints).
-func relThroughQuery[P, R any](ctx context.Context, r *Relation[P, R], p *P) *Q[R] {
+func relThroughQuery[P, R any](ctx context.Context, r *Relation[P, R], p P) *Q[R] {
 	conn, err := relParentConn(ctx, r)
 	if err != nil {
 		return errQ[R](err)
@@ -261,7 +261,7 @@ func relThroughQuery[P, R any](ctx context.Context, r *Relation[P, R], p *P) *Q[
 
 // throughEager loads the relation for all parents with one query,
 // matching the related models by their through key.
-func relThroughEager[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection, parents []*P, n *eagerNode[P]) error {
+func relThroughEager[P, R any](ctx context.Context, r *Relation[P, R], conn *database.Connection, parents []P, n *eagerNode[P]) error {
 	rq := relThroughJoin(r, relEagerQuery(ctx, r, conn, n))
 	relInitRelation(r, parents)
 	keys := keysOf(r.pm, parents, r.pCol)
@@ -292,9 +292,9 @@ func relThroughEager[P, R any](ctx context.Context, r *Relation[P, R], conn *dat
 // matchThrough assigns the results to their parents by through key: the
 // first result of a key for HasOneThrough, all of them in order for
 // HasManyThrough.
-func relMatchThrough[P, R any](r *Relation[P, R], parents []*P, results []R) {
+func relMatchThrough[P, R any](r *Relation[P, R], parents []P, results []R) {
 	intKeys := relIntParentKeys(r, parents)
-	key := func(m *R) (any, bool) {
+	key := func(m R) (any, bool) {
 		v := r.rm.State(m).throughKeyValue()
 		if intKeys {
 			if s, isStr := v.(string); isStr {
@@ -311,7 +311,7 @@ func relMatchThrough[P, R any](r *Relation[P, R], parents []*P, results []R) {
 	if r.Kind == HasOneThrough {
 		dict := make(map[any]int, len(results))
 		for i := range results {
-			if k, ok := key(&results[i]); ok {
+			if k, ok := key(results[i]); ok {
 				if _, seen := dict[k]; !seen {
 					dict[k] = i
 				}
@@ -322,7 +322,7 @@ func relMatchThrough[P, R any](r *Relation[P, R], parents []*P, results []R) {
 	}
 	groups := make(map[any][]R, len(parents))
 	for i := range results {
-		if k, ok := key(&results[i]); ok {
+		if k, ok := key(results[i]); ok {
 			groups[k] = append(groups[k], results[i])
 		}
 	}
@@ -337,7 +337,7 @@ func relMatchThrough[P, R any](r *Relation[P, R], parents []*P, results []R) {
 
 // intParentKeys reports whether the parents' keys are integers, so a
 // through key a driver returned as text is matched as an integer.
-func relIntParentKeys[P, R any](r *Relation[P, R], parents []*P) bool {
+func relIntParentKeys[P, R any](r *Relation[P, R], parents []P) bool {
 	for _, p := range parents {
 		if k, _, ok := matchKey(r.pm.Value(p, r.pCol)); ok {
 			_, isInt := k.(int64)

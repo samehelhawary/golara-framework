@@ -15,7 +15,7 @@ type Author struct {
 func (a Author) FullName() string { return a.First + " " + a.Last }
 
 func show(c *http.Ctx) error {
-	a, err := strata.FindOrFail[Author](c, c.Param("id"))
+	a, err := strata.FindOrFail[*Author](c, c.Param("id"))
 	if err != nil {
 		return err
 	}

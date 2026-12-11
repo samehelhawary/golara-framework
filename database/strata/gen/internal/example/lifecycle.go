@@ -30,4 +30,4 @@ func (a *Article) Creating(context.Context) error {
 }
 
 // Prunable prunes the trashed articles.
-func (*Article) Prunable(q *orm.Q[Article]) *orm.Q[Article] { return q.OnlyTrashed() }
+func (*Article) Prunable(q *orm.Q[*Article]) *orm.Q[*Article] { return q.OnlyTrashed() }

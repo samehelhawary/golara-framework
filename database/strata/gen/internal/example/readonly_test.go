@@ -39,9 +39,9 @@ func TestGeneratedReadOnlyAndEagerLimit(t *testing.T) {
 		}
 	}
 
-	teams, err := strata.Query[Team](ctx).Select("teams.*").
+	teams, err := strata.Query[*Team](ctx).Select("teams.*").
 		SelectRaw("(select count(*) from members where members.team_id = teams.id) as " + TeamColMembersCount).
-		With(TeamRel.Members.Constrain(func(q *strata.Q[Member]) { q.OrderByDesc(MemberColID).Limit(2) })).
+		With(TeamRel.Members.Constrain(func(q *strata.Q[*Member]) { q.OrderByDesc(MemberColID).Limit(2) })).
 		OrderBy(TeamColID).Get(ctx)
 	must(err)
 	if len(teams) != 2 || teams[0].MembersCount != 3 || teams[1].MembersCount != 4 {
@@ -55,12 +55,12 @@ func TestGeneratedReadOnlyAndEagerLimit(t *testing.T) {
 	// The count is not a change: saving writes only the name.
 	team := teams[0]
 	team.MembersCount = 0
-	if strata.IsDirty(&team) {
-		t.Errorf("dirty = %v", strata.GetDirty(&team))
+	if strata.IsDirty(team) {
+		t.Errorf("dirty = %v", strata.GetDirty(team))
 	}
 	team.Name = "green"
-	must(strata.Save(ctx, &team))
-	if strata.WasChanged(&team, TeamColMembersCount) || !strata.WasChanged(&team, TeamColName) {
-		t.Errorf("changes = %v", strata.GetChanges(&team))
+	must(strata.Save(ctx, team))
+	if strata.WasChanged(team, TeamColMembersCount) || !strata.WasChanged(team, TeamColName) {
+		t.Errorf("changes = %v", strata.GetChanges(team))
 	}
 }

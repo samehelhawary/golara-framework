@@ -31,7 +31,7 @@ type srUser struct {
 	Settings  JSON[map[string]any]
 	Role      srRole
 	CreatedAt time.Time
-	Posts     []srPost
+	Posts     []*srPost
 	Profile   *srProfile
 }
 
@@ -56,30 +56,30 @@ func (m srUser) MarshalJSON() ([]byte, error) { return MarshalJSON(&m) }
 func (m srPost) MarshalJSON() ([]byte, error) { return MarshalJSON(&m) }
 
 var srUserRel = struct {
-	Posts   *Relation[srUser, srPost]
-	Profile *Relation[srUser, srProfile]
+	Posts   *Relation[*srUser, *srPost]
+	Profile *Relation[*srUser, *srProfile]
 }{
-	Posts:   &Relation[srUser, srPost]{Name: "posts", Kind: HasMany, Many: func(m *srUser) *[]srPost { return &m.Posts }},
-	Profile: &Relation[srUser, srProfile]{Name: "profileCard", Kind: HasOne, One: func(m *srUser) **srProfile { return &m.Profile }},
+	Posts:   &Relation[*srUser, *srPost]{Name: "posts", Kind: HasMany, Many: func(m *srUser) *[]*srPost { return &m.Posts }},
+	Profile: &Relation[*srUser, *srProfile]{Name: "profileCard", Kind: HasOne, One: func(m *srUser) **srProfile { return &m.Profile }},
 }
 
 var srPostRel = struct {
-	Author *Relation[srPost, srUser]
+	Author *Relation[*srPost, *srUser]
 }{
-	Author: &Relation[srPost, srUser]{Name: "author", Kind: BelongsTo, ForeignKey: "user_id", One: func(m *srPost) **srUser { return &m.Author }},
+	Author: &Relation[*srPost, *srUser]{Name: "author", Kind: BelongsTo, ForeignKey: "user_id", One: func(m *srPost) **srUser { return &m.Author }},
 }
 
 func init() {
-	Register(&Meta[srUser]{
+	Register(&Meta[*srUser]{
 		Name: "User", Table: "sr_users", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Columns:     []string{"id", "name", "password", "bio", "score", "admin", "born", "last_login", "settings", "role", "created_at"},
 		Hidden:      []string{"password"},
 		DateFormats: map[string]string{"born": "2006-01-02"},
-		Appends: []Append[srUser]{
+		Appends: []Append[*srUser]{
 			{Name: "display_name", Value: func(m *srUser) any { return strings.ToUpper(m.Name) }},
 			{Name: "is_admin", Value: func(m *srUser) any { return m.Admin }},
 		},
-		Relations: []Relationship[srUser]{srUserRel.Posts, srUserRel.Profile},
+		Relations: []Relationship[*srUser]{srUserRel.Posts, srUserRel.Profile},
 		Ptr: func(m *srUser, i int) any {
 			return []any{&m.ID, &m.Name, &m.Password, &m.Bio, &m.Score, &m.Admin, &m.Born, &m.LastLogin, &m.Settings, &m.Role, &m.CreatedAt}[i]
 		},
@@ -143,11 +143,11 @@ func init() {
 		},
 		State: func(m *srUser) *State { return m.StrataState() },
 	})
-	Register(&Meta[srPost]{
+	Register(&Meta[*srPost]{
 		Name: "Post", Table: "sr_posts", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Columns:   []string{"id", "user_id", "title", "secret"},
 		Hidden:    []string{"secret"},
-		Relations: []Relationship[srPost]{srPostRel.Author},
+		Relations: []Relationship[*srPost]{srPostRel.Author},
 		Ptr:       func(m *srPost, i int) any { return []any{&m.ID, &m.UserID, &m.Title, &m.Secret}[i] },
 		Value:     func(m *srPost, i int) any { return []any{m.ID, m.UserID, m.Title, m.Secret}[i] },
 		AppendJSON: func(b []byte, m *srPost, i int, _ string) ([]byte, error) {
@@ -163,7 +163,7 @@ func init() {
 		},
 		State: func(m *srPost) *State { return m.StrataState() },
 	})
-	Register(&Meta[srProfile]{
+	Register(&Meta[*srProfile]{
 		Name: "Profile", Table: "sr_profiles", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Columns: []string{"id", "user_id", "bio", "phone"},
 		Visible: []string{"bio"},
@@ -207,13 +207,13 @@ func TestMarshalAttributes(t *testing.T) {
 	if got := srJSON(t, &u); got != srTaylorAttrs+"}" {
 		t.Errorf("pointer json = %s", got)
 	}
-	us := []srUser{u, u}
+	us := []*srUser{&u, &u}
 	b, err := MarshalJSONSlice(us)
 	must(t, err)
 	if want := srJSON(t, us); string(b) != want || want != "["+srTaylorAttrs+"},"+srTaylorAttrs+"}]" {
 		t.Errorf("slice = %s\nwant %s", b, want)
 	}
-	if b, err := MarshalJSONSlice([]srUser{}); err != nil || string(b) != "[]" {
+	if b, err := MarshalJSONSlice([]*srUser{}); err != nil || string(b) != "[]" {
 		t.Errorf("empty slice = %s, %v", b, err)
 	}
 	bio := "hi <there>"
@@ -243,8 +243,8 @@ func TestMarshalRelations(t *testing.T) {
 	if got := srJSON(t, u); got != attrs+`,"posts":[],"profile_card":null}` {
 		t.Errorf("empty relations = %s", got)
 	}
-	must(t, RelSet(srUserRel.Posts, &u, srPost{ID: 7, UserID: 1, Title: "a", Secret: "x"}, srPost{ID: 8, UserID: 1, Title: "b"}))
-	must(t, RelSet(srUserRel.Profile, &u, srProfile{ID: 3, UserID: 1, Bio: "dev", Phone: "555"}))
+	must(t, RelSet(srUserRel.Posts, &u, &srPost{ID: 7, UserID: 1, Title: "a", Secret: "x"}, &srPost{ID: 8, UserID: 1, Title: "b"}))
+	must(t, RelSet(srUserRel.Profile, &u, &srProfile{ID: 3, UserID: 1, Bio: "dev", Phone: "555"}))
 	want := attrs + `,"posts":[{"id":7,"user_id":1,"title":"a"},{"id":8,"user_id":1,"title":"b"}],"profile_card":{"bio":"dev"}}`
 	if got := srJSON(t, u); got != want {
 		t.Errorf("relations =\n%s\nwant\n%s", got, want)
@@ -260,8 +260,8 @@ func TestMarshalRelations(t *testing.T) {
 func TestMarshalRecursion(t *testing.T) {
 	u := srTaylor()
 	p := srPost{ID: 7, UserID: 1, Title: "a"}
-	must(t, RelSet(srUserRel.Posts, &u, p))
-	must(t, RelSet(srPostRel.Author, &u.Posts[0], u))
+	must(t, RelSet(srUserRel.Posts, &u, &p))
+	must(t, RelSet(srPostRel.Author, u.Posts[0], &u))
 	u.Posts[0].Author = &u // a loop: u → posts[0] → u
 	b, err := MarshalJSON(&u)
 	must(t, err)
@@ -331,8 +331,8 @@ func TestSerializationOverrides(t *testing.T) {
 	}
 
 	// Relations and the many helpers.
-	us := []srUser{srTaylor(), srTaylor()}
-	must(t, RelSet(srUserRel.Profile, &us[0], srProfile{Bio: "dev"}))
+	us := []*srUser{ptrTo(srTaylor()), ptrTo(srTaylor())}
+	must(t, RelSet(srUserRel.Profile, us[0], &srProfile{Bio: "dev"}))
 	must(t, MakeHiddenMany(us, "profile_card", "settings"))
 	must(t, MakeVisibleMany(us, "password"))
 	must(t, AddAppendsMany(us, "is_admin"))
@@ -376,7 +376,7 @@ func TestToMap(t *testing.T) {
 	u := srTaylor()
 	bio := "x"
 	u.Bio = &bio
-	must(t, RelSet(srUserRel.Posts, &u, srPost{ID: 7, UserID: 1, Title: "a"}))
+	must(t, RelSet(srUserRel.Posts, &u, &srPost{ID: 7, UserID: 1, Title: "a"}))
 	must(t, RelSet(srUserRel.Profile, &u))
 	m, err := ToMap(&u)
 	must(t, err)
@@ -397,7 +397,7 @@ func TestToMap(t *testing.T) {
 	if ps, ok := posts.([]*omap.Map[string, any]); !ok || len(ps) != 1 {
 		t.Errorf("posts = %#v", posts)
 	}
-	ms, err := ToMaps([]srUser{u, srTaylor()})
+	ms, err := ToMaps([]*srUser{&u, ptrTo(srTaylor())})
 	must(t, err)
 	if len(ms) != 2 || ms[1].Has("posts") {
 		t.Errorf("ToMaps = %v", ms)
@@ -531,10 +531,10 @@ func TestMarshalDateFormatAndErrors(t *testing.T) {
 		At time.Time
 		F  float64
 	}
-	Register(&Meta[dfModel]{
+	Register(&Meta[*dfModel]{
 		Name: "DF", Table: "dfs", PrimaryKey: "id", Columns: []string{"id", "at", "f"},
 		DateFormat: "2006/01/02",
-		Appends: []Append[dfModel]{{Name: "when", Value: func(m *dfModel) any { return m.At }},
+		Appends: []Append[*dfModel]{{Name: "when", Value: func(m *dfModel) any { return m.At }},
 			{Name: "bad", Value: func(m *dfModel) any { return m.F }}},
 		Ptr:   func(m *dfModel, i int) any { return []any{&m.ID, &m.At, &m.F}[i] },
 		Value: func(m *dfModel, i int) any { return []any{m.ID, m.At, m.F}[i] },
@@ -550,7 +550,7 @@ func TestMarshalDateFormatAndErrors(t *testing.T) {
 	if _, err := MarshalJSON(&m); !errors.Is(err, ErrUnsupportedValue) || !strings.Contains(err.Error(), "DF.f") {
 		t.Errorf("NaN column = %v", err)
 	}
-	if _, err := MarshalJSONSlice([]dfModel{m}); err == nil {
+	if _, err := MarshalJSONSlice([]*dfModel{&m}); err == nil {
 		t.Error("NaN in slice")
 	}
 	must(t, SetHidden(&m, "f"))
@@ -561,14 +561,14 @@ func TestMarshalDateFormatAndErrors(t *testing.T) {
 	u := srTaylor()
 	u.Score = math.Inf(1)
 	p := srPost{ID: 1}
-	must(t, RelSet(srPostRel.Author, &p, u))
+	must(t, RelSet(srPostRel.Author, &p, &u))
 	if _, err := MarshalJSON(&p); err == nil {
 		t.Error("failing related model")
 	}
 	us := srTaylor()
-	must(t, RelSet(srUserRel.Posts, &us, srPost{ID: 1}))
+	must(t, RelSet(srUserRel.Posts, &us, &srPost{ID: 1}))
 	us.Posts[0].Author = &u
-	relMarkLoaded(srPostRel.Author, &us.Posts[0])
+	relMarkLoaded(srPostRel.Author, us.Posts[0])
 	if _, err := MarshalJSON(&us); err == nil {
 		t.Error("failing nested model")
 	}
@@ -577,7 +577,7 @@ func TestMarshalDateFormatAndErrors(t *testing.T) {
 // Aggregates the model has no field for and the through key are
 // attributes, after the columns, in select order.
 func TestMarshalAggregates(t *testing.T) {
-	meta, _ := MetaOf[srPost]()
+	meta, _ := MetaOf[*srPost]()
 	p := srPost{ID: 1, Title: "a"}
 	must(t, meta.setAggregate(&p, "comments_count", int64(3)))
 	must(t, meta.setAggregate(&p, "comments_max_votes", nil))
@@ -667,14 +667,14 @@ type plainUser struct {
 	Posts       []plainPost    `json:"posts"`
 }
 
-func marshalFixture() ([]srUser, []plainUser) {
-	users := make([]srUser, 1000)
+func marshalFixture() ([]*srUser, []plainUser) {
+	users := make([]*srUser, 1000)
 	plain := make([]plainUser, len(users))
 	for i := range users {
 		u := srTaylor()
 		u.ID = int64(i + 1)
-		_ = RelSet(srUserRel.Posts, &u, srPost{ID: 1, UserID: u.ID, Title: "first post"}, srPost{ID: 2, UserID: u.ID, Title: "second post"})
-		users[i] = u
+		_ = RelSet(srUserRel.Posts, &u, &srPost{ID: 1, UserID: u.ID, Title: "first post"}, &srPost{ID: 2, UserID: u.ID, Title: "second post"})
+		users[i] = &u
 		plain[i] = plainUser{ID: u.ID, Name: u.Name, Score: u.Score, Admin: u.Admin, Born: "1990-05-06", Settings: u.Settings.V,
 			Role: string(u.Role), CreatedAt: u.CreatedAt, DisplayName: "TAYLOR", IsAdmin: true,
 			Posts: []plainPost{{1, u.ID, "first post"}, {2, u.ID, "second post"}}}
@@ -694,23 +694,23 @@ func srDec(t *testing.T) Decimal[Scale2] {
 func TestMarshalPivot(t *testing.T) {
 	ctx, _, _ := pvSetup(t)
 	users, roles := pvSeed(ctx, t)
-	must(t, pvUserRoles.Attach(ctx, &users[0], []pvRole{roles[0]}, map[string]any{"expires": "2027-01-01"}))
-	got, err := Query[pvUser](ctx).With(pvUserRoles).Where("id", users[0].ID).Get(ctx)
+	must(t, pvUserRoles.Attach(ctx, users[0], []*pvRole{roles[0]}, map[string]any{"expires": "2027-01-01"}))
+	got, err := Query[*pvUser](ctx).With(pvUserRoles).Where("id", users[0].ID).Get(ctx)
 	must(t, err)
 	const stamp = `"created_at":"2026-12-09T10:00:00.000000Z","updated_at":"2026-12-09T10:00:00.000000Z"`
 	want := `{"id":1,"name":"taylor",` + stamp + `,"roles":[{"id":1,"name":"admin",` + stamp +
 		`,"pivot":{"pv_user_id":1,"pv_role_id":1,"expires":"2027-01-01",` + stamp + `}}]}`
-	b, err := MarshalJSON(&got[0])
+	b, err := MarshalJSON(got[0])
 	must(t, err)
 	if string(b) != want {
 		t.Errorf("pivot =\n%s\nwant\n%s", b, want)
 	}
-	m, err := ToMap(&got[0])
+	m, err := ToMap(got[0])
 	must(t, err)
 	if b2, _ := json.Marshal(m); string(b2) != want {
 		t.Errorf("ToMap pivot = %s", b2)
 	}
-	role := &got[0].Roles[0]
+	role := got[0].Roles[0]
 	must(t, MakeHidden(role, "pivot"))
 	if b, _ := MarshalJSON(role); strings.Contains(string(b), "pivot") {
 		t.Errorf("hidden pivot = %s", b)
@@ -735,15 +735,15 @@ func TestMarshalPivot(t *testing.T) {
 func TestMarshalMorphTo(t *testing.T) {
 	ctx, _, _ := mpSetup(t)
 	mpSeed(ctx, t)
-	comments, err := Query[mpComment](ctx).With(mpCommentable).OrderBy("id").Get(ctx)
+	comments, err := Query[*mpComment](ctx).With(mpCommentable).OrderBy("id").Get(ctx)
 	must(t, err)
 	var withTarget, orphan *mpComment
 	for i := range comments {
 		if comments[i].Commentable != nil && withTarget == nil {
-			withTarget = &comments[i]
+			withTarget = comments[i]
 		}
 		if comments[i].Commentable == nil {
-			orphan = &comments[i]
+			orphan = comments[i]
 		}
 	}
 	if withTarget == nil || orphan == nil {
@@ -797,17 +797,17 @@ func TestMarshalMorphTo(t *testing.T) {
 func TestToMapErrors(t *testing.T) {
 	u := srTaylor()
 	u.Score = math.NaN()
-	if m, err := modelMap[srUser](&mapEnc{}, nil, nil); m != nil || err != nil {
+	if m, err := modelMap[*srUser](&mapEnc{}, nil, nil); m != nil || err != nil {
 		t.Error("nil model")
 	}
 	var e jsonEnc
-	must(t, appendModel[srUser](&e, nil, nil))
+	must(t, appendModel[*srUser](&e, nil, nil))
 	if string(e.b) != "null" {
 		t.Errorf("nil model json = %s", e.b)
 	}
 	// ToMap keeps the NaN (it is not encoding); MarshalJSON fails.
 	p := srPost{ID: 1}
-	must(t, RelSet(srPostRel.Author, &p, u))
+	must(t, RelSet(srPostRel.Author, &p, &u))
 	if _, err := ToMap(&p); err != nil {
 		t.Error(err)
 	}
@@ -815,7 +815,7 @@ func TestToMapErrors(t *testing.T) {
 	c := mpComment{Commentable: &Morph{Type: "nope", Model: &mpUser{}}}
 	must(t, mpCommentable.Resolve())
 	relMarkLoaded(mpCommentable, &c)
-	if _, err := ToMaps([]mpComment{c}); err == nil {
+	if _, err := ToMaps([]*mpComment{&c}); err == nil {
 		t.Error("ToMaps nested error")
 	}
 	if _, err := ToMap(&c); err == nil {
@@ -863,3 +863,6 @@ func TestJSONGeneric(t *testing.T) {
 		t.Errorf("JSON cast = %s, %v", b, err)
 	}
 }
+
+// ptrTo returns a pointer to a copy of v.
+func ptrTo[V any](v V) *V { return &v }

@@ -20,7 +20,7 @@ func IsForceDeleting(ctx context.Context) bool {
 // runSoftDelete sets the soft-delete column (and the update timestamp)
 // of the row and of m, syncs those original values and fires trashed,
 // the source framework's runSoftDelete.
-func (meta *Meta[T]) runSoftDelete(ctx context.Context, conn *database.Connection, m *T, key any) error {
+func (meta *Meta[T]) runSoftDelete(ctx context.Context, conn *database.Connection, m T, key any) error {
 	now := FreshTimestamp(ctx)
 	i, ok := meta.column(meta.SoftDelete)
 	if !ok {
@@ -42,7 +42,7 @@ func (meta *Meta[T]) runSoftDelete(ctx context.Context, conn *database.Connectio
 	if _, err := query.Table(conn, meta.Table).Where(meta.PrimaryKey, "=", key).UpdatePairs(ctx, pairs...); err != nil {
 		return err
 	}
-	if o := meta.orig(m); o != nil {
+	if o := meta.orig(m); !isNil(o) {
 		for _, c := range cols {
 			if err := meta.set(o, c, now); err != nil {
 				return err
@@ -61,7 +61,7 @@ func (meta *Meta[T]) errNotSoftDeleting() error {
 // ForceDelete deletes m's row even when the model soft deletes, firing
 // forceDeleting, deleting, deleted and forceDeleted. For a model that
 // does not soft delete it is Delete.
-func ForceDelete[T any](ctx context.Context, m *T) error {
+func ForceDelete[T any](ctx context.Context, m T) error {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return err
@@ -81,13 +81,13 @@ func ForceDelete[T any](ctx context.Context, m *T) error {
 }
 
 // ForceDeleteQuietly force deletes m without firing events.
-func ForceDeleteQuietly[T any](ctx context.Context, m *T) error {
+func ForceDeleteQuietly[T any](ctx context.Context, m T) error {
 	return ForceDelete(WithoutEvents(ctx), m)
 }
 
 // Restore clears m's soft-delete column and saves it, firing restoring
 // and restored.
-func Restore[T any](ctx context.Context, m *T) error {
+func Restore[T any](ctx context.Context, m T) error {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return err
@@ -110,11 +110,11 @@ func Restore[T any](ctx context.Context, m *T) error {
 }
 
 // RestoreQuietly restores m without firing events.
-func RestoreQuietly[T any](ctx context.Context, m *T) error { return Restore(WithoutEvents(ctx), m) }
+func RestoreQuietly[T any](ctx context.Context, m T) error { return Restore(WithoutEvents(ctx), m) }
 
 // IsTrashed reports whether m is soft deleted (the source framework's
 // trashed).
-func IsTrashed[T any](m *T) bool {
+func IsTrashed[T any](m T) bool {
 	meta, err := MetaOf[T]()
 	if err != nil || meta.SoftDelete == "" {
 		return false
@@ -163,14 +163,14 @@ func destroy[T any](ctx context.Context, force bool, ids []any) (int, error) {
 	for i := range models {
 		var deleted bool
 		if force && meta.SoftDelete != "" {
-			if err := fire(ctx, ForceDeleting, &models[i]); err != nil {
+			if err := fire(ctx, ForceDeleting, models[i]); err != nil {
 				return n, err
 			}
-			if deleted, err = meta.delete(context.WithValue(ctx, forceDeletingKey{}, true), &models[i]); err == nil && deleted {
-				err = fire(ctx, ForceDeleted, &models[i])
+			if deleted, err = meta.delete(context.WithValue(ctx, forceDeletingKey{}, true), models[i]); err == nil && deleted {
+				err = fire(ctx, ForceDeleted, models[i])
 			}
 		} else {
-			deleted, err = meta.delete(ctx, &models[i])
+			deleted, err = meta.delete(ctx, models[i])
 		}
 		if err != nil {
 			return n, err
@@ -264,5 +264,5 @@ func qRestoreAfter[T any](ctx context.Context, q *Q[T], find func() (T, error)) 
 	if err != nil {
 		return m, err
 	}
-	return m, Restore(ctx, &m)
+	return m, Restore(ctx, m)
 }

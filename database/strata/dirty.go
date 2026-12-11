@@ -83,9 +83,9 @@ func comparableEqual(a, b any) (eq bool) {
 // while assigning a new value to the field is. Casts implementing
 // CastSnapshotter (JSON, Encrypted) record their encoded value in the
 // copy, so in-place changes to their maps and slices are seen.
-func (meta *Meta[T]) snapshot(m *T) *T {
-	orig := new(T)
-	*orig = *m
+func (meta *Meta[T]) snapshot(m T) T {
+	orig := meta.New()
+	meta.Copy(orig, m)
 	*meta.State(orig) = State{}
 	for i := range meta.Columns {
 		if s, ok := meta.Ptr(orig, i).(CastSnapshotter); ok {
@@ -96,22 +96,22 @@ func (meta *Meta[T]) snapshot(m *T) *T {
 }
 
 // syncOriginal records the current values as the original ones.
-func (meta *Meta[T]) syncOriginal(m *T) {
+func (meta *Meta[T]) syncOriginal(m T) {
 	if meta.Track {
 		meta.State(m).original = meta.snapshot(m)
 	}
 }
 
 // orig returns the original copy of m, or nil.
-func (meta *Meta[T]) orig(m *T) *T {
-	o, _ := meta.State(m).original.(*T)
+func (meta *Meta[T]) orig(m T) T {
+	o, _ := meta.State(m).original.(T)
 	return o
 }
 
 // dirty returns the indexes of the columns whose value differs from the
 // original. Without tracking (or before the model was loaded) every
 // column is dirty.
-func (meta *Meta[T]) dirty(m *T) []int {
+func (meta *Meta[T]) dirty(m T) []int {
 	o := meta.orig(m)
 	ro := meta.readOnlyMask()
 	out := make([]int, 0, len(meta.Columns))
@@ -119,7 +119,7 @@ func (meta *Meta[T]) dirty(m *T) []int {
 		if ro != nil && ro[i] {
 			continue
 		}
-		if !meta.Track || o == nil || !equivalent(meta.Value(m, i), meta.Value(o, i)) {
+		if !meta.Track || isNil(o) || !equivalent(meta.Value(m, i), meta.Value(o, i)) {
 			out = append(out, i)
 		}
 	}
@@ -128,17 +128,17 @@ func (meta *Meta[T]) dirty(m *T) []int {
 
 // isDirtyColumn reports whether column i changed; ReadOnly columns never
 // do.
-func (meta *Meta[T]) isDirtyColumn(m *T, i int) bool {
+func (meta *Meta[T]) isDirtyColumn(m T, i int) bool {
 	if meta.isReadOnly(i) {
 		return false
 	}
 	o := meta.orig(m)
-	return !meta.Track || o == nil || !equivalent(meta.Value(m, i), meta.Value(o, i))
+	return !meta.Track || isNil(o) || !equivalent(meta.Value(m, i), meta.Value(o, i))
 }
 
 // IsDirty reports whether m has changed since it was loaded or saved: any
 // column, or one of columns when given (the source framework's isDirty).
-func IsDirty[T any](m *T, columns ...string) bool {
+func IsDirty[T any](m T, columns ...string) bool {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return false
@@ -155,10 +155,10 @@ func IsDirty[T any](m *T, columns ...string) bool {
 }
 
 // IsClean is the opposite of IsDirty.
-func IsClean[T any](m *T, columns ...string) bool { return !IsDirty(m, columns...) }
+func IsClean[T any](m T, columns ...string) bool { return !IsDirty(m, columns...) }
 
 // GetDirty returns the changed columns and their current values.
-func GetDirty[T any](m *T) map[string]any {
+func GetDirty[T any](m T) map[string]any {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return nil
@@ -173,13 +173,13 @@ func GetDirty[T any](m *T) map[string]any {
 // GetOriginal returns the original values, by column (without the
 // ReadOnly columns); nil when the model does not track changes or was not
 // loaded.
-func GetOriginal[T any](m *T) map[string]any {
+func GetOriginal[T any](m T) map[string]any {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return nil
 	}
 	o := meta.orig(m)
-	if o == nil {
+	if isNil(o) {
 		return nil
 	}
 	ro := meta.readOnlyMask()
@@ -195,24 +195,26 @@ func GetOriginal[T any](m *T) map[string]any {
 // OriginalModel returns a copy of m as it was last loaded or saved; ok is
 // false when the model does not track changes or was not loaded. Pointer,
 // slice and map fields are shared with m (see SyncOriginal).
-func OriginalModel[T any](m *T) (T, bool) {
+func OriginalModel[T any](m T) (T, bool) {
 	var zero T
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return zero, false
 	}
 	o := meta.orig(m)
-	if o == nil {
+	if isNil(o) {
 		return zero, false
 	}
-	return *o, true
+	c := meta.New()
+	meta.Copy(c, o)
+	return c, true
 }
 
 // SyncOriginal records the current values of m as its original values.
 // The original is a shallow copy: changing the target of a pointer, slice
 // or map field in place (*m.Bio = "x") is not detected as dirty; assign
 // a new value to the field instead (m.Bio = &x).
-func SyncOriginal[T any](m *T) {
+func SyncOriginal[T any](m T) {
 	if meta, err := MetaOf[T](); err == nil {
 		meta.syncOriginal(m)
 	}
@@ -220,7 +222,7 @@ func SyncOriginal[T any](m *T) {
 
 // WasChanged reports whether the last save changed any column, or one of
 // columns when given.
-func WasChanged[T any](m *T, columns ...string) bool {
+func WasChanged[T any](m T, columns ...string) bool {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return false
@@ -238,7 +240,7 @@ func WasChanged[T any](m *T, columns ...string) bool {
 }
 
 // GetChanges returns the columns written by the last save.
-func GetChanges[T any](m *T) map[string]any {
+func GetChanges[T any](m T) map[string]any {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return nil

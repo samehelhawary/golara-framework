@@ -21,10 +21,10 @@ const (
 	ebFoo = ebP + `."foo_id" = ` + ebC + `."id"`
 )
 
-func ebQuery(t *testing.T) *Q[ebParent] {
+func ebQuery(t *testing.T) *Q[*ebParent] {
 	t.Helper()
 	setup(t)
-	return Query[ebParent](t.Context())
+	return Query[*ebParent](t.Context())
 }
 
 func wantBindings[T any](t *testing.T, q *Q[T], want ...any) {
@@ -44,7 +44,7 @@ func TestHasSQL(t *testing.T) {
 	q := ebQuery(t)
 	cases := []struct {
 		name string
-		q    *Q[ebParent]
+		q    *Q[*ebParent]
 		want string
 	}{
 		{"has", q.Clone().Has("foo"),
@@ -76,14 +76,14 @@ func TestHasSQL(t *testing.T) {
 func TestWhereHasSQL(t *testing.T) {
 	q := ebQuery(t)
 
-	b := q.Clone().Where("bar", "baz").WhereHas("foo", func(q *Q[ebClose]) {
+	b := q.Clone().Where("bar", "baz").WhereHas("foo", func(q *Q[*ebClose]) {
 		q.Having("bam", ">", "qux")
 	}).Where("quux", "quuux")
 	wantSQL(t, b, `select * from `+ebP+` where "bar" = ? and exists (select * from `+ebC+` where `+ebFoo+` having "bam" > ?) and "quux" = ?`)
 	wantBindings(t, b, "baz", "qux", "quuux")
 
 	// An "or" inside the constraint is grouped.
-	b = q.Clone().Where("name", "larry").WhereHas("address", func(q *Q[ebClose]) {
+	b = q.Clone().Where("name", "larry").WhereHas("address", func(q *Q[*ebClose]) {
 		q.Where("zipcode", "90210")
 		q.OrWhere("zipcode", "90220")
 		q.Having("street", "=", "fooside dr")
@@ -91,38 +91,38 @@ func TestWhereHasSQL(t *testing.T) {
 	wantSQL(t, b, `select * from `+ebP+` where "name" = ? and exists (select * from `+ebC+` where `+ebP+`."foo_id" = `+ebC+`."id" and ("zipcode" = ? or "zipcode" = ?) having "street" = ?) and "age" = ?`)
 	wantBindings(t, b, "larry", "90210", "90220", "fooside dr", 29)
 
-	b = q.Clone().Where("bar", "baz").WhereHas("foo", func(q *Q[ebClose]) {
+	b = q.Clone().Where("bar", "baz").WhereHas("foo", func(q *Q[*ebClose]) {
 		q.Join("quuuux", func(j *query.JoinClause) { j.Where("quuuuux", "=", "quuuuuux") })
 		q.Having("bam", ">", "qux")
 	}).Where("quux", "quuux")
 	wantSQL(t, b, `select * from `+ebP+` where "bar" = ? and exists (select * from `+ebC+` inner join "quuuux" on "quuuuux" = ? where `+ebFoo+` having "bam" > ?) and "quux" = ?`)
 	wantBindings(t, b, "baz", "quuuuuux", "qux", "quuux")
 
-	b = q.Clone().Where("bar", "baz").WhereHasCount("foo", func(q *Q[ebClose]) {
+	b = q.Clone().Where("bar", "baz").WhereHasCount("foo", func(q *Q[*ebClose]) {
 		q.Having("bam", ">", "qux")
 	}, ">=", 2).Where("quux", "quuux")
 	wantSQL(t, b, `select * from `+ebP+` where "bar" = ? and (select count(*) from `+ebC+` where `+ebFoo+` having "bam" > ?) >= 2 and "quux" = ?`)
 	wantBindings(t, b, "baz", "qux", "quuux")
 
-	b = q.Clone().WhereDoesntHave("foo", func(q *Q[ebClose]) { q.Where("bar", "baz") })
+	b = q.Clone().WhereDoesntHave("foo", func(q *Q[*ebClose]) { q.Where("bar", "baz") })
 	wantSQL(t, b, `select * from `+ebP+` where not exists (select * from `+ebC+` where `+ebFoo+` and "bar" = ?)`)
 	wantBindings(t, b, "baz")
 
-	b = q.Clone().Where("bar", "baz").OrWhereDoesntHave("foo", func(q *Q[ebClose]) { q.Where("qux", "quux") })
+	b = q.Clone().Where("bar", "baz").OrWhereDoesntHave("foo", func(q *Q[*ebClose]) { q.Where("qux", "quux") })
 	wantSQL(t, b, `select * from `+ebP+` where "bar" = ? or not exists (select * from `+ebC+` where `+ebFoo+` and "qux" = ?)`)
 	wantBindings(t, b, "baz", "quux")
 
 	// A typed constraint through the relation's EagerLoad, and a builder
 	// constraint.
-	typed := q.Clone().WhereHas(ebParentFoo.Constrain(func(q *Q[ebClose]) { q.Where("bar", "baz") }))
+	typed := q.Clone().WhereHas(ebParentFoo.Constrain(func(q *Q[*ebClose]) { q.Where("bar", "baz") }))
 	untyped := q.Clone().WhereHas("foo", func(b *query.Builder) { b.Where("bar", "baz") })
 	if a, b := sqlOf(t, typed), sqlOf(t, untyped); a != b {
 		t.Fatalf("typed %s\nbuilder %s", a, b)
 	}
 	// Both constraints apply, in order.
-	both := q.Clone().WhereHas(ebParentFoo.Constrain(func(q *Q[ebClose]) { q.Where("a", 1) }), func(q *Q[ebClose]) { q.Where("b", 2) })
+	both := q.Clone().WhereHas(ebParentFoo.Constrain(func(q *Q[*ebClose]) { q.Where("a", 1) }), func(q *Q[*ebClose]) { q.Where("b", 2) })
 	wantSQL(t, both, `select * from `+ebP+` where exists (select * from `+ebC+` where `+ebFoo+` and "a" = ? and "b" = ?)`)
-	or := q.Clone().Where("x", 1).OrWhereHas("foo", func(q *Q[ebClose]) { q.Where("a", 1) })
+	or := q.Clone().Where("x", 1).OrWhereHas("foo", func(q *Q[*ebClose]) { q.Where("a", 1) })
 	wantSQL(t, or, `select * from `+ebP+` where "x" = ? or exists (select * from `+ebC+` where `+ebFoo+` and "a" = ?)`)
 	orCount := q.Clone().Where("x", 1).OrWhereHasCount("foo", nil, ">", 1)
 	wantSQL(t, orCount, `select * from `+ebP+` where "x" = ? or (select count(*) from `+ebC+` where `+ebFoo+`) > 1`)
@@ -130,21 +130,21 @@ func TestWhereHasSQL(t *testing.T) {
 
 func TestHasNestedSQL(t *testing.T) {
 	q := ebQuery(t)
-	nested := q.Clone().WhereHas("foo", func(q *Q[ebClose]) {
-		q.WhereHas("bar", func(q *Q[ebFar]) { q.Where("baz", "bam") })
+	nested := q.Clone().WhereHas("foo", func(q *Q[*ebClose]) {
+		q.WhereHas("bar", func(q *Q[*ebFar]) { q.Where("baz", "bam") })
 	})
-	dotted := q.Clone().WhereHas("foo.bar", func(q *Q[ebFar]) { q.Where("baz", "bam") })
+	dotted := q.Clone().WhereHas("foo.bar", func(q *Q[*ebFar]) { q.Where("baz", "bam") })
 	if a, b := sqlOf(t, nested), sqlOf(t, dotted); a != b {
 		t.Fatalf("nested %s\ndotted %s", a, b)
 	}
 
-	nested = q.Clone().WhereHas("foo", func(q *Q[ebClose]) { q.Has("bar") })
+	nested = q.Clone().WhereHas("foo", func(q *Q[*ebClose]) { q.Has("bar") })
 	if a, b := sqlOf(t, nested), sqlOf(t, q.Clone().Has("foo.bar")); a != b {
 		t.Fatalf("nested %s\ndotted %s", a, b)
 	}
 
-	or := q.Clone().WhereHas("foo", func(q *Q[ebClose]) { q.Has("bar") }).
-		OrWhereHas("foo", func(q *Q[ebClose]) { q.Has("bar") })
+	or := q.Clone().WhereHas("foo", func(q *Q[*ebClose]) { q.Has("bar") }).
+		OrWhereHas("foo", func(q *Q[*ebClose]) { q.Has("bar") })
 	if a, b := sqlOf(t, or), sqlOf(t, q.Clone().Has("foo.bar").OrHas("foo.bar")); a != b {
 		t.Fatalf("nested %s\ndotted %s", a, b)
 	}
@@ -161,9 +161,9 @@ func TestHasNestedSQL(t *testing.T) {
 
 func TestHasSelfRelationSQL(t *testing.T) {
 	setup(t)
-	q := Query[ebSelf](t.Context())
+	q := Query[*ebSelf](t.Context())
 
-	nested := q.Clone().WhereHas("parentFoo", func(q *Q[ebSelf]) { q.Has("childFoo") })
+	nested := q.Clone().WhereHas("parentFoo", func(q *Q[*ebSelf]) { q.Has("childFoo") })
 	dotted := q.Clone().Has("parentFoo.childFoo")
 	if a, b := sqlOf(t, nested), sqlOf(t, dotted); a != b {
 		t.Fatalf("nested %s\ndotted %s", a, b)
@@ -201,7 +201,7 @@ func TestWhereRelationSQL(t *testing.T) {
 	q := ebQuery(t)
 	cases := []struct {
 		name string
-		q    *Q[ebParent]
+		q    *Q[*ebParent]
 		want string
 	}{
 		{"whereRelation", q.Clone().WhereRelation("foo", "price", ">", 5),
@@ -212,7 +212,7 @@ func TestWhereRelationSQL(t *testing.T) {
 			`select * from ` + ebP + ` where not exists (select * from ` + ebC + ` where ` + ebFoo + ` and "price" = ?)`},
 		{"orWhereDoesntHaveRelation", q.Clone().Where("a", 1).OrWhereDoesntHaveRelation("foo", "price", 5),
 			`select * from ` + ebP + ` where "a" = ? or not exists (select * from ` + ebC + ` where ` + ebFoo + ` and "price" = ?)`},
-		{"closure column", q.Clone().WhereRelation("foo", func(q *Q[ebClose]) { q.Where("a", 1).OrWhere("b", 2) }),
+		{"closure column", q.Clone().WhereRelation("foo", func(q *Q[*ebClose]) { q.Where("a", 1).OrWhere("b", 2) }),
 			`select * from ` + ebP + ` where exists (select * from ` + ebC + ` where ` + ebFoo + ` and ("a" = ? or "b" = ?))`},
 	}
 	for _, c := range cases {
@@ -222,7 +222,7 @@ func TestWhereRelationSQL(t *testing.T) {
 
 func TestWithWhereHas(t *testing.T) {
 	q := ebQuery(t)
-	fn := func(q *Q[ebClose]) { q.Where("price", ">", 1) }
+	fn := func(q *Q[*ebClose]) { q.Where("price", ">", 1) }
 	b := q.Clone().WithWhereHas("foo", fn)
 	wantSQL(t, b, `select * from `+ebP+` where exists (select * from `+ebC+` where `+ebFoo+` and "price" > ?)`)
 	if len(b.eager) != 1 || b.eager[0].name != "foo" || b.eager[0].constrain == nil {
@@ -237,7 +237,7 @@ func TestWithWhereHas(t *testing.T) {
 	if len(b.eager) != 1 || b.eager[0].constrain == nil || len(b.eager[0].columns) != 1 {
 		t.Fatalf("eager %+v", b.eager[0])
 	}
-	b = q.Clone().WithWhereHas("foo.bar", func(q *Q[ebFar]) { q.Where("id", 1) })
+	b = q.Clone().WithWhereHas("foo.bar", func(q *Q[*ebFar]) { q.Where("id", 1) })
 	if len(b.eager) != 1 || len(b.eager[0].nested) != 1 {
 		t.Fatalf("eager %+v", b.eager[0])
 	}
@@ -246,7 +246,7 @@ func TestWithWhereHas(t *testing.T) {
 		t.Fatalf("eager %+v", b.eager)
 	}
 	b = q.Clone().WithWhereHas(ebParentFoo, func(b *query.Builder) { b.Where("x", 1) })
-	if _, ok := b.eager[0].constrain.(func(*Q[ebClose])); !ok {
+	if _, ok := b.eager[0].constrain.(func(*Q[*ebClose])); !ok {
 		t.Fatalf("constraint %T", b.eager[0].constrain)
 	}
 	b = q.Clone().WithWhereRelation("foo", "price", 3)
@@ -255,7 +255,7 @@ func TestWithWhereHas(t *testing.T) {
 		t.Fatalf("eager %+v", b.eager)
 	}
 	// Bad constraints fail the query.
-	if err := q.Clone().WithWhereHas("foo", func(q *Q[ebFar]) {}).Err(); err == nil {
+	if err := q.Clone().WithWhereHas("foo", func(q *Q[*ebFar]) {}).Err(); err == nil {
 		t.Fatal("wrong constraint type")
 	}
 	if err := q.Clone().WithWhereHas("nope", fn).Err(); err == nil {
@@ -268,20 +268,20 @@ func TestWithWhereHas(t *testing.T) {
 
 func TestWhereAttachedToSQL(t *testing.T) {
 	setup(t)
-	far := ebFar{IDModel: IDModel{ID: 49}}
+	far := &ebFar{IDModel: IDModel{ID: 49}}
 	// The source binds integer keys inline (whereIntegerInRaw); Strata
 	// binds them.
-	b := Query[ebParent](t.Context()).WhereAttachedTo(far, "roles")
+	b := Query[*ebParent](t.Context()).WhereAttachedTo(far, "roles")
 	wantSQL(t, b, `select * from `+ebP+` where exists (select * from `+ebF+` inner join "user_role" on `+ebF+`."id" = "user_role"."related_id" where `+ebP+`."id" = "user_role"."self_id" and `+ebF+`."id" in (?))`)
 	wantBindings(t, b, int64(49))
 
-	parents := []ebParent{{IDModel: IDModel{ID: 3}}, {IDModel: IDModel{ID: 4}}}
-	c := Query[ebFar](t.Context()).WhereAttachedTo(parents, "roles")
+	parents := []*ebParent{{IDModel: IDModel{ID: 3}}, {IDModel: IDModel{ID: 4}}}
+	c := Query[*ebFar](t.Context()).WhereAttachedTo(parents, "roles")
 	wantSQL(t, c, `select * from `+ebF+` where exists (select * from `+ebP+` inner join "user_role" on `+ebP+`."id" = "user_role"."self_id" where `+ebF+`."id" = "user_role"."related_id" and `+ebP+`."id" in (?, ?))`)
 	wantBindings(t, c, int64(3), int64(4))
 
 	// The relation name defaults to the plural of the model name.
-	if err := Query[ebParent](t.Context()).WhereAttachedTo(&far).Err(); err == nil {
+	if err := Query[*ebParent](t.Context()).WhereAttachedTo(far).Err(); err == nil {
 		t.Fatal("default name of EloquentBuilderTestModelFarRelatedStub is not roles")
 	} else {
 		var nf *RelationNotFoundError
@@ -289,7 +289,7 @@ func TestWhereAttachedToSQL(t *testing.T) {
 			t.Fatalf("error %v", err)
 		}
 	}
-	or := Query[ebParent](t.Context()).Where("a", 1).OrWhereAttachedTo([]*ebFar{&far}, "roles")
+	or := Query[*ebParent](t.Context()).Where("a", 1).OrWhereAttachedTo([]*ebFar{far}, "roles")
 	if s := sqlOf(t, or); !strings.Contains(s, `"a" = ? or exists`) {
 		t.Fatal(s)
 	}
@@ -297,33 +297,33 @@ func TestWhereAttachedToSQL(t *testing.T) {
 
 func TestWhereBelongsToSQL(t *testing.T) {
 	setup(t)
-	close1 := ebClose{IDModel: IDModel{ID: 2}}
-	b := Query[ebParent](t.Context()).WhereBelongsTo(close1, "foo")
+	close1 := &ebClose{IDModel: IDModel{ID: 2}}
+	b := Query[*ebParent](t.Context()).WhereBelongsTo(close1, "foo")
 	wantSQL(t, b, `select * from `+ebP+` where `+ebP+`."foo_id" in (?)`)
 	wantBindings(t, b, int64(2))
-	b = Query[ebParent](t.Context()).Where("a", 1).OrWhereBelongsTo([]ebClose{close1, {IDModel: IDModel{ID: 3}}}, "address")
+	b = Query[*ebParent](t.Context()).Where("a", 1).OrWhereBelongsTo([]*ebClose{close1, {IDModel: IDModel{ID: 3}}}, "address")
 	wantSQL(t, b, `select * from `+ebP+` where "a" = ? or `+ebP+`."foo_id" in (?, ?)`)
 
 	// The relation named after the model.
 	setup(t)
-	user := rlUser{IDModel: IDModel{ID: 7}}
-	wantSQL(t, Query[rlPost](t.Context()).WhereBelongsTo(&user, "author"), `select * from "rl_posts" where "rl_posts"."user_id" in (?)`)
-	err := Query[rlPost](t.Context()).WhereBelongsTo(&user).Err()
+	user := &rlUser{IDModel: IDModel{ID: 7}}
+	wantSQL(t, Query[*rlPost](t.Context()).WhereBelongsTo(user, "author"), `select * from "rl_posts" where "rl_posts"."user_id" in (?)`)
+	err := Query[*rlPost](t.Context()).WhereBelongsTo(user).Err()
 	var nf *RelationNotFoundError
 	if !errors.As(err, &nf) || nf.Relation != "user" {
 		t.Fatalf("default name: %v", err)
 	}
-	post := rlPost{IDModel: IDModel{ID: 4}}
-	wantSQL(t, Query[rlComment](t.Context()).WhereBelongsTo(post), `select * from "rl_comments" where "rl_comments"."post_id" in (?)`)
+	post := &rlPost{IDModel: IDModel{ID: 4}}
+	wantSQL(t, Query[*rlComment](t.Context()).WhereBelongsTo(post), `select * from "rl_comments" where "rl_comments"."post_id" in (?)`)
 
-	for name, q := range map[string]*Q[ebParent]{
-		"no relation":    Query[ebParent](t.Context()).WhereBelongsTo(close1, "nope"),
-		"not belongsTo":  Query[ebParent](t.Context()).WhereBelongsTo(close1, "roles"),
-		"wrong model":    Query[ebParent](t.Context()).WhereBelongsTo(user, "foo"),
-		"no relation to": Query[ebParent](t.Context()).WhereBelongsTo(user),
-		"empty":          Query[ebParent](t.Context()).WhereBelongsTo([]ebClose{}, "foo"),
-		"empty default":  Query[ebParent](t.Context()).WhereBelongsTo([]*ebClose{}),
-		"attached kind":  Query[ebParent](t.Context()).WhereAttachedTo(close1, "foo"),
+	for name, q := range map[string]*Q[*ebParent]{
+		"no relation":    Query[*ebParent](t.Context()).WhereBelongsTo(close1, "nope"),
+		"not belongsTo":  Query[*ebParent](t.Context()).WhereBelongsTo(close1, "roles"),
+		"wrong model":    Query[*ebParent](t.Context()).WhereBelongsTo(user, "foo"),
+		"no relation to": Query[*ebParent](t.Context()).WhereBelongsTo(user),
+		"empty":          Query[*ebParent](t.Context()).WhereBelongsTo([]*ebClose{}, "foo"),
+		"empty default":  Query[*ebParent](t.Context()).WhereBelongsTo([]*ebClose{}),
+		"attached kind":  Query[*ebParent](t.Context()).WhereAttachedTo(close1, "foo"),
 	} {
 		if q.Err() == nil {
 			t.Errorf("%s: no error", name)
@@ -346,7 +346,7 @@ func TestHasMorphSQL(t *testing.T) {
 	wantBindings(t, b, "post", "post", "video", "video")
 
 	b = q.Clone().Where("a", 1).OrWhereHasMorph("morph", []string{"post"}, map[string]any{
-		"post": func(q *Q[mpPost]) { q.Where("title", "x") },
+		"post": func(q *Q[*mpPost]) { q.Where("title", "x") },
 	})
 	wantSQL(t, b, `select * from `+ebP+` where "a" = ? or ((`+typ+` = ? and exists (select * from "mp_posts" where `+id+` = "mp_posts"."id" and "title" = ?)))`)
 
@@ -361,7 +361,7 @@ func TestHasMorphSQL(t *testing.T) {
 	wantSQL(t, b, `select * from `+ebP+` where "a" = ? or ((`+typ+` = ? and exists (select * from "mp_posts" where `+id+` = "mp_posts"."id")))`)
 
 	b = q.Clone().WhereDoesntHaveMorph("morph", []string{"video"}, MorphTypes{Constrain: map[string]any{
-		"video": func(q *Q[mpVideo]) { q.Where("title", "v") },
+		"video": func(q *Q[*mpVideo]) { q.Where("title", "v") },
 	}})
 	wantSQL(t, b, `select * from `+ebP+` where ((`+typ+` = ? and not exists (select * from "mp_videos" where `+id+` = "mp_videos"."id" and "title" = ?)))`)
 	b = q.Clone().Where("a", 1).OrWhereDoesntHaveMorph("morph", []string{"video"}, func(b *query.Builder) { b.Where("title", "v") })
@@ -427,7 +427,7 @@ func TestHasMorphSQL(t *testing.T) {
 	if err := q.Clone().HasMorph("nope", []string{"post"}).Err(); err == nil {
 		t.Fatal("unknown relation")
 	}
-	if err := q.Clone().WhereHasMorph("morph", []string{"post"}, func(q *Q[mpVideo]) {}).Err(); err == nil {
+	if err := q.Clone().WhereHasMorph("morph", []string{"post"}, func(q *Q[*mpVideo]) {}).Err(); err == nil {
 		t.Fatal("wrong constraint type")
 	}
 }
@@ -436,12 +436,12 @@ func TestWhereMorphedToSQL(t *testing.T) {
 	q := ebQuery(t)
 	typ := ebP + `."morph_type"`
 	id := ebP + `."morph_id"`
-	post := mpPost{IDModel: IDModel{ID: 1}}
+	post := &mpPost{IDModel: IDModel{ID: 1}}
 	b := q.Clone().WhereMorphedTo("morph", post)
 	wantSQL(t, b, `select * from `+ebP+` where ((`+typ+` = ? and `+id+` in (?)))`)
 	wantBindings(t, b, "post", int64(1))
 
-	b = q.Clone().WhereMorphedTo(ebParentMorph, []mpPost{post, {IDModel: IDModel{ID: 2}}})
+	b = q.Clone().WhereMorphedTo(ebParentMorph, []*mpPost{post, {IDModel: IDModel{ID: 2}}})
 	wantSQL(t, b, `select * from `+ebP+` where ((`+typ+` = ? and `+id+` in (?, ?)))`)
 
 	video := &mpVideo{IDModel: IDModel{ID: 5}}
@@ -468,10 +468,10 @@ func TestWhereMorphedToSQL(t *testing.T) {
 	if err := q.Clone().WhereMorphedTo("morph", ebClose{}).Err(); !errors.As(err, &violation) {
 		t.Fatalf("unregistered type: %v", err)
 	}
-	for name, b := range map[string]*Q[ebParent]{
+	for name, b := range map[string]*Q[*ebParent]{
 		"not nil":     q.Clone().WhereNotMorphedTo("morph", nil),
 		"empty":       q.Clone().WhereMorphedTo("morph", []any{}),
-		"empty typed": q.Clone().WhereMorphedTo("morph", []mpPost{}),
+		"empty typed": q.Clone().WhereMorphedTo("morph", []*mpPost{}),
 		"not morphTo": q.Clone().WhereMorphedTo("foo", "post"),
 		"unknown":     q.Clone().WhereMorphedTo("nope", "post"),
 	} {
@@ -485,28 +485,28 @@ func TestExistenceKindsSQL(t *testing.T) {
 	setup(t)
 	ctx := t.Context()
 	// hasOne/hasMany, morphOne/morphMany, morphToMany, morphedByMany.
-	wantSQL(t, Query[rlUser](ctx).Has("profile"), `select * from "rl_users" where exists (select * from "rl_profiles" where "rl_users"."id" = "rl_profiles"."user_id")`)
-	wantSQL(t, Query[mpPost](ctx).Has("comments"), `select * from "mp_posts" where exists (select * from "mp_comments" where "mp_posts"."id" = "mp_comments"."commentable_id" and "mp_comments"."commentable_type" = ?)`)
-	wantSQL(t, Query[mpPost](ctx).Has("image"), `select * from "mp_posts" where exists (select * from "mp_images" where "mp_posts"."id" = "mp_images"."imageable_id" and "mp_images"."imageable_type" = ?)`)
-	wantSQL(t, Query[mpPost](ctx).Has("tags"), `select * from "mp_posts" where exists (select * from "mp_tags" inner join "taggables" on "mp_tags"."id" = "taggables"."mp_tag_id" where "mp_posts"."id" = "taggables"."taggable_id" and "taggables"."taggable_type" = ?)`)
-	b := Query[mpTag](ctx).Has("videos")
+	wantSQL(t, Query[*rlUser](ctx).Has("profile"), `select * from "rl_users" where exists (select * from "rl_profiles" where "rl_users"."id" = "rl_profiles"."user_id")`)
+	wantSQL(t, Query[*mpPost](ctx).Has("comments"), `select * from "mp_posts" where exists (select * from "mp_comments" where "mp_posts"."id" = "mp_comments"."commentable_id" and "mp_comments"."commentable_type" = ?)`)
+	wantSQL(t, Query[*mpPost](ctx).Has("image"), `select * from "mp_posts" where exists (select * from "mp_images" where "mp_posts"."id" = "mp_images"."imageable_id" and "mp_images"."imageable_type" = ?)`)
+	wantSQL(t, Query[*mpPost](ctx).Has("tags"), `select * from "mp_posts" where exists (select * from "mp_tags" inner join "taggables" on "mp_tags"."id" = "taggables"."mp_tag_id" where "mp_posts"."id" = "taggables"."taggable_id" and "taggables"."taggable_type" = ?)`)
+	b := Query[*mpTag](ctx).Has("videos")
 	wantSQL(t, b, `select * from "mp_tags" where exists (select * from "mp_videos" inner join "taggables" on "mp_videos"."id" = "taggables"."taggable_id" where "mp_tags"."id" = "taggables"."mp_tag_id" and "taggables"."taggable_type" = ?)`)
 	wantBindings(t, b, "video")
 	// A pivot constraint in a belongsToMany existence query.
-	wantSQL(t, Query[pvUser](ctx).WhereHas("roles", func(q *Q[pvRole]) { q.WherePivot("expires", "x") }),
+	wantSQL(t, Query[*pvUser](ctx).WhereHas("roles", func(q *Q[*pvRole]) { q.WherePivot("expires", "x") }),
 		`select * from "pv_users" where exists (select * from "pv_roles" inner join "pv_role_pv_user" on "pv_roles"."id" = "pv_role_pv_user"."pv_role_id" where "pv_users"."id" = "pv_role_pv_user"."pv_user_id" and "pv_role_pv_user"."expires" = ?)`)
 
 	// Through relations, with the intermediate model's soft deletes.
-	wantSQL(t, Query[thCountry](ctx).Has("posts"), `select * from "th_countries" where exists (select * from "th_posts" inner join "th_users" on "th_users"."id" = "th_posts"."user_id" where "th_countries"."id" = "th_users"."country_id" and "th_users"."deleted_at" is null)`)
-	wantSQL(t, Query[thCountry](ctx).WhereHas("posts", func(q *Q[thPost]) { q.WithTrashedParents() }),
+	wantSQL(t, Query[*thCountry](ctx).Has("posts"), `select * from "th_countries" where exists (select * from "th_posts" inner join "th_users" on "th_users"."id" = "th_posts"."user_id" where "th_countries"."id" = "th_users"."country_id" and "th_users"."deleted_at" is null)`)
+	wantSQL(t, Query[*thCountry](ctx).WhereHas("posts", func(q *Q[*thPost]) { q.WithTrashedParents() }),
 		`select * from "th_countries" where exists (select * from "th_posts" inner join "th_users" on "th_users"."id" = "th_posts"."user_id" where "th_countries"."id" = "th_users"."country_id")`)
 
 	// One of many joins its aggregate without the parent constraint.
-	wantSQL(t, Query[thUser](ctx).Has("latestLogin"), `select * from "th_users" where exists (select * from "th_logins" inner join (select max("th_logins"."id") as "id_aggregate", "th_logins"."user_id" from "th_logins" group by "th_logins"."user_id") as "latestLogin" on "latestLogin"."id_aggregate" = "th_logins"."id" and "latestLogin"."user_id" = "th_logins"."user_id" where "th_users"."id" = "th_logins"."user_id") and "th_users"."deleted_at" is null`)
-	wantSQL(t, Query[mpPost](ctx).Has(mpLatestComment), `select * from "mp_posts" where exists (select * from "mp_comments" inner join (select max("mp_comments"."id") as "id_aggregate", "mp_comments"."commentable_id", "mp_comments"."commentable_type" from "mp_comments" group by "mp_comments"."commentable_id", "mp_comments"."commentable_type") as "latestComment" on "latestComment"."id_aggregate" = "mp_comments"."id" and "latestComment"."commentable_id" = "mp_comments"."commentable_id" and "latestComment"."commentable_type" = "mp_comments"."commentable_type" where "mp_posts"."id" = "mp_comments"."commentable_id" and "mp_comments"."commentable_type" = ?)`)
+	wantSQL(t, Query[*thUser](ctx).Has("latestLogin"), `select * from "th_users" where exists (select * from "th_logins" inner join (select max("th_logins"."id") as "id_aggregate", "th_logins"."user_id" from "th_logins" group by "th_logins"."user_id") as "latestLogin" on "latestLogin"."id_aggregate" = "th_logins"."id" and "latestLogin"."user_id" = "th_logins"."user_id" where "th_users"."id" = "th_logins"."user_id") and "th_users"."deleted_at" is null`)
+	wantSQL(t, Query[*mpPost](ctx).Has(mpLatestComment), `select * from "mp_posts" where exists (select * from "mp_comments" inner join (select max("mp_comments"."id") as "id_aggregate", "mp_comments"."commentable_id", "mp_comments"."commentable_type" from "mp_comments" group by "mp_comments"."commentable_id", "mp_comments"."commentable_type") as "latestComment" on "latestComment"."id_aggregate" = "mp_comments"."id" and "latestComment"."commentable_id" = "mp_comments"."commentable_id" and "latestComment"."commentable_type" = "mp_comments"."commentable_type" where "mp_posts"."id" = "mp_comments"."commentable_id" and "mp_comments"."commentable_type" = ?)`)
 }
 
-var mpLatestComment = &Relation[mpPost, mpComment]{Name: "latestComment", Kind: MorphOne, MorphName: "commentable", OfMany: "max",
+var mpLatestComment = &Relation[*mpPost, *mpComment]{Name: "latestComment", Kind: MorphOne, MorphName: "commentable", OfMany: "max",
 	One: func(*mpPost) **mpComment { return new(*mpComment) }}
 
 func TestExistenceErrors(t *testing.T) {
@@ -521,20 +521,20 @@ func TestExistenceErrors(t *testing.T) {
 	if err := q.Clone().Has(3).Err(); err == nil {
 		t.Fatal("bad relation")
 	}
-	if err := q.Clone().WhereHas("foo", func(q *Q[ebFar]) {}).Err(); err == nil || !strings.Contains(err.Error(), "func(*strata.Q[EloquentBuilderTestModelCloseRelatedStub])") {
+	if err := q.Clone().WhereHas("foo", func(q *Q[*ebFar]) {}).Err(); err == nil || !strings.Contains(err.Error(), "func(*strata.Q[EloquentBuilderTestModelCloseRelatedStub])") {
 		t.Fatalf("wrong constraint: %v", err)
 	}
 	if err := q.Clone().WhereHas("foo", nil, 3).Err(); err == nil {
 		t.Fatal("bad chained constraint")
 	}
-	unresolved := &Relation[ebParent, unregistered]{Name: "x", Kind: HasMany, Many: func(*ebParent) *[]unregistered { return nil }}
+	unresolved := &Relation[*ebParent, *unregistered]{Name: "x", Kind: HasMany, Many: func(*ebParent) *[]*unregistered { return nil }}
 	if err := q.Clone().Has(unresolved).Err(); err == nil {
 		t.Fatal("unresolvable relation")
 	}
 	// A failed query stays failed.
 	failed := q.Clone().Has("nope")
 	first := failed.Err()
-	failed.Has("foo").HasMorph("morph", []string{"post"}).WhereMorphedTo("morph", "post").WhereBelongsTo(ebClose{}).WhereAttachedTo(ebFar{})
+	failed.Has("foo").HasMorph("morph", []string{"post"}).WhereMorphedTo("morph", "post").WhereBelongsTo(&ebClose{}).WhereAttachedTo(&ebFar{})
 	if !errors.Is(failed.Err(), first) {
 		t.Fatal("error replaced")
 	}
@@ -560,10 +560,10 @@ func TestExistenceErrors(t *testing.T) {
 	if c := morphConstraint(chain{map[string]any{"post": 1}}, "post"); len(c.(chain)) != 1 || c.(chain)[0] != 1 {
 		t.Fatal("chain")
 	}
-	if _, ok := modelsOf[ebClose]((*ebClose)(nil)); !ok {
+	if _, ok := modelsOf[*ebClose]((*ebClose)(nil)); !ok {
 		t.Fatal("nil pointer")
 	}
-	if ms, _ := modelsOf[ebClose]([]*ebClose{nil, {}}); len(ms) != 1 {
+	if ms, _ := modelsOf[*ebClose]([]*ebClose{nil, {}}); len(ms) != 1 {
 		t.Fatal("nil in slice")
 	}
 }
@@ -572,30 +572,30 @@ func TestThroughSelfRelationSQL(t *testing.T) {
 	setup(t)
 	ctx := t.Context()
 	// Posts of the same user: the parent query is on R's table.
-	siblings := &Relation[thPost, thPost]{Name: "siblings", Kind: HasManyThrough, Through: ThroughOf[thUser](),
+	siblings := &Relation[*thPost, *thPost]{Name: "siblings", Kind: HasManyThrough, Through: ThroughOf[*thUser](),
 		LocalKey: "user_id", FirstKey: "id", SecondKey: "user_id", SecondLocalKey: "id",
-		Many: func(*thPost) *[]thPost { return new([]thPost) }}
-	wantSQL(t, Query[thPost](ctx).Has(siblings),
+		Many: func(*thPost) *[]*thPost { return new([]*thPost) }}
+	wantSQL(t, Query[*thPost](ctx).Has(siblings),
 		`select * from "th_posts" where exists (select * from "th_posts" as "self_alias_hash" inner join "th_users" on "th_users"."id" = "self_alias_hash"."user_id" where "th_users"."deleted_at" is null and "th_posts"."user_id" = "th_users"."id")`)
 	// Posts of the users of the same country: the parent query is on the
 	// intermediate table.
-	compatriots := &Relation[thUser, thPost]{Name: "compatriotPosts", Kind: HasManyThrough, Through: ThroughOf[thUser](),
+	compatriots := &Relation[*thUser, *thPost]{Name: "compatriotPosts", Kind: HasManyThrough, Through: ThroughOf[*thUser](),
 		LocalKey: "country_id", FirstKey: "country_id", SecondKey: "user_id", SecondLocalKey: "id",
-		Many: func(*thUser) *[]thPost { return new([]thPost) }}
-	wantSQL(t, Query[thUser](ctx).Has(compatriots),
+		Many: func(*thUser) *[]*thPost { return new([]*thPost) }}
+	wantSQL(t, Query[*thUser](ctx).Has(compatriots),
 		`select * from "th_users" where exists (select * from "th_posts" inner join "th_users" as "self_alias_hash" on "self_alias_hash"."id" = "th_posts"."user_id" where "self_alias_hash"."deleted_at" is null and "th_users"."country_id" = "self_alias_hash"."country_id") and "th_users"."deleted_at" is null`)
-	wantSQL(t, Query[thUser](ctx).WithCount(compatriots),
+	wantSQL(t, Query[*thUser](ctx).WithCount(compatriots),
 		`select "th_users".*, (select count(*) from "th_posts" inner join "th_users" as "self_alias_hash" on "self_alias_hash"."id" = "th_posts"."user_id" where "self_alias_hash"."deleted_at" is null and "th_users"."country_id" = "self_alias_hash"."country_id") as "compatriot_posts_count" from "th_users" where "th_users"."deleted_at" is null`)
 	// The intermediate model without soft deletes.
-	authors := &Relation[thComment, thComment]{Name: "x", Kind: HasManyThrough, Through: ThroughOf[thPost](),
+	authors := &Relation[*thComment, *thComment]{Name: "x", Kind: HasManyThrough, Through: ThroughOf[*thPost](),
 		LocalKey: "post_id", FirstKey: "id", SecondKey: "post_id", SecondLocalKey: "id",
-		Many: func(*thComment) *[]thComment { return new([]thComment) }}
-	wantSQL(t, Query[thComment](ctx).Has(authors),
+		Many: func(*thComment) *[]*thComment { return new([]*thComment) }}
+	wantSQL(t, Query[*thComment](ctx).Has(authors),
 		`select * from "th_comments" where exists (select * from "th_comments" as "self_alias_hash" inner join "th_posts" on "th_posts"."id" = "self_alias_hash"."post_id" where "th_comments"."post_id" = "th_posts"."id")`)
-	viaPosts := &Relation[thPost, thComment]{Name: "y", Kind: HasManyThrough, Through: ThroughOf[thPost](),
+	viaPosts := &Relation[*thPost, *thComment]{Name: "y", Kind: HasManyThrough, Through: ThroughOf[*thPost](),
 		LocalKey: "user_id", FirstKey: "user_id", SecondKey: "post_id", SecondLocalKey: "id",
-		Many: func(*thPost) *[]thComment { return new([]thComment) }}
-	wantSQL(t, Query[thPost](ctx).Has(viaPosts),
+		Many: func(*thPost) *[]*thComment { return new([]*thComment) }}
+	wantSQL(t, Query[*thPost](ctx).Has(viaPosts),
 		`select * from "th_posts" where exists (select * from "th_comments" inner join "th_posts" as "self_alias_hash" on "self_alias_hash"."id" = "th_comments"."post_id" where "th_posts"."user_id" = "self_alias_hash"."user_id")`)
 }
 
@@ -605,7 +605,7 @@ func TestExistenceHelpers(t *testing.T) {
 		t.Fatal("qualify")
 	}
 	q := ebQuery(t)
-	sub := q.Clone().Apply(FromSub(Query[ebParent](t.Context()), "eloquent_builder_test_model_parent_stubs"))
+	sub := q.Clone().Apply(FromSub(Query[*ebParent](t.Context()), "eloquent_builder_test_model_parent_stubs"))
 	if qFromName(sub) != "eloquent_builder_test_model_parent_stubs" {
 		t.Fatalf("from of a subquery %q", qFromName(sub))
 	}

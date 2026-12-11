@@ -41,7 +41,7 @@ func TestIntegrationRelations(t *testing.T) {
 
 			var queries []string
 			conn.Listen(func(_ context.Context, e database.QueryExecuted) { queries = append(queries, e.SQL) })
-			users, err := Query[rlUser](ctx).With("posts.comments.post", "profile").OrderBy("id").Get(ctx)
+			users, err := Query[*rlUser](ctx).With("posts.comments.post", "profile").OrderBy("id").Get(ctx)
 			must(t, err)
 			if len(queries) != 5 {
 				t.Fatalf("%d queries: %q", len(queries), queries)
@@ -55,9 +55,9 @@ func TestIntegrationRelations(t *testing.T) {
 			// Writes through relations, a unique violation resolved by
 			// CreateOrFirst, and touches.
 			u := users[0]
-			p1, err := RelCreateOrFirst(ctx, rlUserRel.Profile, &u, map[string]any{"bio": "b"}, nil)
+			p1, err := RelCreateOrFirst(ctx, rlUserRel.Profile, u, map[string]any{"bio": "b"}, nil)
 			must(t, err)
-			p2, err := RelCreateOrFirst(ctx, rlUserRel.Profile, &u, map[string]any{"bio": "b"}, nil)
+			p2, err := RelCreateOrFirst(ctx, rlUserRel.Profile, u, map[string]any{"bio": "b"}, nil)
 			must(t, err)
 			if p1.ID != p2.ID {
 				t.Errorf("create or first: %d / %d", p1.ID, p2.ID)
@@ -66,11 +66,11 @@ func TestIntegrationRelations(t *testing.T) {
 			c := u.Posts[0].Comments[0]
 			c.Body = "edited"
 			queries = nil
-			must(t, Save(ctx, &c))
+			must(t, Save(ctx, c))
 			if len(queries) != 3 || !strings.HasPrefix(queries[2], "update") {
 				t.Errorf("touch queries %q", queries)
 			}
-			fresh, err := FindOrFail[rlUser](ctx, u.ID)
+			fresh, err := FindOrFail[*rlUser](ctx, u.ID)
 			must(t, err)
 			if !fresh.UpdatedAt.Equal(clock.Now()) {
 				t.Errorf("user updated_at %v, want %v", fresh.UpdatedAt, clock.Now())

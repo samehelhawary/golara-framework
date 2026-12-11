@@ -46,7 +46,7 @@ func TestGeneratedCastModel(t *testing.T) {
 	if err := strata.Create(ctx, &p); err != nil {
 		t.Fatal(err)
 	}
-	got, err := strata.FindOrFail[Profile](ctx, p.ID)
+	got, err := strata.FindOrFail[*Profile](ctx, p.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,17 +54,17 @@ func TestGeneratedCastModel(t *testing.T) {
 		got.Birthday.Day() != 2 || got.Website.Host() != "golara.dev" || got.Ref.String() != "0190d6a4-5a3b-7c2e-9f00-0123456789ab" {
 		t.Fatalf("found = %+v", got)
 	}
-	if strata.IsDirty(&got) {
-		t.Fatalf("loaded model is dirty: %v", strata.GetDirty(&got))
+	if strata.IsDirty(got) {
+		t.Fatalf("loaded model is dirty: %v", strata.GetDirty(got))
 	}
 	got.Settings.V["theme"] = "light"
-	if d := strata.GetDirty(&got); len(d) != 1 || d["settings"] == nil {
+	if d := strata.GetDirty(got); len(d) != 1 || d["settings"] == nil {
 		t.Fatalf("dirty = %v", d)
 	}
-	if err := strata.Save(ctx, &got); err != nil {
+	if err := strata.Save(ctx, got); err != nil {
 		t.Fatal(err)
 	}
-	again, err := strata.FindOrFail[Profile](ctx, p.ID)
+	again, err := strata.FindOrFail[*Profile](ctx, p.ID)
 	if err != nil || again.Settings.V["theme"] != "light" {
 		t.Fatalf("after save = %+v, %v", again, err)
 	}

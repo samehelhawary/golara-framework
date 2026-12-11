@@ -18,14 +18,14 @@ import (
 type ivUser struct {
 	IDModel
 	Name     string
-	Posts    []ivPost
-	Featured []ivPost
-	Drafts   []ivPost
+	Posts    []*ivPost
+	Featured []*ivPost
+	Drafts   []*ivPost
 	Latest   *ivPost
 	Profile  *ivProfile
-	Images   []ivImage
-	Tags     []ivTag
-	Pinned   []ivTag
+	Images   []*ivImage
+	Tags     []*ivTag
+	Pinned   []*ivTag
 }
 
 type ivPost struct {
@@ -36,7 +36,7 @@ type ivPost struct {
 	ParentID int64
 	User     *ivUser
 	Parent   *ivPost
-	Replies  []ivPost
+	Replies  []*ivPost
 }
 
 type ivProfile struct {
@@ -63,71 +63,71 @@ type ivTag struct {
 }
 
 var ivUserRel = struct {
-	Posts, Featured, Drafts, Plain *Relation[ivUser, ivPost]
-	Latest                         *Relation[ivUser, ivPost]
-	Profile                        *Relation[ivUser, ivProfile]
-	Images                         *Relation[ivUser, ivImage]
-	Tags, Pinned                   *Relation[ivUser, ivTag]
+	Posts, Featured, Drafts, Plain *Relation[*ivUser, *ivPost]
+	Latest                         *Relation[*ivUser, *ivPost]
+	Profile                        *Relation[*ivUser, *ivProfile]
+	Images                         *Relation[*ivUser, *ivImage]
+	Tags, Pinned                   *Relation[*ivUser, *ivTag]
 }{
-	Posts:    &Relation[ivUser, ivPost]{Name: "posts", Kind: HasMany, Chaperone: true, Many: func(m *ivUser) *[]ivPost { return &m.Posts }},
-	Featured: &Relation[ivUser, ivPost]{Name: "featured", Kind: HasMany, Attributes: map[string]any{"type": "featured"}, Many: func(m *ivUser) *[]ivPost { return &m.Featured }},
-	Drafts:   &Relation[ivUser, ivPost]{Name: "drafts", Kind: HasMany, Attributes: map[string]any{"type": "draft"}, PendingAttributes: true, Many: func(m *ivUser) *[]ivPost { return &m.Drafts }},
-	Plain:    &Relation[ivUser, ivPost]{Name: "plain", Kind: HasMany, Many: func(m *ivUser) *[]ivPost { return &m.Posts }},
-	Latest:   &Relation[ivUser, ivPost]{Name: "latest", Kind: HasOne, OfMany: "max", Chaperone: true, One: func(m *ivUser) **ivPost { return &m.Latest }},
-	Profile:  &Relation[ivUser, ivProfile]{Name: "profile", Kind: HasOne, Inverse: "owner", One: func(m *ivUser) **ivProfile { return &m.Profile }},
-	Images:   &Relation[ivUser, ivImage]{Name: "images", Kind: MorphMany, MorphName: "imageable", Chaperone: true, Many: func(m *ivUser) *[]ivImage { return &m.Images }},
-	Tags:     &Relation[ivUser, ivTag]{Name: "tags", Kind: BelongsToMany, Table: "iv_tag_user", ForeignPivotKey: "user_id", RelatedPivotKey: "tag_id", PivotColumns: []string{"pinned"}, Many: func(m *ivUser) *[]ivTag { return &m.Tags }},
-	Pinned:   &Relation[ivUser, ivTag]{Name: "pinned", Kind: BelongsToMany, Table: "iv_tag_user", ForeignPivotKey: "user_id", RelatedPivotKey: "tag_id", PivotValues: map[string]any{"pinned": int64(1)}, Many: func(m *ivUser) *[]ivTag { return &m.Pinned }},
+	Posts:    &Relation[*ivUser, *ivPost]{Name: "posts", Kind: HasMany, Chaperone: true, Many: func(m *ivUser) *[]*ivPost { return &m.Posts }},
+	Featured: &Relation[*ivUser, *ivPost]{Name: "featured", Kind: HasMany, Attributes: map[string]any{"type": "featured"}, Many: func(m *ivUser) *[]*ivPost { return &m.Featured }},
+	Drafts:   &Relation[*ivUser, *ivPost]{Name: "drafts", Kind: HasMany, Attributes: map[string]any{"type": "draft"}, PendingAttributes: true, Many: func(m *ivUser) *[]*ivPost { return &m.Drafts }},
+	Plain:    &Relation[*ivUser, *ivPost]{Name: "plain", Kind: HasMany, Many: func(m *ivUser) *[]*ivPost { return &m.Posts }},
+	Latest:   &Relation[*ivUser, *ivPost]{Name: "latest", Kind: HasOne, OfMany: "max", Chaperone: true, One: func(m *ivUser) **ivPost { return &m.Latest }},
+	Profile:  &Relation[*ivUser, *ivProfile]{Name: "profile", Kind: HasOne, Inverse: "owner", One: func(m *ivUser) **ivProfile { return &m.Profile }},
+	Images:   &Relation[*ivUser, *ivImage]{Name: "images", Kind: MorphMany, MorphName: "imageable", Chaperone: true, Many: func(m *ivUser) *[]*ivImage { return &m.Images }},
+	Tags:     &Relation[*ivUser, *ivTag]{Name: "tags", Kind: BelongsToMany, Table: "iv_tag_user", ForeignPivotKey: "user_id", RelatedPivotKey: "tag_id", PivotColumns: []string{"pinned"}, Many: func(m *ivUser) *[]*ivTag { return &m.Tags }},
+	Pinned:   &Relation[*ivUser, *ivTag]{Name: "pinned", Kind: BelongsToMany, Table: "iv_tag_user", ForeignPivotKey: "user_id", RelatedPivotKey: "tag_id", PivotValues: map[string]any{"pinned": int64(1)}, Many: func(m *ivUser) *[]*ivTag { return &m.Pinned }},
 }
 
 var ivPostRel = struct {
-	User    *Relation[ivPost, ivUser]
-	Parent  *Relation[ivPost, ivPost]
-	Replies *Relation[ivPost, ivPost]
+	User    *Relation[*ivPost, *ivUser]
+	Parent  *Relation[*ivPost, *ivPost]
+	Replies *Relation[*ivPost, *ivPost]
 }{
-	User:    &Relation[ivPost, ivUser]{Name: "user", Kind: BelongsTo, One: func(m *ivPost) **ivUser { return &m.User }},
-	Parent:  &Relation[ivPost, ivPost]{Name: "parent", Kind: BelongsTo, ForeignKey: "parent_id", One: func(m *ivPost) **ivPost { return &m.Parent }},
-	Replies: &Relation[ivPost, ivPost]{Name: "replies", Kind: HasMany, ForeignKey: "parent_id", Chaperone: true, Many: func(m *ivPost) *[]ivPost { return &m.Replies }},
+	User:    &Relation[*ivPost, *ivUser]{Name: "user", Kind: BelongsTo, One: func(m *ivPost) **ivUser { return &m.User }},
+	Parent:  &Relation[*ivPost, *ivPost]{Name: "parent", Kind: BelongsTo, ForeignKey: "parent_id", One: func(m *ivPost) **ivPost { return &m.Parent }},
+	Replies: &Relation[*ivPost, *ivPost]{Name: "replies", Kind: HasMany, ForeignKey: "parent_id", Chaperone: true, Many: func(m *ivPost) *[]*ivPost { return &m.Replies }},
 }
 
-var ivProfileOwner = &Relation[ivProfile, ivUser]{Name: "owner", Kind: BelongsTo, ForeignKey: "user_id", One: func(m *ivProfile) **ivUser { return &m.Owner }}
+var ivProfileOwner = &Relation[*ivProfile, *ivUser]{Name: "owner", Kind: BelongsTo, ForeignKey: "user_id", One: func(m *ivProfile) **ivUser { return &m.Owner }}
 
-var ivImageable = &Relation[ivImage, Morph]{Name: "imageable", Kind: MorphTo, One: func(m *ivImage) **Morph { return &m.Imageable }}
+var ivImageable = &Relation[*ivImage, *Morph]{Name: "imageable", Kind: MorphTo, One: func(m *ivImage) **Morph { return &m.Imageable }}
 
 func init() {
-	Register(&Meta[ivUser]{
+	Register(&Meta[*ivUser]{
 		Name: "User", Table: "iv_users", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "name"}, Guarded: []string{},
-		Relations: []Relationship[ivUser]{ivUserRel.Posts, ivUserRel.Featured, ivUserRel.Drafts, ivUserRel.Latest, ivUserRel.Profile, ivUserRel.Images, ivUserRel.Tags, ivUserRel.Pinned},
+		Relations: []Relationship[*ivUser]{ivUserRel.Posts, ivUserRel.Featured, ivUserRel.Drafts, ivUserRel.Latest, ivUserRel.Profile, ivUserRel.Images, ivUserRel.Tags, ivUserRel.Pinned},
 		Ptr:       func(m *ivUser, i int) any { return []any{&m.ID, &m.Name}[i] },
 		Value:     func(m *ivUser, i int) any { return []any{m.ID, m.Name}[i] },
 		State:     func(m *ivUser) *State { return m.StrataState() },
 	})
-	Register(&Meta[ivPost]{
+	Register(&Meta[*ivPost]{
 		Name: "Post", Table: "iv_posts", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "user_id", "type", "title", "parent_id"}, Fillable: []string{"title", "type"},
-		Relations: []Relationship[ivPost]{ivPostRel.User, ivPostRel.Parent, ivPostRel.Replies},
+		Relations: []Relationship[*ivPost]{ivPostRel.User, ivPostRel.Parent, ivPostRel.Replies},
 		Ptr:       func(m *ivPost, i int) any { return []any{&m.ID, &m.UserID, &m.Type, &m.Title, &m.ParentID}[i] },
 		Value:     func(m *ivPost, i int) any { return []any{m.ID, m.UserID, m.Type, m.Title, m.ParentID}[i] },
 		State:     func(m *ivPost) *State { return m.StrataState() },
 	})
-	Register(&Meta[ivProfile]{
+	Register(&Meta[*ivProfile]{
 		Name: "Profile", Table: "iv_profiles", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "user_id", "bio"}, Fillable: []string{"bio"},
-		Relations: []Relationship[ivProfile]{ivProfileOwner},
+		Relations: []Relationship[*ivProfile]{ivProfileOwner},
 		Ptr:       func(m *ivProfile, i int) any { return []any{&m.ID, &m.UserID, &m.Bio}[i] },
 		Value:     func(m *ivProfile, i int) any { return []any{m.ID, m.UserID, m.Bio}[i] },
 		State:     func(m *ivProfile) *State { return m.StrataState() },
 	})
-	Register(&Meta[ivImage]{
+	Register(&Meta[*ivImage]{
 		Name: "Image", Table: "iv_images", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "imageable_type", "imageable_id", "url"}, Fillable: []string{"url"},
-		Relations: []Relationship[ivImage]{ivImageable},
+		Relations: []Relationship[*ivImage]{ivImageable},
 		Ptr:       func(m *ivImage, i int) any { return []any{&m.ID, &m.ImageableType, &m.ImageableID, &m.URL}[i] },
 		Value:     func(m *ivImage, i int) any { return []any{m.ID, m.ImageableType, m.ImageableID, m.URL}[i] },
 		State:     func(m *ivImage) *State { return m.StrataState() },
 	})
-	Register(&Meta[ivTag]{
+	Register(&Meta[*ivTag]{
 		Name: "Tag", Table: "iv_tags", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "name"}, Fillable: []string{"name"},
 		Ptr:   func(m *ivTag, i int) any { return []any{&m.ID, &m.Name}[i] },
@@ -144,12 +144,12 @@ func ivSetup(t *testing.T) (context.Context, *queryLog, ivUser) {
 	ctx := context.Background()
 	// The alias is registered for the test only: wildcard morph checks
 	// elsewhere query every registered alias's table.
-	MorphAlias[ivUser]("iv_user")
+	MorphAlias[*ivUser]("iv_user")
 	t.Cleanup(func() {
 		morphMu.Lock()
 		defer morphMu.Unlock()
 		delete(morphByAlias, "iv_user")
-		delete(morphByType, metaKey[ivUser]())
+		delete(morphByType, metaKey[*ivUser]())
 	})
 	for _, s := range []string{
 		`create table iv_users (id integer primary key autoincrement, name text not null)`,
@@ -189,20 +189,20 @@ func TestInverseHasMany(t *testing.T) {
 	posts, err := ivUserRel.Posts.Get(ctx, &u)
 	must(t, err)
 	for i := range posts {
-		if posts[i].User != &u || !RelLoaded(ivPostRel.User, &posts[i]) {
+		if posts[i].User != &u || !RelLoaded(ivPostRel.User, posts[i]) {
 			t.Fatalf("lazy post %d user = %p, want %p", i, posts[i].User, &u)
 		}
 	}
 	// Eager: each child points at the parent in the result slice, with no
 	// extra query.
 	log.reset()
-	users, err := Query[ivUser](ctx).With(ivUserRel.Posts).Get(ctx)
+	users, err := Query[*ivUser](ctx).With(ivUserRel.Posts).Get(ctx)
 	must(t, err)
 	if log.count() != 2 {
 		t.Errorf("eager queries = %d", log.count())
 	}
 	for i := range users[0].Posts {
-		if users[0].Posts[i].User != &users[0] {
+		if users[0].Posts[i].User != users[0] {
 			t.Fatalf("eager post %d not linked", i)
 		}
 	}
@@ -223,9 +223,9 @@ func TestInverseOfMany(t *testing.T) {
 	if !ok || latest.Title != "third" || latest.User != &u {
 		t.Errorf("lazy latest = %+v", latest)
 	}
-	users, err := Query[ivUser](ctx).With(ivUserRel.Latest).Get(ctx)
+	users, err := Query[*ivUser](ctx).With(ivUserRel.Latest).Get(ctx)
 	must(t, err)
-	if users[0].Latest == nil || users[0].Latest.User != &users[0] {
+	if users[0].Latest == nil || users[0].Latest.User != users[0] {
 		t.Errorf("eager latest = %+v", users[0].Latest)
 	}
 }
@@ -239,9 +239,9 @@ func TestInverseHasOneExplicit(t *testing.T) {
 	if !ok || p.Owner != &u {
 		t.Errorf("lazy profile owner = %p", p.Owner)
 	}
-	users, err := Query[ivUser](ctx).With("profile").Get(ctx)
+	users, err := Query[*ivUser](ctx).With("profile").Get(ctx)
 	must(t, err)
-	if users[0].Profile.Owner != &users[0] {
+	if users[0].Profile.Owner != users[0] {
 		t.Error("eager profile not linked")
 	}
 	made, err := RelMake(ctx, ivUserRel.Profile, &u, map[string]any{"bio": "made"})
@@ -281,9 +281,9 @@ func TestInverseHasManyWrites(t *testing.T) {
 	must(t, err)
 	many, err := RelCreateMany(WithoutEvents(ctx), ivUserRel.Posts, &u, []map[string]any{{"title": "a"}, {"title": "b"}})
 	must(t, err)
-	batch := []ivPost{{Title: "x"}, {Title: "y"}}
+	batch := []*ivPost{{Title: "x"}, {Title: "y"}}
 	must(t, RelSaveMany(ctx, ivUserRel.Posts, &u, batch))
-	all := append(append([]ivPost{made}, many...), batch...)
+	all := append(append([]*ivPost{made}, many...), batch...)
 	for i := range all {
 		if all[i].User != &u {
 			t.Errorf("post %q not linked", all[i].Title)
@@ -301,19 +301,19 @@ func TestInverseMorphMany(t *testing.T) {
 		t.Fatalf("images = %d", len(imgs))
 	}
 	for i := range imgs {
-		got, ok := As[ivUser](imgs[i].Imageable)
+		got, ok := As[*ivUser](imgs[i].Imageable)
 		if !ok || got != &u || imgs[i].Imageable.Type != "iv_user" {
 			t.Errorf("lazy image %d imageable = %+v", i, imgs[i].Imageable)
 		}
 	}
-	users, err := Query[ivUser](ctx).With("images").Get(ctx)
+	users, err := Query[*ivUser](ctx).With("images").Get(ctx)
 	must(t, err)
-	if got, _ := As[ivUser](users[0].Images[1].Imageable); got != &users[0] {
+	if got, _ := As[*ivUser](users[0].Images[1].Imageable); got != users[0] {
 		t.Error("eager image not linked")
 	}
 	made, err := RelMake(ctx, ivUserRel.Images, &u, map[string]any{"url": "c.png"})
 	must(t, err)
-	if got, _ := As[ivUser](made.Imageable); got != &u || made.ImageableType != "iv_user" {
+	if got, _ := As[*ivUser](made.Imageable); got != &u || made.ImageableType != "iv_user" {
 		t.Errorf("made image = %+v", made)
 	}
 }
@@ -321,11 +321,11 @@ func TestInverseMorphMany(t *testing.T) {
 // Source: DatabaseEloquentInverseRelationTest::testSetsRecursiveInverseRelationsIfRelatedIsSameClassAsParent.
 func TestInverseSelfRelation(t *testing.T) {
 	ctx, _, _ := ivSetup(t)
-	first, err := FindOrFail[ivPost](ctx, 1)
+	first, err := FindOrFail[*ivPost](ctx, 1)
 	must(t, err)
-	replies, err := ivPostRel.Replies.Get(ctx, &first)
+	replies, err := ivPostRel.Replies.Get(ctx, first)
 	must(t, err)
-	if len(replies) != 1 || replies[0].Parent != &first {
+	if len(replies) != 1 || replies[0].Parent != first {
 		t.Errorf("replies = %+v", replies)
 	}
 	if got := relPossibleInverses(ivPostRel.Replies); strings.Join(got, ",") != "parent,post,owner" {
@@ -341,7 +341,7 @@ func TestInverseResolution(t *testing.T) {
 	if got := relPossibleInverses(ivUserRel.Posts); strings.Join(got, ",") != "user,owner" {
 		t.Errorf("possible inverses = %v", got)
 	}
-	missing := &Relation[ivUser, ivPost]{Name: "x", Kind: HasMany, Inverse: "nope", Many: func(m *ivUser) *[]ivPost { return &m.Posts }}
+	missing := &Relation[*ivUser, *ivPost]{Name: "x", Kind: HasMany, Inverse: "nope", Many: func(m *ivUser) *[]*ivPost { return &m.Posts }}
 	var rnf *RelationNotFoundError
 	if _, err := relInverse(missing); !errors.As(err, &rnf) || rnf.Relation != "nope" {
 		t.Errorf("missing inverse err = %v", err)
@@ -349,12 +349,12 @@ func TestInverseResolution(t *testing.T) {
 	if err := missing.Query(context.Background(), &ivUser{}).Err(); !errors.As(err, &rnf) {
 		t.Errorf("query with a missing inverse err = %v", err)
 	}
-	unguessable := &Relation[ivTag, ivPost]{Name: "x", Kind: HasMany, ForeignKey: "user_id", Chaperone: true, Many: func(*ivTag) *[]ivPost { return nil }}
+	unguessable := &Relation[*ivTag, *ivPost]{Name: "x", Kind: HasMany, ForeignKey: "user_id", Chaperone: true, Many: func(*ivTag) *[]*ivPost { return nil }}
 	if _, err := relInverse(unguessable); !errors.As(err, &rnf) || rnf.Relation != "null" {
 		t.Errorf("unguessable inverse err = %v", err)
 	}
 	// Kinds without an inverse ignore the option.
-	bt := &Relation[ivPost, ivUser]{Name: "y", Kind: BelongsTo, Chaperone: true}
+	bt := &Relation[*ivPost, *ivUser]{Name: "y", Kind: BelongsTo, Chaperone: true}
 	if set, err := relInverse(bt); set != nil || err != nil {
 		t.Error("belongsTo has an inverse")
 	}
@@ -396,12 +396,12 @@ func TestRelationWithAttributes(t *testing.T) {
 		t.Errorf("forced %q saved %q kept %q", forced.Type, saved.Type, kept.Type)
 	}
 	// Eager loading and existence queries use the conditions too.
-	users, err := Query[ivUser](ctx).With("featured").WithCount("featured").Get(ctx)
+	users, err := Query[*ivUser](ctx).With("featured").WithCount("featured").Get(ctx)
 	must(t, err)
-	if n, _ := AggregateInt(&users[0], "featured_count"); len(users[0].Featured) != 4 || n != 4 {
+	if n, _ := AggregateInt(users[0], "featured_count"); len(users[0].Featured) != 4 || n != 4 {
 		t.Errorf("eager featured = %d, count %d", len(users[0].Featured), n)
 	}
-	if n, err := Query[ivUser](ctx).WhereHas("featured").Count(ctx); err != nil || n != 1 {
+	if n, err := Query[*ivUser](ctx).WhereHas("featured").Count(ctx); err != nil || n != 1 {
 		t.Errorf("whereHas featured = %d, %v", n, err)
 	}
 	if q := ivUserRel.Featured.Query(ctx, &u); q.PendingAttributes()["type"] != "featured" {
@@ -423,7 +423,7 @@ func TestRelationPendingAttributes(t *testing.T) {
 	if p.Type != "draft" {
 		t.Errorf("type = %q", p.Type)
 	}
-	bad := &Relation[ivUser, ivPost]{Name: "bad", Kind: HasMany, Attributes: map[string]any{"nope": 1}, Many: func(m *ivUser) *[]ivPost { return &m.Posts }}
+	bad := &Relation[*ivUser, *ivPost]{Name: "bad", Kind: HasMany, Attributes: map[string]any{"nope": 1}, Many: func(m *ivUser) *[]*ivPost { return &m.Posts }}
 	if _, err := RelMake(ctx, bad, &u, nil); err == nil {
 		t.Error("unknown pending attribute accepted")
 	}
@@ -433,7 +433,7 @@ func TestRelationPendingAttributes(t *testing.T) {
 // testAddsWheres; DatabaseEloquentWithAttributesPendingTest::testDoesNotAddWheres.
 func TestQueryWithAttributes(t *testing.T) {
 	ctx, _, _ := ivSetup(t)
-	q := Query[ivPost](ctx).WithAttributes(map[string]any{"type": "plain"})
+	q := Query[*ivPost](ctx).WithAttributes(map[string]any{"type": "plain"})
 	sqlText, err := q.ToSQL()
 	must(t, err)
 	if sqlText != `select * from "iv_posts" where "iv_posts"."type" = ?` {
@@ -444,7 +444,7 @@ func TestQueryWithAttributes(t *testing.T) {
 	if p.Type != "plain" {
 		t.Errorf("type = %q", p.Type)
 	}
-	pending := Query[ivPost](ctx).WithAttributes(map[string]any{"type": "x"}, false)
+	pending := Query[*ivPost](ctx).WithAttributes(map[string]any{"type": "x"}, false)
 	if s, _ := pending.ToSQL(); s != `select * from "iv_posts"` {
 		t.Errorf("pending sql = %s", s)
 	}
@@ -454,7 +454,7 @@ func TestQueryWithAttributes(t *testing.T) {
 		t.Errorf("firstOrNew = %+v", made)
 	}
 	// AfterQuery callbacks replace the result.
-	n, err := Query[ivPost](ctx).AfterQuery(func(_ context.Context, ms []ivPost) ([]ivPost, error) {
+	n, err := Query[*ivPost](ctx).AfterQuery(func(_ context.Context, ms []*ivPost) ([]*ivPost, error) {
 		return ms[:1], nil
 	}).Get(ctx)
 	must(t, err)
@@ -462,7 +462,7 @@ func TestQueryWithAttributes(t *testing.T) {
 		t.Errorf("after query = %d", len(n))
 	}
 	boom := errors.New("boom")
-	if _, err := Query[ivPost](ctx).AfterQuery(func(context.Context, []ivPost) ([]ivPost, error) { return nil, boom }).Get(ctx); !errors.Is(err, boom) {
+	if _, err := Query[*ivPost](ctx).AfterQuery(func(context.Context, []*ivPost) ([]*ivPost, error) { return nil, boom }).Get(ctx); !errors.Is(err, boom) {
 		t.Errorf("after query err = %v", err)
 	}
 }
@@ -494,10 +494,10 @@ func TestPivotValues(t *testing.T) {
 	if v, _ := ivConn(t).Scalar(ctx, "select count(*) from iv_tag_user"); v != int64(1) {
 		t.Errorf("remaining pivot rows = %v", v)
 	}
-	if n, err := Query[ivUser](ctx).WhereHas("tags").Count(ctx); err != nil || n != 1 {
+	if n, err := Query[*ivUser](ctx).WhereHas("tags").Count(ctx); err != nil || n != 1 {
 		t.Errorf("has tags = %d, %v", n, err)
 	}
-	if n, err := Query[ivUser](ctx).WhereHas("pinned").Count(ctx); err != nil || n != 0 {
+	if n, err := Query[*ivUser](ctx).WhereHas("pinned").Count(ctx); err != nil || n != 0 {
 		t.Errorf("has pinned = %d, %v", n, err)
 	}
 }

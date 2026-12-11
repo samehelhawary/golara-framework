@@ -563,7 +563,7 @@ func (a *App) AssertNotSoftDeletedIn(table string, data map[string]any, deletedA
 }
 
 // modelWhere returns the table, key condition and connection of model m.
-func modelWhere[T any](a *App, m *T) (*strata.Meta[T], map[string]any, []string, bool) {
+func modelWhere[T any](a *App, m T) (*strata.Meta[T], map[string]any, []string, bool) {
 	a.t.Helper()
 	meta, err := strata.MetaOf[T]()
 	if err != nil {
@@ -574,7 +574,7 @@ func modelWhere[T any](a *App, m *T) (*strata.Meta[T], map[string]any, []string,
 }
 
 // AssertModelExists asserts the row of model m exists.
-func AssertModelExists[T any](a *App, m *T) {
+func AssertModelExists[T any](a *App, m T) {
 	a.t.Helper()
 	if meta, where, conn, ok := modelWhere(a, m); ok {
 		a.AssertDatabaseHas(meta.Table, where, conn...)
@@ -582,7 +582,7 @@ func AssertModelExists[T any](a *App, m *T) {
 }
 
 // AssertModelMissing asserts the row of model m does not exist.
-func AssertModelMissing[T any](a *App, m *T) {
+func AssertModelMissing[T any](a *App, m T) {
 	a.t.Helper()
 	if meta, where, conn, ok := modelWhere(a, m); ok {
 		a.AssertDatabaseMissing(meta.Table, where, conn...)
@@ -590,7 +590,7 @@ func AssertModelMissing[T any](a *App, m *T) {
 }
 
 // AssertSoftDeleted asserts the row of model m is soft deleted.
-func AssertSoftDeleted[T any](a *App, m *T) {
+func AssertSoftDeleted[T any](a *App, m T) {
 	a.t.Helper()
 	meta, where, conn, ok := modelWhere(a, m)
 	if !ok {
@@ -605,7 +605,7 @@ func AssertSoftDeleted[T any](a *App, m *T) {
 
 // AssertNotSoftDeleted asserts the row of model m exists and is not soft
 // deleted.
-func AssertNotSoftDeleted[T any](a *App, m *T) {
+func AssertNotSoftDeleted[T any](a *App, m T) {
 	a.t.Helper()
 	meta, where, conn, ok := modelWhere(a, m)
 	if !ok {

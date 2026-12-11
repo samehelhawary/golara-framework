@@ -11,7 +11,7 @@
 //		Bio   *string  `db:"bio"`  // nullable
 //		Admin bool     `db:"is_admin"`
 //		Temp  string   `db:"-"`    // not a column
-//		Posts []Post   `rel:"hasMany"` // relations are not columns
+//		Posts []*Post   `rel:"hasMany"` // relations are not columns
 //	}
 //
 // The generated file registers a strata.Meta for each model in init and
