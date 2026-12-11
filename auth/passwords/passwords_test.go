@@ -14,6 +14,8 @@ import (
 	"github.com/samehelhawary/golara-framework/database/schema"
 	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/support/chrono"
+
+	"github.com/samehelhawary/golara-framework/internal/dbtest"
 )
 
 type plainHasher struct{}
@@ -265,9 +267,9 @@ func TestDatabaseBrokerIntegration(t *testing.T) {
 		t.Skip("set GOLARA_DB_INTEGRATION=1 to run against docker compose")
 	}
 	for driver, url := range map[string]string{
-		"pgsql":   "postgres://golara:secret@127.0.0.1:5432/golara?sslmode=disable",
-		"mysql":   "mysql://root@127.0.0.1:3306/golara?parseTime=true",
-		"mariadb": "mariadb://root@127.0.0.1:3307/golara",
+		"pgsql":   dbtest.URL("pgsql", "postgres://golara:secret@127.0.0.1:5432/golara?sslmode=disable"),
+		"mysql":   dbtest.URL("mysql", "mysql://root@127.0.0.1:3306/golara?parseTime=true"),
+		"mariadb": dbtest.URL("mariadb", "mariadb://root@127.0.0.1:3307/golara"),
 	} {
 		t.Run(driver, func(t *testing.T) {
 			db := tokensDB(t, driver, map[string]any{"url": url})

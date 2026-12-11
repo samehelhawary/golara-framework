@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -22,9 +23,9 @@ func TestMigrateIntegration(t *testing.T) {
 		t.Skip("set GOLARA_DB_INTEGRATION=1 to run against docker compose")
 	}
 	servers := map[string]map[string]string{
-		"pgsql":   {"DB_CONNECTION": "pgsql", "DB_HOST": "127.0.0.1", "DB_PORT": "5432", "DB_USERNAME": "golara", "DB_PASSWORD": "secret"},
-		"mysql":   {"DB_CONNECTION": "mysql", "DB_HOST": "127.0.0.1", "DB_PORT": "3306", "DB_USERNAME": "root"},
-		"mariadb": {"DB_CONNECTION": "mariadb", "DB_HOST": "127.0.0.1", "DB_PORT": "3307", "DB_USERNAME": "root"},
+		"pgsql":   serverEnv(t, "pgsql", "postgres://golara:secret@127.0.0.1:5432/golara"),
+		"mysql":   serverEnv(t, "mysql", "mysql://root@127.0.0.1:3306/golara"),
+		"mariadb": serverEnv(t, "mariadb", "mariadb://root@127.0.0.1:3307/golara"),
 	}
 	for driver, env := range servers {
 		t.Run(driver, func(t *testing.T) {
@@ -83,11 +84,8 @@ func TestMigrationTransactionIntegration(t *testing.T) {
 		}
 		return errors.New("Jack ruined this migration")
 	}, nil)
-	env := map[string]string{
-		"DB_CONNECTION": "pgsql", "DB_HOST": "127.0.0.1", "DB_PORT": "5432",
-		"DB_USERNAME": "golara", "DB_PASSWORD": "secret",
-		"DB_DATABASE": fmt.Sprintf("golara_migrate_tx_%d", time.Now().UnixNano()),
-	}
+	env := serverEnv(t, "pgsql", "postgres://golara:secret@127.0.0.1:5432/golara")
+	env["DB_DATABASE"] = fmt.Sprintf("golara_migrate_tx_%d", time.Now().UnixNano())
 	a, _ := migrateApp(t, reg, env)
 	t.Cleanup(func() { dropServerDatabase(t, env, "pgsql", env["DB_DATABASE"]) })
 	// Create the private database and run the first migration.
@@ -101,6 +99,27 @@ func TestMigrationTransactionIntegration(t *testing.T) {
 	}
 	if !tableExists(t, a, "flights") {
 		t.Error("earlier migrations were lost")
+	}
+}
+
+// serverEnv returns the DB_* variables of the driver's docker compose
+// server: GOLARA_DB_<DRIVER>_URL when set (as the database package's
+// integration tests read it, e.g. postgres://golara:secret@postgres:5432/golara
+// on the compose network), else def.
+func serverEnv(t *testing.T, driver, def string) map[string]string {
+	t.Helper()
+	raw := os.Getenv("GOLARA_DB_" + strings.ToUpper(driver) + "_URL")
+	if raw == "" {
+		raw = def
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatalf("GOLARA_DB_%s_URL: %v", strings.ToUpper(driver), err)
+	}
+	pass, _ := u.User.Password()
+	return map[string]string{
+		"DB_CONNECTION": driver, "DB_HOST": u.Hostname(), "DB_PORT": u.Port(),
+		"DB_USERNAME": u.User.Username(), "DB_PASSWORD": pass,
 	}
 }
 

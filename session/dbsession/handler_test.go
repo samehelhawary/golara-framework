@@ -16,6 +16,8 @@ import (
 	"github.com/samehelhawary/golara-framework/database/schema"
 	"github.com/samehelhawary/golara-framework/session"
 	"github.com/samehelhawary/golara-framework/support/chrono"
+
+	"github.com/samehelhawary/golara-framework/internal/dbtest"
 )
 
 func sqliteManager(t *testing.T) *database.Manager {
@@ -215,9 +217,9 @@ func TestIntegration(t *testing.T) {
 		t.Skip("set GOLARA_DB_INTEGRATION=1 to run against docker compose")
 	}
 	urls := map[string]string{
-		"pgsql":   "postgres://golara:secret@127.0.0.1:5432/golara?sslmode=disable",
-		"mysql":   "mysql://root@127.0.0.1:3306/golara",
-		"mariadb": "mariadb://root@127.0.0.1:3307/golara",
+		"pgsql":   dbtest.URL("pgsql", "postgres://golara:secret@127.0.0.1:5432/golara?sslmode=disable"),
+		"mysql":   dbtest.URL("mysql", "mysql://root@127.0.0.1:3306/golara"),
+		"mariadb": dbtest.URL("mariadb", "mariadb://root@127.0.0.1:3307/golara"),
 	}
 	for driver, url := range urls {
 		t.Run(driver, func(t *testing.T) {

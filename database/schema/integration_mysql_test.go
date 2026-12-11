@@ -3,6 +3,7 @@ package schema
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -20,7 +21,7 @@ import (
 //	GOLARA_DB_INTEGRATION=1 go test ./database/schema/
 //
 // GOLARA_DB_MYSQL_URL and GOLARA_DB_MARIADB_URL override the server URLs
-// (without a database path).
+// (a database path in them is replaced).
 const myScratchDB = "golara_my_schema"
 
 func myOpen(t *testing.T, driver, db string) *database.Connection {
@@ -29,8 +30,15 @@ func myOpen(t *testing.T, driver, db string) *database.Connection {
 	if u == "" {
 		u = map[string]string{"mysql": "mysql://root@127.0.0.1:3306", "mariadb": "mariadb://root@127.0.0.1:3307"}[driver]
 	}
+	// The URL may carry a database path (as the other packages' tests
+	// read it); the database is replaced, as stateOpen does.
+	pu, err := url.Parse(u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pu.Path = "/" + db
 	cfg, err := database.ParseConnectionConfig(driver, map[string]any{
-		"url": strings.TrimSuffix(u, "/") + "/" + db, "charset": "utf8mb4", "collation": "utf8mb4_unicode_ci", "timezone": "+00:00",
+		"url": pu.String(), "charset": "utf8mb4", "collation": "utf8mb4_unicode_ci", "timezone": "+00:00",
 	})
 	if err != nil {
 		t.Fatal(err)
