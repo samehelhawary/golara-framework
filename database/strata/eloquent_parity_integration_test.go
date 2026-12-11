@@ -65,7 +65,7 @@ func runEloquentParity(ctx context.Context, t *testing.T, conn *database.Connect
 
 	pinned, err := ivUserRel.Pinned.Create(ctx, &u, map[string]any{"name": "go"})
 	must(t, err)
-	plain, err := ivUserRel.Tags.CreateOrFirst(ctx, &u, map[string]any{"name": "php"}, nil)
+	plain, err := RelCreateOrFirst(ctx, ivUserRel.Tags, &u, map[string]any{"name": "php"}, nil)
 	must(t, err)
 	tags, err := ivUserRel.Tags.Query(ctx, &u).WherePivotFunc(func(b *query.Builder) { b.Where("pinned", 1) }).Get(ctx)
 	must(t, err)
@@ -75,14 +75,14 @@ func runEloquentParity(ctx context.Context, t *testing.T, conn *database.Connect
 	// In a transaction: the duplicate name and the duplicate attach are
 	// rejected in savepoints and the transaction goes on.
 	must(t, conn.Transaction(ctx, func(ctx context.Context) error {
-		got, err := ivUserRel.Tags.CreateOrFirst(ctx, &u, map[string]any{"name": "php"}, nil)
+		got, err := RelCreateOrFirst(ctx, ivUserRel.Tags, &u, map[string]any{"name": "php"}, nil)
 		if err != nil {
 			return err
 		}
 		if got.ID != plain.ID {
 			t.Errorf("createOrFirst in a transaction = %+v", got)
 		}
-		got, err = ivUserRel.Tags.FirstOrCreate(ctx, &u, map[string]any{"name": "go"}, nil)
+		got, err = RelFirstOrCreate(ctx, ivUserRel.Tags, &u, map[string]any{"name": "go"}, nil)
 		if err != nil {
 			return err
 		}

@@ -87,19 +87,19 @@ func TestBelongsToManyCreateOrFirst(t *testing.T) {
 
 	// A new related model is created and attached with the joining
 	// attributes.
-	rust, err := ivUserRel.Tags.CreateOrFirst(ctx, &other, map[string]any{"name": "rust"}, nil, map[string]any{"pinned": 1})
+	rust, err := RelCreateOrFirst(ctx, ivUserRel.Tags, &other, map[string]any{"name": "rust"}, nil, map[string]any{"pinned": 1})
 	must(t, err)
 	if rust.ID == 0 || count("user_id = 2 and tag_id = 3 and pinned = 1") != int64(1) {
 		t.Errorf("created rust = %+v", rust)
 	}
 	// An existing, unattached related model is attached.
-	goTag, err := ivUserRel.Tags.CreateOrFirst(ctx, &other, map[string]any{"name": "go"}, nil)
+	goTag, err := RelCreateOrFirst(ctx, ivUserRel.Tags, &other, map[string]any{"name": "go"}, nil)
 	must(t, err)
 	if goTag.ID != 1 || count("user_id = 2 and tag_id = 1") != int64(1) {
 		t.Errorf("attached go = %+v", goTag)
 	}
 	// An attached one is returned, with its pivot.
-	again, err := ivUserRel.Tags.CreateOrFirst(ctx, &other, map[string]any{"name": "go"}, nil)
+	again, err := RelCreateOrFirst(ctx, ivUserRel.Tags, &other, map[string]any{"name": "go"}, nil)
 	must(t, err)
 	if again.ID != 1 || count("user_id = 2") != int64(2) {
 		t.Errorf("again = %+v", again)
@@ -109,35 +109,35 @@ func TestBelongsToManyCreateOrFirst(t *testing.T) {
 	}
 
 	// FirstOrCreate: attached, existing-and-attached, new.
-	php, err := ivUserRel.Tags.FirstOrCreate(ctx, &other, map[string]any{"name": "php"}, nil)
+	php, err := RelFirstOrCreate(ctx, ivUserRel.Tags, &other, map[string]any{"name": "php"}, nil)
 	must(t, err)
 	if php.ID != 2 || count("user_id = 2 and tag_id = 2") != int64(1) {
 		t.Errorf("php = %+v", php)
 	}
-	php, err = ivUserRel.Tags.FirstOrCreate(ctx, &other, map[string]any{"name": "php"}, nil)
+	php, err = RelFirstOrCreate(ctx, ivUserRel.Tags, &other, map[string]any{"name": "php"}, nil)
 	must(t, err)
-	zig, err := ivUserRel.Tags.FirstOrCreate(ctx, &other, map[string]any{"name": "zig"}, nil)
+	zig, err := RelFirstOrCreate(ctx, ivUserRel.Tags, &other, map[string]any{"name": "zig"}, nil)
 	must(t, err)
 	if php.ID != 2 || zig.ID != 4 || count("user_id = 2") != int64(4) {
 		t.Errorf("php %+v zig %+v", php, zig)
 	}
 
 	// UpdateOrCreate updates an existing related model.
-	upd, err := ivUserRel.Tags.UpdateOrCreate(ctx, &other, map[string]any{"name": "zig"}, map[string]any{"name": "zig2"})
+	upd, err := RelUpdateOrCreate(ctx, ivUserRel.Tags, &other, map[string]any{"name": "zig"}, map[string]any{"name": "zig2"})
 	must(t, err)
 	if upd.ID != 4 || upd.Name != "zig2" {
 		t.Errorf("updated = %+v", upd)
 	}
-	created, err := ivUserRel.Tags.UpdateOrCreate(ctx, &other, map[string]any{"name": "c"}, map[string]any{"name": "c"})
+	created, err := RelUpdateOrCreate(ctx, ivUserRel.Tags, &other, map[string]any{"name": "c"}, map[string]any{"name": "c"})
 	must(t, err)
 	if !created.StrataState().WasRecentlyCreated || created.ID != 5 {
 		t.Errorf("created = %+v", created)
 	}
 
 	// FirstOrNew looks among all tags and does not attach.
-	found, err := ivUserRel.Tags.FirstOrNew(ctx, &u, map[string]any{"name": "zig2"}, nil)
+	found, err := RelFirstOrNew(ctx, ivUserRel.Tags, &u, map[string]any{"name": "zig2"}, nil)
 	must(t, err)
-	made, err := ivUserRel.Tags.FirstOrNew(ctx, &u, map[string]any{"name": "new"}, nil)
+	made, err := RelFirstOrNew(ctx, ivUserRel.Tags, &u, map[string]any{"name": "new"}, nil)
 	must(t, err)
 	if found.ID != 4 || made.ID != 0 || made.Name != "new" || count("user_id = 1") != int64(2) {
 		t.Errorf("found %+v made %+v", found, made)
@@ -146,14 +146,14 @@ func TestBelongsToManyCreateOrFirst(t *testing.T) {
 	// Inside a transaction the inserts run in savepoints, so the
 	// rejected one does not abort it.
 	must(t, c.Transaction(ctx, func(ctx context.Context) error {
-		_, err := ivUserRel.Tags.CreateOrFirst(ctx, &u, map[string]any{"name": "rust"}, nil)
+		_, err := RelCreateOrFirst(ctx, ivUserRel.Tags, &u, map[string]any{"name": "rust"}, nil)
 		return err
 	}))
 	if count("user_id = 1 and tag_id = 3") != int64(1) {
 		t.Error("rust not attached in a transaction")
 	}
 	// Other unique failures are returned.
-	if _, err := ivUserRel.Tags.CreateOrFirst(Unguarded(ctx), &u, map[string]any{"id": 1, "name": "nomatch"}, nil); err == nil {
+	if _, err := RelCreateOrFirst(Unguarded(ctx), ivUserRel.Tags, &u, map[string]any{"id": 1, "name": "nomatch"}, nil); err == nil {
 		t.Error("an unmatched unique violation was swallowed")
 	}
 }

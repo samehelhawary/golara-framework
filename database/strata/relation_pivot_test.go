@@ -334,7 +334,7 @@ func TestBelongsToManyAttachDetach(t *testing.T) {
 	if len(*log) != 2 {
 		t.Errorf("attach with two column sets = %v", *log)
 	}
-	ids, err := pvUserRoles.AllRelatedIDs(ctx, u)
+	ids, err := RelAllRelatedIDs(ctx, pvUserRoles, u)
 	must(t, err)
 	if len(ids) != 3 {
 		t.Fatalf("ids = %v", ids)
@@ -359,7 +359,7 @@ func TestBelongsToManyAttachDetach(t *testing.T) {
 
 	// UpdateExistingPivot sets the attributes and updated_at only.
 	clock.Travel(time.Hour)
-	n, err := pvUserRoles.UpdateExistingPivot(ctx, u, roles[0].ID, map[string]any{"expires": "z"})
+	n, err := RelUpdateExistingPivot(ctx, pvUserRoles, u, roles[0].ID, map[string]any{"expires": "z"})
 	must(t, err)
 	if n != 1 {
 		t.Errorf("updated = %d", n)
@@ -372,10 +372,10 @@ func TestBelongsToManyAttachDetach(t *testing.T) {
 	if piv["expires"] != "z" || !ua.Equal(clock.Now().Truncate(time.Second)) || ca.Equal(ua) {
 		t.Errorf("after update %v", piv)
 	}
-	if _, err := pvUserRoles.UpdateExistingPivot(ctx, u, []int64{1, 2}, nil); err == nil {
+	if _, err := RelUpdateExistingPivot(ctx, pvUserRoles, u, []int64{1, 2}, nil); err == nil {
 		t.Error("UpdateExistingPivot with two ids")
 	}
-	if n, err := pvUserTags.UpdateExistingPivot(ctx, u, "x", nil); err != nil || n != 0 {
+	if n, err := RelUpdateExistingPivot(ctx, pvUserTags, u, "x", nil); err != nil || n != 0 {
 		t.Errorf("nothing to update = %d, %v", n, err)
 	}
 
@@ -393,7 +393,7 @@ func TestBelongsToManyAttachDetach(t *testing.T) {
 	if n != 1 {
 		t.Errorf("detach all = %d", n)
 	}
-	if ids, _ := pvUserRoles.AllRelatedIDs(ctx, &users[1]); len(ids) != 1 {
+	if ids, _ := RelAllRelatedIDs(ctx, pvUserRoles, &users[1]); len(ids) != 1 {
 		t.Errorf("other user's rows were detached: %v", ids)
 	}
 	// Attaching nothing runs no query.
@@ -425,11 +425,11 @@ func TestBelongsToManySyncAndToggle(t *testing.T) {
 	must(t, err)
 	assertChanges(t, "sync update", ch, nil, nil, []any{r2})
 
-	ch, err = pvUserRoles.SyncWithoutDetaching(ctx, u, r1)
+	ch, err = RelSyncWithoutDetaching(ctx, pvUserRoles, u, r1)
 	must(t, err)
 	assertChanges(t, "without detaching", ch, []any{r1}, nil, nil)
 
-	ch, err = pvUserRoles.SyncWithPivotValues(ctx, u, []int64{r1, r2}, map[string]any{"expires": "v"}, true)
+	ch, err = RelSyncWithPivotValues(ctx, pvUserRoles, u, []int64{r1, r2}, map[string]any{"expires": "v"}, true)
 	must(t, err)
 	assertChanges(t, "with pivot values", ch, nil, []any{r3}, []any{r1, r2})
 	got, err := relBelongsToManyQuery(ctx, pvUserRoles, u).Get(ctx)
@@ -440,13 +440,13 @@ func TestBelongsToManySyncAndToggle(t *testing.T) {
 		}
 	}
 
-	ch, err = pvUserRoles.Toggle(ctx, u, []int64{r1, r3, r3})
+	ch, err = RelToggle(ctx, pvUserRoles, u, []int64{r1, r3, r3})
 	must(t, err)
 	assertChanges(t, "toggle", ch, []any{r3}, []any{r1}, nil)
-	ch, err = pvUserRoles.Toggle(ctx, u, &roles[1], map[string]any{"expires": "t"})
+	ch, err = RelToggle(ctx, pvUserRoles, u, &roles[1], map[string]any{"expires": "t"})
 	must(t, err)
 	assertChanges(t, "toggle model", ch, nil, []any{r2}, nil)
-	ch, err = pvUserRoles.Toggle(ctx, u, []int64{})
+	ch, err = RelToggle(ctx, pvUserRoles, u, []int64{})
 	must(t, err)
 	assertChanges(t, "toggle none", ch, nil, nil, nil)
 
@@ -581,10 +581,10 @@ func TestBelongsToManyErrors(t *testing.T) {
 	checks := []func() error{
 		func() error { return wrong.Attach(ctx, u, 1) },
 		func() error { _, err := wrong.Detach(ctx, u); return err },
-		func() error { _, err := wrong.UpdateExistingPivot(ctx, u, 1, nil); return err },
-		func() error { _, err := wrong.AllRelatedIDs(ctx, u); return err },
+		func() error { _, err := RelUpdateExistingPivot(ctx, wrong, u, 1, nil); return err },
+		func() error { _, err := RelAllRelatedIDs(ctx, wrong, u); return err },
 		func() error { _, err := wrong.Sync(ctx, u, 1); return err },
-		func() error { _, err := wrong.Toggle(ctx, u, 1); return err },
+		func() error { _, err := RelToggle(ctx, wrong, u, 1); return err },
 		func() error { return relTouchBelongsToMany(ctx, wrong, u) },
 		func() error { return relBelongsToManySave(ctx, wrong, u, &roles[0], nil) },
 	}
@@ -629,13 +629,13 @@ func TestBelongsToManyErrors(t *testing.T) {
 	if _, err := badRelated.Sync(ctx, u, &roles[0]); err == nil {
 		t.Error("sync with a missing related key column")
 	}
-	if _, err := badRelated.Toggle(ctx, u, &roles[0]); err == nil {
+	if _, err := RelToggle(ctx, badRelated, u, &roles[0]); err == nil {
 		t.Error("toggle with a missing related key column")
 	}
 	if _, err := badRelated.Detach(ctx, u, &roles[0]); err == nil {
 		t.Error("detach with a missing related key column")
 	}
-	if _, err := badRelated.UpdateExistingPivot(ctx, u, &roles[0], nil); err == nil {
+	if _, err := RelUpdateExistingPivot(ctx, badRelated, u, &roles[0], nil); err == nil {
 		t.Error("update with a missing related key column")
 	}
 
@@ -644,8 +644,8 @@ func TestBelongsToManyErrors(t *testing.T) {
 	for i, fn := range []func() error{
 		func() error { return noTable.Attach(ctx, u, roles[0].ID) },
 		func() error { _, err := noTable.Sync(ctx, u, roles[0].ID); return err },
-		func() error { _, err := noTable.Toggle(ctx, u, roles[0].ID); return err },
-		func() error { _, err := noTable.UpdateExistingPivot(ctx, u, roles[0].ID, nil); return err },
+		func() error { _, err := RelToggle(ctx, noTable, u, roles[0].ID); return err },
+		func() error { _, err := RelUpdateExistingPivot(ctx, noTable, u, roles[0].ID, nil); return err },
 		func() error { return relTouchBelongsToMany(ctx, noTable, u) },
 		func() error { return relBelongsToManySave(ctx, noTable, u, &pvRole{Name: "n"}, nil) },
 	} {
@@ -662,7 +662,7 @@ func TestBelongsToManyErrors(t *testing.T) {
 	if _, err := bad.Sync(ctx, u, []PivotRecord{{ID: roles[1].ID, Attrs: map[string]any{"nope": 1}}}); err == nil {
 		t.Error("sync updating an unknown column")
 	}
-	if _, err := bad.Toggle(ctx, u, roles[0].ID, map[string]any{"nope": 1}); err == nil {
+	if _, err := RelToggle(ctx, bad, u, roles[0].ID, map[string]any{"nope": 1}); err == nil {
 		t.Error("toggle attaching an unknown column")
 	}
 
@@ -770,7 +770,7 @@ func TestBelongsToManyThroughRelationAPI(t *testing.T) {
 		t.Fatalf("roles = %v", got)
 	}
 	for i := range got {
-		if !pvUserRoles.Loaded(&got[i]) {
+		if !RelLoaded(pvUserRoles, &got[i]) {
 			t.Errorf("%s: roles not loaded", got[i].Name)
 		}
 	}
@@ -802,7 +802,7 @@ func TestBelongsToManyThroughRelationAPI(t *testing.T) {
 	u := users[2]
 	must(t, pvUserRoles.Save(ctx, &u, &pvRole{Name: "fresh"}))
 	must(t, Load(ctx, &u, pvUserRoles))
-	if len(u.Roles) != 1 || u.Roles[0].Name != "fresh" || !pvUserRoles.Loaded(&u) {
+	if len(u.Roles) != 1 || u.Roles[0].Name != "fresh" || !RelLoaded(pvUserRoles, &u) {
 		t.Errorf("loaded roles = %v", u.Roles)
 	}
 	rs, err := pvUserRoles.Query(ctx, &users[0]).WherePivot("pv_role_id", roles[0].ID).Get(ctx)

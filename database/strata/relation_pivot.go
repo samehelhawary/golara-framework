@@ -812,10 +812,10 @@ func relDetach[P, R any](ctx context.Context, r *Relation[P, R], pr *pivotRelati
 	return b.Delete(ctx)
 }
 
-// UpdateExistingPivot updates the pivot row linking p to id with attrs
+// RelUpdateExistingPivot updates the pivot row linking p to id with attrs
 // (and the pivot updated_at with timestamps) and returns the number of
 // rows updated.
-func (r *Relation[P, R]) UpdateExistingPivot(ctx context.Context, p *P, id any, attrs map[string]any) (int64, error) {
+func RelUpdateExistingPivot[P, R any](ctx context.Context, r *Relation[P, R], p *P, id any, attrs map[string]any) (int64, error) {
 	pr, err := relPivot(r)
 	if err != nil {
 		return 0, err
@@ -852,8 +852,8 @@ func relUpdateExisting[P, R any](ctx context.Context, r *Relation[P, R], pr *piv
 	return b.Where(pr.keys.relatedPivotKey, "=", recs[0].ID).Update(ctx, values)
 }
 
-// AllRelatedIDs returns the related keys of p's pivot rows.
-func (r *Relation[P, R]) AllRelatedIDs(ctx context.Context, p *P) ([]any, error) {
+// RelAllRelatedIDs returns the related keys of p's pivot rows.
+func RelAllRelatedIDs[P, R any](ctx context.Context, r *Relation[P, R], p *P) ([]any, error) {
 	pr, err := relPivot(r)
 	if err != nil {
 		return nil, err
@@ -876,13 +876,13 @@ func (r *Relation[P, R]) Sync(ctx context.Context, p *P, ids any) (SyncChanges, 
 	return relSync(ctx, r, p, ids, nil, true)
 }
 
-// SyncWithoutDetaching is Sync without detaching the models not in ids.
-func (r *Relation[P, R]) SyncWithoutDetaching(ctx context.Context, p *P, ids any) (SyncChanges, error) {
+// RelSyncWithoutDetaching is Sync without detaching the models not in ids.
+func RelSyncWithoutDetaching[P, R any](ctx context.Context, r *Relation[P, R], p *P, ids any) (SyncChanges, error) {
 	return relSync(ctx, r, p, ids, nil, false)
 }
 
-// SyncWithPivotValues is Sync with the same pivot attributes for every id.
-func (r *Relation[P, R]) SyncWithPivotValues(ctx context.Context, p *P, ids any, values map[string]any, detaching bool) (SyncChanges, error) {
+// RelSyncWithPivotValues is Sync with the same pivot attributes for every id.
+func RelSyncWithPivotValues[P, R any](ctx context.Context, r *Relation[P, R], p *P, ids any, values map[string]any, detaching bool) (SyncChanges, error) {
 	return relSync(ctx, r, p, ids, values, detaching)
 }
 
@@ -960,9 +960,9 @@ func relSync[P, R any](ctx context.Context, r *Relation[P, R], p *P, ids any, va
 	return changes, nil
 }
 
-// Toggle detaches the ids that are linked to p and attaches the others
+// RelToggle detaches the ids that are linked to p and attaches the others
 // (the source's toggle).
-func (r *Relation[P, R]) Toggle(ctx context.Context, p *P, ids any, attrs ...map[string]any) (SyncChanges, error) {
+func RelToggle[P, R any](ctx context.Context, r *Relation[P, R], p *P, ids any, attrs ...map[string]any) (SyncChanges, error) {
 	changes := SyncChanges{Attached: []any{}, Detached: []any{}, Updated: []any{}}
 	pr, err := relPivot(r)
 	if err != nil {

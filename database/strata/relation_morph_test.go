@@ -281,7 +281,7 @@ func TestMorphToNestedAndConstrained(t *testing.T) {
 	}
 
 	log.reset()
-	comments, err := base().With(mpCommentable.MorphWith(map[string][]any{"post": {"author"}})).Get(ctx)
+	comments, err := base().With(RelMorphWith(mpCommentable, map[string][]any{"post": {"author"}})).Get(ctx)
 	must(t, err)
 	if log.count() != 4 {
 		t.Fatalf("%d queries, want 4: %q", log.count(), log.sql)
@@ -292,7 +292,7 @@ func TestMorphToNestedAndConstrained(t *testing.T) {
 	}
 
 	// Per-type constraints.
-	loads := mpCommentable.MorphConstrain(map[string]any{
+	loads := RelMorphConstrain(mpCommentable, map[string]any{
 		"video": func(q *Q[mpVideo]) { q.Where("title", "v2") },
 	}).MorphWith(map[string][]any{"post": {"author"}}).MorphWith(map[string][]any{"post": {"comments"}}).
 		MorphConstrain(map[string]any{"post": func(q *Q[mpPost]) { q.Where("title", "p1") }})
@@ -336,7 +336,7 @@ func TestMorphToNestedAndConstrained(t *testing.T) {
 	// Constraints of the wrong shape.
 	for name, with := range map[string]any{
 		"typed constrain": mpCommentable.Constrain(func(*Q[Morph]) {}),
-		"bad type fn":     mpCommentable.MorphConstrain(map[string]any{"post": func(*Q[mpVideo]) {}}),
+		"bad type fn":     RelMorphConstrain(mpCommentable, map[string]any{"post": func(*Q[mpVideo]) {}}),
 	} {
 		if _, err := base().With(with).Get(ctx); err == nil {
 			t.Errorf("%s: no error", name)
@@ -369,7 +369,7 @@ func TestMorphToLoadMissing(t *testing.T) {
 	}
 	// Nested loads go to the loaded models, per type.
 	log.reset()
-	must(t, LoadMissingMany(ctx, comments, mpCommentable.MorphWith(map[string][]any{"post": {"author"}, "video": {"comments"}})))
+	must(t, LoadMissingMany(ctx, comments, RelMorphWith(mpCommentable, map[string][]any{"post": {"author"}, "video": {"comments"}})))
 	if log.count() != 2 {
 		t.Errorf("nested: %d queries %q", log.count(), log.sql)
 	}
@@ -541,17 +541,17 @@ func TestMorphToMany(t *testing.T) {
 	if len(ch.Attached) != 1 || len(ch.Detached) != 1 {
 		t.Errorf("sync = %+v", ch)
 	}
-	ids, err := mpVideoTags.AllRelatedIDs(ctx, &w.video1)
+	ids, err := RelAllRelatedIDs(ctx, mpVideoTags, &w.video1)
 	must(t, err)
 	if len(ids) != 1 {
 		t.Errorf("video tags after post sync = %v", ids)
 	}
-	n, err := mpPostTags.UpdateExistingPivot(ctx, &w.post1, w.tags[2].ID, map[string]any{})
+	n, err := RelUpdateExistingPivot(ctx, mpPostTags, &w.post1, w.tags[2].ID, map[string]any{})
 	must(t, err)
 	if n != 1 {
 		t.Errorf("update existing = %d", n)
 	}
-	if _, err := mpPostTags.Toggle(ctx, &w.post1, []any{w.tags[2].ID}); err != nil {
+	if _, err := RelToggle(ctx, mpPostTags, &w.post1, []any{w.tags[2].ID}); err != nil {
 		t.Fatal(err)
 	}
 	n, err = mpPostTags.Detach(ctx, &w.post1)
@@ -559,7 +559,7 @@ func TestMorphToMany(t *testing.T) {
 	if n != 1 {
 		t.Errorf("detach all = %d", n)
 	}
-	if ids, _ := mpVideoTags.AllRelatedIDs(ctx, &w.video1); len(ids) != 1 {
+	if ids, _ := RelAllRelatedIDs(ctx, mpVideoTags, &w.video1); len(ids) != 1 {
 		t.Errorf("video tags after post detach = %v", ids)
 	}
 	must(t, mpTagVideos.Attach(ctx, &w.tags[0], w.video2.ID))
@@ -733,7 +733,7 @@ func TestMorphToTouchOnSave(t *testing.T) {
 	if !v.UpdatedAt.Equal(clock.Now().Truncate(time.Second)) {
 		t.Errorf("video not touched on save: %v", v.UpdatedAt)
 	}
-	if mpCommentable.Is(&c, &Morph{}) {
+	if RelIs(mpCommentable, &c, &Morph{}) {
 		t.Error("Is on a morphTo relation must be false")
 	}
 }

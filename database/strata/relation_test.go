@@ -75,11 +75,11 @@ func TestEagerLoadNested(t *testing.T) {
 				t.Errorf("eager SQL = %q", log.sql[1:])
 			}
 			for i, u := range users {
-				if len(u.Posts) != 5 || !rlUserRel.Posts.Loaded(&users[i]) || !RelationLoaded(&users[i], "posts") {
+				if len(u.Posts) != 5 || !RelLoaded(rlUserRel.Posts, &users[i]) || !RelationLoaded(&users[i], "posts") {
 					t.Fatalf("user %s posts = %d", u.Name, len(u.Posts))
 				}
 				for j, p := range u.Posts {
-					if p.UserID != u.ID || len(p.Comments) != 2 || !rlPostRel.Comments.Loaded(&u.Posts[j]) {
+					if p.UserID != u.ID || len(p.Comments) != 2 || !RelLoaded(rlPostRel.Comments, &u.Posts[j]) {
 						t.Fatalf("post %s comments %d", p.Title, len(p.Comments))
 					}
 					if !strings.HasPrefix(p.Comments[0].Body, p.Title+"-") {
@@ -116,7 +116,7 @@ func TestEagerLoadBelongsTo(t *testing.T) {
 	log.reset()
 	only, err := Query[rlPost](ctx).Where("title", "orphan").With("author").Get(ctx)
 	must(t, err)
-	if log.count() != 1 || only[0].Author != nil || !rlPostRel.Author.Loaded(&only[0]) {
+	if log.count() != 1 || only[0].Author != nil || !RelLoaded(rlPostRel.Author, &only[0]) {
 		t.Errorf("orphan: %d queries, author %v", log.count(), only[0].Author)
 	}
 }
@@ -159,7 +159,7 @@ func TestEagerLoadConstraints(t *testing.T) {
 
 	users, err = Query[rlUser](ctx).With(map[string]any{"posts": published, "posts.comments": func(q *Q[rlComment]) { q.Where("body", "nope") }}).Get(ctx)
 	must(t, err)
-	if len(users[1].Posts) != 1 || len(users[1].Posts[0].Comments) != 0 || !rlPostRel.Comments.Loaded(&users[1].Posts[0]) {
+	if len(users[1].Posts) != 1 || len(users[1].Posts[0].Comments) != 0 || !RelLoaded(rlPostRel.Comments, &users[1].Posts[0]) {
 		t.Errorf("map constraints = %+v", users[1].Posts)
 	}
 
@@ -176,7 +176,7 @@ func TestEagerLoadConstraints(t *testing.T) {
 		t.Errorf("nested columns SQL %q", log.sql[2])
 	}
 	log.reset()
-	_, err = Query[rlUser](ctx).With(rlUserRel.Posts.Select("id", "user_id").Constrain(published).With("comments")).Get(ctx)
+	_, err = Query[rlUser](ctx).With(RelSelect(rlUserRel.Posts, "id", "user_id").Constrain(published).With("comments")).Get(ctx)
 	must(t, err)
 	if log.count() != 3 || !strings.HasPrefix(log.sql[1], `select "id", "user_id" from "rl_posts"`) {
 		t.Errorf("typed select %q", log.sql)
@@ -364,31 +364,31 @@ func TestSetUnsetRelation(t *testing.T) {
 	ctx, _, _ := rlSetup(t)
 	users := rlSeed(ctx, t, 1, 2, 0)
 	u := users[0]
-	must(t, rlUserRel.Posts.Set(&u, rlPost{Title: "a"}))
-	if len(u.Posts) != 1 || !rlUserRel.Posts.Loaded(&u) {
+	must(t, RelSet(rlUserRel.Posts, &u, rlPost{Title: "a"}))
+	if len(u.Posts) != 1 || !RelLoaded(rlUserRel.Posts, &u) {
 		t.Error("set many")
 	}
-	must(t, rlUserRel.Posts.Set(&u))
+	must(t, RelSet(rlUserRel.Posts, &u))
 	if u.Posts == nil || len(u.Posts) != 0 {
 		t.Error("set many empty")
 	}
-	must(t, rlUserRel.Profile.Set(&u, rlProfile{Bio: "x"}))
+	must(t, RelSet(rlUserRel.Profile, &u, rlProfile{Bio: "x"}))
 	if u.Profile == nil || u.Profile.Bio != "x" {
 		t.Error("set one")
 	}
-	must(t, rlUserRel.Profile.Set(&u))
-	if u.Profile != nil || !rlUserRel.Profile.Loaded(&u) {
+	must(t, RelSet(rlUserRel.Profile, &u))
+	if u.Profile != nil || !RelLoaded(rlUserRel.Profile, &u) {
 		t.Error("set one empty")
 	}
-	rlUserRel.Profile.Unset(&u)
-	if rlUserRel.Profile.Loaded(&u) {
+	RelUnset(rlUserRel.Profile, &u)
+	if RelLoaded(rlUserRel.Profile, &u) {
 		t.Error("unset one")
 	}
 	must(t, UnsetRelation(&u))
 	if u.Posts != nil || RelationLoaded(&u, "posts") || RelationLoaded(&u, "nope") {
 		t.Error("unset all")
 	}
-	must(t, rlUserRel.Posts.Set(&u))
+	must(t, RelSet(rlUserRel.Posts, &u))
 	must(t, UnsetRelation(&u, "profile"))
 	if !RelationLoaded(&u, "posts") {
 		t.Error("unset named cleared another")
@@ -397,10 +397,10 @@ func TestSetUnsetRelation(t *testing.T) {
 		t.Error("unregistered")
 	}
 	bad := &Relation[rlPost, rlUser]{Name: "x", Kind: BelongsTo}
-	if bad.Set(&rlPost{}) == nil || bad.Loaded(&rlPost{}) {
+	if RelSet(bad, &rlPost{}) == nil || RelLoaded(bad, &rlPost{}) {
 		t.Error("unresolvable relation")
 	}
-	bad.Unset(&rlPost{})
+	RelUnset(bad, &rlPost{})
 	// Relations past the 64th use the overflow map.
 	var st State
 	st.setRelationLoaded(70, true)
@@ -509,16 +509,16 @@ func TestRelationWrites(t *testing.T) {
 		t.Errorf("save = %+v", p)
 	}
 	many := []rlPost{{Title: "m1"}, {Title: "m2"}}
-	must(t, rlUserRel.Posts.SaveMany(ctx, u, many))
+	must(t, RelSaveMany(ctx, rlUserRel.Posts, u, many))
 	if many[1].UserID != u.ID || many[1].ID == 0 {
 		t.Errorf("save many = %+v", many)
 	}
-	made, err := rlUserRel.Posts.Make(ctx, u, map[string]any{"title": "made"})
+	made, err := RelMake(ctx, rlUserRel.Posts, u, map[string]any{"title": "made"})
 	must(t, err)
 	if made.UserID != u.ID || Exists(&made) {
 		t.Errorf("make = %+v", made)
 	}
-	created, err := rlUserRel.Posts.CreateMany(ctx, u, []map[string]any{{"title": "c1"}, {"title": "c2"}})
+	created, err := RelCreateMany(ctx, rlUserRel.Posts, u, []map[string]any{{"title": "c1"}, {"title": "c2"}})
 	must(t, err)
 	if len(created) != 2 || created[0].UserID != u.ID {
 		t.Errorf("create many = %+v", created)
@@ -527,55 +527,55 @@ func TestRelationWrites(t *testing.T) {
 	if _, err := rlUserRel.Posts.Create(ctx, u, map[string]any{"title": "x", "user_id": 99}); err != nil {
 		t.Errorf("create discards guarded: %v", err)
 	}
-	forced, err := rlUserRel.Posts.ForceCreate(ctx, u, map[string]any{"title": "forced", "created_at": time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)})
+	forced, err := RelForceCreate(ctx, rlUserRel.Posts, u, map[string]any{"title": "forced", "created_at": time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)})
 	must(t, err)
 	if forced.CreatedAt.Year() != 2020 || forced.UserID != u.ID {
 		t.Errorf("force create = %+v", forced)
 	}
-	if _, err := rlUserRel.Posts.CreateMany(ctx, u, []map[string]any{{"title": func() {}}}); err == nil {
+	if _, err := RelCreateMany(ctx, rlUserRel.Posts, u, []map[string]any{{"title": func() {}}}); err == nil {
 		t.Error("create many with a bad value")
 	}
 
 	// FirstOrNew / FirstOrCreate / UpdateOrCreate / CreateOrFirst.
-	got, err := rlUserRel.Posts.FirstOrNew(ctx, u, map[string]any{"title": "saved"}, nil)
+	got, err := RelFirstOrNew(ctx, rlUserRel.Posts, u, map[string]any{"title": "saved"}, nil)
 	must(t, err)
 	if got.ID != p.ID {
 		t.Errorf("first or new found %+v", got)
 	}
-	got, err = rlUserRel.Posts.FirstOrNew(ctx, &users[1], map[string]any{"title": "saved"}, map[string]any{"published": true})
+	got, err = RelFirstOrNew(ctx, rlUserRel.Posts, &users[1], map[string]any{"title": "saved"}, map[string]any{"published": true})
 	must(t, err)
 	if Exists(&got) || got.UserID != users[1].ID || !got.Published {
 		t.Errorf("first or new made %+v", got)
 	}
-	got, err = rlUserRel.Posts.FirstOrCreate(ctx, &users[1], map[string]any{"title": "foc"}, nil)
+	got, err = RelFirstOrCreate(ctx, rlUserRel.Posts, &users[1], map[string]any{"title": "foc"}, nil)
 	must(t, err)
 	if !WasRecentlyCreated(&got) || got.UserID != users[1].ID {
 		t.Errorf("first or create %+v", got)
 	}
-	again, err := rlUserRel.Posts.FirstOrCreate(ctx, &users[1], map[string]any{"title": "foc"}, nil)
+	again, err := RelFirstOrCreate(ctx, rlUserRel.Posts, &users[1], map[string]any{"title": "foc"}, nil)
 	must(t, err)
 	if again.ID != got.ID {
 		t.Error("first or create created twice")
 	}
-	upd, err := rlUserRel.Posts.UpdateOrCreate(ctx, &users[1], map[string]any{"title": "foc"}, map[string]any{"published": true})
+	upd, err := RelUpdateOrCreate(ctx, rlUserRel.Posts, &users[1], map[string]any{"title": "foc"}, map[string]any{"published": true})
 	must(t, err)
 	if upd.ID != got.ID || !upd.Published {
 		t.Errorf("update or create %+v", upd)
 	}
-	prof, err := rlUserRel.Profile.CreateOrFirst(ctx, u, map[string]any{"bio": "one"}, nil)
+	prof, err := RelCreateOrFirst(ctx, rlUserRel.Profile, u, map[string]any{"bio": "one"}, nil)
 	must(t, err)
-	dup, err := rlUserRel.Profile.CreateOrFirst(ctx, u, map[string]any{"bio": "one"}, nil)
+	dup, err := RelCreateOrFirst(ctx, rlUserRel.Profile, u, map[string]any{"bio": "one"}, nil)
 	must(t, err)
 	if dup.ID != prof.ID || *prof.UserID != u.ID {
 		t.Errorf("create or first %+v %+v", prof, dup)
 	}
-	if _, err := rlUserRel.Profile.CreateOrFirst(ctx, u, map[string]any{"bio": "other"}, nil); err == nil {
+	if _, err := RelCreateOrFirst(ctx, rlUserRel.Profile, u, map[string]any{"bio": "other"}, nil); err == nil {
 		t.Error("create or first without a match hid the violation")
 	}
 	// In a transaction the insert runs in a savepoint.
 	conn, _ := relRelatedConn(ctx, rlUserRel.Profile)
 	must(t, conn.Transaction(ctx, func(ctx context.Context) error {
-		d, err := rlUserRel.Profile.CreateOrFirst(ctx, u, map[string]any{"bio": "one"}, nil)
+		d, err := RelCreateOrFirst(ctx, rlUserRel.Profile, u, map[string]any{"bio": "one"}, nil)
 		if err == nil && d.ID != prof.ID {
 			t.Error("tx create or first")
 		}
@@ -585,28 +585,28 @@ func TestRelationWrites(t *testing.T) {
 	// BelongsTo: associate, associate a key, dissociate.
 	var post rlPost
 	must(t, rlPostRel.Author.Associate(&post, &users[1]))
-	if post.UserID != users[1].ID || post.Author != &users[1] || !rlPostRel.Author.Loaded(&post) {
+	if post.UserID != users[1].ID || post.Author != &users[1] || !RelLoaded(rlPostRel.Author, &post) {
 		t.Errorf("associate %+v", post)
 	}
-	if !rlPostRel.Author.Is(&post, &users[1]) || rlPostRel.Author.Is(&post, &users[0]) || !rlPostRel.Author.IsNot(&post, &users[0]) {
+	if !RelIs(rlPostRel.Author, &post, &users[1]) || RelIs(rlPostRel.Author, &post, &users[0]) || !RelIsNot(rlPostRel.Author, &post, &users[0]) {
 		t.Error("is")
 	}
-	must(t, rlPostRel.Author.AssociateKey(&post, users[0].ID))
-	if post.UserID != users[0].ID || post.Author != nil || rlPostRel.Author.Loaded(&post) {
+	must(t, RelAssociateKey(rlPostRel.Author, &post, users[0].ID))
+	if post.UserID != users[0].ID || post.Author != nil || RelLoaded(rlPostRel.Author, &post) {
 		t.Errorf("associate key %+v", post)
 	}
 	must(t, rlPostRel.Author.Associate(&post, nil))
-	if post.UserID != 0 || post.Author != nil || rlPostRel.Author.Is(&post, &users[0]) || rlPostRel.Author.Is(&post, nil) {
+	if post.UserID != 0 || post.Author != nil || RelIs(rlPostRel.Author, &post, &users[0]) || RelIs(rlPostRel.Author, &post, nil) {
 		t.Errorf("dissociate %+v", post)
 	}
-	if !rlUserRel.Profile.Is(u, &prof) || rlUserRel.Posts.Is(u, &p) {
+	if !RelIs(rlUserRel.Profile, u, &prof) || RelIs(rlUserRel.Posts, u, &p) {
 		t.Error("hasOne is / hasMany is")
 	}
 
 	// Kinds that do not support an operation.
 	for name, err := range map[string]error{
 		"associate hasMany": rlUserRel.Posts.Associate(u, &p),
-		"key hasMany":       rlUserRel.Posts.AssociateKey(u, 1),
+		"key hasMany":       RelAssociateKey(rlUserRel.Posts, u, 1),
 		"dissociate":        rlUserRel.Posts.Dissociate(u),
 		"save belongsTo":    rlPostRel.Author.Save(ctx, &post, u),
 	} {
@@ -615,21 +615,21 @@ func TestRelationWrites(t *testing.T) {
 		}
 	}
 	for _, f := range []func() error{
-		func() error { _, err := rlPostRel.Author.Make(ctx, &post, nil); return err },
+		func() error { _, err := RelMake(ctx, rlPostRel.Author, &post, nil); return err },
 		func() error { _, err := rlPostRel.Author.Create(ctx, &post, nil); return err },
-		func() error { _, err := rlPostRel.Author.ForceCreate(ctx, &post, nil); return err },
-		func() error { _, err := rlPostRel.Author.FirstOrNew(ctx, &post, nil, nil); return err },
-		func() error { _, err := rlPostRel.Author.FirstOrCreate(ctx, &post, nil, nil); return err },
-		func() error { _, err := rlPostRel.Author.CreateOrFirst(ctx, &post, nil, nil); return err },
-		func() error { _, err := rlPostRel.Author.UpdateOrCreate(ctx, &post, nil, nil); return err },
-		func() error { _, err := rlUserRel.Posts.Make(ctx, u, map[string]any{"nope": 1}); return err },
+		func() error { _, err := RelForceCreate(ctx, rlPostRel.Author, &post, nil); return err },
+		func() error { _, err := RelFirstOrNew(ctx, rlPostRel.Author, &post, nil, nil); return err },
+		func() error { _, err := RelFirstOrCreate(ctx, rlPostRel.Author, &post, nil, nil); return err },
+		func() error { _, err := RelCreateOrFirst(ctx, rlPostRel.Author, &post, nil, nil); return err },
+		func() error { _, err := RelUpdateOrCreate(ctx, rlPostRel.Author, &post, nil, nil); return err },
+		func() error { _, err := RelMake(ctx, rlUserRel.Posts, u, map[string]any{"nope": 1}); return err },
 		func() error { _, err := rlUserRel.Posts.Create(ctx, u, map[string]any{"nope": 1}); return err },
-		func() error { _, err := rlUserRel.Posts.ForceCreate(ctx, u, map[string]any{"nope": 1}); return err },
-		func() error { return rlUserRel.Posts.SaveMany(ctx, u, []rlPost{{UserID: 0, Title: "x"}, {}}) },
+		func() error { _, err := RelForceCreate(ctx, rlUserRel.Posts, u, map[string]any{"nope": 1}); return err },
+		func() error { return RelSaveMany(ctx, rlUserRel.Posts, u, []rlPost{{UserID: 0, Title: "x"}, {}}) },
 	} {
 		_ = f()
 	}
-	if _, err := rlUserRel.Posts.ForceCreate(ctx, u, map[string]any{"nope": 1}); err == nil {
+	if _, err := RelForceCreate(ctx, rlUserRel.Posts, u, map[string]any{"nope": 1}); err == nil {
 		t.Error("force create unknown column")
 	}
 }
@@ -739,7 +739,7 @@ func TestRefreshReloadsRelations(t *testing.T) {
 	_, err = rlUserRel.Posts.Create(ctx, &u, map[string]any{"title": "new"})
 	must(t, err)
 	must(t, Refresh(ctx, &u))
-	if len(u.Posts) != 3 || !rlUserRel.Posts.Loaded(&u) {
+	if len(u.Posts) != 3 || !RelLoaded(rlUserRel.Posts, &u) {
 		t.Errorf("refresh posts = %d", len(u.Posts))
 	}
 	plain, err := FindOrFail[rlUser](ctx, users[0].ID)

@@ -60,10 +60,10 @@ func TestQueueableRelationshipsReturnsOnlyRelationsCommonToAllModels(t *testing.
 	// testQueueableRelationshipsIgnoreCollectionKeys
 	var a, b rlUser
 	post := rlPost{}
-	must(t, rlPostRel.Comments.Set(&post))
-	must(t, rlUserRel.Posts.Set(&a, post))
-	must(t, rlUserRel.Profile.Set(&a, rlProfile{}))
-	must(t, rlUserRel.Posts.Set(&b))
+	must(t, RelSet(rlPostRel.Comments, &post))
+	must(t, RelSet(rlUserRel.Posts, &a, post))
+	must(t, RelSet(rlUserRel.Profile, &a, rlProfile{}))
+	must(t, RelSet(rlUserRel.Posts, &b))
 	if got := QueueableRelations(&a); !slices.Equal(got, []string{"posts", "posts.comments", "profile"}) {
 		t.Errorf("relations of a %q", got)
 	}

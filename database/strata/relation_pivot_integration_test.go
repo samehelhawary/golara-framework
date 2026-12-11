@@ -45,11 +45,11 @@ func TestIntegrationBelongsToMany(t *testing.T) {
 			ch, err := pvUserRoles.Sync(ctx, &users[1], []PivotRecord{{ID: roles[1].ID}, {ID: roles[2].ID, Attrs: map[string]any{"expires": "later"}}})
 			must(t, err)
 			assertChanges(t, "sync", ch, []any{roles[1].ID, roles[2].ID}, nil, nil)
-			ch, err = pvUserRoles.Toggle(ctx, &users[1], []int64{roles[1].ID, roles[0].ID})
+			ch, err = RelToggle(ctx, pvUserRoles, &users[1], []int64{roles[1].ID, roles[0].ID})
 			must(t, err)
 			assertChanges(t, "toggle", ch, []any{roles[0].ID}, []any{roles[1].ID}, nil)
 			clock.Travel(time.Hour)
-			n, err := pvUserRoles.UpdateExistingPivot(ctx, &users[0], roles[0].ID, map[string]any{"expires": "now"})
+			n, err := RelUpdateExistingPivot(ctx, pvUserRoles, &users[0], roles[0].ID, map[string]any{"expires": "now"})
 			must(t, err)
 			if n != 1 {
 				t.Errorf("updated = %d", n)

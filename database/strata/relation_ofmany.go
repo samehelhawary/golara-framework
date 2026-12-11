@@ -238,13 +238,13 @@ func relOneOfMany[P, R any](ctx context.Context, r *Relation[P, R], conn *databa
 	return q
 }
 
-// IsCurrent reports whether m is the model the one relation returns for
+// RelIsCurrent reports whether m is the model the one relation returns for
 // p, with a query where Is compares keys alone (the source framework's
 // is() on a one-of-many or a HasOneThrough relation): for a one-of-many
 // HasOne or MorphOne, the keys must match and m must be the row the
 // aggregate picks; for a HasOneThrough, p's key must be set and m must
 // be among the relation's rows. Other relations answer as Is.
-func (r *Relation[P, R]) IsCurrent(ctx context.Context, p *P, m *R) (bool, error) {
+func RelIsCurrent[P, R any](ctx context.Context, r *Relation[P, R], p *P, m *R) (bool, error) {
 	if m == nil {
 		return false, nil
 	}
@@ -256,8 +256,8 @@ func (r *Relation[P, R]) IsCurrent(ctx context.Context, p *P, m *R) (bool, error
 		if _, _, ok := matchKey(r.pm.Value(p, r.pCol)); !ok {
 			return false, nil
 		}
-	case !relIsOneOfMany(r) || !r.Is(p, m):
-		return r.Is(p, m), nil
+	case !relIsOneOfMany(r) || !RelIs(r, p, m):
+		return RelIs(r, p, m), nil
 	}
 	return r.Query(ctx, p).WhereKey(r.rm.key(m)).Exists(ctx)
 }

@@ -407,22 +407,22 @@ func TestPush(t *testing.T) {
 	}
 
 	empty := wmNode{Name: "empty"}
-	must(t, wmNodeRel.Parent.Set(&empty))
-	must(t, wmNodeRel.Children.Set(&empty))
+	must(t, RelSet(wmNodeRel.Parent, &empty))
+	must(t, RelSet(wmNodeRel.Children, &empty))
 	must(t, Push(ctx, &empty))
 	if empty.ID != 2 || empty.Parent != nil || len(empty.Children) != 0 {
 		t.Fatalf("empty relations = %+v", empty)
 	}
 
 	one := wmNode{Name: "one"}
-	must(t, wmNodeRel.Parent.Set(&one, wmNode{Name: "related1"}))
+	must(t, RelSet(wmNodeRel.Parent, &one, wmNode{Name: "related1"}))
 	must(t, Push(ctx, &one))
 	if one.ID != 3 || one.Parent.ID != 4 || !Exists(one.Parent) {
 		t.Fatalf("one relation = %+v %+v", one, one.Parent)
 	}
 
 	many := wmNode{Name: "many"}
-	must(t, wmNodeRel.Children.Set(&many, wmNode{Name: "related1b"}, wmNode{Name: "related2"}))
+	must(t, RelSet(wmNodeRel.Children, &many, wmNode{Name: "related1b"}, wmNode{Name: "related2"}))
 	must(t, Push(ctx, &many))
 	if many.ID != 5 || many.Children[0].ID != 6 || many.Children[1].ID != 7 {
 		t.Fatalf("many relation = %+v", many)
@@ -440,7 +440,7 @@ func TestPush(t *testing.T) {
 		t.Error("unregistered")
 	}
 	bad := wmNode{Name: "bad"}
-	must(t, wmNodeRel.Children.Set(&bad, wmNode{Name: strings.Repeat("x", 3)}))
+	must(t, RelSet(wmNodeRel.Children, &bad, wmNode{Name: strings.Repeat("x", 3)}))
 	FlushEventListeners[wmNode]()
 	t.Cleanup(FlushEventListeners[wmNode])
 	halt := errors.New("halt")
@@ -458,7 +458,7 @@ func TestPush(t *testing.T) {
 		t.Errorf("own error = %v", err)
 	}
 	bad3 := wmNode{Name: "bad3"}
-	must(t, wmNodeRel.Parent.Set(&bad3, wmNode{Name: "xxx"}))
+	must(t, RelSet(wmNodeRel.Parent, &bad3, wmNode{Name: "xxx"}))
 	if err := Push(ctx, &bad3); !errors.Is(err, halt) {
 		t.Errorf("one error = %v", err)
 	}
@@ -468,15 +468,15 @@ func TestPush(t *testing.T) {
 func TestPushCircularRelations(t *testing.T) {
 	ctx, log, _ := wmSetup(t)
 	parent := &wmNode{ID: 1, Name: "parent"}
-	must(t, wmNodeRel.Parent.Set(parent))
+	must(t, RelSet(wmNodeRel.Parent, parent))
 	parent.Parent = parent
 	children := []wmNode{{ID: 2, ParentID: 1, Name: "c1"}, {ID: 3, ParentID: 1, Name: "c2"}}
 	for i := range children {
-		must(t, wmNodeRel.Parent.Set(&children[i]))
+		must(t, RelSet(wmNodeRel.Parent, &children[i]))
 		children[i].Parent = parent
-		must(t, wmNodeRel.Children.Set(&children[i]))
+		must(t, RelSet(wmNodeRel.Children, &children[i]))
 	}
-	must(t, wmNodeRel.Children.Set(parent))
+	must(t, RelSet(wmNodeRel.Children, parent))
 	parent.Children = children
 	log.reset()
 	must(t, Push(ctx, parent))
@@ -493,23 +493,23 @@ func TestPushCircularRelations(t *testing.T) {
 func TestPushMorphAndPivot(t *testing.T) {
 	ctx, _, _ := mpSetup(t)
 	c := mpComment{Body: "hi"}
-	must(t, mpCommentable.Set(&c, Morph{Type: "post", Model: &mpPost{Title: "p"}}))
+	must(t, RelSet(mpCommentable, &c, Morph{Type: "post", Model: &mpPost{Title: "p"}}))
 	must(t, Push(ctx, &c))
 	p, _ := As[mpPost](c.Commentable)
 	if c.ID == 0 || p.ID == 0 {
 		t.Errorf("morph push = %+v %+v", c, p)
 	}
 	none := mpComment{Body: "none"}
-	must(t, mpCommentable.Set(&none))
+	must(t, RelSet(mpCommentable, &none))
 	must(t, Push(ctx, &none))
 	odd := mpComment{Body: "odd"}
-	must(t, mpCommentable.Set(&odd, Morph{Type: "nope", Model: &mpPost{}}))
+	must(t, RelSet(mpCommentable, &odd, Morph{Type: "nope", Model: &mpPost{}}))
 	must(t, Push(ctx, &odd))
 	wrong := mpComment{Body: "wrong"}
-	must(t, mpCommentable.Set(&wrong, Morph{Type: "post", Model: &mpVideo{}}))
+	must(t, RelSet(mpCommentable, &wrong, Morph{Type: "post", Model: &mpVideo{}}))
 	must(t, Push(ctx, &wrong))
 	post := mpPost{Title: "tagged"}
-	must(t, mpPostTags.Set(&post, mpTag{Name: "go"}))
+	must(t, RelSet(mpPostTags, &post, mpTag{Name: "go"}))
 	must(t, Push(ctx, &post))
 	if post.Tags[0].ID == 0 {
 		t.Errorf("pivot push = %+v", post.Tags)
@@ -530,7 +530,7 @@ func TestDiscardChanges(t *testing.T) {
 
 	c := wmCounter{Name: "a", Foo: 1}
 	must(t, Create(ctx, &c))
-	must(t, wmNodeRel.Children.Set(&n, wmNode{Name: "kept"}))
+	must(t, RelSet(wmNodeRel.Children, &n, wmNode{Name: "kept"}))
 	c.Foo = 9
 	c.Name = "b"
 	if !IsDirty(&c) {
@@ -543,7 +543,7 @@ func TestDiscardChanges(t *testing.T) {
 	// Relations stay as they are.
 	saved := wmNode{Name: "n"}
 	must(t, Create(ctx, &saved))
-	must(t, wmNodeRel.Children.Set(&saved, wmNode{Name: "kept"}))
+	must(t, RelSet(wmNodeRel.Children, &saved, wmNode{Name: "kept"}))
 	saved.Name = "changed"
 	must(t, DiscardChanges(&saved))
 	if saved.Name != "n" || len(saved.Children) != 1 || !wmNodeRel.Children.isLoaded(&saved) {

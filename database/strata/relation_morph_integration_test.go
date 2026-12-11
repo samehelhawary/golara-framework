@@ -23,7 +23,7 @@ func TestIntegrationMorphRelations(t *testing.T) {
 
 			log.reset()
 			comments, err := Query[mpComment](ctx).Where("commentable_type", "!=", "").
-				With(mpCommentable.MorphWith(map[string][]any{"post": {"author"}})).OrderBy("id").Get(ctx)
+				With(RelMorphWith(mpCommentable, map[string][]any{"post": {"author"}})).OrderBy("id").Get(ctx)
 			must(t, err)
 			if log.count() != 4 {
 				t.Errorf("morphTo eager: %d queries %q", log.count(), log.sql)
@@ -54,7 +54,7 @@ func TestIntegrationMorphRelations(t *testing.T) {
 			}
 			n, err := mpPostTags.Detach(ctx, &w.post1)
 			must(t, err)
-			if ids, _ := mpVideoTags.AllRelatedIDs(ctx, &w.video1); n != 2 || len(ids) != 1 {
+			if ids, _ := RelAllRelatedIDs(ctx, mpVideoTags, &w.video1); n != 2 || len(ids) != 1 {
 				t.Errorf("detach %d, video tags %v", n, ids)
 			}
 		})

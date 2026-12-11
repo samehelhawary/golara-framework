@@ -187,7 +187,7 @@ func WhenLoaded[M any](m *M, relation string, val any, def ...any) any {
 // WhenLoadedRel is WhenLoaded for a typed relation: a loaded one-relation
 // holding no model gives null without calling value, as the source does.
 func WhenLoadedRel[P, R any](p *P, rel *strata.Relation[P, R], val any, def ...any) any {
-	if rel == nil || !rel.Loaded(p) {
+	if rel == nil || !strata.RelLoaded(rel, p) {
 		return orMissing(def)
 	}
 	if rel.One != nil && *rel.One(p) == nil {

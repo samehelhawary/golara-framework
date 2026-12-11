@@ -17,28 +17,28 @@ import (
 func TestIsComparesRelatedModels(t *testing.T) {
 	ctx, _, u := ivSetup(t)
 	img := ivImage{ImageableType: "iv_user", ImageableID: u.ID}
-	if ivImageable.Is(&img, nil) || !ivImageable.IsNot(&img, nil) {
+	if RelIs(ivImageable, &img, nil) || !RelIsNot(ivImageable, &img, nil) {
 		t.Error("Is(nil)")
 	}
-	if !ivImageable.Is(&img, &Morph{Type: "iv_user", Model: &u}) {
+	if !RelIs(ivImageable, &img, &Morph{Type: "iv_user", Model: &u}) {
 		t.Error("morphTo Is the user")
 	}
 	other := ivUser{IDModel: IDModel{ID: 9}}
 	for _, m := range []*Morph{{Type: "iv_user", Model: &other}, {Type: "nope", Model: &u}, {Type: "iv_user"}, {Type: "iv_user", Model: &ivTag{ID: 1}}} {
-		if ivImageable.Is(&img, m) {
+		if RelIs(ivImageable, &img, m) {
 			t.Errorf("morphTo Is %+v", m)
 		}
 	}
-	if ivImageable.Is(&ivImage{}, &Morph{Type: "iv_user", Model: &u}) {
+	if RelIs(ivImageable, &ivImage{}, &Morph{Type: "iv_user", Model: &u}) {
 		t.Error("an empty morph Is a model")
 	}
 	post := ivPost{UserID: u.ID}
-	if !ivPostRel.User.Is(&post, &u) || ivPostRel.User.Is(&post, &other) {
+	if !RelIs(ivPostRel.User, &post, &u) || RelIs(ivPostRel.User, &post, &other) {
 		t.Error("belongsTo Is")
 	}
 	p, ok, err := ivUserRel.Profile.First(ctx, &u)
 	must(t, err)
-	if !ok || ivUserRel.Profile.Is(&u, &p) == false || ivUserRel.Profile.Is(&u, &ivProfile{UserID: 9}) {
+	if !ok || RelIs(ivUserRel.Profile, &u, &p) == false || RelIs(ivUserRel.Profile, &u, &ivProfile{UserID: 9}) {
 		t.Error("hasOne Is")
 	}
 }

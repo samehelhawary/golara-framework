@@ -77,17 +77,17 @@ type MorphEagerLoad[P any] struct {
 	types  MorphTypes
 }
 
-// MorphWith returns an eager load of the MorphTo relation that loads the
+// RelMorphWith returns an eager load of the MorphTo relation that loads the
 // nested relations of each type's models: types maps aliases to With
 // items for that type's model (the source's morphWith).
-func (r *Relation[P, R]) MorphWith(types map[string][]any) *MorphEagerLoad[P] {
+func RelMorphWith[P, R any](r *Relation[P, R], types map[string][]any) *MorphEagerLoad[P] {
 	return (&MorphEagerLoad[P]{name: r.Name, rel: r}).MorphWith(types)
 }
 
-// MorphConstrain returns an eager load of the MorphTo relation whose
+// RelMorphConstrain returns an eager load of the MorphTo relation whose
 // query for each type the constraint constrains: types maps aliases to a
 // func(*strata.Q[T]) for that type's model T (the source's constrain).
-func (r *Relation[P, R]) MorphConstrain(types map[string]any) *MorphEagerLoad[P] {
+func RelMorphConstrain[P, R any](r *Relation[P, R], types map[string]any) *MorphEagerLoad[P] {
 	return (&MorphEagerLoad[P]{name: r.Name, rel: r}).MorphConstrain(types)
 }
 
@@ -117,10 +117,10 @@ func (e *MorphEagerLoad[P]) MorphConstrain(types map[string]any) *MorphEagerLoad
 	return &c
 }
 
-// MorphWithCount returns an eager load of the MorphTo relation that
+// RelMorphWithCount returns an eager load of the MorphTo relation that
 // counts relations of the models of each type: types maps aliases to
 // WithCount items for that type's model (the source's morphWithCount).
-func (r *Relation[P, R]) MorphWithCount(types map[string][]any) *MorphEagerLoad[P] {
+func RelMorphWithCount[P, R any](r *Relation[P, R], types map[string][]any) *MorphEagerLoad[P] {
 	return (&MorphEagerLoad[P]{name: r.Name, rel: r}).MorphWithCount(types)
 }
 

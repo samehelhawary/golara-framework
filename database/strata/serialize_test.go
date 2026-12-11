@@ -238,18 +238,18 @@ func TestMarshalAttributes(t *testing.T) {
 func TestMarshalRelations(t *testing.T) {
 	u := srTaylor()
 	attrs := srTaylorAttrs
-	must(t, srUserRel.Posts.Set(&u))
-	must(t, srUserRel.Profile.Set(&u))
+	must(t, RelSet(srUserRel.Posts, &u))
+	must(t, RelSet(srUserRel.Profile, &u))
 	if got := srJSON(t, u); got != attrs+`,"posts":[],"profile_card":null}` {
 		t.Errorf("empty relations = %s", got)
 	}
-	must(t, srUserRel.Posts.Set(&u, srPost{ID: 7, UserID: 1, Title: "a", Secret: "x"}, srPost{ID: 8, UserID: 1, Title: "b"}))
-	must(t, srUserRel.Profile.Set(&u, srProfile{ID: 3, UserID: 1, Bio: "dev", Phone: "555"}))
+	must(t, RelSet(srUserRel.Posts, &u, srPost{ID: 7, UserID: 1, Title: "a", Secret: "x"}, srPost{ID: 8, UserID: 1, Title: "b"}))
+	must(t, RelSet(srUserRel.Profile, &u, srProfile{ID: 3, UserID: 1, Bio: "dev", Phone: "555"}))
 	want := attrs + `,"posts":[{"id":7,"user_id":1,"title":"a"},{"id":8,"user_id":1,"title":"b"}],"profile_card":{"bio":"dev"}}`
 	if got := srJSON(t, u); got != want {
 		t.Errorf("relations =\n%s\nwant\n%s", got, want)
 	}
-	srUserRel.Posts.Unset(&u)
+	RelUnset(srUserRel.Posts, &u)
 	if got := srJSON(t, u); strings.Contains(got, "posts") {
 		t.Errorf("unloaded relation serialized: %s", got)
 	}
@@ -260,8 +260,8 @@ func TestMarshalRelations(t *testing.T) {
 func TestMarshalRecursion(t *testing.T) {
 	u := srTaylor()
 	p := srPost{ID: 7, UserID: 1, Title: "a"}
-	must(t, srUserRel.Posts.Set(&u, p))
-	must(t, srPostRel.Author.Set(&u.Posts[0], u))
+	must(t, RelSet(srUserRel.Posts, &u, p))
+	must(t, RelSet(srPostRel.Author, &u.Posts[0], u))
 	u.Posts[0].Author = &u // a loop: u → posts[0] → u
 	b, err := MarshalJSON(&u)
 	must(t, err)
@@ -332,7 +332,7 @@ func TestSerializationOverrides(t *testing.T) {
 
 	// Relations and the many helpers.
 	us := []srUser{srTaylor(), srTaylor()}
-	must(t, srUserRel.Profile.Set(&us[0], srProfile{Bio: "dev"}))
+	must(t, RelSet(srUserRel.Profile, &us[0], srProfile{Bio: "dev"}))
 	must(t, MakeHiddenMany(us, "profile_card", "settings"))
 	must(t, MakeVisibleMany(us, "password"))
 	must(t, AddAppendsMany(us, "is_admin"))
@@ -376,8 +376,8 @@ func TestToMap(t *testing.T) {
 	u := srTaylor()
 	bio := "x"
 	u.Bio = &bio
-	must(t, srUserRel.Posts.Set(&u, srPost{ID: 7, UserID: 1, Title: "a"}))
-	must(t, srUserRel.Profile.Set(&u))
+	must(t, RelSet(srUserRel.Posts, &u, srPost{ID: 7, UserID: 1, Title: "a"}))
+	must(t, RelSet(srUserRel.Profile, &u))
 	m, err := ToMap(&u)
 	must(t, err)
 	b, _ := json.Marshal(m)
@@ -561,12 +561,12 @@ func TestMarshalDateFormatAndErrors(t *testing.T) {
 	u := srTaylor()
 	u.Score = math.Inf(1)
 	p := srPost{ID: 1}
-	must(t, srPostRel.Author.Set(&p, u))
+	must(t, RelSet(srPostRel.Author, &p, u))
 	if _, err := MarshalJSON(&p); err == nil {
 		t.Error("failing related model")
 	}
 	us := srTaylor()
-	must(t, srUserRel.Posts.Set(&us, srPost{ID: 1}))
+	must(t, RelSet(srUserRel.Posts, &us, srPost{ID: 1}))
 	us.Posts[0].Author = &u
 	relMarkLoaded(srPostRel.Author, &us.Posts[0])
 	if _, err := MarshalJSON(&us); err == nil {
@@ -673,7 +673,7 @@ func marshalFixture() ([]srUser, []plainUser) {
 	for i := range users {
 		u := srTaylor()
 		u.ID = int64(i + 1)
-		_ = srUserRel.Posts.Set(&u, srPost{ID: 1, UserID: u.ID, Title: "first post"}, srPost{ID: 2, UserID: u.ID, Title: "second post"})
+		_ = RelSet(srUserRel.Posts, &u, srPost{ID: 1, UserID: u.ID, Title: "first post"}, srPost{ID: 2, UserID: u.ID, Title: "second post"})
 		users[i] = u
 		plain[i] = plainUser{ID: u.ID, Name: u.Name, Score: u.Score, Admin: u.Admin, Born: "1990-05-06", Settings: u.Settings.V,
 			Role: string(u.Role), CreatedAt: u.CreatedAt, DisplayName: "TAYLOR", IsAdmin: true,
@@ -807,7 +807,7 @@ func TestToMapErrors(t *testing.T) {
 	}
 	// ToMap keeps the NaN (it is not encoding); MarshalJSON fails.
 	p := srPost{ID: 1}
-	must(t, srPostRel.Author.Set(&p, u))
+	must(t, RelSet(srPostRel.Author, &p, u))
 	if _, err := ToMap(&p); err != nil {
 		t.Error(err)
 	}

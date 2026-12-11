@@ -267,7 +267,7 @@ func TestHasManyThroughEager(t *testing.T) {
 	if countries[2].AnyPost == nil || countries[2].AnyPost.ID != 0 || Exists(countries[2].AnyPost) {
 		t.Errorf("default post = %+v", countries[2].AnyPost)
 	}
-	if !thCountryRel.Posts.Loaded(&countries[2]) || !RelationLoaded(&countries[0], "firstPost") {
+	if !RelLoaded(thCountryRel.Posts, &countries[2]) || !RelationLoaded(&countries[0], "firstPost") {
 		t.Errorf("not marked loaded")
 	}
 
@@ -474,15 +474,15 @@ func TestHasOneThroughIs(t *testing.T) {
 	countries, err := Query[thCountry](ctx).With(thCountryRel.FirstPost).OrderBy("id").Get(ctx)
 	must(t, err)
 	egypt, france := &countries[0], &countries[1]
-	if !thCountryRel.FirstPost.Is(egypt, egypt.FirstPost) || thCountryRel.FirstPost.Is(france, egypt.FirstPost) {
+	if !RelIs(thCountryRel.FirstPost, egypt, egypt.FirstPost) || RelIs(thCountryRel.FirstPost, france, egypt.FirstPost) {
 		t.Errorf("Is on a loaded through row is wrong")
 	}
 	plain, err := FindOrFail[thPost](ctx, egypt.FirstPost.ID)
 	must(t, err)
-	if thCountryRel.FirstPost.Is(egypt, &plain) {
+	if RelIs(thCountryRel.FirstPost, egypt, &plain) {
 		t.Errorf("Is on a row without a through key = true")
 	}
-	if ok, err := thCountryRel.FirstPost.IsCurrent(ctx, egypt, &plain); err != nil || !ok {
+	if ok, err := RelIsCurrent(ctx, thCountryRel.FirstPost, egypt, &plain); err != nil || !ok {
 		t.Errorf("IsCurrent = %v, %v", ok, err)
 	}
 }

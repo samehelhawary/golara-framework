@@ -330,7 +330,7 @@ func TestWhenLoadedRel(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertBody(t, call(t, "/", h), 200, `{"data":{"id":1,"author":{"id":1,"name":"Taylor","max_id":"none"},"by_name":"loaded"}}`)
-	if err := postAuthor.Set(&p); err != nil {
+	if err := strata.RelSet(postAuthor, &p); err != nil {
 		t.Fatal(err)
 	}
 	assertBody(t, call(t, "/", h), 200, `{"data":{"id":1,"author":null,"by_name":"loaded"}}`)

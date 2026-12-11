@@ -265,7 +265,7 @@ func TestThroughOfManyEager(t *testing.T) {
 	if users[0].LatestLogin == nil || users[0].LatestLogin.ID != 2 || users[1].LatestLogin == nil || users[1].LatestLogin.ID != 3 || users[2].LatestLogin != nil {
 		t.Errorf("latest = %+v %+v %+v", users[0].LatestLogin, users[1].LatestLogin, users[2].LatestLogin)
 	}
-	if !otUserRel.LatestLogin.Loaded(&users[0]) || !otUserRel.LatestLogin.Loaded(&users[2]) {
+	if !RelLoaded(otUserRel.LatestLogin, &users[0]) || !RelLoaded(otUserRel.LatestLogin, &users[2]) {
 		t.Errorf("not marked loaded")
 	}
 	if users[0].Price == nil || users[0].Price.ID != 2 || users[1].Price == nil || users[1].Price.ID != 4 || users[2].Price != nil {
@@ -419,7 +419,7 @@ func TestThroughOfManyHas(t *testing.T) {
 		}
 	}
 	u, ok, err := Query[otUser](ctx).WithWhereHas("latest_login", func(q *Q[otLogin]) { q.Where("ot_logins.id", 2) }).First(ctx)
-	if err != nil || !ok || !otUserRel.LatestLogin.Loaded(&u) || u.LatestLogin == nil || u.LatestLogin.ID != 2 {
+	if err != nil || !ok || !RelLoaded(otUserRel.LatestLogin, &u) || u.LatestLogin == nil || u.LatestLogin.ID != 2 {
 		t.Errorf("withWhereHas = %+v %v %v", u, ok, err)
 	}
 	found, err := Query[otUser](ctx).WithWhereHas("latest_login", func(q *Q[otLogin]) { q.Where("ot_logins.id", 1) }).Exists(ctx)
@@ -452,19 +452,19 @@ func TestThroughOfManyIsCurrent(t *testing.T) {
 		login int
 		want  bool
 	}{{&u, 0, false}, {&u, 1, true}, {&u, 2, false}, {&other, 2, true}, {&other, 1, false}} {
-		got, err := otUserRel.LatestLogin.IsCurrent(ctx, c.user, &logins[c.login])
+		got, err := RelIsCurrent(ctx, otUserRel.LatestLogin, c.user, &logins[c.login])
 		if err != nil || got != c.want {
 			t.Errorf("user %d login %d: %v %v, want %v", c.user.ID, logins[c.login].ID, got, err, c.want)
 		}
 	}
-	if ok, err := otUserRel.LatestLogin.IsCurrent(ctx, &u, nil); ok || err != nil {
+	if ok, err := RelIsCurrent(ctx, otUserRel.LatestLogin, &u, nil); ok || err != nil {
 		t.Errorf("nil = %v %v", ok, err)
 	}
-	if ok, err := otUserRel.LatestLogin.IsCurrent(ctx, &otUser{}, &logins[1]); ok || err != nil {
+	if ok, err := RelIsCurrent(ctx, otUserRel.LatestLogin, &otUser{}, &logins[1]); ok || err != nil {
 		t.Errorf("no parent key = %v %v", ok, err)
 	}
 	bad := otThrough("x", "avg", "", nil, func(m *otUser) **otLogin { return &m.LatestLogin })
-	if _, err := bad.IsCurrent(ctx, &u, &logins[1]); err == nil {
+	if _, err := RelIsCurrent(ctx, bad, &u, &logins[1]); err == nil {
 		t.Errorf("unresolved relation: no error")
 	}
 }
@@ -478,7 +478,7 @@ func TestIsCurrentHasOne(t *testing.T) {
 	logins, err := Query[thLogin](ctx).OrderBy("id").Get(ctx)
 	must(t, err)
 	for i, want := range []bool{false, false, true, false} {
-		got, err := thUserRel.LatestLogin.IsCurrent(ctx, &u, &logins[i])
+		got, err := RelIsCurrent(ctx, thUserRel.LatestLogin, &u, &logins[i])
 		if err != nil || got != want {
 			t.Errorf("login %d: %v %v, want %v", logins[i].ID, got, err, want)
 		}
@@ -487,13 +487,13 @@ func TestIsCurrentHasOne(t *testing.T) {
 	must(t, err)
 	c, err := FindOrFail[thCountry](ctx, 1)
 	must(t, err)
-	if ok, err := thCountryRel.FirstPost.IsCurrent(ctx, &c, &posts[0]); !ok || err != nil {
+	if ok, err := RelIsCurrent(ctx, thCountryRel.FirstPost, &c, &posts[0]); !ok || err != nil {
 		t.Errorf("through first post = %v %v", ok, err)
 	}
-	if ok, err := thCountryRel.FirstPost.IsCurrent(ctx, &c, &posts[3]); ok || err != nil {
+	if ok, err := RelIsCurrent(ctx, thCountryRel.FirstPost, &c, &posts[3]); ok || err != nil {
 		t.Errorf("other country's post = %v %v", ok, err)
 	}
-	if ok, err := thUserRel.Posts.IsCurrent(ctx, &u, &posts[0]); ok || err != nil {
+	if ok, err := RelIsCurrent(ctx, thUserRel.Posts, &u, &posts[0]); ok || err != nil {
 		t.Errorf("many relation = %v %v", ok, err)
 	}
 }

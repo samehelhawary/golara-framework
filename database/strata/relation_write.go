@@ -56,8 +56,8 @@ func relSave[P, R any](ctx context.Context, r *Relation[P, R], p *P, m *R, provi
 	return relSaveRelated(ctx, r, m)
 }
 
-// SaveMany saves every model of ms through Save, in order.
-func (r *Relation[P, R]) SaveMany(ctx context.Context, p *P, ms []R) error {
+// RelSaveMany saves every model of ms through Save, in order.
+func RelSaveMany[P, R any](ctx context.Context, r *Relation[P, R], p *P, ms []R) error {
 	for i := range ms {
 		if err := r.Save(ctx, p, &ms[i]); err != nil {
 			return err
@@ -66,10 +66,10 @@ func (r *Relation[P, R]) SaveMany(ctx context.Context, p *P, ms []R) error {
 	return nil
 }
 
-// Make returns a new, unsaved related model filled with attrs (obeying
+// RelMake returns a new, unsaved related model filled with attrs (obeying
 // the mass-assignment rules) with its foreign key set to p (the source
 // framework's make).
-func (r *Relation[P, R]) Make(ctx context.Context, p *P, attrs map[string]any) (R, error) {
+func RelMake[P, R any](ctx context.Context, r *Relation[P, R], p *P, attrs map[string]any) (R, error) {
 	var m R
 	if err := relNeed(r, "Make", HasOne, HasMany, MorphOne, MorphMany); err != nil {
 		return m, err
@@ -104,8 +104,8 @@ func (r *Relation[P, R]) Create(ctx context.Context, p *P, attrs map[string]any)
 	return m, relSave(ctx, r, p, &m, nonNil(attrs))
 }
 
-// ForceCreate is Create without the mass-assignment rules.
-func (r *Relation[P, R]) ForceCreate(ctx context.Context, p *P, attrs map[string]any) (R, error) {
+// RelForceCreate is Create without the mass-assignment rules.
+func RelForceCreate[P, R any](ctx context.Context, r *Relation[P, R], p *P, attrs map[string]any) (R, error) {
 	var m R
 	if err := relNeed(r, "ForceCreate", HasOne, HasMany, BelongsToMany, MorphOne, MorphMany, MorphToMany, MorphedByMany); err != nil {
 		return m, err
@@ -116,8 +116,8 @@ func (r *Relation[P, R]) ForceCreate(ctx context.Context, p *P, attrs map[string
 	return m, relSave(ctx, r, p, &m, nonNil(attrs))
 }
 
-// CreateMany creates a related model from each attribute map.
-func (r *Relation[P, R]) CreateMany(ctx context.Context, p *P, records []map[string]any) ([]R, error) {
+// RelCreateMany creates a related model from each attribute map.
+func RelCreateMany[P, R any](ctx context.Context, r *Relation[P, R], p *P, records []map[string]any) ([]R, error) {
 	out := make([]R, 0, len(records))
 	for _, attrs := range records {
 		m, err := r.Create(ctx, p, attrs)
@@ -139,10 +139,10 @@ func merged(attrs, values map[string]any) map[string]any {
 	return out
 }
 
-// FirstOrNew returns the first related model of p matching attrs, or a
+// RelFirstOrNew returns the first related model of p matching attrs, or a
 // new one made from attrs and values (the source framework's
 // HasOneOrMany::firstOrNew).
-func (r *Relation[P, R]) FirstOrNew(ctx context.Context, p *P, attrs, values map[string]any) (R, error) {
+func RelFirstOrNew[P, R any](ctx context.Context, r *Relation[P, R], p *P, attrs, values map[string]any) (R, error) {
 	if err := relNeed(r, "FirstOrNew", HasOne, HasMany, MorphOne, MorphMany, BelongsToMany, MorphToMany, MorphedByMany); err != nil {
 		var zero R
 		return zero, err
@@ -154,14 +154,14 @@ func (r *Relation[P, R]) FirstOrNew(ctx context.Context, p *P, attrs, values map
 	if err != nil || ok {
 		return m, err
 	}
-	return r.Make(ctx, p, merged(attrs, values))
+	return RelMake(ctx, r, p, merged(attrs, values))
 }
 
-// FirstOrCreate returns the first related model of p matching attrs, or
+// RelFirstOrCreate returns the first related model of p matching attrs, or
 // creates one from attrs and values through CreateOrFirst. For a pivot
 // relation an existing R matching attrs is attached first, with the
 // optional joining pivot attributes.
-func (r *Relation[P, R]) FirstOrCreate(ctx context.Context, p *P, attrs, values map[string]any, joining ...map[string]any) (R, error) {
+func RelFirstOrCreate[P, R any](ctx context.Context, r *Relation[P, R], p *P, attrs, values map[string]any, joining ...map[string]any) (R, error) {
 	if err := relNeed(r, "FirstOrCreate", HasOne, HasMany, MorphOne, MorphMany, BelongsToMany, MorphToMany, MorphedByMany); err != nil {
 		var zero R
 		return zero, err
@@ -173,16 +173,16 @@ func (r *Relation[P, R]) FirstOrCreate(ctx context.Context, p *P, attrs, values 
 	if err != nil || ok {
 		return m, err
 	}
-	return r.CreateOrFirst(ctx, p, attrs, values)
+	return RelCreateOrFirst(ctx, r, p, attrs, values)
 }
 
-// CreateOrFirst tries to create a related model of p from attrs and
+// RelCreateOrFirst tries to create a related model of p from attrs and
 // values; when a unique constraint rejects it, it returns the related
 // model matching attrs, read from the write connection. Inside a
 // transaction the insert runs in a savepoint. For a pivot relation a
 // rejected R is looked up among all R and attached, with the optional
 // joining pivot attributes.
-func (r *Relation[P, R]) CreateOrFirst(ctx context.Context, p *P, attrs, values map[string]any, joining ...map[string]any) (R, error) {
+func RelCreateOrFirst[P, R any](ctx context.Context, r *Relation[P, R], p *P, attrs, values map[string]any, joining ...map[string]any) (R, error) {
 	var m R
 	if err := relNeed(r, "CreateOrFirst", HasOne, HasMany, MorphOne, MorphMany, BelongsToMany, MorphToMany, MorphedByMany); err != nil {
 		return m, err
@@ -217,10 +217,10 @@ func (r *Relation[P, R]) CreateOrFirst(ctx context.Context, p *P, attrs, values 
 	return found, nil
 }
 
-// UpdateOrCreate updates the first related model of p matching attrs
+// RelUpdateOrCreate updates the first related model of p matching attrs
 // with values, or creates one from attrs and values.
-func (r *Relation[P, R]) UpdateOrCreate(ctx context.Context, p *P, attrs, values map[string]any, joining ...map[string]any) (R, error) {
-	m, err := r.FirstOrCreate(ctx, p, attrs, values, joining...)
+func RelUpdateOrCreate[P, R any](ctx context.Context, r *Relation[P, R], p *P, attrs, values map[string]any, joining ...map[string]any) (R, error) {
+	m, err := RelFirstOrCreate(ctx, r, p, attrs, values, joining...)
 	if err != nil || r.rm.State(&m).WasRecentlyCreated {
 		return m, err
 	}
@@ -249,9 +249,9 @@ func (r *Relation[P, R]) Associate(p *P, owner *R) error {
 	return nil
 }
 
-// AssociateKey sets p's foreign key to key and unsets the loaded
+// RelAssociateKey sets p's foreign key to key and unsets the loaded
 // relation (associate with a key instead of a model).
-func (r *Relation[P, R]) AssociateKey(p *P, key any) error {
+func RelAssociateKey[P, R any](r *Relation[P, R], p *P, key any) error {
 	if err := relNeed(r, "AssociateKey", BelongsTo); err != nil {
 		return err
 	}
@@ -277,10 +277,10 @@ func (r *Relation[P, R]) Dissociate(p *P) error {
 	return nil
 }
 
-// Is reports whether m is the model related to p through this one
+// RelIs reports whether m is the model related to p through this one
 // relation, comparing keys without a query (the source framework's
 // $post->author()->is($user)).
-func (r *Relation[P, R]) Is(p *P, m *R) bool {
+func RelIs[P, R any](r *Relation[P, R], p *P, m *R) bool {
 	if m == nil || r.Resolve() != nil || !r.Kind.one() {
 		return false
 	}
@@ -310,5 +310,5 @@ func (r *Relation[P, R]) Is(p *P, m *R) bool {
 	return ok && equivalent(a, b)
 }
 
-// IsNot is the opposite of Is.
-func (r *Relation[P, R]) IsNot(p *P, m *R) bool { return !r.Is(p, m) }
+// RelIsNot is the opposite of Is.
+func RelIsNot[P, R any](r *Relation[P, R], p *P, m *R) bool { return !RelIs(r, p, m) }

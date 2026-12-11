@@ -65,7 +65,7 @@ func TestIntegrationThroughOfMany(t *testing.T) {
 			if err != nil || !ok || p.ID != 4 {
 				t.Errorf("price first = %+v %v %v", p, ok, err)
 			}
-			cur, err := otUserRel.LatestLogin.IsCurrent(ctx, &users[0], users[0].LatestLogin)
+			cur, err := RelIsCurrent(ctx, otUserRel.LatestLogin, &users[0], users[0].LatestLogin)
 			if err != nil || !cur {
 				t.Errorf("is current = %v %v", cur, err)
 			}

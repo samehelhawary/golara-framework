@@ -113,9 +113,9 @@ func TestIntegrationWriteMore(t *testing.T) {
 			}
 
 			parent := wmNode{Name: "parent"}
-			must(t, wmNodeRel.Children.Set(&parent, wmNode{Name: "c1"}, wmNode{Name: "c2"}))
+			must(t, RelSet(wmNodeRel.Children, &parent, wmNode{Name: "c1"}, wmNode{Name: "c2"}))
 			for i := range parent.Children {
-				must(t, wmNodeRel.Parent.Set(&parent.Children[i]))
+				must(t, RelSet(wmNodeRel.Parent, &parent.Children[i]))
 				parent.Children[i].Parent = &parent
 			}
 			must(t, Push(ctx, &parent))

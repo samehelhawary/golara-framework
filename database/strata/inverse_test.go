@@ -189,7 +189,7 @@ func TestInverseHasMany(t *testing.T) {
 	posts, err := ivUserRel.Posts.Get(ctx, &u)
 	must(t, err)
 	for i := range posts {
-		if posts[i].User != &u || !ivPostRel.User.Loaded(&posts[i]) {
+		if posts[i].User != &u || !RelLoaded(ivPostRel.User, &posts[i]) {
 			t.Fatalf("lazy post %d user = %p, want %p", i, posts[i].User, &u)
 		}
 	}
@@ -244,7 +244,7 @@ func TestInverseHasOneExplicit(t *testing.T) {
 	if users[0].Profile.Owner != &users[0] {
 		t.Error("eager profile not linked")
 	}
-	made, err := ivUserRel.Profile.Make(ctx, &u, map[string]any{"bio": "made"})
+	made, err := RelMake(ctx, ivUserRel.Profile, &u, map[string]any{"bio": "made"})
 	must(t, err)
 	if made.Owner != &u || made.UserID != u.ID {
 		t.Errorf("made profile = %+v", made)
@@ -254,7 +254,7 @@ func TestInverseHasOneExplicit(t *testing.T) {
 	if created.Owner != &u {
 		t.Error("created profile not linked")
 	}
-	forced, err := ivUserRel.Profile.ForceCreate(ctx, &u, map[string]any{"bio": "forced"})
+	forced, err := RelForceCreate(ctx, ivUserRel.Profile, &u, map[string]any{"bio": "forced"})
 	must(t, err)
 	if forced.Owner != &u {
 		t.Error("force-created profile not linked")
@@ -266,7 +266,7 @@ func TestInverseHasOneExplicit(t *testing.T) {
 	if saved.Owner != &u || quiet.Owner != &u {
 		t.Error("saved profiles not linked")
 	}
-	upd, err := ivUserRel.Profile.UpdateOrCreate(ctx, &u, map[string]any{"bio": "saved"}, map[string]any{"bio": "updated"})
+	upd, err := RelUpdateOrCreate(ctx, ivUserRel.Profile, &u, map[string]any{"bio": "saved"}, map[string]any{"bio": "updated"})
 	must(t, err)
 	if upd.Owner != &u {
 		t.Error("updateOrCreate profile not linked")
@@ -277,12 +277,12 @@ func TestInverseHasOneExplicit(t *testing.T) {
 // ...CreatingMany, CreatingManyQuietly, SavingMany.
 func TestInverseHasManyWrites(t *testing.T) {
 	ctx, _, u := ivSetup(t)
-	made, err := ivUserRel.Posts.Make(ctx, &u, map[string]any{"title": "m"})
+	made, err := RelMake(ctx, ivUserRel.Posts, &u, map[string]any{"title": "m"})
 	must(t, err)
-	many, err := ivUserRel.Posts.CreateMany(WithoutEvents(ctx), &u, []map[string]any{{"title": "a"}, {"title": "b"}})
+	many, err := RelCreateMany(WithoutEvents(ctx), ivUserRel.Posts, &u, []map[string]any{{"title": "a"}, {"title": "b"}})
 	must(t, err)
 	batch := []ivPost{{Title: "x"}, {Title: "y"}}
-	must(t, ivUserRel.Posts.SaveMany(ctx, &u, batch))
+	must(t, RelSaveMany(ctx, ivUserRel.Posts, &u, batch))
 	all := append(append([]ivPost{made}, many...), batch...)
 	for i := range all {
 		if all[i].User != &u {
@@ -311,7 +311,7 @@ func TestInverseMorphMany(t *testing.T) {
 	if got, _ := As[ivUser](users[0].Images[1].Imageable); got != &users[0] {
 		t.Error("eager image not linked")
 	}
-	made, err := ivUserRel.Images.Make(ctx, &u, map[string]any{"url": "c.png"})
+	made, err := RelMake(ctx, ivUserRel.Images, &u, map[string]any{"url": "c.png"})
 	must(t, err)
 	if got, _ := As[ivUser](made.Imageable); got != &u || made.ImageableType != "iv_user" {
 		t.Errorf("made image = %+v", made)
@@ -386,7 +386,7 @@ func TestRelationWithAttributes(t *testing.T) {
 	if over.Type != "custom" {
 		t.Errorf("overridden type = %q", over.Type)
 	}
-	forced, err := ivUserRel.Featured.ForceCreate(ctx, &u, map[string]any{"title": "forced"})
+	forced, err := RelForceCreate(ctx, ivUserRel.Featured, &u, map[string]any{"title": "forced"})
 	must(t, err)
 	saved := ivPost{Title: "saved"}
 	must(t, ivUserRel.Featured.Save(ctx, &u, &saved))
@@ -424,7 +424,7 @@ func TestRelationPendingAttributes(t *testing.T) {
 		t.Errorf("type = %q", p.Type)
 	}
 	bad := &Relation[ivUser, ivPost]{Name: "bad", Kind: HasMany, Attributes: map[string]any{"nope": 1}, Many: func(m *ivUser) *[]ivPost { return &m.Posts }}
-	if _, err := bad.Make(ctx, &u, nil); err == nil {
+	if _, err := RelMake(ctx, bad, &u, nil); err == nil {
 		t.Error("unknown pending attribute accepted")
 	}
 }

@@ -55,9 +55,9 @@ func TestIntegrationRelations(t *testing.T) {
 			// Writes through relations, a unique violation resolved by
 			// CreateOrFirst, and touches.
 			u := users[0]
-			p1, err := rlUserRel.Profile.CreateOrFirst(ctx, &u, map[string]any{"bio": "b"}, nil)
+			p1, err := RelCreateOrFirst(ctx, rlUserRel.Profile, &u, map[string]any{"bio": "b"}, nil)
 			must(t, err)
-			p2, err := rlUserRel.Profile.CreateOrFirst(ctx, &u, map[string]any{"bio": "b"}, nil)
+			p2, err := RelCreateOrFirst(ctx, rlUserRel.Profile, &u, map[string]any{"bio": "b"}, nil)
 			must(t, err)
 			if p1.ID != p2.ID {
 				t.Errorf("create or first: %d / %d", p1.ID, p2.ID)

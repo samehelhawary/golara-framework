@@ -64,7 +64,7 @@ func (c *children[P, C]) createFor(ctx context.Context, r *run, p *P) error {
 		if c.rel.Kind == strata.MorphOne || c.rel.Kind == strata.MorphMany {
 			cols = []string{c.rel.MorphID, c.rel.MorphType}
 		}
-		template, err := c.rel.Make(ctx, p, nil)
+		template, err := strata.RelMake(ctx, c.rel, p, nil)
 		if err != nil {
 			return err
 		}

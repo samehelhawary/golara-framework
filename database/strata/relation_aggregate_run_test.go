@@ -353,7 +353,7 @@ func TestMorphAggregates(t *testing.T) {
 
 	// Counts of each type's relations, eagerly and afterwards.
 	log.reset()
-	comments, err := Query[mpComment](ctx).With(mpCommentable.MorphWithCount(map[string][]any{"post": {"comments"}, "video": {"comments", "tags"}})).OrderBy("id").Get(ctx)
+	comments, err := Query[mpComment](ctx).With(RelMorphWithCount(mpCommentable, map[string][]any{"post": {"comments"}, "video": {"comments", "tags"}})).OrderBy("id").Get(ctx)
 	must(t, err)
 	if log.count() != 3 {
 		t.Fatalf("%d queries: %q", log.count(), log.sql)

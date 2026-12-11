@@ -183,7 +183,7 @@ func writing(ctx context.Context, user *User, post *Post) error {
 }
 ```
 
-`SyncWithoutDetaching`, `Toggle` and `UpdateExistingPivot` are also available. `strata.PivotOf(&role)` returns the pivot columns of a model loaded through a `belongsToMany`.
+Less common operations are package functions that take the relation, such as `strata.RelToggle(ctx, UserRel.Roles, user, ids)`, `strata.RelSyncWithoutDetaching`, `strata.RelUpdateExistingPivot`, `strata.RelCreateMany` and `strata.RelFirstOrCreate`. They are functions rather than methods to keep build times low: Go compiles every method of a generic type for each model, but a function only where it is called. `strata.PivotOf(&role)` returns the pivot columns of a model loaded through a `belongsToMany`.
 
 ## Polymorphic relations
 

@@ -493,18 +493,18 @@ func (r *Relation[P, R]) First(ctx context.Context, p *P) (R, bool, error) {
 
 // --- loaded state ------------------------------------------------------------
 
-// Loaded reports whether the relation was loaded into p (the source
+// RelLoaded reports whether the relation was loaded into p (the source
 // framework's relationLoaded).
-func (r *Relation[P, R]) Loaded(p *P) bool { return r.isLoaded(p) }
+func RelLoaded[P, R any](r *Relation[P, R], p *P) bool { return r.isLoaded(p) }
 
 func (r *Relation[P, R]) isLoaded(p *P) bool {
 	return r.Resolve() == nil && r.index >= 0 && r.pm.State(p).relationLoaded(r.index)
 }
 
-// Set stores related models in p's field and marks the relation loaded
+// RelSet stores related models in p's field and marks the relation loaded
 // (the source framework's setRelation): for a one relation the first
 // model, or nil without models.
-func (r *Relation[P, R]) Set(p *P, related ...R) error {
+func RelSet[P, R any](r *Relation[P, R], p *P, related ...R) error {
 	if err := r.Resolve(); err != nil {
 		return err
 	}
@@ -524,9 +524,9 @@ func (r *Relation[P, R]) Set(p *P, related ...R) error {
 	return nil
 }
 
-// Unset clears p's field and marks the relation as not loaded (the
+// RelUnset clears p's field and marks the relation as not loaded (the
 // source framework's unsetRelation).
-func (r *Relation[P, R]) Unset(p *P) { r.unset(p) }
+func RelUnset[P, R any](r *Relation[P, R], p *P) { r.unset(p) }
 
 func (r *Relation[P, R]) unset(p *P) {
 	if r.Resolve() != nil {
