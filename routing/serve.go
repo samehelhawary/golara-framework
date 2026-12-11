@@ -215,13 +215,28 @@ func (r *Router) Handle(c *http.Ctx) {
 			return
 		}
 	}
-	if err := r.entry(c); err != nil {
+	entry := r.entry
+	if r.skipping.Load() {
+		if s := SkippedMiddleware(c.Context()); s != nil {
+			h, err := r.entryFor(s)
+			if err != nil {
+				r.errorHandler(c, err)
+				return
+			}
+			entry = h
+		}
+	}
+	if err := entry(c); err != nil {
 		r.errorHandler(c, err)
 	}
 }
 
 // dispatch matches the request and runs the route's handler chain.
-func (r *Router) dispatch(c *http.Ctx) error {
+func (r *Router) dispatch(c *http.Ctx) error { return r.dispatchSkip(c, nil) }
+
+// dispatchSkip is dispatch for a request that skips the middleware in s
+// (nil: none).
+func (r *Router) dispatchSkip(c *http.Ctx, s *MiddlewareSkip) error {
 	path := strings.Trim(c.R.URL.Path, "/")
 	var m matcher
 	m.setMethod(c.R.Method)
@@ -237,19 +252,19 @@ func (r *Router) dispatch(c *http.Ctx) error {
 				for i, name := range d.names {
 					c.AddParam(name, hostVals[i])
 				}
-				return r.run(c, e, &m)
+				return r.run(c, e, &m, s)
 			}
 			m.n = 0
 			m.more = m.more[:0]
 		}
 	}
 	if e := r.table.root.match(path, 0, &m); e != nil {
-		return r.run(c, e, &m)
+		return r.run(c, e, &m, s)
 	}
 	return r.noMatch(c, path)
 }
 
-func (r *Router) run(c *http.Ctx, e *endpoint, m *matcher) error {
+func (r *Router) run(c *http.Ctx, e *endpoint, m *matcher, s *MiddlewareSkip) error {
 	rt := e.route
 	c.SetRoute(rt)
 	for i, name := range e.names {
@@ -259,6 +274,13 @@ func (r *Router) run(c *http.Ctx, e *endpoint, m *matcher) error {
 		if _, ok := c.LookupParam(d.Key); !ok {
 			c.AddParam(d.Key, d.Value)
 		}
+	}
+	if s != nil {
+		h, err := r.chainFor(rt, s)
+		if err != nil {
+			return err
+		}
+		return h(c)
 	}
 	return rt.chain(c)
 }

@@ -28,6 +28,8 @@ type App struct {
 	dbCtx context.Context
 
 	client clientState
+	// skip is the middleware WithoutMiddleware turned off; nil until then.
+	skip *middlewareSkip
 }
 
 // Option configures NewApp. Options run on the builder before the

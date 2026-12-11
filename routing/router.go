@@ -43,6 +43,11 @@ type Router struct {
 	byName   map[string]*Route
 	table    table
 	entry    http.Handler
+
+	// skipping is set by EnableMiddlewareSkipping; skip caches the chains
+	// built for SkipMiddleware requests (skip.go).
+	skipping atomic.Bool
+	skip     skipChains
 }
 
 // Option configures a Router.
