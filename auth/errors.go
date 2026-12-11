@@ -3,6 +3,7 @@ package auth
 import (
 	"errors"
 	stdhttp "net/http"
+	"sync/atomic"
 
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/routing"
@@ -47,14 +48,20 @@ func (e *AuthenticationError) ShouldntReport() {}
 func (e *AuthenticationError) StatusCode() int { return stdhttp.StatusUnauthorized }
 
 // redirectGuests is the source's AuthenticationException::redirectUsing.
-var redirectGuests func(c *http.Ctx) string
+var redirectGuests atomic.Pointer[func(c *http.Ctx) string]
 
 // RedirectGuestsUsing sets the callback that picks where unauthenticated
 // requests are redirected when the error has no RedirectTo, the source
 // framework's AuthenticationException::redirectUsing. The application's
 // middleware configuration (RedirectGuestsTo) calls it; it is a package
 // setting, not for parallel tests.
-func RedirectGuestsUsing(fn func(c *http.Ctx) string) { redirectGuests = fn }
+func RedirectGuestsUsing(fn func(c *http.Ctx) string) {
+	if fn == nil {
+		redirectGuests.Store(nil)
+		return
+	}
+	redirectGuests.Store(&fn)
+}
 
 // Target returns where the request is redirected: RedirectTo, then the
 // RedirectGuestsUsing callback; "" when neither gives one.
@@ -62,8 +69,8 @@ func (e *AuthenticationError) Target(c *http.Ctx) string {
 	if e.RedirectTo != "" {
 		return e.RedirectTo
 	}
-	if redirectGuests != nil {
-		return redirectGuests(c)
+	if fn := redirectGuests.Load(); fn != nil {
+		return (*fn)(c)
 	}
 	return ""
 }
