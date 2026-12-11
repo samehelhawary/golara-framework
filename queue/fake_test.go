@@ -180,10 +180,11 @@ func TestQueueFakeBulkAndDelays(t *testing.T) {
 	if got := f.Delayed("bulk"); len(got) != 2 || got[0].Delay != 5*time.Second || got[1].Delay != time.Minute {
 		t.Errorf("delayed = %+v", got)
 	}
-	if got := f.Pending("bulk"); len(got) != 1 {
+	// Delayed jobs are pending too (testDelayedJobsAreStillPushed).
+	if got := f.Pending("bulk"); len(got) != 3 {
 		t.Errorf("pending = %+v", got)
 	}
-	if f.Size("bulk") != 1 || f.TotalSize() != 3 {
+	if f.Size("bulk") != 3 || f.DelayedSize("bulk") != 2 || f.TotalSize() != 3 {
 		t.Errorf("size = %d total = %d", f.Size("bulk"), f.TotalSize())
 	}
 	if _, ok := f.CreationTimeOfOldestPendingJob("bulk"); !ok {
@@ -342,5 +343,102 @@ func TestQueueFakeRestored(t *testing.T) {
 	c, _ := m.Connection("memory")
 	if n, _ := c.Size(context.Background(), ""); n != 1 {
 		t.Errorf("after the test the push should be real, size = %d", n)
+	}
+}
+
+// Source: testAllPendingJobs, testTotalPendingSize, testAllDelayedJobs,
+// testTotalDelayedSize, testTotalSize.
+func TestQueueFakeAllQueues(t *testing.T) {
+	m, f, _ := fakeSetup(t)
+	fakePush(t, m, "memory", fakeJobA{Name: "1"}, PushOptions{Queue: "foo"})
+	fakePush(t, m, "memory", fakeJobB{N: 1}, PushOptions{Queue: "bar"})
+	pending := f.AllPending()
+	if len(pending) != 2 || pending[0].UUID == pending[1].UUID || f.TotalPendingSize() != 2 {
+		t.Errorf("all pending = %+v", pending)
+	}
+	if f.TotalDelayedSize() != 0 || len(f.AllDelayed()) != 0 {
+		t.Errorf("nothing was delayed")
+	}
+	fakePush(t, m, "memory", fakeJobA{Name: "2"}, PushOptions{Queue: "foo", Delay: 10 * time.Second})
+	fakePush(t, m, "memory", fakeJobB{N: 2}, PushOptions{Queue: "bar", Delay: 10 * time.Second})
+	delayed := f.AllDelayed()
+	if len(delayed) != 2 || delayed[0].UUID == delayed[1].UUID || f.TotalDelayedSize() != 2 {
+		t.Errorf("all delayed = %+v", delayed)
+	}
+	if _, ok := delayed[0].Job.(fakeJobA); !ok {
+		t.Errorf("delayed[0] = %T", delayed[0].Job)
+	}
+	if f.TotalPendingSize() != 4 || f.PendingSize("foo") != 2 || f.DelayedSize("bar") != 1 || f.DelayedSize("baz") != 0 {
+		t.Errorf("pending %d foo %d", f.TotalPendingSize(), f.PendingSize("foo"))
+	}
+	if err := f.Reserve(fakeJobB{N: 3}, "baz"); err != nil {
+		t.Fatal(err)
+	}
+	if f.TotalSize() != 5 {
+		t.Errorf("total = %d, want pushed + reserved", f.TotalSize())
+	}
+}
+
+// Source: testReservedJobs, testAllReservedJobs, testTotalReservedSize,
+// testReservedSize, testReservedJobsAreNotPushed, testClearReserved.
+func TestQueueFakeReserved(t *testing.T) {
+	_, f, rec := fakeSetup(t)
+	if err := f.Reserve(fakeJobA{Name: "r"}, "foo"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Reserve(fakeJobB{N: 1}, "bar"); err != nil {
+		t.Fatal(err)
+	}
+	got := f.Reserved("foo")
+	if len(got) != 1 || got[0].UUID == "" || got[0].Queue != "foo" || got[0].Connection != "sync" {
+		t.Fatalf("reserved = %+v", got)
+	}
+	if _, ok := got[0].Job.(fakeJobA); !ok {
+		t.Errorf("reserved job = %T", got[0].Job)
+	}
+	if all := f.AllReserved(); len(all) != 2 || f.TotalReservedSize() != 2 {
+		t.Errorf("all reserved = %+v", all)
+	}
+	if f.ReservedSize("foo") != 1 || f.ReservedSize("bar") != 1 || f.ReservedSize("baz") != 0 {
+		t.Errorf("reserved sizes")
+	}
+	rec.passes(func() {
+		AssertNotPushed[fakeJobA](rec, f)
+		f.AssertNothingPushed(rec)
+	})
+	if f.Size("foo") != 0 || f.TotalPendingSize() != 0 {
+		t.Errorf("reserved jobs are not pending")
+	}
+	f.ClearReserved()
+	if f.ReservedSize("foo") != 0 || f.ReservedSize("bar") != 0 || f.TotalSize() != 0 {
+		t.Errorf("ClearReserved kept jobs")
+	}
+
+	_, sf, _ := fakeSetup(t, SerializeAndRestore())
+	if err := sf.Reserve(unserializableJob{Fn: func() {}}, ""); err == nil {
+		t.Errorf("an unserializable reserved job should fail under SerializeAndRestore")
+	}
+	if err := sf.Reserve(fakeJobA{Name: "ok"}, ""); err != nil || sf.ReservedSize("") != 1 {
+		t.Errorf("reserve on the default queue: %v, %d", err, sf.ReservedSize(""))
+	}
+}
+
+// Size("") is the default connection's default queue: pushes naming it,
+// and pushes naming none on a connection whose default it is.
+func TestQueueFakeDefaultQueueName(t *testing.T) {
+	m, f, _ := fakeSetup(t)
+	c, _ := m.Connection()
+	def := c.QueueName("")
+	fakePush(t, m, "sync", fakeJobA{Name: "1"}, PushOptions{})
+	fakePush(t, m, "memory", fakeJobA{Name: "2"}, PushOptions{Queue: def})
+	fakePush(t, m, "other", fakeJobA{Name: "3"}, PushOptions{})
+	if f.Size("") != 2 || f.Size(def) != 2 {
+		t.Errorf("default queue %q: Size(\"\") = %d, Size(%q) = %d", def, f.Size(""), def, f.Size(def))
+	}
+	if f.Size("others") != 1 {
+		t.Errorf("the other connection's default queue: %d", f.Size("others"))
+	}
+	if _, ok := f.CreationTimeOfOldestPendingJob(""); !ok {
+		t.Errorf("oldest on the default queue")
 	}
 }

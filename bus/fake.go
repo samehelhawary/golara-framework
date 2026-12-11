@@ -43,7 +43,7 @@ type BusFake struct { //nolint:revive // the source framework's name, beside eve
 	only      []Selector
 	except    []Selector
 	serialize bool
-	repo      *MemoryBatchRepository
+	repo      BatchRepository
 
 	mu            sync.Mutex
 	dispatched    []DispatchRecord
@@ -71,6 +71,17 @@ func FakeExcept(sel ...Selector) FakeOption {
 // payload codec, so a job that cannot be queued fails its dispatch.
 func SerializeAndRestore() FakeOption { return func(f *BusFake) { f.serialize = true } }
 
+// WithBatchRepository stores the fake's batches in r instead of a new
+// in-memory repository (the source framework's BusFake constructor
+// argument).
+func WithBatchRepository(r BatchRepository) FakeOption {
+	return func(f *BusFake) {
+		if r != nil {
+			f.repo = r
+		}
+	}
+}
+
 // Fake makes d (the default dispatcher when nil) record its dispatches
 // until the test ends. Batches are stored in an in-memory repository of
 // the fake, which FindBatch reads while the fake is installed.
@@ -96,8 +107,73 @@ func Fake(t TB, d *Dispatcher, opts ...FakeOption) *BusFake {
 func (f *BusFake) Dispatcher() *Dispatcher { return f.d }
 
 // BatchRepository returns the fake's batch repository (the source
-// framework's BatchRepositoryFake).
-func (f *BusFake) BatchRepository() *MemoryBatchRepository { return f.repo }
+// framework's BatchRepositoryFake): an in-memory one unless
+// WithBatchRepository gave another.
+func (f *BusFake) BatchRepository() BatchRepository { return f.repo }
+
+// PendingChainFake is a chain built on a BusFake (the source framework's
+// PendingChainFake): its Dispatch records the first job with the rest
+// chained after it, without encoding them, so chained jobs need not be
+// registered queue types.
+type PendingChainFake struct {
+	*PendingChain
+	f *BusFake
+}
+
+// Chain starts a chain recorded by f when dispatched (Bus::chain on the
+// fake).
+func (f *BusFake) Chain(jobs ...queue.Handler) *PendingChainFake {
+	return &PendingChainFake{PendingChain: f.d.Chain(jobs...), f: f}
+}
+
+// Dispatch records the chain, or dispatches it for real when f does not
+// fake its first job.
+func (c *PendingChainFake) Dispatch(ctx context.Context) error { return c.PendingChain.Dispatch(ctx) }
+
+// DispatchIf records the chain when cond is true.
+func (c *PendingChainFake) DispatchIf(ctx context.Context, cond bool) error {
+	return c.PendingChain.DispatchIf(ctx, cond)
+}
+
+// DispatchUnless records the chain when cond is false.
+func (c *PendingChainFake) DispatchUnless(ctx context.Context, cond bool) error {
+	return c.PendingChain.DispatchUnless(ctx, cond)
+}
+
+// recordChain stores a faked chain dispatch with its jobs in memory: the
+// first job, the steps after it (pending batches as *ChainedBatch) and
+// the chain's route. Under SerializeAndRestore every job goes through the
+// payload codec, as a queued chain would.
+func (f *BusFake) recordChain(c *PendingChain, first queue.Handler, o options) error {
+	restore := func(h queue.Handler) (queue.Handler, error) {
+		if !f.serialize {
+			return h, nil
+		}
+		name, cmd, err := f.d.queues.EncodeCommand(h)
+		if err != nil {
+			return nil, err
+		}
+		return f.d.queues.DecodeCommand(name, cmd)
+	}
+	job, err := restore(first)
+	if err != nil {
+		return err
+	}
+	rec := DispatchRecord{Job: job, Connection: o.connection, Queue: o.queue, Delay: o.delay,
+		ChainConnection: c.connection, ChainQueue: c.queue}
+	for _, j := range c.jobs[1:] {
+		step := prepareNested(j)
+		inheritRoute(step, c.connection, c.queue)
+		if step, err = restore(step); err != nil {
+			return err
+		}
+		rec.Chain = append(rec.Chain, step)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.dispatched = append(f.dispatched, rec)
+	return nil
+}
 
 // Except adds jobs that are dispatched for real.
 func (f *BusFake) Except(sel ...Selector) *BusFake {

@@ -155,14 +155,6 @@ func (c *PendingChain) Dispatch(ctx context.Context) error {
 		return nil
 	}
 	first := prepareNested(c.jobs[0])
-	rest, err := d.refs(c.jobs[1:])
-	if err != nil {
-		return err
-	}
-	catch, err := d.refs(c.catch)
-	if err != nil {
-		return err
-	}
 	jo := jobOptions(first)
 	var o options
 	if jo.Connection == "" {
@@ -173,6 +165,18 @@ func (c *PendingChain) Dispatch(ctx context.Context) error {
 	}
 	if c.delay != nil && jo.Delay == 0 {
 		o.delay = c.delay
+	}
+	if f := d.fake.Load(); f != nil && f.ShouldFake(first) {
+		inheritRoute(first, firstNonEmpty(jo.Connection, c.connection), firstNonEmpty(jo.Queue, c.queue))
+		return f.recordChain(c, first, o)
+	}
+	rest, err := d.refs(c.jobs[1:])
+	if err != nil {
+		return err
+	}
+	catch, err := d.refs(c.catch)
+	if err != nil {
+		return err
 	}
 	inheritRoute(first, firstNonEmpty(jo.Connection, c.connection), firstNonEmpty(jo.Queue, c.queue))
 	st := chainState{Chained: rest, Connection: c.connection, Queue: c.queue, Catch: catch}

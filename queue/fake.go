@@ -43,6 +43,9 @@ type PushedJob struct {
 	// a batch id); its job fields are not filled in.
 	Payload   *Payload
 	CreatedAt time.Time
+	// resolved is the queue the job went onto: Queue, or the
+	// connection's default queue.
+	resolved string
 }
 
 // RawPush is a payload a QueueFake recorded from PushRaw.
@@ -62,6 +65,7 @@ type QueueFake struct { //nolint:revive // the source framework's name, beside e
 	serialize bool
 	mu        sync.Mutex
 	jobs      []PushedJob
+	reserved  []PushedJob
 	raw       []RawPush
 	before    []func(job Handler, queue string)
 	after     []func(job Handler, queue string)
@@ -184,7 +188,7 @@ func (f *QueueFake) push(ctx context.Context, c *Connection, job Handler, o Push
 	applyPayloadEdit(ctx, p)
 	rec := PushedJob{
 		UUID: uuid.NewString(), Job: job, Connection: c.name, Queue: o.Queue,
-		Delay: o.Delay, Payload: p, CreatedAt: f.m.clock(),
+		Delay: o.Delay, Payload: p, CreatedAt: f.m.clock(), resolved: c.QueueName(o.Queue),
 	}
 	f.mu.Lock()
 	f.jobs = append(f.jobs, rec)
@@ -221,29 +225,118 @@ func (f *QueueFake) PushedRaw() []RawPush {
 	return slices.Clone(f.raw)
 }
 
-// Size counts the recorded jobs pushed onto queue ("" for pushes that
-// named no queue).
+// Reserve records job as reserved on queue of the default connection, as
+// a worker that popped it would leave it (the source framework's
+// reserve): it is not pushed, and counts only in the reserved listings.
+// Under SerializeAndRestore it fails for a job that cannot be queued.
+func (f *QueueFake) Reserve(job Handler, queue string) error {
+	if f.serialize {
+		restored, err := f.roundTrip(job)
+		if err != nil {
+			return err
+		}
+		job = restored
+	}
+	rec := PushedJob{UUID: uuid.NewString(), Job: job, Connection: f.m.DefaultConnection(),
+		Queue: queue, CreatedAt: f.m.clock(), resolved: f.defaultQueue(queue)}
+	f.mu.Lock()
+	f.reserved = append(f.reserved, rec)
+	f.mu.Unlock()
+	return nil
+}
+
+// ClearReserved forgets the reserved jobs.
+func (f *QueueFake) ClearReserved() {
+	f.mu.Lock()
+	f.reserved = nil
+	f.mu.Unlock()
+}
+
+// defaultQueue resolves queue on the default connection: "" is its
+// default queue.
+func (f *QueueFake) defaultQueue(queue string) string {
+	if queue != "" {
+		return queue
+	}
+	if c, err := f.m.Connection(); err == nil {
+		return c.QueueName("")
+	}
+	return ""
+}
+
+// onQueue reports whether r went onto queue, its own connection's
+// default queue when it named none; "" is the default connection's
+// default queue.
+func (f *QueueFake) onQueue(queue string) func(PushedJob) bool {
+	target := f.defaultQueue(queue)
+	return func(r PushedJob) bool { return r.resolved == target }
+}
+
+// Size counts the jobs pushed onto queue, delayed ones included (the
+// source framework's size and pendingSize); "" is the default
+// connection's default queue.
 func (f *QueueFake) Size(queue string) int { return len(f.Pending(queue)) }
 
-// Pending returns the recorded jobs pushed onto queue without a delay.
+// PendingSize is Size.
+func (f *QueueFake) PendingSize(queue string) int { return f.Size(queue) }
+
+// DelayedSize counts the jobs pushed onto queue with a delay.
+func (f *QueueFake) DelayedSize(queue string) int { return len(f.Delayed(queue)) }
+
+// ReservedSize counts the jobs reserved on queue.
+func (f *QueueFake) ReservedSize(queue string) int { return len(f.Reserved(queue)) }
+
+// Pending returns the jobs pushed onto queue, delayed ones included, as
+// the source framework's pendingJobs.
 func (f *QueueFake) Pending(queue string) []PushedJob {
-	return f.filter(func(r PushedJob) bool { return r.Queue == queue && r.Delay == 0 })
+	return keep(f.All(), f.onQueue(queue))
 }
 
-// Delayed returns the recorded jobs pushed onto queue with a delay.
+// Delayed returns the jobs pushed onto queue with a delay.
 func (f *QueueFake) Delayed(queue string) []PushedJob {
-	return f.filter(func(r PushedJob) bool { return r.Queue == queue && r.Delay > 0 })
+	on := f.onQueue(queue)
+	return keep(f.All(), func(r PushedJob) bool { return r.Delay > 0 && on(r) })
 }
 
-// TotalSize counts every recorded job.
-func (f *QueueFake) TotalSize() int { return len(f.All()) }
+// Reserved returns the jobs reserved on queue.
+func (f *QueueFake) Reserved(queue string) []PushedJob {
+	return keep(f.AllReserved(), f.onQueue(queue))
+}
 
-// CreationTimeOfOldestPendingJob returns when the oldest job recorded on
+// AllPending returns the jobs pushed onto every queue, delayed ones
+// included: All.
+func (f *QueueFake) AllPending() []PushedJob { return f.All() }
+
+// AllDelayed returns the jobs pushed with a delay onto every queue.
+func (f *QueueFake) AllDelayed() []PushedJob {
+	return keep(f.All(), func(r PushedJob) bool { return r.Delay > 0 })
+}
+
+// AllReserved returns the jobs reserved on every queue.
+func (f *QueueFake) AllReserved() []PushedJob {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.reserved)
+}
+
+// TotalSize counts the pushed and reserved jobs of every queue.
+func (f *QueueFake) TotalSize() int { return f.TotalPendingSize() + f.TotalReservedSize() }
+
+// TotalPendingSize counts the jobs pushed onto every queue.
+func (f *QueueFake) TotalPendingSize() int { return len(f.AllPending()) }
+
+// TotalDelayedSize counts the delayed jobs of every queue.
+func (f *QueueFake) TotalDelayedSize() int { return len(f.AllDelayed()) }
+
+// TotalReservedSize counts the reserved jobs of every queue.
+func (f *QueueFake) TotalReservedSize() int { return len(f.AllReserved()) }
+
+// CreationTimeOfOldestPendingJob returns when the oldest job pushed onto
 // queue was pushed; false when there is none.
 func (f *QueueFake) CreationTimeOfOldestPendingJob(queue string) (time.Time, bool) {
 	var oldest time.Time
 	found := false
-	for _, r := range f.filter(func(r PushedJob) bool { return r.Queue == queue }) {
+	for _, r := range f.Pending(queue) {
 		if !found || r.CreatedAt.Before(oldest) {
 			oldest, found = r.CreatedAt, true
 		}
@@ -251,10 +344,10 @@ func (f *QueueFake) CreationTimeOfOldestPendingJob(queue string) (time.Time, boo
 	return oldest, found
 }
 
-func (f *QueueFake) filter(keep func(PushedJob) bool) []PushedJob {
+func keep(list []PushedJob, ok func(PushedJob) bool) []PushedJob {
 	var out []PushedJob
-	for _, r := range f.All() {
-		if keep(r) {
+	for _, r := range list {
+		if ok(r) {
 			out = append(out, r)
 		}
 	}
@@ -266,7 +359,7 @@ func jobLabel[J any]() string { return fmt.Sprintf("%T", (*J)(nil))[1:] }
 // PushedRecords returns the recorded pushes of jobs of type J for which
 // every pred holds.
 func PushedRecords[J any](f *QueueFake, pred ...func(J) bool) []PushedJob {
-	return f.filter(func(r PushedJob) bool {
+	return keep(f.All(), func(r PushedJob) bool {
 		j, ok := r.Job.(J)
 		if !ok {
 			return false

@@ -459,3 +459,68 @@ func TestBusFakeRestoredAndErrors(t *testing.T) {
 		t.Errorf("errors = %v", f.Errors())
 	}
 }
+
+// unregisteredJob is not a registered queue type: only a faked chain,
+// which keeps its jobs in memory, can hold it.
+type unregisteredJob struct{ ID int }
+
+func (unregisteredJob) Handle(context.Context) error { return nil }
+
+// Source: testAssertChained (PendingChainFake), testAssertNothingChainedFails.
+func TestBusFakePendingChainFake(t *testing.T) {
+	_, _, f, rec, ctx := fakeBus(t)
+	must(t, f.Chain(unregisteredJob{ID: 123}, unregisteredJob{ID: 456}).Dispatch(ctx))
+	must(t, f.Chain(otherJob{N: 1}).OnConnection("c2").OnQueue("q2").DispatchIf(ctx, true))
+	must(t, f.Chain(otherJob{N: 2}).DispatchUnless(ctx, true))
+	rec.passes(func() {
+		f.AssertChained(rec,
+			JobWhere(func(j unregisteredJob) bool { return j.ID == 123 }),
+			JobWhere(func(j unregisteredJob) bool { return j.ID == 456 }))
+		f.AssertChained(rec, unregisteredJob{ID: 123}, unregisteredJob{ID: 456})
+		AssertDispatchedWithoutChain(rec, f, func(j otherJob) bool { return j.N == 1 })
+		AssertNotDispatched(rec, f, func(j otherJob) bool { return j.N == 2 })
+	})
+	rec.fails("dispatched unexpectedly", func() { f.AssertNothingDispatched(rec) })
+	for _, r := range f.All() {
+		if j, ok := r.Job.(otherJob); ok && j.N == 1 && (r.Connection != "c2" || r.Queue != "q2" || r.ChainQueue != "q2") {
+			t.Errorf("chain route = %+v", r)
+		}
+	}
+
+	// Under SerializeAndRestore the steps must be queueable.
+	_, _, sf, _, sctx := fakeBus(t, SerializeAndRestore())
+	if err := sf.Chain(otherJob{N: 1}, unregisteredJob{ID: 1}).Dispatch(sctx); err == nil {
+		t.Errorf("an unregistered chained job should fail to serialize")
+	}
+	if err := sf.Chain(unregisteredJob{ID: 1}).Dispatch(sctx); err == nil {
+		t.Errorf("an unregistered first job should fail to serialize")
+	}
+	must(t, sf.Chain(otherJob{N: 1}, otherJob{N: 2}).Dispatch(sctx))
+
+	// A first job the fake does not fake dispatches the chain for real.
+	_, m, ef, erec, ectx := fakeBus(t, FakeExcept(queue.Type[otherJob]()))
+	must(t, ef.Chain(otherJob{N: 5}, otherJob{N: 6}).Dispatch(ectx))
+	erec.passes(func() { ef.AssertNothingChained(erec) })
+	if n := size(t, m, "memory", ""); n != 1 {
+		t.Errorf("the real chain pushed %d jobs, want its first", n)
+	}
+}
+
+// Source: testFindBatch with a BatchRepositoryFake given to the BusFake.
+func TestBusFakeWithBatchRepository(t *testing.T) {
+	repo := NewMemoryBatchRepository()
+	d, _, f, _, ctx := fakeBus(t, WithBatchRepository(repo), WithBatchRepository(nil))
+	if f.BatchRepository() != BatchRepository(repo) {
+		t.Fatalf("the given repository is not used")
+	}
+	b, err := d.Batch(note{Text: "x"}).Dispatch(ctx)
+	must(t, err)
+	if err := repo.MarkAsFinished(ctx, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	found, err := d.FindBatch(ctx, b.ID)
+	must(t, err)
+	if found == nil || found.FinishedAt == nil {
+		t.Errorf("FindBatch = %+v", found)
+	}
+}
