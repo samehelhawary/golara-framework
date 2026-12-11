@@ -1,0 +1,46 @@
+package {{ package }}
+
+import (
+	"context"
+
+	models "{{ namespacedModel }}"
+)
+
+// {{ class }} authorizes actions on models.{{ model }}. Run
+// "golara gen policies" after changing its methods.
+type {{ class }} struct{}
+
+// ViewAny determines whether the user can view any models.
+func ({{ class }}) ViewAny(ctx context.Context, user {{ user }}) bool {
+	return false
+}
+
+// View determines whether the user can view the model.
+func ({{ class }}) View(ctx context.Context, user {{ user }}, {{ modelVariable }} *models.{{ model }}) bool {
+	return false
+}
+
+// Create determines whether the user can create models.
+func ({{ class }}) Create(ctx context.Context, user {{ user }}) bool {
+	return false
+}
+
+// Update determines whether the user can update the model.
+func ({{ class }}) Update(ctx context.Context, user {{ user }}, {{ modelVariable }} *models.{{ model }}) bool {
+	return false
+}
+
+// Delete determines whether the user can delete the model.
+func ({{ class }}) Delete(ctx context.Context, user {{ user }}, {{ modelVariable }} *models.{{ model }}) bool {
+	return false
+}
+
+// Restore determines whether the user can restore the model.
+func ({{ class }}) Restore(ctx context.Context, user {{ user }}, {{ modelVariable }} *models.{{ model }}) bool {
+	return false
+}
+
+// ForceDelete determines whether the user can permanently delete the model.
+func ({{ class }}) ForceDelete(ctx context.Context, user {{ user }}, {{ modelVariable }} *models.{{ model }}) bool {
+	return false
+}

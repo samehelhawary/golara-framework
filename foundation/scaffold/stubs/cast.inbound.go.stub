@@ -1,0 +1,33 @@
+package {{ package }}
+
+import (
+	"database/sql/driver"
+	"fmt"
+)
+
+// {{ class }} is an inbound cast: it transforms the value only when it is
+// written (the source framework's CastsInboundAttributes). Scan keeps the
+// stored value as it is.
+type {{ class }} struct {
+	V string
+}
+
+// Scan reads the stored value unchanged.
+func (c *{{ class }}) Scan(src any) error {
+	switch v := src.(type) {
+	case nil:
+		c.V = ""
+	case string:
+		c.V = v
+	case []byte:
+		c.V = string(v)
+	default:
+		return fmt.Errorf("{{ class }}: cannot scan %T", src)
+	}
+	return nil
+}
+
+// Value transforms the value for storage (set).
+func (c {{ class }}) Value() (driver.Value, error) {
+	return c.V, nil
+}

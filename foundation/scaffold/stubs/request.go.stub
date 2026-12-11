@@ -1,0 +1,22 @@
+package {{ package }}
+
+import (
+	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/validation"
+)
+
+// {{ class }} is a form request: validate it in a handler with
+// validation.Validated[{{ package }}.{{ class }}](c).
+type {{ class }} struct{}
+
+// Authorize determines if the user is authorized to make this request.
+func (r *{{ class }}) Authorize(c *http.Ctx) bool {
+	return false
+}
+
+// Rules returns the validation rules that apply to the request.
+func (r *{{ class }}) Rules() validation.Rules {
+	return validation.Rules{
+		//
+	}
+}

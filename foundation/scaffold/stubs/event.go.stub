@@ -1,0 +1,15 @@
+package {{ package }}
+
+import (
+	"github.com/samehelhawary/golara-framework/broadcast"
+)
+
+// {{ class }} is an event: dispatch it with
+// events.Dispatch(ctx, {{ package }}.{{ class }}{}).
+type {{ class }} struct{}
+
+// BroadcastOn returns the channels the event should broadcast on, when it
+// broadcasts.
+func ({{ class }}) BroadcastOn() []broadcast.Channel {
+	return []broadcast.Channel{broadcast.Private("channel-name")}
+}

@@ -1,0 +1,14 @@
+package {{ package }}
+
+import (
+	"github.com/samehelhawary/golara-framework/http/resource"
+)
+
+// {{ class }} transforms collections into JSON. Without a fields
+// function it writes the transformed items as a list; pass one to add
+// keys:
+//
+//	func(c *http.Ctx, data []any, items []any) resource.Map {
+//		return resource.Map{{"data", data}, {"links", resource.Map{{"self", "link-value"}}}}
+//	}
+var {{ class }} = resource.CollectionOf(resource.Of[any](nil), nil)

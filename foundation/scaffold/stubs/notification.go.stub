@@ -1,0 +1,31 @@
+package {{ package }}
+
+import (
+	"context"
+
+	"github.com/samehelhawary/golara-framework/notify"
+)
+
+// {{ class }} is a notification: send it with
+// notify.Send(ctx, user, {{ package }}.{{ class }}{}).
+type {{ class }} struct{}
+
+// Via returns the notification's delivery channels.
+func ({{ class }}) Via(ctx context.Context, notifiable any) []string {
+	return []string{notify.Mail}
+}
+
+// ToMail returns the mail representation of the notification.
+func ({{ class }}) ToMail(ctx context.Context, notifiable any) (notify.MailContent, error) {
+	return notify.NewMail().
+		Line("The introduction to the notification.").
+		Action("Notification Action", "/").
+		Line("Thank you for using our application!"), nil
+}
+
+// ToArray returns the array representation of the notification.
+func ({{ class }}) ToArray(ctx context.Context, notifiable any) (map[string]any, error) {
+	return map[string]any{
+		//
+	}, nil
+}

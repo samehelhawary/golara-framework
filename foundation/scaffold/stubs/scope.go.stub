@@ -1,0 +1,11 @@
+package {{ package }}
+
+import (
+	"github.com/samehelhawary/golara-framework/database/strata"
+)
+
+// {{ class }} is a global scope: add it to a model with
+// strata.AddGlobalScope[models.Post]("{{ name }}", {{ package }}.{{ class }}[models.Post]).
+func {{ class }}[T any](q *strata.Q[T]) {
+	//
+}

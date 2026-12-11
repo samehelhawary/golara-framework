@@ -1,0 +1,6 @@
+package {{ package }}
+
+// {{ class }} observes models. Add event methods such as
+// Created(ctx context.Context, m *Model) error and register it at boot
+// with strata.Observe.
+type {{ class }} struct{}

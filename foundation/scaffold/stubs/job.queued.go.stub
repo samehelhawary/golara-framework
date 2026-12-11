@@ -1,0 +1,19 @@
+package {{ package }}
+
+import (
+	"context"
+
+	"github.com/samehelhawary/golara-framework/queue"
+)
+
+func init() { queue.Register[{{ class }}]("{{ jobName }}") }
+
+// {{ class }} is a queued job: dispatch it with
+// bus.Dispatch(ctx, {{ package }}.{{ class }}{}). Its exported fields are
+// stored in the job's payload.
+type {{ class }} struct{}
+
+// Handle executes the job.
+func ({{ class }}) Handle(ctx context.Context) error {
+	return nil
+}

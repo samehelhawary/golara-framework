@@ -1,0 +1,9 @@
+package {{ package }}
+
+import (
+	{{ baseImport }}
+)
+
+// {{ class }} handles HTTP requests. Register its methods as route
+// handlers, such as r.Get("/path", {{ package }}.{{ class }}{}.Index).
+type {{ class }} struct{ {{ base }} }

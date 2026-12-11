@@ -330,6 +330,12 @@ func (a *Application) execute(ctx context.Context, r *registered, argv []string,
 			renderError(env.errOut, err)
 			return 1, err
 		}
+		if after, ok := pm.(PromptsAfterMissingInput); ok {
+			if err := after.AfterPromptingForMissingArguments(cio); err != nil {
+				renderError(env.errOut, err)
+				return 1, err
+			}
+		}
 	}
 
 	if env.nested {

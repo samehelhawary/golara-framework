@@ -1,0 +1,17 @@
+package {{ package }}
+
+import "context"
+
+// {{ class }} is an error type.
+type {{ class }} struct {
+	Message string
+}
+
+// Error returns the error message.
+func (e *{{ class }}) Error() string { return e.Message }
+
+// Report reports the error. Return false to let the error handler report
+// it as usual.
+func (e *{{ class }}) Report(ctx context.Context) bool {
+	return false
+}

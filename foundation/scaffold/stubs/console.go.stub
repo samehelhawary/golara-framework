@@ -1,0 +1,22 @@
+package {{ package }}
+
+import (
+	"context"
+
+	"github.com/samehelhawary/golara-framework/console"
+)
+
+// {{ class }} is a console command. Register it with
+// Builder.WithCommands({{ package }}.{{ class }}{}).
+type {{ class }} struct{}
+
+// Signature is the name and signature of the console command.
+func ({{ class }}) Signature() string { return "{{ command }}" }
+
+// Description is the console command description.
+func ({{ class }}) Description() string { return "Command description" }
+
+// Handle executes the console command.
+func ({{ class }}) Handle(ctx context.Context, io *console.IO) error {
+	return nil
+}

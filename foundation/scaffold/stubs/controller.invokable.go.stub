@@ -1,0 +1,16 @@
+package {{ package }}
+
+import (
+	"github.com/samehelhawary/golara-framework/http"
+	{{ baseImport }}
+	{{ imports }}
+)
+
+// {{ class }} is a single action controller: register it with
+// r.Get("/path", {{ package }}.{{ class }}{}.Handle).
+type {{ class }} struct{ {{ base }} }
+
+// Handle handles the incoming request.
+func ({{ class }}) Handle(c *http.Ctx) error {
+	return nil
+}

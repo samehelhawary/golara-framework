@@ -1,0 +1,14 @@
+package {{ package }}
+
+import (
+	"github.com/samehelhawary/golara-framework/database/strata/factory"
+
+	models "{{ namespacedModel }}"
+)
+
+// {{ factory }}Factory makes models.{{ model }} models.
+var {{ factory }}Factory = factory.New(func(f *factory.F) models.{{ model }} {
+	return models.{{ model }}{
+		//
+	}
+})

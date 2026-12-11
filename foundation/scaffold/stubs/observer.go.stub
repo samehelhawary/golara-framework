@@ -1,0 +1,34 @@
+package {{ package }}
+
+import (
+	"context"
+)
+
+// {{ class }} observes {{ model }} models. Register it at boot with
+// strata.Observe[{{ model }}]({{ class }}{}).
+type {{ class }} struct{}
+
+// Created handles the {{ model }} "created" event.
+func ({{ class }}) Created(ctx context.Context, {{ modelVariable }} *{{ model }}) error {
+	return nil
+}
+
+// Updated handles the {{ model }} "updated" event.
+func ({{ class }}) Updated(ctx context.Context, {{ modelVariable }} *{{ model }}) error {
+	return nil
+}
+
+// Deleted handles the {{ model }} "deleted" event.
+func ({{ class }}) Deleted(ctx context.Context, {{ modelVariable }} *{{ model }}) error {
+	return nil
+}
+
+// Restored handles the {{ model }} "restored" event.
+func ({{ class }}) Restored(ctx context.Context, {{ modelVariable }} *{{ model }}) error {
+	return nil
+}
+
+// ForceDeleted handles the {{ model }} "force deleted" event.
+func ({{ class }}) ForceDeleted(ctx context.Context, {{ modelVariable }} *{{ model }}) error {
+	return nil
+}

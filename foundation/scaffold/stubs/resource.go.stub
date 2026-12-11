@@ -1,0 +1,14 @@
+package {{ package }}
+
+import (
+	"github.com/samehelhawary/golara-framework/http/resource"
+)
+
+// {{ class }} transforms values into JSON. Without a transform function
+// it writes each value's own JSON (a model's serialization); replace
+// any with the model type and nil with a function returning the fields:
+//
+//	resource.Of(func(c *http.Ctx, m models.Model) resource.Map {
+//		return resource.Map{{"id", m.ID}}
+//	})
+var {{ class }} = resource.Of[any](nil)

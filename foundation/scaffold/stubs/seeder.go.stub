@@ -1,0 +1,17 @@
+package {{ package }}
+
+import (
+	"context"
+
+	"github.com/samehelhawary/golara-framework/database/seed"
+)
+
+func init() { seed.Register("{{ name }}", {{ class }}{}) }
+
+// {{ class }} seeds the database.
+type {{ class }} struct{}
+
+// Run seeds the database.
+func ({{ class }}) Run(ctx context.Context) error {
+	return nil
+}

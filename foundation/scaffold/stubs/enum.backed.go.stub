@@ -1,0 +1,8 @@
+package {{ package }}
+
+// {{ class }} is a backed enumeration: declare its cases as constants.
+type {{ class }} {{ type }}
+
+const (
+	// {{ class }}Case {{ class }} = ...
+)

@@ -1,0 +1,9 @@
+package {{ package }}
+
+// {{ class }} is an error type.
+type {{ class }} struct {
+	Message string
+}
+
+// Error returns the error message.
+func (e *{{ class }}) Error() string { return e.Message }

@@ -1,0 +1,15 @@
+package {{ package }}
+
+import (
+	"testing"
+
+	gtest "github.com/samehelhawary/golara-framework/testing"
+
+	"{{ module }}/bootstrap"
+)
+
+func {{ name }}(t *testing.T) {
+	app := gtest.NewApp(t, bootstrap.App)
+
+	app.Get("/").AssertStatus(200)
+}

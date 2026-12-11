@@ -1,0 +1,16 @@
+package {{ package }}
+
+import (
+	"context"
+)
+
+// {{ class }} listens to events. Run "golara gen events" to register it.
+type {{ class }} struct{}
+
+// ShouldQueue makes the listener run on the queue.
+func ({{ class }}) ShouldQueue() {}
+
+// Handle handles the event.
+func ({{ class }}) Handle(ctx context.Context, event any) error {
+	return nil
+}

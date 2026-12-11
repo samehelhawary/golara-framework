@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/samehelhawary/golara-framework/foundation/scaffold"
 )
 
 // modelsImporter type-checks a generated factory against the real factory
@@ -136,13 +138,13 @@ func TestMakeFactory(t *testing.T) {
 
 func TestMakeFactoryModulePath(t *testing.T) {
 	app, base := seedApp(t)
-	c := &makeFactoryCommand{app: app}
+	c := scaffold.Target{Base: app.BasePath()}
 	writeFile(t, filepath.Join(base, "go.mod"), "// comment\nmodule \"quoted.dev/x\"\n")
-	if got := c.modulePath(); got != "quoted.dev/x" {
+	if got := c.ModulePath(); got != "quoted.dev/x" {
 		t.Errorf("modulePath = %q", got)
 	}
 	writeFile(t, filepath.Join(base, "go.mod"), "go 1.27\n")
-	if got := c.modulePath(); got != "app" {
+	if got := c.ModulePath(); got != "app" {
 		t.Errorf("modulePath without module = %q", got)
 	}
 }

@@ -1,0 +1,15 @@
+package {{ package }}
+
+import (
+	"github.com/samehelhawary/golara-framework/database/strata"
+)
+
+// {{ class }} is a Strata model. Run "golara gen models" after changing
+// its fields.{{ factory }}
+//
+//golara:model noincrement notimestamps unguarded
+type {{ class }} struct {
+	strata.Model
+
+	ID int64 `db:"id"`
+}

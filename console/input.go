@@ -295,6 +295,34 @@ func (in *Input) ArgumentGiven(name string) bool {
 	return ok
 }
 
+// SetOption sets an option as if it was given on the command line: a value
+// option takes value, a flag is set ("" or "0" clears it), an array
+// option gets value appended.
+func (in *Input) SetOption(name, value string) {
+	o, ok := in.def.Option(name)
+	if !ok {
+		return
+	}
+	if !o.AcceptValue {
+		if value == "" || value == "0" {
+			delete(in.opts, name)
+			return
+		}
+		in.opts[name] = &optValue{given: true, count: 1}
+		return
+	}
+	st := in.opts[name]
+	if st == nil {
+		st = &optValue{}
+		in.opts[name] = st
+	}
+	st.given, st.hasVal, st.value = true, true, value
+	if o.Array {
+		st.values = append(st.values, value)
+	}
+	st.count++
+}
+
 // SetArgument sets an argument value, for example after prompting for it.
 func (in *Input) SetArgument(name string, values ...string) {
 	in.args[name] = values

@@ -1,0 +1,13 @@
+package {{ package }}
+
+import (
+	golaraconfig "github.com/samehelhawary/golara-framework/config"
+)
+
+// {{ function }} sets the "{{ name }}" configuration. Load it with
+// Builder.WithConfig({{ package }}.{{ function }}).
+func {{ function }}(r *golaraconfig.Repository) error {
+	return r.Set("{{ name }}", map[string]any{
+		//
+	})
+}

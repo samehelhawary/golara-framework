@@ -60,6 +60,15 @@ type PromptsForMissingInput interface {
 	MissingArgumentQuestions() map[string]string
 }
 
+// PromptsAfterMissingInput is implemented by commands that ask more after
+// prompting for missing arguments (the source framework's
+// afterPromptingForMissingArguments): make:mail asks whether to create a
+// view only when its name was asked for.
+type PromptsAfterMissingInput interface {
+	PromptsForMissingInput
+	AfterPromptingForMissingArguments(io *IO) error
+}
+
 // ExitError carries an exit code. Return Exit(code) from Handle.
 type ExitError struct{ Code int }
 

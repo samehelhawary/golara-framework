@@ -1,0 +1,6 @@
+package {{ package }}
+
+// {{ class }} is an authorization policy. Add ability methods such as
+// Update(ctx context.Context, user *models.User, post *models.Post) bool
+// and run "golara gen policies".
+type {{ class }} struct{}

@@ -1,0 +1,13 @@
+package {{ package }}
+
+import (
+	"github.com/samehelhawary/golara-framework/http"
+)
+
+// {{ class }} is HTTP middleware: add it to a route with
+// Middleware({{ package }}.{{ class }}) or register an alias for it.
+func {{ class }}(next http.Handler) http.Handler {
+	return func(c *http.Ctx) error {
+		return next(c)
+	}
+}

@@ -1,0 +1,39 @@
+package {{ package }}
+
+import (
+	"github.com/samehelhawary/golara-framework/http"
+	{{ baseImport }}
+	{{ imports }}
+)
+
+// {{ class }} is a singleton resource controller: register it with
+// r.{{ resourceMethod }}("{{ resource }}", {{ package }}.{{ class }}{}).
+type {{ class }} struct{ {{ base }} }
+
+// Store stores the newly created resource in storage.
+func ({{ class }}) Store(c *http.Ctx) error {
+	{{ parentModelVariable }}, _ := routebind.Get[models.{{ parentModel }}](c, "{{ parentModelVariable }}")
+	_ = {{ parentModelVariable }}
+	return {{ abort }}
+}
+
+// Show displays the resource.
+func ({{ class }}) Show(c *http.Ctx) error {
+	{{ parentModelVariable }}, _ := routebind.Get[models.{{ parentModel }}](c, "{{ parentModelVariable }}")
+	_ = {{ parentModelVariable }}
+	return nil
+}
+
+// Update updates the resource in storage.
+func ({{ class }}) Update(c *http.Ctx) error {
+	{{ parentModelVariable }}, _ := routebind.Get[models.{{ parentModel }}](c, "{{ parentModelVariable }}")
+	_ = {{ parentModelVariable }}
+	return nil
+}
+
+// Destroy removes the resource from storage.
+func ({{ class }}) Destroy(c *http.Ctx) error {
+	{{ parentModelVariable }}, _ := routebind.Get[models.{{ parentModel }}](c, "{{ parentModelVariable }}")
+	_ = {{ parentModelVariable }}
+	return {{ abort }}
+}

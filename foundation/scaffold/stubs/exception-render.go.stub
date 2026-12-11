@@ -1,0 +1,17 @@
+package {{ package }}
+
+import "github.com/samehelhawary/golara-framework/http"
+
+// {{ class }} is an error type.
+type {{ class }} struct {
+	Message string
+}
+
+// Error returns the error message.
+func (e *{{ class }}) Error() string { return e.Message }
+
+// Render renders the error as an HTTP response. Return nil without
+// writing to let the error handler render it as usual.
+func (e *{{ class }}) Render(c *http.Ctx) error {
+	return nil
+}

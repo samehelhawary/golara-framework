@@ -12,6 +12,7 @@ import (
 	"github.com/samehelhawary/golara-framework/console"
 	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/foundation/maintenance"
+	"github.com/samehelhawary/golara-framework/foundation/scaffold"
 )
 
 // ShutdownTimeout bounds how long Builder.RunConsole waits for deferred work
@@ -145,6 +146,12 @@ func (b *Builder) bootMaintenance(a *App) error {
 	return nil
 }
 
+// scaffoldTarget is where the make:* generators write: the application's
+// base, database and resources paths.
+func (a *App) scaffoldTarget() scaffold.Target {
+	return scaffold.Target{Base: a.BasePath(), Database: a.DatabasePath(), Resources: a.ResourcePath()}
+}
+
 func frameworkCommands(a *App) []console.Command {
 	cmds := []console.Command{
 		&aboutCommand{app: a},
@@ -159,8 +166,7 @@ func frameworkCommands(a *App) []console.Command {
 	cmds = append(cmds, &makeSessionTableCommand{app: a})
 	cmds = append(cmds, migrateCommands(a)...)
 	cmds = append(cmds, modelCommands(a)...)
-	cmds = append(cmds, resourceCommands(a)...)
-	cmds = append(cmds, factoryCommands(a)...)
+	cmds = append(cmds, scaffold.Commands(a.scaffoldTarget)...)
 	cmds = append(cmds, queueCommands(a)...)
 	cmds = append(cmds, queueTableCommands(a)...)
 	cmds = append(cmds, queueSignalCommands(a)...)

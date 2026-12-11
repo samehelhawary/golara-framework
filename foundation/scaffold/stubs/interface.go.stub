@@ -1,0 +1,6 @@
+package {{ package }}
+
+// {{ class }} is ...
+type {{ class }} interface {
+	//
+}

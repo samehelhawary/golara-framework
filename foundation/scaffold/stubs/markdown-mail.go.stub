@@ -1,0 +1,24 @@
+package {{ package }}
+
+import (
+	"github.com/samehelhawary/golara-framework/mail"
+)
+
+// {{ class }} is a mailable: send it with
+// mail.To(user).Send(ctx, {{ package }}.{{ class }}{}).
+type {{ class }} struct{}
+
+// Envelope returns the message envelope.
+func ({{ class }}) Envelope() mail.Envelope {
+	return mail.Envelope{Subject: "{{ subject }}"}
+}
+
+// Content returns the message content definition.
+func ({{ class }}) Content() mail.Content {
+	return mail.Content{Markdown: mail.View("{{ view }}")}
+}
+
+// Attachments returns the attachments for the message.
+func ({{ class }}) Attachments() []mail.Attachment {
+	return nil
+}

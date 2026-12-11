@@ -1,0 +1,19 @@
+package {{ package }}
+
+import (
+	"github.com/samehelhawary/golara-framework/validation"
+)
+
+// {{ class }} is a validation rule: list {{ package }}.{{ class }}{} among
+// an attribute's rules.
+type {{ class }} struct{}
+
+// Validate runs the validation rule: return an error, whose message is
+// the validation message, to fail it.
+func ({{ class }}) Validate(v *validation.Value) error {
+	return nil
+}
+
+// Implicit makes the rule run even when the attribute is missing or
+// empty.
+func ({{ class }}) Implicit() bool { return true }

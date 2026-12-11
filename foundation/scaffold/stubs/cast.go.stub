@@ -1,0 +1,33 @@
+package {{ package }}
+
+import (
+	"database/sql/driver"
+	"fmt"
+)
+
+// {{ class }} is a custom cast: give a model field this type and Strata
+// reads it from the database with Scan and writes it with Value (the
+// source framework's CastsAttributes get and set).
+type {{ class }} struct {
+	V string
+}
+
+// Scan converts the database value into the cast (get).
+func (c *{{ class }}) Scan(src any) error {
+	switch v := src.(type) {
+	case nil:
+		c.V = ""
+	case string:
+		c.V = v
+	case []byte:
+		c.V = string(v)
+	default:
+		return fmt.Errorf("{{ class }}: cannot scan %T", src)
+	}
+	return nil
+}
+
+// Value prepares the cast for storage (set).
+func (c {{ class }}) Value() (driver.Value, error) {
+	return c.V, nil
+}

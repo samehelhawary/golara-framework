@@ -1,0 +1,25 @@
+package {{ package }}
+
+import (
+	"strings"
+	"testing"
+
+	gtest "github.com/samehelhawary/golara-framework/testing"
+	"github.com/samehelhawary/golara-framework/view"
+
+	"{{ module }}/bootstrap"
+)
+
+func {{ name }}(t *testing.T) {
+	app := gtest.NewApp(t, bootstrap.App)
+
+	contents, err := view.RenderString(app.Context(), "{{ view }}", map[string]any{
+		//
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(contents, "") {
+		t.Errorf("the view does not contain the text: %s", contents)
+	}
+}

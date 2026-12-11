@@ -1,0 +1,8 @@
+package {{ package }}
+
+// {{ class }} is an enumeration: declare its cases as constants.
+type {{ class }} int
+
+const (
+	// {{ class }}First {{ class }} = iota
+)

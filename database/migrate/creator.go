@@ -3,6 +3,7 @@ package migrate
 import (
 	"embed"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,6 +15,16 @@ import (
 
 //go:embed stubs/*.stub
 var stubs embed.FS
+
+// StubFS returns the built-in migration stubs (migration.stub,
+// migration.create.stub and migration.update.stub), for stub:publish.
+func StubFS() fs.FS {
+	sub, err := fs.Sub(stubs, "stubs")
+	if err != nil {
+		panic(err) // the embedded directory always exists
+	}
+	return sub
+}
 
 // Creator writes new migration files, the source framework's
 // MigrationCreator. The files are Go source registering the migration from

@@ -1,0 +1,16 @@
+package {{ package }}
+
+import (
+	"github.com/samehelhawary/golara-framework/katana"
+)
+
+// {{ class }} is the data of the {{ view }} component: its exported fields
+// are the component's props.
+type {{ class }} struct {
+	katana.Component
+}
+
+// New{{ class }} returns the component's defaults.
+func New{{ class }}() {{ class }} {
+	return {{ class }}{}
+}

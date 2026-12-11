@@ -1,0 +1,13 @@
+package {{ package }}
+
+import (
+	"github.com/samehelhawary/golara-framework/database/strata"
+)
+
+// {{ class }} is a Strata model. Run "golara gen models" after changing
+// its fields.{{ factory }}
+//
+//golara:model
+type {{ class }} struct {
+	strata.IDModel
+}

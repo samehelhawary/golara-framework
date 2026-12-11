@@ -46,8 +46,16 @@ func (io *IO) ArgumentArray(name string) []string { return io.input.ArgumentArra
 // Option returns an option value. See Input.Option.
 func (io *IO) Option(name string) string { return io.input.Option(name) }
 
+// SetOption sets an option as if it was given (see Input.SetOption), for
+// example from an answer to a prompt.
+func (io *IO) SetOption(name, value string) { io.input.SetOption(name, value) }
+
 // OptionBool reports whether a flag was given. See Input.OptionBool.
 func (io *IO) OptionBool(name string) bool { return io.input.OptionBool(name) }
+
+// OptionGiven reports whether the option was passed (or set with
+// SetOption), with or without a value.
+func (io *IO) OptionGiven(name string) bool { return io.input.OptionGiven(name) }
 
 // OptionArray returns an array option. See Input.OptionArray.
 func (io *IO) OptionArray(name string) []string { return io.input.OptionArray(name) }

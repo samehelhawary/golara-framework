@@ -1,0 +1,13 @@
+package {{ package }}
+
+import (
+	"context"
+)
+
+// {{ class }} listens to events. Run "golara gen events" to register it.
+type {{ class }} struct{}
+
+// Handle handles the event.
+func ({{ class }}) Handle(ctx context.Context, event any) error {
+	return nil
+}

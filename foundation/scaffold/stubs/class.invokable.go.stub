@@ -1,0 +1,14 @@
+package {{ package }}
+
+// {{ class }} is ...
+type {{ class }} struct{}
+
+// New{{ class }} creates a {{ class }}.
+func New{{ class }}() *{{ class }} {
+	return &{{ class }}{}
+}
+
+// Invoke runs the {{ class }}.
+func (x *{{ class }}) Invoke() {
+	//
+}

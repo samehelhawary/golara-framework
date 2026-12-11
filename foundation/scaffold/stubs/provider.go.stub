@@ -1,0 +1,21 @@
+package {{ package }}
+
+import (
+	"context"
+
+	"github.com/samehelhawary/golara-framework/foundation"
+)
+
+// {{ class }} registers and boots services. Add it with
+// Builder.WithProviders({{ package }}.{{ class }}{}).
+type {{ class }} struct{}
+
+// Register registers services.
+func ({{ class }}) Register(app *foundation.App) error {
+	return nil
+}
+
+// Boot bootstraps services.
+func ({{ class }}) Boot(ctx context.Context, app *foundation.App) error {
+	return nil
+}

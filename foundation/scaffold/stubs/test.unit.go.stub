@@ -1,0 +1,11 @@
+package {{ package }}
+
+import (
+	"testing"
+)
+
+func {{ name }}(t *testing.T) {
+	if got := true; !got {
+		t.Errorf("got %v, want true", got)
+	}
+}

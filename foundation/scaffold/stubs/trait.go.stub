@@ -1,0 +1,5 @@
+package {{ package }}
+
+// {{ class }} is embedded in other types to share its fields and methods
+// (the source framework's traits).
+type {{ class }} struct{}

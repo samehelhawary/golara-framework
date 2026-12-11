@@ -1,0 +1,19 @@
+package {{ package }}
+
+import (
+	"context"
+
+	"github.com/samehelhawary/golara-framework/broadcast"
+)
+
+// {{ class }} authorizes users on a broadcast channel. Register its Join
+// method for the channel name:
+//
+//	app.Broadcast().Channel("orders.{order}", {{ package }}.{{ class }}{}.Join)
+type {{ class }} struct{}
+
+// Join authenticates the user's access to the channel: return false (or
+// nil) to deny it, true or the presence data to allow it.
+func ({{ class }}) Join(ctx context.Context, user any, params broadcast.Params) (any, error) {
+	return true, nil
+}

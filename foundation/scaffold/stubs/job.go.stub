@@ -1,0 +1,14 @@
+package {{ package }}
+
+import (
+	"context"
+)
+
+// {{ class }} is a job that runs at once: dispatch it with
+// bus.DispatchSync(ctx, {{ package }}.{{ class }}{}).
+type {{ class }} struct{}
+
+// Handle executes the job.
+func ({{ class }}) Handle(ctx context.Context) error {
+	return nil
+}

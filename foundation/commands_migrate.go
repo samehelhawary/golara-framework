@@ -77,7 +77,6 @@ func migrateCommands(a *App) []console.Command {
 		&migrateRefreshCommand{app: a},
 		&migrateFreshCommand{app: a},
 		&migrateStatusCommand{app: a},
-		&makeMigrationCommand{app: a},
 		&dbWipeCommand{app: a},
 	}
 }
@@ -700,58 +699,6 @@ func statusLabel(st migrate.MigrationStatus) string {
 		return "<fg=gray;options=bold>Skipped</>"
 	}
 	return "<fg=yellow;options=bold>Pending</>"
-}
-
-// --- make:migration --------------------------------------------------------
-
-type makeMigrationCommand struct{ app *App }
-
-func (*makeMigrationCommand) Signature() string {
-	return `make:migration
-		{name : The name of the migration}
-		{--create= : The table to be created}
-		{--table= : The table to migrate}
-		{--path= : The location where the migration file should be created}
-		{--realpath : Indicate any provided migration file paths are pre-resolved absolute paths}`
-}
-
-func (*makeMigrationCommand) Description() string { return "Create a new migration file" }
-
-func (*makeMigrationCommand) MissingArgumentQuestions() map[string]string {
-	return map[string]string{"name": "What should the migration be named?"}
-}
-
-func (c *makeMigrationCommand) Handle(_ context.Context, io *console.IO) error {
-	name := migrate.SnakeName(io.Argument("name"))
-	table := io.Option("table")
-	create := io.Option("create") != ""
-	// --create=table is a shortcut for --table=table with the create stub.
-	if table == "" && create {
-		table = io.Option("create")
-	}
-	// Otherwise guess the table from names like create_users_table.
-	if table == "" {
-		table, create, _ = migrate.GuessTable(name)
-	}
-	creator := &migrate.Creator{CustomStubPath: c.app.BasePath("stubs")}
-	file, err := creator.Create(name, c.migrationPath(io), table, create)
-	if err != nil {
-		return console.Fail("%s", err.Error())
-	}
-	io.Components().Info(fmt.Sprintf("Migration [%s] created successfully.", file))
-	return nil
-}
-
-// migrationPath is --path (relative to the base path unless --realpath)
-// or database/migrations.
-func (c *makeMigrationCommand) migrationPath(io *console.IO) string {
-	if p := io.Option("path"); p != "" {
-		if io.OptionBool("realpath") || filepath.IsAbs(p) {
-			return p
-		}
-		return c.app.BasePath(p)
-	}
-	return c.app.DatabasePath("migrations")
 }
 
 // --- db:wipe ---------------------------------------------------------------

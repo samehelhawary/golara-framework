@@ -13,7 +13,6 @@ import (
 	"github.com/samehelhawary/golara-framework/console"
 	"github.com/samehelhawary/golara-framework/database/schema"
 	"github.com/samehelhawary/golara-framework/database/seed"
-	"github.com/samehelhawary/golara-framework/support/str"
 )
 
 // seedCommands returns the seeding and schema state commands (db:seed,
@@ -21,7 +20,6 @@ import (
 func seedCommands(a *App) []console.Command {
 	return []console.Command{
 		&dbSeedCommand{app: a},
-		&makeSeederCommand{app: a},
 		&schemaDumpCommand{app: a},
 	}
 }
@@ -101,82 +99,6 @@ func (c *dbSeedCommand) Handle(ctx context.Context, io *console.IO) error {
 		return runner.Call(ctx, seed.As(name, seeder))
 	}
 	return runner.CallSilent(ctx, seeder)
-}
-
-type makeSeederCommand struct{ app *App }
-
-func (*makeSeederCommand) Signature() string {
-	return `make:seeder {name : The name of the seeder}`
-}
-
-func (*makeSeederCommand) Description() string { return "Create a new seeder class" }
-
-var goIdentRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-
-// goKeywords are the names make:seeder refuses, the source framework's
-// reserved PHP names.
-var goKeywords = map[string]bool{
-	"break": true, "case": true, "chan": true, "const": true, "continue": true, "default": true,
-	"defer": true, "else": true, "fallthrough": true, "for": true, "func": true, "go": true, "goto": true,
-	"if": true, "import": true, "interface": true, "map": true, "package": true, "range": true,
-	"return": true, "select": true, "struct": true, "switch": true, "type": true, "var": true,
-}
-
-// seederStub is the file make:seeder writes. A stubs/seeder.go.stub file
-// in the base path replaces it; {{ package }}, {{ class }} and {{ name }}
-// are substituted.
-const seederStub = `package {{ package }}
-
-import (
-	"context"
-
-	"github.com/samehelhawary/golara-framework/database/seed"
-)
-
-func init() { seed.Register("{{ name }}", {{ class }}{}) }
-
-// {{ class }} seeds the database.
-type {{ class }} struct{}
-
-// Run seeds the database.
-func ({{ class }}) Run(ctx context.Context) error {
-	return nil
-}
-`
-
-func (c *makeSeederCommand) Handle(_ context.Context, io *console.IO) error {
-	name := strings.TrimSpace(io.Argument("name"))
-	name = strings.TrimSuffix(strings.TrimSuffix(name, ".go"), ".php")
-	name = strings.TrimPrefix(name, seed.Namespace)
-	if goKeywords[name] {
-		return console.Fail(`The name "%s" is reserved by Go.`, name)
-	}
-	if !goIdentRe.MatchString(name) {
-		return console.Fail(`The name "%s" is not a valid Go type name.`, name)
-	}
-	dir := c.app.DatabasePath("seeders")
-	if info, err := os.Stat(c.app.DatabasePath("seeds")); err == nil && info.IsDir() {
-		dir = c.app.DatabasePath("seeds")
-	}
-	path := filepath.Join(dir, str.Snake(name)+".go")
-	if _, err := os.Stat(path); err == nil {
-		return console.Fail("Seeder already exists.")
-	}
-	stub := seederStub
-	if custom, err := os.ReadFile(c.app.BasePath("stubs", "seeder.go.stub")); err == nil {
-		stub = string(custom)
-	}
-	content := strings.NewReplacer(
-		"{{ package }}", filepath.Base(dir), "{{ class }}", name, "{{ name }}", name,
-	).Replace(stub)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		return err
-	}
-	io.Components().Info("Seeder [" + path + "] created successfully.")
-	return nil
 }
 
 type schemaDumpCommand struct{ app *App }
