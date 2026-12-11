@@ -15,8 +15,8 @@ func (q *Q[T]) ValueOrFail(ctx context.Context, column any) (any, error) {
 	if err := q.Err(); err != nil {
 		return nil, err
 	}
-	b := q.scoped().b.Clone().Limit(1)
-	values, err := b.Pluck(q.readContext(ctx), column)
+	b := qScoped(q).b.Clone().Limit(1)
+	values, err := b.Pluck(qReadContext(ctx, q), column)
 	if err != nil {
 		return nil, err
 	}
@@ -44,5 +44,5 @@ func (q *Q[T]) Touch(ctx context.Context, column ...string) (int64, error) {
 		}
 		col = q.meta.UpdatedAt
 	}
-	return q.scoped().b.Update(ctx, map[string]any{col: FreshTimestamp(ctx)})
+	return qScoped(q).b.Update(ctx, map[string]any{col: FreshTimestamp(ctx)})
 }

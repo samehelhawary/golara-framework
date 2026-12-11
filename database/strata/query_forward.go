@@ -11,7 +11,7 @@ import "github.com/samehelhawary/golara-framework/database/query"
 func (q *Q[T]) CrossJoin(table any, args ...any) *Q[T] { q.b.CrossJoin(table, args...); return q }
 
 // CrossJoinSub applies the builder's CrossJoinSub.
-func (q *Q[T]) CrossJoinSub(sub any, as string) *Q[T] { q.b.CrossJoinSub(q.arg(sub), as); return q }
+func (q *Q[T]) CrossJoinSub(sub any, as string) *Q[T] { q.b.CrossJoinSub(qArg(q, sub), as); return q }
 
 // ForceIndex applies the builder's ForceIndex.
 func (q *Q[T]) ForceIndex(index string) *Q[T] { q.b.ForceIndex(index); return q }
@@ -38,7 +38,7 @@ func (q *Q[T]) FromRaw(expression string, bindings ...any) *Q[T] {
 }
 
 // FromSub applies the builder's FromSub.
-func (q *Q[T]) FromSub(sub any, as string) *Q[T] { q.b.FromSub(q.arg(sub), as); return q }
+func (q *Q[T]) FromSub(sub any, as string) *Q[T] { q.b.FromSub(qArg(q, sub), as); return q }
 
 // GroupByRaw applies the builder's GroupByRaw.
 func (q *Q[T]) GroupByRaw(sql string, bindings ...any) *Q[T] {
@@ -78,13 +78,13 @@ func (q *Q[T]) InOrderOf(column, values any) *Q[T] { q.b.InOrderOf(column, value
 
 // JoinLateral applies the builder's JoinLateral.
 func (q *Q[T]) JoinLateral(sub any, as string, typ ...string) *Q[T] {
-	q.b.JoinLateral(q.arg(sub), as, typ...)
+	q.b.JoinLateral(qArg(q, sub), as, typ...)
 	return q
 }
 
 // JoinSub applies the builder's JoinSub.
 func (q *Q[T]) JoinSub(sub any, as string, first any, args ...any) *Q[T] {
-	q.b.JoinSub(q.arg(sub), as, first, args...)
+	q.b.JoinSub(qArg(q, sub), as, first, args...)
 	return q
 }
 
@@ -96,13 +96,13 @@ func (q *Q[T]) JoinWhere(table, first any, operator string, second any) *Q[T] {
 
 // LeftJoinLateral applies the builder's LeftJoinLateral.
 func (q *Q[T]) LeftJoinLateral(sub any, as string) *Q[T] {
-	q.b.LeftJoinLateral(q.arg(sub), as)
+	q.b.LeftJoinLateral(qArg(q, sub), as)
 	return q
 }
 
 // LeftJoinSub applies the builder's LeftJoinSub.
 func (q *Q[T]) LeftJoinSub(sub any, as string, first any, args ...any) *Q[T] {
-	q.b.LeftJoinSub(q.arg(sub), as, first, args...)
+	q.b.LeftJoinSub(qArg(q, sub), as, first, args...)
 	return q
 }
 
@@ -197,7 +197,7 @@ func (q *Q[T]) OrWhereDate(column any, args ...any) *Q[T] { q.b.OrWhereDate(colu
 func (q *Q[T]) OrWhereDay(column any, args ...any) *Q[T] { q.b.OrWhereDay(column, args...); return q }
 
 // OrWhereExists applies the builder's OrWhereExists.
-func (q *Q[T]) OrWhereExists(sub any) *Q[T] { q.b.OrWhereExists(q.arg(sub)); return q }
+func (q *Q[T]) OrWhereExists(sub any) *Q[T] { q.b.OrWhereExists(qArg(q, sub)); return q }
 
 // OrWhereFullText applies the builder's OrWhereFullText.
 func (q *Q[T]) OrWhereFullText(columns, value any, options ...query.FullTextOptions) *Q[T] {
@@ -299,7 +299,7 @@ func (q *Q[T]) OrWhereNotBinary(column string, value any) *Q[T] {
 }
 
 // OrWhereNotExists applies the builder's OrWhereNotExists.
-func (q *Q[T]) OrWhereNotExists(sub any) *Q[T] { q.b.OrWhereNotExists(q.arg(sub)); return q }
+func (q *Q[T]) OrWhereNotExists(sub any) *Q[T] { q.b.OrWhereNotExists(qArg(q, sub)); return q }
 
 // OrWhereNotLike applies the builder's OrWhereNotLike.
 func (q *Q[T]) OrWhereNotLike(column, value any, caseSensitive ...bool) *Q[T] {
@@ -378,7 +378,7 @@ func (q *Q[T]) RightJoin(table, first any, args ...any) *Q[T] {
 
 // RightJoinSub applies the builder's RightJoinSub.
 func (q *Q[T]) RightJoinSub(sub any, as string, first any, args ...any) *Q[T] {
-	q.b.RightJoinSub(q.arg(sub), as, first, args...)
+	q.b.RightJoinSub(qArg(q, sub), as, first, args...)
 	return q
 }
 
@@ -395,7 +395,7 @@ func (q *Q[T]) SelectExpression(expression any, as string) *Q[T] {
 }
 
 // SelectSub applies the builder's SelectSub.
-func (q *Q[T]) SelectSub(sub any, as string) *Q[T] { q.b.SelectSub(q.arg(sub), as); return q }
+func (q *Q[T]) SelectSub(sub any, as string) *Q[T] { q.b.SelectSub(qArg(q, sub), as); return q }
 
 // SelectVectorDistance applies the builder's SelectVectorDistance.
 func (q *Q[T]) SelectVectorDistance(column string, vector any, as ...string) *Q[T] {
@@ -411,7 +411,7 @@ func (q *Q[T]) StraightJoin(table, first any, args ...any) *Q[T] {
 
 // StraightJoinSub applies the builder's StraightJoinSub.
 func (q *Q[T]) StraightJoinSub(sub any, as string, first any, args ...any) *Q[T] {
-	q.b.StraightJoinSub(q.arg(sub), as, first, args...)
+	q.b.StraightJoinSub(qArg(q, sub), as, first, args...)
 	return q
 }
 
@@ -425,10 +425,10 @@ func (q *Q[T]) StraightJoinWhere(table, first any, operator string, second any) 
 func (q *Q[T]) Timeout(seconds int) *Q[T] { q.b.Timeout(seconds); return q }
 
 // Union applies the builder's Union.
-func (q *Q[T]) Union(sub any, all ...bool) *Q[T] { q.b.Union(q.arg(sub), all...); return q }
+func (q *Q[T]) Union(sub any, all ...bool) *Q[T] { q.b.Union(qArg(q, sub), all...); return q }
 
 // UnionAll applies the builder's UnionAll.
-func (q *Q[T]) UnionAll(sub any) *Q[T] { q.b.UnionAll(q.arg(sub)); return q }
+func (q *Q[T]) UnionAll(sub any) *Q[T] { q.b.UnionAll(qArg(q, sub)); return q }
 
 // UseIndex applies the builder's UseIndex.
 func (q *Q[T]) UseIndex(index string) *Q[T] { q.b.UseIndex(index); return q }

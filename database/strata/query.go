@@ -94,12 +94,12 @@ func (q *Q[T]) ToSQL() (string, error) {
 	if q.err != nil {
 		return "", q.err
 	}
-	return q.scoped().b.ToSQL()
+	return qScoped(q).b.ToSQL()
 }
 
 // Bindings returns the bindings of the select, with the global scopes
 // applied.
-func (q *Q[T]) Bindings() []any { return q.scoped().b.Bindings() }
+func (q *Q[T]) Bindings() []any { return qScoped(q).b.Bindings() }
 
 // QualifyColumn returns "table.column" for the model's table.
 func (q *Q[T]) QualifyColumn(column string) string {
@@ -110,16 +110,16 @@ func (q *Q[T]) QualifyColumn(column string) string {
 }
 
 // arg converts a func(*Q[T]) nesting closure to the builder's form.
-func (q *Q[T]) arg(v any) any {
+func qArg[T any](q *Q[T], v any) any {
 	if fn, ok := v.(func(*Q[T])); ok {
 		return func(b *query.Builder) { fn(&Q[T]{meta: q.meta, conn: q.conn, b: b}) }
 	}
 	return v
 }
 
-func (q *Q[T]) args(vs []any) []any {
+func qArgs[T any](q *Q[T], vs []any) []any {
 	for i, v := range vs {
-		vs[i] = q.arg(v)
+		vs[i] = qArg(q, v)
 	}
 	return vs
 }
@@ -145,25 +145,25 @@ func (q *Q[T]) Distinct(columns ...any) *Q[T] { q.b.Distinct(columns...); return
 // a map of column values, or a nesting closure taking *Q[T] or
 // *query.Builder.
 func (q *Q[T]) Where(column any, args ...any) *Q[T] {
-	q.b.Where(q.arg(column), q.args(args)...)
+	q.b.Where(qArg(q, column), qArgs(q, args)...)
 	return q
 }
 
 // OrWhere adds an "or" where clause.
 func (q *Q[T]) OrWhere(column any, args ...any) *Q[T] {
-	q.b.OrWhere(q.arg(column), q.args(args)...)
+	q.b.OrWhere(qArg(q, column), qArgs(q, args)...)
 	return q
 }
 
 // WhereNot adds a negated where clause.
 func (q *Q[T]) WhereNot(column any, args ...any) *Q[T] {
-	q.b.WhereNot(q.arg(column), q.args(args)...)
+	q.b.WhereNot(qArg(q, column), qArgs(q, args)...)
 	return q
 }
 
 // OrWhereNot adds a negated "or" where clause.
 func (q *Q[T]) OrWhereNot(column any, args ...any) *Q[T] {
-	q.b.OrWhereNot(q.arg(column), q.args(args)...)
+	q.b.OrWhereNot(qArg(q, column), qArgs(q, args)...)
 	return q
 }
 
@@ -183,17 +183,20 @@ func (q *Q[T]) WhereRaw(sql any, bindings ...any) *Q[T] { q.b.WhereRaw(sql, bind
 func (q *Q[T]) OrWhereRaw(sql any, bindings ...any) *Q[T] { q.b.OrWhereRaw(sql, bindings...); return q }
 
 // WhereIn adds "column in (values)".
-func (q *Q[T]) WhereIn(column, values any) *Q[T] { q.b.WhereIn(column, q.arg(values)); return q }
+func (q *Q[T]) WhereIn(column, values any) *Q[T] { q.b.WhereIn(column, qArg(q, values)); return q }
 
 // OrWhereIn adds "or column in (values)".
-func (q *Q[T]) OrWhereIn(column, values any) *Q[T] { q.b.OrWhereIn(column, q.arg(values)); return q }
+func (q *Q[T]) OrWhereIn(column, values any) *Q[T] { q.b.OrWhereIn(column, qArg(q, values)); return q }
 
 // WhereNotIn adds "column not in (values)".
-func (q *Q[T]) WhereNotIn(column, values any) *Q[T] { q.b.WhereNotIn(column, q.arg(values)); return q }
+func (q *Q[T]) WhereNotIn(column, values any) *Q[T] {
+	q.b.WhereNotIn(column, qArg(q, values))
+	return q
+}
 
 // OrWhereNotIn adds "or column not in (values)".
 func (q *Q[T]) OrWhereNotIn(column, values any) *Q[T] {
-	q.b.OrWhereNotIn(column, q.arg(values))
+	q.b.OrWhereNotIn(column, qArg(q, values))
 	return q
 }
 
@@ -240,10 +243,10 @@ func (q *Q[T]) WhereMonth(column any, args ...any) *Q[T] { q.b.WhereMonth(column
 func (q *Q[T]) WhereYear(column any, args ...any) *Q[T] { q.b.WhereYear(column, args...); return q }
 
 // WhereExists adds "exists (subquery)".
-func (q *Q[T]) WhereExists(sub any) *Q[T] { q.b.WhereExists(q.arg(sub)); return q }
+func (q *Q[T]) WhereExists(sub any) *Q[T] { q.b.WhereExists(qArg(q, sub)); return q }
 
 // WhereNotExists adds "not exists (subquery)".
-func (q *Q[T]) WhereNotExists(sub any) *Q[T] { q.b.WhereNotExists(q.arg(sub)); return q }
+func (q *Q[T]) WhereNotExists(sub any) *Q[T] { q.b.WhereNotExists(qArg(q, sub)); return q }
 
 // WhereAny matches when any of the columns matches.
 func (q *Q[T]) WhereAny(columns []any, args ...any) *Q[T] { q.b.WhereAny(columns, args...); return q }
@@ -330,17 +333,17 @@ func (q *Q[T]) OrderByDesc(column any) *Q[T] { q.b.OrderByDesc(column); return q
 
 // Latest orders by a column (default the creation timestamp) descending.
 func (q *Q[T]) Latest(column ...any) *Q[T] {
-	q.b.Latest(q.timestampColumn(column)...)
+	q.b.Latest(qTimestampColumn(q, column)...)
 	return q
 }
 
 // Oldest orders by a column (default the creation timestamp) ascending.
 func (q *Q[T]) Oldest(column ...any) *Q[T] {
-	q.b.Oldest(q.timestampColumn(column)...)
+	q.b.Oldest(qTimestampColumn(q, column)...)
 	return q
 }
 
-func (q *Q[T]) timestampColumn(column []any) []any {
+func qTimestampColumn[T any](q *Q[T], column []any) []any {
 	if len(column) == 0 && q.meta != nil && q.meta.CreatedAt != "" {
 		return []any{q.meta.CreatedAt}
 	}

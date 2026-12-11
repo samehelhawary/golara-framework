@@ -153,7 +153,7 @@ func (q *Q[T]) Value(ctx context.Context, column any) (any, error) {
 	if err := q.Err(); err != nil {
 		return nil, err
 	}
-	return q.scoped().b.Value(q.readContext(ctx), column)
+	return qScoped(q).b.Value(qReadContext(ctx, q), column)
 }
 
 // Pluck returns the values of a column.
@@ -161,7 +161,7 @@ func (q *Q[T]) Pluck(ctx context.Context, column any) ([]any, error) {
 	if err := q.Err(); err != nil {
 		return nil, err
 	}
-	return q.scoped().b.Pluck(q.readContext(ctx), column)
+	return qScoped(q).b.Pluck(qReadContext(ctx, q), column)
 }
 
 // Count returns the number of matching rows.
@@ -169,7 +169,7 @@ func (q *Q[T]) Count(ctx context.Context, columns ...any) (int64, error) {
 	if err := q.Err(); err != nil {
 		return 0, err
 	}
-	return q.scoped().b.Count(q.readContext(ctx), columns...)
+	return qScoped(q).b.Count(qReadContext(ctx, q), columns...)
 }
 
 // Exists reports whether any row matches.
@@ -177,7 +177,7 @@ func (q *Q[T]) Exists(ctx context.Context) (bool, error) {
 	if err := q.Err(); err != nil {
 		return false, err
 	}
-	return q.scoped().b.Exists(q.readContext(ctx))
+	return qScoped(q).b.Exists(qReadContext(ctx, q))
 }
 
 // DoesntExist reports whether no row matches.
@@ -188,29 +188,29 @@ func (q *Q[T]) DoesntExist(ctx context.Context) (bool, error) {
 
 // Min returns the minimum of a column.
 func (q *Q[T]) Min(ctx context.Context, column any) (any, error) {
-	return q.aggregate(ctx, func(ctx context.Context, b *query.Builder) (any, error) { return b.Min(ctx, column) })
+	return qAggregate(ctx, q, func(ctx context.Context, b *query.Builder) (any, error) { return b.Min(ctx, column) })
 }
 
 // Max returns the maximum of a column.
 func (q *Q[T]) Max(ctx context.Context, column any) (any, error) {
-	return q.aggregate(ctx, func(ctx context.Context, b *query.Builder) (any, error) { return b.Max(ctx, column) })
+	return qAggregate(ctx, q, func(ctx context.Context, b *query.Builder) (any, error) { return b.Max(ctx, column) })
 }
 
 // Sum returns the sum of a column.
 func (q *Q[T]) Sum(ctx context.Context, column any) (any, error) {
-	return q.aggregate(ctx, func(ctx context.Context, b *query.Builder) (any, error) { return b.Sum(ctx, column) })
+	return qAggregate(ctx, q, func(ctx context.Context, b *query.Builder) (any, error) { return b.Sum(ctx, column) })
 }
 
 // Avg returns the average of a column.
 func (q *Q[T]) Avg(ctx context.Context, column any) (any, error) {
-	return q.aggregate(ctx, func(ctx context.Context, b *query.Builder) (any, error) { return b.Avg(ctx, column) })
+	return qAggregate(ctx, q, func(ctx context.Context, b *query.Builder) (any, error) { return b.Avg(ctx, column) })
 }
 
-func (q *Q[T]) aggregate(ctx context.Context, fn func(context.Context, *query.Builder) (any, error)) (any, error) {
+func qAggregate[T any](ctx context.Context, q *Q[T], fn func(context.Context, *query.Builder) (any, error)) (any, error) {
 	if err := q.Err(); err != nil {
 		return nil, err
 	}
-	return fn(q.readContext(ctx), q.scoped().b)
+	return fn(qReadContext(ctx, q), qScoped(q).b)
 }
 
 // --- chunking -------------------------------------------------------------------
@@ -225,7 +225,7 @@ func (q *Q[T]) Chunk(ctx context.Context, count int, fn func(models []T, page in
 	if count < 1 {
 		return false, errors.New("strata: the chunk size should be at least 1")
 	}
-	if err := q.ensureOrder(); err != nil {
+	if err := qEnsureOrder(q); err != nil {
 		return false, err
 	}
 	for page := 1; ; page++ {
@@ -250,7 +250,7 @@ func (q *Q[T]) Chunk(ctx context.Context, count int, fn func(models []T, page in
 
 // ensureOrder orders by the key when the query has no order, as the
 // source framework's enforceOrderBy does for its model queries.
-func (q *Q[T]) ensureOrder() error {
+func qEnsureOrder[T any](q *Q[T]) error {
 	if err := q.Err(); err != nil {
 		return err
 	}
@@ -263,15 +263,15 @@ func (q *Q[T]) ensureOrder() error {
 // ChunkByID calls fn with pages of count models, paging by the key
 // (column, default the primary key), which is safe while updating rows.
 func (q *Q[T]) ChunkByID(ctx context.Context, count int, fn func(models []T, page int) error, column ...string) (bool, error) {
-	return q.chunkByID(ctx, count, fn, column, false)
+	return qChunkByID(ctx, q, count, fn, column, false)
 }
 
 // ChunkByIDDesc is ChunkByID in descending key order.
 func (q *Q[T]) ChunkByIDDesc(ctx context.Context, count int, fn func(models []T, page int) error, column ...string) (bool, error) {
-	return q.chunkByID(ctx, count, fn, column, true)
+	return qChunkByID(ctx, q, count, fn, column, true)
 }
 
-func (q *Q[T]) chunkByID(ctx context.Context, count int, fn func([]T, int) error, column []string, desc bool) (bool, error) {
+func qChunkByID[T any](ctx context.Context, q *Q[T], count int, fn func([]T, int) error, column []string, desc bool) (bool, error) {
 	if err := q.Err(); err != nil {
 		return false, err
 	}
@@ -322,25 +322,25 @@ func (q *Q[T]) Lazy(ctx context.Context, chunkSize ...int) iter.Seq2[T, error] {
 	if len(chunkSize) > 0 {
 		size = chunkSize[0]
 	}
-	return q.lazy(func(yield func([]T, int) error) (bool, error) { return q.Chunk(ctx, size, yield) })
+	return qLazy(q, func(yield func([]T, int) error) (bool, error) { return q.Chunk(ctx, size, yield) })
 }
 
 // LazyByID yields every model, paging by the key (column, default the
 // primary key).
 func (q *Q[T]) LazyByID(ctx context.Context, chunkSize int, column ...string) iter.Seq2[T, error] {
-	return q.lazy(func(yield func([]T, int) error) (bool, error) {
+	return qLazy(q, func(yield func([]T, int) error) (bool, error) {
 		return q.ChunkByID(ctx, chunkSize, yield, column...)
 	})
 }
 
 // LazyByIDDesc is LazyByID in descending key order.
 func (q *Q[T]) LazyByIDDesc(ctx context.Context, chunkSize int, column ...string) iter.Seq2[T, error] {
-	return q.lazy(func(yield func([]T, int) error) (bool, error) {
+	return qLazy(q, func(yield func([]T, int) error) (bool, error) {
 		return q.ChunkByIDDesc(ctx, chunkSize, yield, column...)
 	})
 }
 
-func (q *Q[T]) lazy(chunk func(func([]T, int) error) (bool, error)) iter.Seq2[T, error] {
+func qLazy[T any](q *Q[T], chunk func(func([]T, int) error) (bool, error)) iter.Seq2[T, error] {
 	return func(yield func(T, error) bool) {
 		_, err := chunk(func(items []T, _ int) error {
 			for _, m := range items {
@@ -382,7 +382,7 @@ func (q *Q[T]) PaginateWith(ctx context.Context, o query.PageOptions) (*paginati
 	if o.Total != nil {
 		total = *o.Total
 	} else {
-		n, err := q.scoped().b.GetCountForPagination(q.readContext(ctx))
+		n, err := qScoped(q).b.GetCountForPagination(qReadContext(ctx, q))
 		if err != nil {
 			return nil, err
 		}
@@ -397,7 +397,7 @@ func (q *Q[T]) PaginateWith(ctx context.Context, o query.PageOptions) (*paginati
 	var items []T
 	if total > 0 {
 		var err error
-		if items, err = q.selectColumns(o.Columns).ForPage(page, perPage).Get(ctx); err != nil {
+		if items, err = qSelectColumns(q, o.Columns).ForPage(page, perPage).Get(ctx); err != nil {
 			return nil, err
 		}
 	}
@@ -406,7 +406,7 @@ func (q *Q[T]) PaginateWith(ctx context.Context, o query.PageOptions) (*paginati
 	}), nil
 }
 
-func (q *Q[T]) selectColumns(columns []any) *Q[T] {
+func qSelectColumns[T any](q *Q[T], columns []any) *Q[T] {
 	if len(columns) > 0 && q.b.Clauses().Columns == nil {
 		q.b.Select(columns...)
 	}
@@ -435,7 +435,7 @@ func (q *Q[T]) SimplePaginateWith(ctx context.Context, o query.PageOptions) (*pa
 	if perPage <= 0 {
 		perPage = query.DefaultPerPage
 	}
-	items, err := q.selectColumns(o.Columns).Offset((page - 1) * perPage).Limit(perPage + 1).Get(ctx)
+	items, err := qSelectColumns(q, o.Columns).Offset((page - 1) * perPage).Limit(perPage + 1).Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -453,11 +453,11 @@ func (q *Q[T]) CursorPaginate(ctx context.Context, perPage int, cursor *paginati
 
 // CursorPaginateWith is CursorPaginate with all the options.
 func (q *Q[T]) CursorPaginateWith(ctx context.Context, o query.CursorOptions) (*pagination.CursorPaginator[T], error) {
-	if err := q.ensureOrder(); err != nil {
+	if err := qEnsureOrder(q); err != nil {
 		return nil, err
 	}
 	meta := q.meta
-	s := q.scoped()
+	s := qScoped(q)
 	param := func(item any, name string) (any, bool) {
 		m, ok := item.(T)
 		if !ok {
@@ -477,5 +477,5 @@ func (q *Q[T]) CursorPaginateWith(ctx context.Context, o query.CursorOptions) (*
 		}
 		return m, err
 	}
-	return query.CursorPaginateScan(q.readContext(ctx), s.b, o, build, param)
+	return query.CursorPaginateScan(qReadContext(ctx, q), s.b, o, build, param)
 }

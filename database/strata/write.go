@@ -347,7 +347,7 @@ func All[T any](ctx context.Context) ([]T, error) { return Query[T](ctx).Get(ctx
 
 // newModel returns a model filled with the merged attribute maps,
 // obeying the mass-assignment rules.
-func (q *Q[T]) newModel(ctx context.Context, sets ...map[string]any) (T, error) {
+func qNewModel[T any](ctx context.Context, q *Q[T], sets ...map[string]any) (T, error) {
 	var m T
 	merged := maps.Clone(q.pending)
 	if merged == nil {
@@ -366,7 +366,7 @@ func (q *Q[T]) Create(ctx context.Context, attrs map[string]any) (T, error) {
 		var zero T
 		return zero, err
 	}
-	m, err := q.newModel(ctx, attrs)
+	m, err := qNewModel(ctx, q, attrs)
 	if err != nil {
 		return m, err
 	}
@@ -384,7 +384,7 @@ func (q *Q[T]) FirstOrNew(ctx context.Context, attrs, values map[string]any) (T,
 	if err != nil || ok {
 		return m, err
 	}
-	return q.newModel(ctx, attrs, values)
+	return qNewModel(ctx, q, attrs, values)
 }
 
 // FirstOrCreate returns the first model matching attrs, or creates one
@@ -506,17 +506,17 @@ func (q *Q[T]) Update(ctx context.Context, values map[string]any) (int64, error)
 	if err := q.Err(); err != nil {
 		return 0, err
 	}
-	return q.scoped().b.UpdatePairs(ctx, q.withUpdatedAt(ctx, values)...)
+	return qScoped(q).b.UpdatePairs(ctx, qWithUpdatedAt(ctx, q, values)...)
 }
 
 // withUpdatedAt orders the values by column and adds the qualified update
 // timestamp, as the source framework's addUpdatedAtColumn does.
-func (q *Q[T]) withUpdatedAt(ctx context.Context, values map[string]any) []query.Pair {
+func qWithUpdatedAt[T any](ctx context.Context, q *Q[T], values map[string]any) []query.Pair {
 	values = maps.Clone(values)
 	var stamp *query.Pair
 	if q.meta.usesTimestamps(ctx) && q.meta.UpdatedAt != "" {
 		col := q.meta.UpdatedAt
-		qualified := q.fromAlias() + "." + col
+		qualified := qFromAlias(q) + "." + col
 		v, ok := values[qualified]
 		if !ok {
 			if v, ok = values[col]; !ok {
@@ -539,7 +539,7 @@ func (q *Q[T]) withUpdatedAt(ctx context.Context, values map[string]any) []query
 
 // fromAlias returns the alias of the from table ("users" for "users as u"
 // is "u").
-func (q *Q[T]) fromAlias() string {
+func qFromAlias[T any](q *Q[T]) string {
 	from, ok := q.b.Clauses().From.(string)
 	if !ok {
 		return q.meta.Table
@@ -554,15 +554,15 @@ func (q *Q[T]) fromAlias() string {
 // Increment adds amount to a column of the matching rows, with optional
 // extra column values, setting the update timestamp.
 func (q *Q[T]) Increment(ctx context.Context, column string, amount any, extra ...map[string]any) (int64, error) {
-	return q.incDec(ctx, column, amount, extra, true)
+	return qIncDec(ctx, q, column, amount, extra, true)
 }
 
 // Decrement subtracts amount from a column of the matching rows.
 func (q *Q[T]) Decrement(ctx context.Context, column string, amount any, extra ...map[string]any) (int64, error) {
-	return q.incDec(ctx, column, amount, extra, false)
+	return qIncDec(ctx, q, column, amount, extra, false)
 }
 
-func (q *Q[T]) incDec(ctx context.Context, column string, amount any, extra []map[string]any, inc bool) (int64, error) {
+func qIncDec[T any](ctx context.Context, q *Q[T], column string, amount any, extra []map[string]any, inc bool) (int64, error) {
 	if err := q.Err(); err != nil {
 		return 0, err
 	}
@@ -571,10 +571,10 @@ func (q *Q[T]) incDec(ctx context.Context, column string, amount any, extra []ma
 		maps.Copy(values, e)
 	}
 	ex := map[string]any{}
-	for _, p := range q.withUpdatedAt(ctx, values) {
+	for _, p := range qWithUpdatedAt(ctx, q, values) {
 		ex[p.Column] = p.Value
 	}
-	b := q.scoped().b
+	b := qScoped(q).b
 	if inc {
 		return b.Increment(ctx, column, amount, ex)
 	}
@@ -595,7 +595,7 @@ func (q *Q[T]) Delete(ctx context.Context) (int64, error) {
 		}
 		return q.Update(ctx, map[string]any{col: FreshTimestamp(ctx)})
 	}
-	return q.scoped().b.Delete(ctx)
+	return qScoped(q).b.Delete(ctx)
 }
 
 // ForceDelete deletes the matching rows even for a model that soft

@@ -466,17 +466,17 @@ func TestUpdatedAtQualification(t *testing.T) {
 	setup(t)
 	ctx, _ := clockCtx()
 	q := Query[testUser](ctx)
-	pairs := q.withUpdatedAt(ctx, map[string]any{"foo": "bar", "updated_at": nil})
+	pairs := qWithUpdatedAt(ctx, q, map[string]any{"foo": "bar", "updated_at": nil})
 	if len(pairs) != 2 || pairs[1].Column != "users.updated_at" || pairs[1].Value != nil {
 		t.Errorf("explicit updated_at = %v", pairs)
 	}
-	pairs = q.withUpdatedAt(ctx, map[string]any{"users.updated_at": "x"})
+	pairs = qWithUpdatedAt(ctx, q, map[string]any{"users.updated_at": "x"})
 	if len(pairs) != 1 || pairs[0].Value != "x" {
 		t.Errorf("qualified updated_at = %v", pairs)
 	}
 	aliased := Query[testUser](ctx)
 	aliased.Builder().From("users as alias")
-	pairs = aliased.withUpdatedAt(ctx, map[string]any{"foo": 1})
+	pairs = qWithUpdatedAt(ctx, aliased, map[string]any{"foo": 1})
 	if pairs[1].Column != "alias.updated_at" {
 		t.Errorf("alias = %v", pairs)
 	}

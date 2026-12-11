@@ -395,7 +395,7 @@ func TestHasMorphSQL(t *testing.T) {
 	if err := q.Clone().Has("morph.comments").Err(); !errors.As(err, &nf) || nf.Relation != "comments" {
 		t.Fatalf("nested on every type: %v", err)
 	}
-	nested := sqlOf(t, q.Clone().hasMorph("morph", []string{"post", "video"}, hasSpec{op: ">=", count: 1, nested: "comments", innerOp: ">=", innerCount: 1}, "and"))
+	nested := sqlOf(t, qHasMorph(q.Clone(), "morph", []string{"post", "video"}, hasSpec{op: ">=", count: 1, nested: "comments", innerOp: ">=", innerCount: 1}, "and"))
 	if !strings.Contains(nested, `(`+typ+` = ? and exists (select * from "mp_posts" where `+id+` = "mp_posts"."id" and exists (select * from "mp_comments" where "mp_posts"."id" = "mp_comments"."commentable_id" and "mp_comments"."commentable_type" = ?)))`) {
 		t.Fatalf("nested: %s", nested)
 	}
@@ -606,8 +606,8 @@ func TestExistenceHelpers(t *testing.T) {
 	}
 	q := ebQuery(t)
 	sub := q.Clone().FromSub(Query[ebParent](t.Context()), "eloquent_builder_test_model_parent_stubs")
-	if sub.fromName() != "eloquent_builder_test_model_parent_stubs" {
-		t.Fatalf("from of a subquery %q", sub.fromName())
+	if qFromName(sub) != "eloquent_builder_test_model_parent_stubs" {
+		t.Fatalf("from of a subquery %q", qFromName(sub))
 	}
 	if s, isExpr := columnText(q.b.Grammar(), aggregateColumn{fn: "max", column: "a", alias: "b"}); !isExpr || s == "" {
 		t.Fatal("grammar expression")

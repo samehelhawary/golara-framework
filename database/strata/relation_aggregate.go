@@ -48,18 +48,18 @@ type aggregateItem[T any] struct {
 // aggregateItems parses the relations of an aggregate: names ("posts",
 // "posts as alias"), relations, EagerLoads, RelationAlias values, maps
 // of names to constraints (in key order) and slices of these.
-func (q *Q[T]) aggregateItems(items []any, out []aggregateItem[T]) ([]aggregateItem[T], error) {
+func qAggregateItems[T any](q *Q[T], items []any, out []aggregateItem[T]) ([]aggregateItem[T], error) {
 	for _, it := range items {
 		switch v := it.(type) {
 		case string:
-			x, err := q.aggregateName(v, nil)
+			x, err := qAggregateName(q, v, nil)
 			if err != nil {
 				return nil, err
 			}
 			out = append(out, x)
 		case []string:
 			for _, s := range v {
-				x, err := q.aggregateName(s, nil)
+				x, err := qAggregateName(q, s, nil)
 				if err != nil {
 					return nil, err
 				}
@@ -67,7 +67,7 @@ func (q *Q[T]) aggregateItems(items []any, out []aggregateItem[T]) ([]aggregateI
 			}
 		case map[string]any:
 			for _, k := range slices.Sorted(maps.Keys(v)) {
-				x, err := q.aggregateName(k, v[k])
+				x, err := qAggregateName(q, k, v[k])
 				if err != nil {
 					return nil, err
 				}
@@ -75,11 +75,11 @@ func (q *Q[T]) aggregateItems(items []any, out []aggregateItem[T]) ([]aggregateI
 			}
 		case []any:
 			var err error
-			if out, err = q.aggregateItems(v, out); err != nil {
+			if out, err = qAggregateItems(q, v, out); err != nil {
 				return nil, err
 			}
 		case RelationAlias:
-			parsed, err := q.aggregateItems([]any{v.Relation}, nil)
+			parsed, err := qAggregateItems(q, []any{v.Relation}, nil)
 			if err != nil {
 				return nil, err
 			}
@@ -98,7 +98,7 @@ func (q *Q[T]) aggregateItems(items []any, out []aggregateItem[T]) ([]aggregateI
 }
 
 // aggregateName parses "name" or "name as alias".
-func (q *Q[T]) aggregateName(s string, constrain any) (aggregateItem[T], error) {
+func qAggregateName[T any](q *Q[T], s string, constrain any) (aggregateItem[T], error) {
 	name, alias := s, ""
 	if seg := strings.Split(s, " "); len(seg) == 3 && strings.EqualFold(seg[1], "as") {
 		name, alias = seg[0], seg[2]
@@ -172,7 +172,7 @@ func (r *Relation[P, R]) aggregateQuery(conn *database.Connection, p parentRef, 
 		return nil, err
 	}
 	if c != nil {
-		q.callScope(c)
+		qCallScope(q, c)
 	}
 	if err := q.Err(); err != nil {
 		return nil, err
@@ -191,15 +191,15 @@ func (r *Relation[P, R]) aggregateQuery(conn *database.Connection, p parentRef, 
 // withAggregate selects an aggregate of each relation in items (the
 // source's withAggregate). The query selects its table's columns when it
 // selects nothing yet.
-func (q *Q[T]) withAggregate(items []any, column any, fn string) *Q[T] {
+func qWithAggregate[T any](q *Q[T], items []any, column any, fn string) *Q[T] {
 	if q.meta == nil || q.err != nil || len(items) == 0 {
 		return q
 	}
-	parsed, err := q.aggregateItems(items, nil)
+	parsed, err := qAggregateItems(q, items, nil)
 	if err != nil {
-		return q.fail(err)
+		return qFail(q, err)
 	}
-	from := q.fromName()
+	from := qFromName(q)
 	if q.b.Clauses().Columns == nil {
 		q.b.Select(from + ".*")
 	}
@@ -207,9 +207,9 @@ func (q *Q[T]) withAggregate(items []any, column any, fn string) *Q[T] {
 	text, _ := columnText(g, column)
 	aliases := slices.Clip(q.aggs)
 	for _, it := range parsed {
-		sub, err := it.rel.aggregateQuery(q.conn, q.parentRef(), column, fn, it.constrain)
+		sub, err := it.rel.aggregateQuery(q.conn, qParentRef(q), column, fn, it.constrain)
 		if err != nil {
-			return q.fail(err)
+			return qFail(q, err)
 		}
 		alias := it.alias
 		if alias == "" {
@@ -218,7 +218,7 @@ func (q *Q[T]) withAggregate(items []any, column any, fn string) *Q[T] {
 		if fn == "exists" {
 			sql, err := sub.ToSQL()
 			if err != nil {
-				return q.fail(err)
+				return qFail(q, err)
 			}
 			wrapped := query.NewCompiler(g, q.conn.TablePrefix()).Wrap(alias)
 			q.b.SelectRaw(g.CompileExistsColumn(sql)+" as "+wrapped, sub.Bindings()...)
@@ -241,41 +241,41 @@ func (q *Q[T]) withAggregate(items []any, column any, fn string) *Q[T] {
 // relation, an EagerLoad whose constraint filters the counted models, a
 // map of names to constraints, or an Alias; "posts as total" names the
 // column.
-func (q *Q[T]) WithCount(rels ...any) *Q[T] { return q.withAggregate(rels, "*", "count") }
+func (q *Q[T]) WithCount(rels ...any) *Q[T] { return qWithAggregate(q, rels, "*", "count") }
 
 // WithMax selects the maximum of column over the related models as
 // "<relation>_max_<column>".
 func (q *Q[T]) WithMax(rel any, column any) *Q[T] {
-	return q.withAggregate([]any{rel}, column, "max")
+	return qWithAggregate(q, []any{rel}, column, "max")
 }
 
 // WithMin selects the minimum of column over the related models as
 // "<relation>_min_<column>".
 func (q *Q[T]) WithMin(rel any, column any) *Q[T] {
-	return q.withAggregate([]any{rel}, column, "min")
+	return qWithAggregate(q, []any{rel}, column, "min")
 }
 
 // WithSum selects the sum of column over the related models as
 // "<relation>_sum_<column>".
 func (q *Q[T]) WithSum(rel any, column any) *Q[T] {
-	return q.withAggregate([]any{rel}, column, "sum")
+	return qWithAggregate(q, []any{rel}, column, "sum")
 }
 
 // WithAvg selects the average of column over the related models as
 // "<relation>_avg_<column>".
 func (q *Q[T]) WithAvg(rel any, column any) *Q[T] {
-	return q.withAggregate([]any{rel}, column, "avg")
+	return qWithAggregate(q, []any{rel}, column, "avg")
 }
 
 // WithExists selects whether each relation has a related model as
 // "<relation>_exists".
-func (q *Q[T]) WithExists(rels ...any) *Q[T] { return q.withAggregate(rels, "*", "exists") }
+func (q *Q[T]) WithExists(rels ...any) *Q[T] { return qWithAggregate(q, rels, "*", "exists") }
 
 // WithAggregate selects fn (an SQL aggregate function) of column over
 // the related models as "<relation>_<fn>_<column>". With an empty fn it
 // selects column of the first related row.
 func (q *Q[T]) WithAggregate(rel any, column any, fn string) *Q[T] {
-	return q.withAggregate([]any{rel}, column, strings.ToLower(fn))
+	return qWithAggregate(q, []any{rel}, column, strings.ToLower(fn))
 }
 
 // --- reading -----------------------------------------------------------------------
@@ -385,7 +385,7 @@ func loadAggregate[T any](ctx context.Context, models []*T, items []any, column 
 		}
 	}
 	q := Query[T](ctx).WithoutGlobalScopes().WhereKey(keys).Select(meta.PrimaryKey)
-	q.withAggregate(items, column, fn)
+	qWithAggregate(q, items, column, fn)
 	results, err := q.Get(ctx)
 	if err != nil {
 		return err
@@ -536,7 +536,7 @@ func loadMorphCount[T any](ctx context.Context, models []*T, rel any, types map[
 	if err != nil {
 		return err
 	}
-	r, _, _, err := (&Q[T]{meta: meta}).relationArg(rel)
+	r, _, _, err := qRelationArg((&Q[T]{meta: meta}), rel)
 	if err != nil {
 		return err
 	}

@@ -27,7 +27,7 @@ import (
 )
 
 // fail records err on the query unless it already failed.
-func (q *Q[T]) fail(err error) *Q[T] {
+func qFail[T any](q *Q[T], err error) *Q[T] {
 	if q.err == nil {
 		q.err = err
 	}
@@ -36,7 +36,7 @@ func (q *Q[T]) fail(err error) *Q[T] {
 
 // fromName returns the table the query selects from, for the correlated
 // subqueries.
-func (q *Q[T]) fromName() string {
+func qFromName[T any](q *Q[T]) string {
 	if s, ok := q.b.Clauses().From.(string); ok {
 		return s
 	}
@@ -44,12 +44,12 @@ func (q *Q[T]) fromName() string {
 }
 
 // parentRef describes the query as the parent of an existence subquery.
-func (q *Q[T]) parentRef() parentRef { return parentRef{from: q.fromName(), table: q.meta.Table} }
+func qParentRef[T any](q *Q[T]) parentRef { return parentRef{from: qFromName(q), table: q.meta.Table} }
 
 // relationArg resolves a relation argument of T: a name, a dotted path
 // (nested is the rest of it), a relation or an EagerLoad (constrain is
 // its constraint).
-func (q *Q[T]) relationArg(rel any) (r Relationship[T], nested string, constrain any, err error) {
+func qRelationArg[T any](q *Q[T], rel any) (r Relationship[T], nested string, constrain any, err error) {
 	switch v := rel.(type) {
 	case string:
 		head, rest, _ := strings.Cut(v, ".")
@@ -78,13 +78,13 @@ func constraintArg(fns []any) any {
 }
 
 // has adds a relation existence check (the source's has and hasNested).
-func (q *Q[T]) has(rel any, op string, count int, boolean string, fn any) *Q[T] {
+func qHas[T any](q *Q[T], rel any, op string, count int, boolean string, fn any) *Q[T] {
 	if q.meta == nil || q.err != nil {
 		return q
 	}
-	r, nested, c, err := q.relationArg(rel)
+	r, nested, c, err := qRelationArg(q, rel)
 	if err != nil {
-		return q.fail(err)
+		return qFail(q, err)
 	}
 	s := hasSpec{op: op, count: count, fn: combine(c, fn)}
 	if nested != "" {
@@ -99,11 +99,11 @@ func (q *Q[T]) has(rel any, op string, count int, boolean string, fn any) *Q[T] 
 		s.count = 1
 	}
 	if r.RelationKind() == MorphTo {
-		return q.hasMorph(r, []string{"*"}, s, boolean)
+		return qHasMorph(q, r, []string{"*"}, s, boolean)
 	}
-	sub, err := r.hasQuery(q.conn, q.parentRef(), s)
+	sub, err := r.hasQuery(q.conn, qParentRef(q), s)
 	if err != nil {
-		return q.fail(err)
+		return qFail(q, err)
 	}
 	addHasWhere(q.b, sub, s.op, s.count, boolean)
 	return q
@@ -113,59 +113,59 @@ func (q *Q[T]) has(rel any, op string, count int, boolean string, fn any) *Q[T] 
 // framework's has). rel is a relation name, a dotted path
 // ("posts.comments": posts that have comments), a relation or an
 // EagerLoad of it.
-func (q *Q[T]) Has(rel any) *Q[T] { return q.has(rel, ">=", 1, "and", nil) }
+func (q *Q[T]) Has(rel any) *Q[T] { return qHas(q, rel, ">=", 1, "and", nil) }
 
 // HasCount keeps the models whose count of related models compares to
 // count with op: HasCount("posts", ">=", 3).
 func (q *Q[T]) HasCount(rel any, op string, count int) *Q[T] {
-	return q.has(rel, op, count, "and", nil)
+	return qHas(q, rel, op, count, "and", nil)
 }
 
 // OrHas is Has joined with "or".
-func (q *Q[T]) OrHas(rel any) *Q[T] { return q.has(rel, ">=", 1, "or", nil) }
+func (q *Q[T]) OrHas(rel any) *Q[T] { return qHas(q, rel, ">=", 1, "or", nil) }
 
 // OrHasCount is HasCount joined with "or".
 func (q *Q[T]) OrHasCount(rel any, op string, count int) *Q[T] {
-	return q.has(rel, op, count, "or", nil)
+	return qHas(q, rel, op, count, "or", nil)
 }
 
 // DoesntHave keeps the models without related models.
-func (q *Q[T]) DoesntHave(rel any) *Q[T] { return q.has(rel, "<", 1, "and", nil) }
+func (q *Q[T]) DoesntHave(rel any) *Q[T] { return qHas(q, rel, "<", 1, "and", nil) }
 
 // OrDoesntHave is DoesntHave joined with "or".
-func (q *Q[T]) OrDoesntHave(rel any) *Q[T] { return q.has(rel, "<", 1, "or", nil) }
+func (q *Q[T]) OrDoesntHave(rel any) *Q[T] { return qHas(q, rel, "<", 1, "or", nil) }
 
 // WhereHas keeps the models that have a related model matching the
 // constraint: a func(*strata.Q[R]) or a func(*query.Builder).
 func (q *Q[T]) WhereHas(rel any, fn ...any) *Q[T] {
-	return q.has(rel, ">=", 1, "and", constraintArg(fn))
+	return qHas(q, rel, ">=", 1, "and", constraintArg(fn))
 }
 
 // WhereHasCount keeps the models whose count of related models matching
 // fn compares to count with op.
 func (q *Q[T]) WhereHasCount(rel any, fn any, op string, count int) *Q[T] {
-	return q.has(rel, op, count, "and", fn)
+	return qHas(q, rel, op, count, "and", fn)
 }
 
 // OrWhereHas is WhereHas joined with "or".
 func (q *Q[T]) OrWhereHas(rel any, fn ...any) *Q[T] {
-	return q.has(rel, ">=", 1, "or", constraintArg(fn))
+	return qHas(q, rel, ">=", 1, "or", constraintArg(fn))
 }
 
 // OrWhereHasCount is WhereHasCount joined with "or".
 func (q *Q[T]) OrWhereHasCount(rel any, fn any, op string, count int) *Q[T] {
-	return q.has(rel, op, count, "or", fn)
+	return qHas(q, rel, op, count, "or", fn)
 }
 
 // WhereDoesntHave keeps the models without a related model matching the
 // constraint.
 func (q *Q[T]) WhereDoesntHave(rel any, fn ...any) *Q[T] {
-	return q.has(rel, "<", 1, "and", constraintArg(fn))
+	return qHas(q, rel, "<", 1, "and", constraintArg(fn))
 }
 
 // OrWhereDoesntHave is WhereDoesntHave joined with "or".
 func (q *Q[T]) OrWhereDoesntHave(rel any, fn ...any) *Q[T] {
-	return q.has(rel, "<", 1, "or", constraintArg(fn))
+	return qHas(q, rel, "<", 1, "or", constraintArg(fn))
 }
 
 // WithWhereHas is WhereHas that also eager loads the relation with the
@@ -176,9 +176,9 @@ func (q *Q[T]) WithWhereHas(rel any, fn ...any) *Q[T] {
 	name, isName := rel.(string)
 	if isName {
 		head, _, _ := strings.Cut(name, ":")
-		q.has(head, ">=", 1, "and", c)
+		qHas(q, head, ">=", 1, "and", c)
 	} else {
-		q.has(rel, ">=", 1, "and", c)
+		qHas(q, rel, ">=", 1, "and", c)
 	}
 	if q.err != nil {
 		return q
@@ -189,14 +189,14 @@ func (q *Q[T]) WithWhereHas(rel any, fn ...any) *Q[T] {
 	if isName {
 		head, _, _ := strings.Cut(name, ":")
 		path := strings.Split(head, ".")
-		r, _, _, err := q.relationArg(path[0])
+		r, _, _, err := qRelationArg(q, path[0])
 		if err != nil {
-			return q.fail(err)
+			return qFail(q, err)
 		}
 		if len(path) == 1 {
 			ec, err := r.eagerConstraint(c)
 			if err != nil {
-				return q.fail(err)
+				return qFail(q, err)
 			}
 			return q.With(map[string]any{name: ec})
 		}
@@ -204,13 +204,13 @@ func (q *Q[T]) WithWhereHas(rel any, fn ...any) *Q[T] {
 		// type the eager load checks when it runs.
 		return q.With(map[string]any{name: c})
 	}
-	r, _, rc, err := q.relationArg(rel)
+	r, _, rc, err := qRelationArg(q, rel)
 	if err != nil {
-		return q.fail(err)
+		return qFail(q, err)
 	}
 	ec, err := r.eagerConstraint(combine(rc, c))
 	if err != nil {
-		return q.fail(err)
+		return qFail(q, err)
 	}
 	n := &eagerNode[T]{name: r.RelationName(), rel: r, constrain: ec}
 	if it, ok := rel.(eagerItem[T]); ok {
@@ -229,23 +229,23 @@ func (q *Q[T]) WithWhereHas(rel any, fn ...any) *Q[T] {
 // matches: WhereRelation("posts", "published", true) is WhereHas with
 // that where (the source's whereRelation).
 func (q *Q[T]) WhereRelation(rel any, column any, args ...any) *Q[T] {
-	return q.has(rel, ">=", 1, "and", whereArgs{column, args})
+	return qHas(q, rel, ">=", 1, "and", whereArgs{column, args})
 }
 
 // OrWhereRelation is WhereRelation joined with "or".
 func (q *Q[T]) OrWhereRelation(rel any, column any, args ...any) *Q[T] {
-	return q.has(rel, ">=", 1, "or", whereArgs{column, args})
+	return qHas(q, rel, ">=", 1, "or", whereArgs{column, args})
 }
 
 // WhereDoesntHaveRelation keeps the models without a related model where
 // column matches.
 func (q *Q[T]) WhereDoesntHaveRelation(rel any, column any, args ...any) *Q[T] {
-	return q.has(rel, "<", 1, "and", whereArgs{column, args})
+	return qHas(q, rel, "<", 1, "and", whereArgs{column, args})
 }
 
 // OrWhereDoesntHaveRelation is WhereDoesntHaveRelation joined with "or".
 func (q *Q[T]) OrWhereDoesntHaveRelation(rel any, column any, args ...any) *Q[T] {
-	return q.has(rel, "<", 1, "or", whereArgs{column, args})
+	return qHas(q, rel, "<", 1, "or", whereArgs{column, args})
 }
 
 // WithWhereRelation is WhereRelation that also eager loads the matching
@@ -259,20 +259,20 @@ func (q *Q[T]) WithWhereRelation(rel any, column any, args ...any) *Q[T] {
 // hasMorph adds an existence check of a MorphTo relation for the models
 // of types (morph aliases; "*" is every registered alias): one "type =
 // alias and exists (...)" branch per type (the source's hasMorph).
-func (q *Q[T]) hasMorph(rel any, types []string, s hasSpec, boolean string) *Q[T] {
+func qHasMorph[T any](q *Q[T], rel any, types []string, s hasSpec, boolean string) *Q[T] {
 	if q.meta == nil || q.err != nil {
 		return q
 	}
-	r, _, c, err := q.relationArg(rel)
+	r, _, c, err := qRelationArg(q, rel)
 	if err != nil {
-		return q.fail(err)
+		return qFail(q, err)
 	}
 	if c != nil {
 		s.fn = combine(c, s.fn)
 	}
 	typeColumn, idColumn, ownerKey, err := r.morphParts()
 	if err != nil {
-		return q.fail(err)
+		return qFail(q, err)
 	}
 	op, count := s.op, s.count
 	star := len(types) == 1 && types[0] == "*"
@@ -291,19 +291,19 @@ func (q *Q[T]) hasMorph(rel any, types []string, s hasSpec, boolean string) *Q[T
 		}
 		return q
 	}
-	typeCol, idCol, from := q.meta.qualify(typeColumn), q.meta.qualify(idColumn), q.fromName()
+	typeCol, idCol, from := q.meta.qualify(typeColumn), q.meta.qualify(idColumn), qFromName(q)
 	subs := make([]*query.Builder, len(types))
 	for i, alias := range types {
 		entry, ok := morphModelOf(alias)
 		if !ok {
-			return q.fail(&UnknownMorphTypeError{Type: alias})
+			return qFail(q, &UnknownMorphTypeError{Type: alias})
 		}
 		ts := s
 		if ts.nested == "" {
 			ts.fn = morphConstraint(s.fn, alias)
 		}
 		if subs[i], err = entry.hasQuery(q.conn, from, idCol, ownerKey, ts); err != nil {
-			return q.fail(err)
+			return qFail(q, err)
 		}
 	}
 	group := func(b *query.Builder) {
@@ -328,28 +328,28 @@ func (q *Q[T]) hasMorph(rel any, types []string, s hasSpec, boolean string) *Q[T
 // HasMorph keeps the models whose MorphTo relation points at an existing
 // model of one of types (morph aliases; "*" for any registered type).
 func (q *Q[T]) HasMorph(rel any, types []string) *Q[T] {
-	return q.hasMorph(rel, types, hasSpec{op: ">=", count: 1}, "and")
+	return qHasMorph(q, rel, types, hasSpec{op: ">=", count: 1}, "and")
 }
 
 // HasMorphCount is HasMorph with a count condition.
 func (q *Q[T]) HasMorphCount(rel any, types []string, op string, count int) *Q[T] {
-	return q.hasMorph(rel, types, hasSpec{op: op, count: count}, "and")
+	return qHasMorph(q, rel, types, hasSpec{op: op, count: count}, "and")
 }
 
 // OrHasMorph is HasMorph joined with "or".
 func (q *Q[T]) OrHasMorph(rel any, types []string) *Q[T] {
-	return q.hasMorph(rel, types, hasSpec{op: ">=", count: 1}, "or")
+	return qHasMorph(q, rel, types, hasSpec{op: ">=", count: 1}, "or")
 }
 
 // DoesntHaveMorph keeps the models whose MorphTo relation does not point
 // at an existing model of one of types.
 func (q *Q[T]) DoesntHaveMorph(rel any, types []string) *Q[T] {
-	return q.hasMorph(rel, types, hasSpec{op: "<", count: 1}, "and")
+	return qHasMorph(q, rel, types, hasSpec{op: "<", count: 1}, "and")
 }
 
 // OrDoesntHaveMorph is DoesntHaveMorph joined with "or".
 func (q *Q[T]) OrDoesntHaveMorph(rel any, types []string) *Q[T] {
-	return q.hasMorph(rel, types, hasSpec{op: "<", count: 1}, "or")
+	return qHasMorph(q, rel, types, hasSpec{op: "<", count: 1}, "or")
 }
 
 // WhereHasMorph is HasMorph with a constraint on the related query of
@@ -358,50 +358,50 @@ func (q *Q[T]) OrDoesntHaveMorph(rel any, types []string) *Q[T] {
 // constraints as a map[string]any or MorphTypes keyed by alias, each a
 // func(*strata.Q[X]) for the type's model X.
 func (q *Q[T]) WhereHasMorph(rel any, types []string, fn ...any) *Q[T] {
-	return q.hasMorph(rel, types, hasSpec{op: ">=", count: 1, fn: constraintArg(fn)}, "and")
+	return qHasMorph(q, rel, types, hasSpec{op: ">=", count: 1, fn: constraintArg(fn)}, "and")
 }
 
 // WhereHasMorphCount is WhereHasMorph with a count condition.
 func (q *Q[T]) WhereHasMorphCount(rel any, types []string, fn any, op string, count int) *Q[T] {
-	return q.hasMorph(rel, types, hasSpec{op: op, count: count, fn: fn}, "and")
+	return qHasMorph(q, rel, types, hasSpec{op: op, count: count, fn: fn}, "and")
 }
 
 // OrWhereHasMorph is WhereHasMorph joined with "or".
 func (q *Q[T]) OrWhereHasMorph(rel any, types []string, fn ...any) *Q[T] {
-	return q.hasMorph(rel, types, hasSpec{op: ">=", count: 1, fn: constraintArg(fn)}, "or")
+	return qHasMorph(q, rel, types, hasSpec{op: ">=", count: 1, fn: constraintArg(fn)}, "or")
 }
 
 // WhereDoesntHaveMorph is DoesntHaveMorph with a constraint.
 func (q *Q[T]) WhereDoesntHaveMorph(rel any, types []string, fn ...any) *Q[T] {
-	return q.hasMorph(rel, types, hasSpec{op: "<", count: 1, fn: constraintArg(fn)}, "and")
+	return qHasMorph(q, rel, types, hasSpec{op: "<", count: 1, fn: constraintArg(fn)}, "and")
 }
 
 // OrWhereDoesntHaveMorph is WhereDoesntHaveMorph joined with "or".
 func (q *Q[T]) OrWhereDoesntHaveMorph(rel any, types []string, fn ...any) *Q[T] {
-	return q.hasMorph(rel, types, hasSpec{op: "<", count: 1, fn: constraintArg(fn)}, "or")
+	return qHasMorph(q, rel, types, hasSpec{op: "<", count: 1, fn: constraintArg(fn)}, "or")
 }
 
 // WhereMorphRelation keeps the models whose MorphTo relation points at a
 // model of one of types where column matches.
 func (q *Q[T]) WhereMorphRelation(rel any, types []string, column any, args ...any) *Q[T] {
-	return q.hasMorph(rel, types, hasSpec{op: ">=", count: 1, fn: whereArgs{column, args}}, "and")
+	return qHasMorph(q, rel, types, hasSpec{op: ">=", count: 1, fn: whereArgs{column, args}}, "and")
 }
 
 // OrWhereMorphRelation is WhereMorphRelation joined with "or".
 func (q *Q[T]) OrWhereMorphRelation(rel any, types []string, column any, args ...any) *Q[T] {
-	return q.hasMorph(rel, types, hasSpec{op: ">=", count: 1, fn: whereArgs{column, args}}, "or")
+	return qHasMorph(q, rel, types, hasSpec{op: ">=", count: 1, fn: whereArgs{column, args}}, "or")
 }
 
 // WhereMorphDoesntHaveRelation keeps the models whose MorphTo relation
 // does not point at a model of one of types where column matches.
 func (q *Q[T]) WhereMorphDoesntHaveRelation(rel any, types []string, column any, args ...any) *Q[T] {
-	return q.hasMorph(rel, types, hasSpec{op: "<", count: 1, fn: whereArgs{column, args}}, "and")
+	return qHasMorph(q, rel, types, hasSpec{op: "<", count: 1, fn: whereArgs{column, args}}, "and")
 }
 
 // OrWhereMorphDoesntHaveRelation is WhereMorphDoesntHaveRelation joined
 // with "or".
 func (q *Q[T]) OrWhereMorphDoesntHaveRelation(rel any, types []string, column any, args ...any) *Q[T] {
-	return q.hasMorph(rel, types, hasSpec{op: "<", count: 1, fn: whereArgs{column, args}}, "or")
+	return qHasMorph(q, rel, types, hasSpec{op: "<", count: 1, fn: whereArgs{column, args}}, "or")
 }
 
 // morphGroup is the keys of the models of one morph type.
@@ -449,24 +449,24 @@ func morphKeysOf(v any, ownerKey string) (string, []any, error) {
 
 // whereMorphedTo adds the source's whereMorphedTo (not unset) or
 // whereNotMorphedTo (not set).
-func (q *Q[T]) whereMorphedTo(rel any, model any, boolean string, not bool) *Q[T] {
+func qWhereMorphedTo[T any](q *Q[T], rel any, model any, boolean string, not bool) *Q[T] {
 	if q.meta == nil || q.err != nil {
 		return q
 	}
-	r, _, _, err := q.relationArg(rel)
+	r, _, _, err := qRelationArg(q, rel)
 	if err != nil {
-		return q.fail(err)
+		return qFail(q, err)
 	}
 	typeColumn, idColumn, ownerKey, err := r.morphParts()
 	if err != nil {
-		return q.fail(err)
+		return qFail(q, err)
 	}
 	typeCol, idCol := q.meta.qualify(typeColumn), q.meta.qualify(idColumn)
 	var group func(*query.Builder)
 	switch m := model.(type) {
 	case nil:
 		if not {
-			return q.fail(fmt.Errorf("strata: WhereNotMorphedTo needs a model or a morph alias"))
+			return qFail(q, fmt.Errorf("strata: WhereNotMorphedTo needs a model or a morph alias"))
 		}
 		if boolean == "or" {
 			q.b.OrWhereNull(typeCol)
@@ -487,10 +487,10 @@ func (q *Q[T]) whereMorphedTo(rel any, model any, boolean string, not bool) *Q[T
 	default:
 		groups, err := morphGroups(model, ownerKey)
 		if err != nil {
-			return q.fail(err)
+			return qFail(q, err)
 		}
 		if len(groups) == 0 || len(groups) == 1 && len(groups[0].keys) == 0 {
-			return q.fail(fmt.Errorf("strata: the models given to WhereMorphedTo may not be empty"))
+			return qFail(q, fmt.Errorf("strata: the models given to WhereMorphedTo may not be empty"))
 		}
 		group = func(b *query.Builder) {
 			for _, g := range groups {
@@ -523,23 +523,23 @@ func (q *Q[T]) whereMorphedTo(rel any, model any, boolean string, not bool) *Q[T
 // []any mixing types), a morph alias (any model of that type), or nil
 // (no model).
 func (q *Q[T]) WhereMorphedTo(rel any, model any) *Q[T] {
-	return q.whereMorphedTo(rel, model, "and", false)
+	return qWhereMorphedTo(q, rel, model, "and", false)
 }
 
 // OrWhereMorphedTo is WhereMorphedTo joined with "or".
 func (q *Q[T]) OrWhereMorphedTo(rel any, model any) *Q[T] {
-	return q.whereMorphedTo(rel, model, "or", false)
+	return qWhereMorphedTo(q, rel, model, "or", false)
 }
 
 // WhereNotMorphedTo keeps the models whose MorphTo relation does not
 // point at model (models or a morph alias).
 func (q *Q[T]) WhereNotMorphedTo(rel any, model any) *Q[T] {
-	return q.whereMorphedTo(rel, model, "and", true)
+	return qWhereMorphedTo(q, rel, model, "and", true)
 }
 
 // OrWhereNotMorphedTo is WhereNotMorphedTo joined with "or".
 func (q *Q[T]) OrWhereNotMorphedTo(rel any, model any) *Q[T] {
-	return q.whereMorphedTo(rel, model, "or", true)
+	return qWhereMorphedTo(q, rel, model, "or", true)
 }
 
 // --- belongsTo / belongsToMany -------------------------------------------------
@@ -548,7 +548,7 @@ func (q *Q[T]) OrWhereNotMorphedTo(rel any, model any) *Q[T] {
 // the one named name, or by default the first relation of the kind whose
 // name is the model name in camel case (plural for belongsToMany), as
 // the source's whereBelongsTo and whereAttachedTo.
-func (q *Q[T]) relationFor(method string, related any, name string, pivoted bool) (Relationship[T], relatedKeySet, error) {
+func qRelationFor[T any](q *Q[T], method string, related any, name string, pivoted bool) (Relationship[T], relatedKeySet, error) {
 	kindOK := func(k RelKind) bool {
 		if pivoted {
 			return k.pivoted()
@@ -603,7 +603,7 @@ func (q *Q[T]) relationFor(method string, related any, name string, pivoted bool
 }
 
 // whereBelongsTo adds the source's whereBelongsTo.
-func (q *Q[T]) whereBelongsTo(related any, names []string, boolean string) *Q[T] {
+func qWhereBelongsTo[T any](q *Q[T], related any, names []string, boolean string) *Q[T] {
 	if q.meta == nil || q.err != nil {
 		return q
 	}
@@ -611,9 +611,9 @@ func (q *Q[T]) whereBelongsTo(related any, names []string, boolean string) *Q[T]
 	if len(names) > 0 {
 		name = names[0]
 	}
-	_, set, err := q.relationFor("WhereBelongsTo", related, name, false)
+	_, set, err := qRelationFor(q, "WhereBelongsTo", related, name, false)
 	if err != nil {
-		return q.fail(err)
+		return qFail(q, err)
 	}
 	if boolean == "or" {
 		q.b.OrWhereIn(set.column, set.keys)
@@ -628,16 +628,16 @@ func (q *Q[T]) whereBelongsTo(related any, names []string, boolean string) *Q[T]
 // or by default the one named after the related model ("user" for
 // User).
 func (q *Q[T]) WhereBelongsTo(related any, name ...string) *Q[T] {
-	return q.whereBelongsTo(related, name, "and")
+	return qWhereBelongsTo(q, related, name, "and")
 }
 
 // OrWhereBelongsTo is WhereBelongsTo joined with "or".
 func (q *Q[T]) OrWhereBelongsTo(related any, name ...string) *Q[T] {
-	return q.whereBelongsTo(related, name, "or")
+	return qWhereBelongsTo(q, related, name, "or")
 }
 
 // whereAttachedTo adds the source's whereAttachedTo.
-func (q *Q[T]) whereAttachedTo(related any, names []string, boolean string) *Q[T] {
+func qWhereAttachedTo[T any](q *Q[T], related any, names []string, boolean string) *Q[T] {
 	if q.meta == nil || q.err != nil {
 		return q
 	}
@@ -645,21 +645,21 @@ func (q *Q[T]) whereAttachedTo(related any, names []string, boolean string) *Q[T
 	if len(names) > 0 {
 		name = names[0]
 	}
-	r, set, err := q.relationFor("WhereAttachedTo", related, name, true)
+	r, set, err := qRelationFor(q, "WhereAttachedTo", related, name, true)
 	if err != nil {
-		return q.fail(err)
+		return qFail(q, err)
 	}
-	return q.has(r, ">=", 1, boolean, whereKeys{set.keys})
+	return qHas(q, r, ">=", 1, boolean, whereKeys{set.keys})
 }
 
 // WhereAttachedTo keeps the models attached to related through a
 // BelongsToMany relation of T: the relation named name, or by default
 // the one named after the related model in plural ("roles" for Role).
 func (q *Q[T]) WhereAttachedTo(related any, name ...string) *Q[T] {
-	return q.whereAttachedTo(related, name, "and")
+	return qWhereAttachedTo(q, related, name, "and")
 }
 
 // OrWhereAttachedTo is WhereAttachedTo joined with "or".
 func (q *Q[T]) OrWhereAttachedTo(related any, name ...string) *Q[T] {
-	return q.whereAttachedTo(related, name, "or")
+	return qWhereAttachedTo(q, related, name, "or")
 }

@@ -204,14 +204,14 @@ func finishHas[R any](q *Q[R], s hasSpec) (*query.Builder, error) {
 		q.b.SetBindings(nil, query.BindingSelect)
 	}
 	if s.nested != "" {
-		q.callScope(func(q *Q[R]) { q.has(s.nested, s.innerOp, s.innerCount, "and", s.fn) })
+		qCallScope(q, func(q *Q[R]) { qHas(q, s.nested, s.innerOp, s.innerCount, "and", s.fn) })
 	} else {
 		fn, err := constraintOf[R](s.fn)
 		if err != nil {
 			return nil, err
 		}
 		if fn != nil {
-			q.callScope(fn)
+			qCallScope(q, fn)
 		}
 	}
 	if err := q.Err(); err != nil {

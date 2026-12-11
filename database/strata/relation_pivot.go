@@ -418,7 +418,7 @@ func PivotAs[V, T any](m *T) (v V, ok bool, err error) {
 
 // pivotKeysOf returns the pivot keys of a BelongsToMany query, recording
 // an error on q when it is not one.
-func (q *Q[T]) pivotKeysOf(method string) *pivotKeys {
+func qPivotKeysOf[T any](q *Q[T], method string) *pivotKeys {
 	if q.meta != nil {
 		if v, ok := pivotScanMetas.Load(q.meta); ok {
 			return v.(*pivotKeys)
@@ -433,63 +433,63 @@ func (q *Q[T]) pivotKeysOf(method string) *pivotKeys {
 // WherePivot adds a where clause on a pivot column of a belongsToMany
 // relation query (the source's wherePivot).
 func (q *Q[T]) WherePivot(column string, args ...any) *Q[T] {
-	if k := q.pivotKeysOf("WherePivot"); k != nil {
-		q.b.Where(k.qualify(column), q.args(args)...)
+	if k := qPivotKeysOf(q, "WherePivot"); k != nil {
+		q.b.Where(k.qualify(column), qArgs(q, args)...)
 	}
 	return q
 }
 
 // OrWherePivot is WherePivot joined with "or".
 func (q *Q[T]) OrWherePivot(column string, args ...any) *Q[T] {
-	if k := q.pivotKeysOf("OrWherePivot"); k != nil {
-		q.b.OrWhere(k.qualify(column), q.args(args)...)
+	if k := qPivotKeysOf(q, "OrWherePivot"); k != nil {
+		q.b.OrWhere(k.qualify(column), qArgs(q, args)...)
 	}
 	return q
 }
 
 // WherePivotNot adds a negated where clause on a pivot column.
 func (q *Q[T]) WherePivotNot(column string, args ...any) *Q[T] {
-	if k := q.pivotKeysOf("WherePivotNot"); k != nil {
-		q.b.WhereNot(k.qualify(column), q.args(args)...)
+	if k := qPivotKeysOf(q, "WherePivotNot"); k != nil {
+		q.b.WhereNot(k.qualify(column), qArgs(q, args)...)
 	}
 	return q
 }
 
 // WherePivotIn adds a "where in" clause on a pivot column.
 func (q *Q[T]) WherePivotIn(column string, values any) *Q[T] {
-	if k := q.pivotKeysOf("WherePivotIn"); k != nil {
-		q.b.WhereIn(k.qualify(column), q.arg(values))
+	if k := qPivotKeysOf(q, "WherePivotIn"); k != nil {
+		q.b.WhereIn(k.qualify(column), qArg(q, values))
 	}
 	return q
 }
 
 // OrWherePivotIn is WherePivotIn joined with "or".
 func (q *Q[T]) OrWherePivotIn(column string, values any) *Q[T] {
-	if k := q.pivotKeysOf("OrWherePivotIn"); k != nil {
-		q.b.OrWhereIn(k.qualify(column), q.arg(values))
+	if k := qPivotKeysOf(q, "OrWherePivotIn"); k != nil {
+		q.b.OrWhereIn(k.qualify(column), qArg(q, values))
 	}
 	return q
 }
 
 // WherePivotNotIn adds a "where not in" clause on a pivot column.
 func (q *Q[T]) WherePivotNotIn(column string, values any) *Q[T] {
-	if k := q.pivotKeysOf("WherePivotNotIn"); k != nil {
-		q.b.WhereNotIn(k.qualify(column), q.arg(values))
+	if k := qPivotKeysOf(q, "WherePivotNotIn"); k != nil {
+		q.b.WhereNotIn(k.qualify(column), qArg(q, values))
 	}
 	return q
 }
 
 // OrWherePivotNotIn is WherePivotNotIn joined with "or".
 func (q *Q[T]) OrWherePivotNotIn(column string, values any) *Q[T] {
-	if k := q.pivotKeysOf("OrWherePivotNotIn"); k != nil {
-		q.b.OrWhereNotIn(k.qualify(column), q.arg(values))
+	if k := qPivotKeysOf(q, "OrWherePivotNotIn"); k != nil {
+		q.b.OrWhereNotIn(k.qualify(column), qArg(q, values))
 	}
 	return q
 }
 
 // WherePivotNull adds a "where null" clause on a pivot column.
 func (q *Q[T]) WherePivotNull(column string) *Q[T] {
-	if k := q.pivotKeysOf("WherePivotNull"); k != nil {
+	if k := qPivotKeysOf(q, "WherePivotNull"); k != nil {
 		q.b.WhereNull(k.qualify(column))
 	}
 	return q
@@ -497,7 +497,7 @@ func (q *Q[T]) WherePivotNull(column string) *Q[T] {
 
 // OrWherePivotNull is WherePivotNull joined with "or".
 func (q *Q[T]) OrWherePivotNull(column string) *Q[T] {
-	if k := q.pivotKeysOf("OrWherePivotNull"); k != nil {
+	if k := qPivotKeysOf(q, "OrWherePivotNull"); k != nil {
 		q.b.OrWhereNull(k.qualify(column))
 	}
 	return q
@@ -505,7 +505,7 @@ func (q *Q[T]) OrWherePivotNull(column string) *Q[T] {
 
 // WherePivotNotNull adds a "where not null" clause on a pivot column.
 func (q *Q[T]) WherePivotNotNull(column string) *Q[T] {
-	if k := q.pivotKeysOf("WherePivotNotNull"); k != nil {
+	if k := qPivotKeysOf(q, "WherePivotNotNull"); k != nil {
 		q.b.WhereNotNull(k.qualify(column))
 	}
 	return q
@@ -513,7 +513,7 @@ func (q *Q[T]) WherePivotNotNull(column string) *Q[T] {
 
 // OrWherePivotNotNull is WherePivotNotNull joined with "or".
 func (q *Q[T]) OrWherePivotNotNull(column string) *Q[T] {
-	if k := q.pivotKeysOf("OrWherePivotNotNull"); k != nil {
+	if k := qPivotKeysOf(q, "OrWherePivotNotNull"); k != nil {
 		q.b.OrWhereNotNull(k.qualify(column))
 	}
 	return q
@@ -521,7 +521,7 @@ func (q *Q[T]) OrWherePivotNotNull(column string) *Q[T] {
 
 // WherePivotBetween adds a "where between" clause on a pivot column.
 func (q *Q[T]) WherePivotBetween(column string, values any) *Q[T] {
-	if k := q.pivotKeysOf("WherePivotBetween"); k != nil {
+	if k := qPivotKeysOf(q, "WherePivotBetween"); k != nil {
 		q.b.WhereBetween(k.qualify(column), values)
 	}
 	return q
@@ -530,7 +530,7 @@ func (q *Q[T]) WherePivotBetween(column string, values any) *Q[T] {
 // WherePivotNotBetween adds a "where not between" clause on a pivot
 // column.
 func (q *Q[T]) WherePivotNotBetween(column string, values any) *Q[T] {
-	if k := q.pivotKeysOf("WherePivotNotBetween"); k != nil {
+	if k := qPivotKeysOf(q, "WherePivotNotBetween"); k != nil {
 		q.b.WhereNotBetween(k.qualify(column), values)
 	}
 	return q
@@ -538,7 +538,7 @@ func (q *Q[T]) WherePivotNotBetween(column string, values any) *Q[T] {
 
 // OrderByPivot orders a belongsToMany relation query by a pivot column.
 func (q *Q[T]) OrderByPivot(column string, direction ...string) *Q[T] {
-	if k := q.pivotKeysOf("OrderByPivot"); k != nil {
+	if k := qPivotKeysOf(q, "OrderByPivot"); k != nil {
 		q.b.OrderBy(k.qualify(column), direction...)
 	}
 	return q

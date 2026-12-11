@@ -165,7 +165,7 @@ func TestWithAggregateErrors(t *testing.T) {
 		"bad constraint":   q.Clone().WithCount(map[string]any{"foo": 3}),
 		"wrong constraint": q.Clone().WithCount(map[string]any{"foo": func(*Q[ebFar]) {}}),
 		"failing sub":      q.Clone().WithExists(map[string]any{"foo": func(q *Q[ebClose]) { q.Where("a", "nope", 1, 2) }}),
-		"failing scope":    q.Clone().WithCount(map[string]any{"foo": func(q *Q[ebClose]) { q.fail(errors.New("boom")) }}),
+		"failing scope":    q.Clone().WithCount(map[string]any{"foo": func(q *Q[ebClose]) { qFail(q, errors.New("boom")) }}),
 	} {
 		if b.Err() == nil {
 			t.Errorf("%s: no error", name)

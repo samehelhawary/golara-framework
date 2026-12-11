@@ -19,7 +19,7 @@ import (
 func (q *Q[T]) WithAttributes(attrs map[string]any, asConditions ...bool) *Q[T] {
 	if len(asConditions) == 0 || asConditions[0] {
 		for _, c := range sortedKeys(attrs) {
-			q.b.Where(q.QualifyColumn(c), "=", q.arg(attrs[c]))
+			q.b.Where(q.QualifyColumn(c), "=", qArg(q, attrs[c]))
 		}
 	}
 	next := maps.Clone(q.pending)
@@ -43,7 +43,7 @@ func (q *Q[T]) AfterQuery(fn func(ctx context.Context, models []T) ([]T, error))
 }
 
 // afterQuery runs the AfterQuery callbacks.
-func (q *Q[T]) afterQuery(ctx context.Context, models []T) ([]T, error) {
+func qAfterQuery[T any](ctx context.Context, q *Q[T], models []T) ([]T, error) {
 	for _, fn := range q.after {
 		var err error
 		if models, err = fn(ctx, models); err != nil {
@@ -75,7 +75,7 @@ func relAttributeConditions[P, R any](r *Relation[P, R], q *Q[R], table string) 
 	}
 	if !r.PendingAttributes {
 		for _, c := range sortedKeys(r.Attributes) {
-			q.b.Where(table+"."+c, "=", q.arg(r.Attributes[c]))
+			q.b.Where(table+"."+c, "=", qArg(q, r.Attributes[c]))
 		}
 	}
 	return q.WithAttributes(r.Attributes, false)

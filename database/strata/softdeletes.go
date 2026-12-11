@@ -196,7 +196,7 @@ func (q *Q[T]) WithTrashed(with ...bool) *Q[T] {
 // WithoutTrashed leaves soft-deleted models out of the results (the
 // default for a model that soft deletes).
 func (q *Q[T]) WithoutTrashed() *Q[T] {
-	if !q.softDeleting() {
+	if !qSoftDeleting(q) {
 		return q
 	}
 	q.WithoutGlobalScope(softDeleteScope)
@@ -206,7 +206,7 @@ func (q *Q[T]) WithoutTrashed() *Q[T] {
 
 // OnlyTrashed returns only soft-deleted models.
 func (q *Q[T]) OnlyTrashed() *Q[T] {
-	if !q.softDeleting() {
+	if !qSoftDeleting(q) {
 		return q
 	}
 	q.WithoutGlobalScope(softDeleteScope)
@@ -216,7 +216,7 @@ func (q *Q[T]) OnlyTrashed() *Q[T] {
 
 // softDeleting reports whether the query's model soft deletes, recording
 // an error when it does not.
-func (q *Q[T]) softDeleting() bool {
+func qSoftDeleting[T any](q *Q[T]) bool {
 	if q.meta == nil {
 		return false
 	}
@@ -232,7 +232,7 @@ func (q *Q[T]) softDeleting() bool {
 // Restore clears the soft-delete column of the matching rows, trashed or
 // not, without models or events.
 func (q *Q[T]) Restore(ctx context.Context) (int64, error) {
-	if !q.softDeleting() {
+	if !qSoftDeleting(q) {
 		return 0, q.Err()
 	}
 	col := q.meta.SoftDelete
@@ -245,18 +245,18 @@ func (q *Q[T]) Restore(ctx context.Context) (int64, error) {
 // RestoreOrCreate finds the first model matching attrs, trashed or not,
 // or creates one, and restores it.
 func (q *Q[T]) RestoreOrCreate(ctx context.Context, attrs, values map[string]any) (T, error) {
-	return q.restoreAfter(ctx, func() (T, error) { return q.WithTrashed().FirstOrCreate(ctx, attrs, values) })
+	return qRestoreAfter(ctx, q, func() (T, error) { return q.WithTrashed().FirstOrCreate(ctx, attrs, values) })
 }
 
 // CreateOrRestore creates a model from attrs and values, or finds the
 // one matching attrs when a unique constraint rejects it, trashed or not,
 // and restores it.
 func (q *Q[T]) CreateOrRestore(ctx context.Context, attrs, values map[string]any) (T, error) {
-	return q.restoreAfter(ctx, func() (T, error) { return q.WithTrashed().CreateOrFirst(ctx, attrs, values) })
+	return qRestoreAfter(ctx, q, func() (T, error) { return q.WithTrashed().CreateOrFirst(ctx, attrs, values) })
 }
 
-func (q *Q[T]) restoreAfter(ctx context.Context, find func() (T, error)) (T, error) {
-	if !q.softDeleting() {
+func qRestoreAfter[T any](ctx context.Context, q *Q[T], find func() (T, error)) (T, error) {
+	if !qSoftDeleting(q) {
 		var zero T
 		return zero, q.Err()
 	}

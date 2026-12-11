@@ -277,7 +277,7 @@ func mergeMaps(sets []map[string]any) map[string]any {
 func (meta *Meta[T]) incDec(ctx context.Context, conn *database.Connection, m *T, columns, extra map[string]any, inc bool) (int64, error) {
 	q := newQ(meta, conn)
 	if !meta.State(m).Exists {
-		return q.incDecEach(ctx, columns, extra, inc)
+		return qIncDecEach(ctx, q, columns, extra, inc)
 	}
 	names := slices.Sorted(maps.Keys(columns))
 	idx := make([]int, len(names))
@@ -310,7 +310,7 @@ func (meta *Meta[T]) incDec(ctx context.Context, conn *database.Connection, m *T
 	if err != nil {
 		return 0, err
 	}
-	n, err := q.WithoutGlobalScopes().Where(meta.PrimaryKey, key).incDecEach(ctx, columns, extra, inc)
+	n, err := qIncDecEach(ctx, q.WithoutGlobalScopes().Where(meta.PrimaryKey, key), columns, extra, inc)
 	if err != nil {
 		return n, err
 	}
@@ -449,23 +449,23 @@ func numericValue(v any) any {
 // optional extra column values, setting the update timestamp (the source
 // framework's Builder::incrementEach).
 func (q *Q[T]) IncrementEach(ctx context.Context, columns map[string]any, extra ...map[string]any) (int64, error) {
-	return q.incDecEach(ctx, columns, mergeMaps(extra), true)
+	return qIncDecEach(ctx, q, columns, mergeMaps(extra), true)
 }
 
 // DecrementEach subtracts an amount from each column of the matching rows.
 func (q *Q[T]) DecrementEach(ctx context.Context, columns map[string]any, extra ...map[string]any) (int64, error) {
-	return q.incDecEach(ctx, columns, mergeMaps(extra), false)
+	return qIncDecEach(ctx, q, columns, mergeMaps(extra), false)
 }
 
-func (q *Q[T]) incDecEach(ctx context.Context, columns, extra map[string]any, inc bool) (int64, error) {
+func qIncDecEach[T any](ctx context.Context, q *Q[T], columns, extra map[string]any, inc bool) (int64, error) {
 	if err := q.Err(); err != nil {
 		return 0, err
 	}
 	ex := map[string]any{}
-	for _, p := range q.withUpdatedAt(ctx, extra) {
+	for _, p := range qWithUpdatedAt(ctx, q, extra) {
 		ex[p.Column] = p.Value
 	}
-	b := q.scoped().b
+	b := qScoped(q).b
 	if inc {
 		return b.IncrementEach(ctx, columns, ex)
 	}

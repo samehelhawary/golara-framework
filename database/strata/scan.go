@@ -141,7 +141,7 @@ func (s *scanner[T]) keepAggregates(st *State) {
 
 // readContext returns ctx for reads: on the write connection when the
 // query asked for it.
-func (q *Q[T]) readContext(ctx context.Context) context.Context {
+func qReadContext[T any](ctx context.Context, q *Q[T]) context.Context {
 	if q.writer {
 		return q.conn.UseWriteConnectionWhenReading(ctx)
 	}
@@ -149,11 +149,11 @@ func (q *Q[T]) readContext(ctx context.Context) context.Context {
 }
 
 // rows compiles the select (all columns when none are selected) and runs it.
-func (q *Q[T]) rows(ctx context.Context) (*sql.Rows, error) {
+func qRows[T any](ctx context.Context, q *Q[T]) (*sql.Rows, error) {
 	if err := q.Err(); err != nil {
 		return nil, err
 	}
-	q = q.scoped()
+	q = qScoped(q)
 	cl := q.b.Clauses()
 	original := cl.Columns
 	if cl.Columns == nil {
@@ -164,12 +164,12 @@ func (q *Q[T]) rows(ctx context.Context) (*sql.Rows, error) {
 	if err != nil {
 		return nil, err
 	}
-	return q.conn.Query(q.readContext(ctx), sqlText, q.b.Bindings()...)
+	return q.conn.Query(qReadContext(ctx, q), sqlText, q.b.Bindings()...)
 }
 
 // Get runs the query and returns the models.
 func (q *Q[T]) Get(ctx context.Context) ([]T, error) {
-	rows, err := q.rows(ctx)
+	rows, err := qRows(ctx, q)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +196,7 @@ func (q *Q[T]) Get(ctx context.Context) ([]T, error) {
 			return nil, err
 		}
 	}
-	return q.afterQuery(ctx, out)
+	return qAfterQuery(ctx, q, out)
 }
 
 // Cursor runs the query once and yields the models one by one as the rows
@@ -204,7 +204,7 @@ func (q *Q[T]) Get(ctx context.Context) ([]T, error) {
 func (q *Q[T]) Cursor(ctx context.Context) iter.Seq2[T, error] {
 	return func(yield func(T, error) bool) {
 		var zero T
-		rows, err := q.rows(ctx)
+		rows, err := qRows(ctx, q)
 		if err != nil {
 			yield(zero, err)
 			return

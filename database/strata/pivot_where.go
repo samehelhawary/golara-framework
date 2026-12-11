@@ -15,16 +15,16 @@ import (
 //		b.Where("active", true).OrWhere("role", "admin")
 //	})
 func (q *Q[T]) WherePivotFunc(fn func(*query.Builder)) *Q[T] {
-	return q.wherePivotFunc("WherePivotFunc", fn, "and")
+	return qWherePivotFunc(q, "WherePivotFunc", fn, "and")
 }
 
 // OrWherePivotFunc is WherePivotFunc joined with "or".
 func (q *Q[T]) OrWherePivotFunc(fn func(*query.Builder)) *Q[T] {
-	return q.wherePivotFunc("OrWherePivotFunc", fn, "or")
+	return qWherePivotFunc(q, "OrWherePivotFunc", fn, "or")
 }
 
-func (q *Q[T]) wherePivotFunc(method string, fn func(*query.Builder), boolean string) *Q[T] {
-	k := q.pivotKeysOf(method)
+func qWherePivotFunc[T any](q *Q[T], method string, fn func(*query.Builder), boolean string) *Q[T] {
+	k := qPivotKeysOf(q, method)
 	if k == nil {
 		return q
 	}

@@ -85,7 +85,7 @@ func (q *Q[T]) WithoutGlobalScopes(names ...string) *Q[T] {
 
 // WithoutGlobalScopesExcept removes every global scope but the named ones.
 func (q *Q[T]) WithoutGlobalScopesExcept(names ...string) *Q[T] {
-	for _, s := range q.allScopes() {
+	for _, s := range qAllScopes(q) {
 		if !slices.Contains(names, s.name) {
 			q.removed = append(slices.Clone(q.removed), s.name)
 		}
@@ -98,7 +98,7 @@ func (q *Q[T]) WithoutGlobalScopesExcept(names ...string) *Q[T] {
 func (q *Q[T]) RemovedScopes() []string {
 	if q.removeAll {
 		var out []string
-		for _, s := range q.allScopes() {
+		for _, s := range qAllScopes(q) {
 			out = append(out, s.name)
 		}
 		return out
@@ -115,14 +115,14 @@ func (q *Q[T]) RemovedScopes() []string {
 // keeps the "or" inside its own group.
 func (q *Q[T]) Scope(scopes ...func(*Q[T])) *Q[T] {
 	for _, fn := range scopes {
-		q.callScope(fn)
+		qCallScope(q, fn)
 	}
 	return q
 }
 
 // allScopes returns the soft-delete scope, the model's global scopes and
 // the query's own scopes, in that order.
-func (q *Q[T]) allScopes() []globalScope[T] {
+func qAllScopes[T any](q *Q[T]) []globalScope[T] {
 	var out []globalScope[T]
 	if q.meta != nil && q.meta.SoftDelete != "" {
 		out = append(out, globalScope[T]{name: softDeleteScope, fn: func(q *Q[T]) {
@@ -136,11 +136,11 @@ func (q *Q[T]) allScopes() []globalScope[T] {
 }
 
 // activeScopes returns the scopes this query applies.
-func (q *Q[T]) activeScopes() []globalScope[T] {
+func qActiveScopes[T any](q *Q[T]) []globalScope[T] {
 	if q.removeAll {
 		return nil
 	}
-	all := q.allScopes()
+	all := qAllScopes(q)
 	if len(q.removed) == 0 {
 		return all
 	}
@@ -155,25 +155,25 @@ func (q *Q[T]) activeScopes() []globalScope[T] {
 
 // scoped returns the query with its global scopes applied: q itself when
 // there is none, else a clone, so q can still be changed and run again.
-func (q *Q[T]) scoped() *Q[T] {
+func qScoped[T any](q *Q[T]) *Q[T] {
 	if q.applied || q.meta == nil || q.err != nil {
 		return q
 	}
-	scopes := q.activeScopes()
+	scopes := qActiveScopes(q)
 	if len(scopes) == 0 {
 		return q
 	}
 	c := q.Clone()
 	c.applied = true
 	for _, s := range scopes {
-		c.callScope(s.fn)
+		qCallScope(c, s.fn)
 	}
 	return c
 }
 
 // callScope runs a scope and groups the wheres it added, the source
 // framework's callScope.
-func (q *Q[T]) callScope(fn func(*Q[T])) {
+func qCallScope[T any](q *Q[T], fn func(*Q[T])) {
 	n := len(q.b.Clauses().Wheres)
 	fn(q)
 	cl := q.b.Clauses()
@@ -182,13 +182,13 @@ func (q *Q[T]) callScope(fn func(*Q[T])) {
 	}
 	all := cl.Wheres
 	cl.Wheres = nil
-	q.groupWheres(all[:n:n])
-	q.groupWheres(all[n:])
+	qGroupWheres(q, all[:n:n])
+	qGroupWheres(q, all[n:])
 }
 
 // groupWheres appends a slice of wheres, as one nested group when it
 // contains an "or".
-func (q *Q[T]) groupWheres(wheres []query.Where) {
+func qGroupWheres[T any](q *Q[T], wheres []query.Where) {
 	cl := q.b.Clauses()
 	if !slices.ContainsFunc(wheres, func(w query.Where) bool { return strings.Contains(w.Boolean, "or") }) {
 		cl.Wheres = append(cl.Wheres, wheres...)
@@ -204,4 +204,4 @@ func (q *Q[T]) groupWheres(wheres []query.Where) {
 // ToBase returns the underlying builder with the global scopes applied,
 // so a *Q can be used as a subquery of another query (the source
 // framework's toBase).
-func (q *Q[T]) ToBase() *query.Builder { return q.scoped().b }
+func (q *Q[T]) ToBase() *query.Builder { return qScoped(q).b }
