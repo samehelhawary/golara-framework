@@ -1,6 +1,8 @@
 package testing
 
 import (
+	"context"
+
 	"github.com/samehelhawary/golara-framework/bus"
 	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/events"
@@ -25,8 +27,11 @@ import (
 // The events, mail, notifications, storage, bus, queue and exceptions
 // fakes act on the application's own instances, so tests that run in
 // parallel each fake their own app. The HTTP client, process and sleep
-// fakes replace process-wide defaults: tests that use them must not run
-// in parallel with tests that use those services.
+// fakes travel in the context of the app's requests, commands and
+// Context: work started with a context of its own (context.Background in
+// a goroutine, say) uses the real services. client.Fake, process.Fake and
+// support.FakeSleep still replace the process-wide defaults when that is
+// wanted.
 
 // FakeEvents makes the application's event dispatcher record events
 // instead of calling listeners; options narrow the events it fakes
@@ -63,26 +68,35 @@ func FakeStorage(a *App, disk string, cfg ...map[string]any) *filesystem.Adapter
 	return d
 }
 
-// FakeHTTP makes the default HTTP client factory answer requests with
-// fakes (see client.Factory.Fake for the rules) and record them. It is
-// process-wide.
+// FakeHTTP fakes the HTTP client for this application (see
+// client.Factory.Fake): requests made through the default client factory
+// with a context from this App (its requests, Context, commands) are
+// answered by fakes and recorded. Other tests, even parallel ones, keep
+// their own client.
 func FakeHTTP(a *App, rules ...any) *client.Factory {
 	a.t.Helper()
-	return client.Fake(a.t, rules...)
+	f := client.NewFactory().Fake(rules...)
+	a.WithContext(func(ctx context.Context) context.Context { return client.WithFactory(ctx, f) })
+	return f
 }
 
-// FakeProcesses makes the default process factory answer commands with
-// fakes (see process.Factory.Fake) and record them. It is process-wide.
+// FakeProcesses fakes processes for this application (see
+// process.Factory.Fake): processes built on the default factory and run
+// with a context from this App are answered by fakes and recorded.
 func FakeProcesses(a *App, rules ...any) *process.Factory {
 	a.t.Helper()
-	return process.Fake(a.t, rules...)
+	f := process.NewFactory().Fake(rules...)
+	a.WithContext(func(ctx context.Context) context.Context { return process.WithFactory(ctx, f) })
+	return f
 }
 
-// FakeSleep makes support.Sleep record durations instead of sleeping. It
-// is process-wide.
+// FakeSleep makes support.Sleep record durations instead of sleeping, for
+// sleeps with a context from this App.
 func FakeSleep(a *App) *support.SleepFake {
 	a.t.Helper()
-	return support.FakeSleep(a.t)
+	_, f := support.FakeSleepContext(context.Background())
+	a.WithContext(func(ctx context.Context) context.Context { return support.WithSleeper(ctx, f) })
+	return f
 }
 
 // FakeExceptions makes the application's error handler record reported

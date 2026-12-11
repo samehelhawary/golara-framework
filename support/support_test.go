@@ -483,3 +483,16 @@ func TestMeasure(t *testing.T) {
 		t.Errorf("MeasureValue = %q, %v", v, took)
 	}
 }
+
+func TestWithSleeperScopesSleep(t *testing.T) {
+	ctx, f := FakeSleepContext(context.Background())
+	if err := Sleep(ctx, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	f.AssertSleptTimes(t, 1)
+	start := time.Now()
+	if err := Sleep(context.Background(), time.Millisecond); err != nil || time.Since(start) < time.Millisecond {
+		t.Errorf("a context without a sleeper sleeps for real")
+	}
+	f.AssertSleptTimes(t, 1)
+}

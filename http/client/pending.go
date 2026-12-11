@@ -490,7 +490,8 @@ func (p *PendingRequest) send(ctx context.Context, method, rawURL string, query 
 			return nil, err
 		}
 	}
-	client := p.f.httpClient(ctx, p)
+	f := p.factoryFor(ctx)
+	client := f.httpClient(ctx, p)
 
 	attempts := max(p.tries, 1)
 	for attempt := 1; ; attempt++ {
@@ -508,7 +509,7 @@ func (p *PendingRequest) send(ctx context.Context, method, rawURL string, query 
 				return nil, lerr.err
 			}
 			cerr := &ConnectionError{Request: req, Err: unwrapURLError(err)}
-			if lerr := p.f.connectionFailed(ctx, req, cerr); lerr != nil {
+			if lerr := f.connectionFailed(ctx, req, cerr); lerr != nil {
 				return nil, lerr
 			}
 			if attempt < attempts && ctx.Err() == nil && (p.retryWhen == nil || p.retryWhen(cerr, p)) {
@@ -519,7 +520,7 @@ func (p *PendingRequest) send(ctx context.Context, method, rawURL string, query 
 			}
 			return nil, cerr
 		}
-		if lerr := p.f.responseReceived(ctx, req, resp); lerr != nil {
+		if lerr := f.responseReceived(ctx, req, resp); lerr != nil {
 			return nil, lerr
 		}
 		if !resp.Failed() {

@@ -42,7 +42,33 @@ func init() { sleeper.Store(&sleeperBox{realSleeper{}}) }
 // Sleep pauses for d (negative durations count as zero) or until ctx is
 // done. It goes through the package sleeper, which [FakeSleep] replaces.
 func Sleep(ctx context.Context, d time.Duration) error {
+	if contextSleepers.Load() {
+		if s, ok := ctx.Value(sleeperKey{}).(Sleeper); ok && s != nil {
+			return s.Sleep(ctx, max(d, 0))
+		}
+	}
 	return sleeper.Load().s.Sleep(ctx, max(d, 0))
+}
+
+type sleeperKey struct{}
+
+// contextSleepers is set once any context carries a sleeper, so Sleep
+// looks in its context only after WithSleeper was ever called.
+var contextSleepers atomic.Bool
+
+// WithSleeper returns a copy of ctx in which Sleep uses s instead of the
+// package sleeper. Tests use it to fake sleeping for one application
+// without touching the process-wide default.
+func WithSleeper(ctx context.Context, s Sleeper) context.Context {
+	contextSleepers.Store(true)
+	return context.WithValue(ctx, sleeperKey{}, s)
+}
+
+// FakeSleepContext returns a recorder and a copy of ctx in which Sleep
+// records through it, for one test.
+func FakeSleepContext(ctx context.Context) (context.Context, *SleepFake) {
+	f := &SleepFake{}
+	return WithSleeper(ctx, f), f
 }
 
 // SleepUntil sleeps until t on the clock in ctx (see chrono.Now). A time in

@@ -90,26 +90,43 @@ func TestFakesActOnTheApp(t *stdtesting.T) {
 	FakeStorage(app, "uploads").AssertEmpty(t)
 }
 
-func TestProcessWideFakes(t *stdtesting.T) {
+func TestContextScopedFakes(t *stdtesting.T) {
+	t.Parallel()
 	app := newTestApp(t)
-	ctx := app.Context()
 
 	http := FakeHTTP(app, client.FakeMap{"example.com/*": client.ResponseOf(map[string]any{"ok": true})})
-	resp, err := client.New().Get(ctx, "https://example.com/ping")
+	resp, err := client.New().Get(app.Context(), "https://example.com/ping")
 	if err != nil || resp.Status() != 200 {
 		t.Fatalf("faked request: %v", err)
 	}
 	http.AssertSentCount(t, 1)
 
 	procs := FakeProcesses(app, process.FakeMap{"git *": process.FakeResult{Output: "clean"}})
-	if r, err := process.Command("git", "status").Run(ctx); err != nil || strings.TrimSpace(r.Output()) != "clean" {
+	if r, err := process.Command("git", "status").Run(app.Context()); err != nil || strings.TrimSpace(r.Output()) != "clean" {
 		t.Fatalf("faked process: %q %v", r.Output(), err)
 	}
 	procs.AssertRan(t, "git status")
 
 	sleeps := FakeSleep(app)
-	if err := support.Sleep(ctx, time.Second); err != nil {
+	if err := support.Sleep(app.Context(), time.Second); err != nil {
 		t.Fatal(err)
 	}
 	sleeps.AssertSleptTimes(t, 1)
+}
+
+func TestContextScopedFakesAreIsolated(t *stdtesting.T) {
+	for _, name := range []string{"one", "two"} {
+		t.Run(name, func(t *stdtesting.T) {
+			t.Parallel()
+			app := newTestApp(t)
+			http := FakeHTTP(app, client.FakeMap{"*": client.ResponseOf(name)})
+			for range 20 {
+				resp, err := client.Get(app.Context(), "https://example.com/")
+				if err != nil || resp.Body() != name {
+					t.Fatalf("got %v, %v; want %s", resp, err, name)
+				}
+			}
+			http.AssertSentCount(t, 20)
+		})
+	}
 }

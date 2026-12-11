@@ -230,10 +230,7 @@ func (p *Pending) Run(ctx context.Context, output ...OutputFunc) (*Result, error
 	if p.spec.Line == "" {
 		return nil, errNoCommand
 	}
-	f := p.factory
-	if f == nil {
-		f = Default()
-	}
+	f := p.factoryFor(ctx)
 	spec := p.spec.clone()
 	if fake, ok, err := f.fakeFor(spec); err != nil {
 		return nil, err
@@ -263,10 +260,7 @@ func (p *Pending) Start(ctx context.Context, output ...OutputFunc) (Running, err
 	if p.spec.Line == "" {
 		return nil, errNoCommand
 	}
-	f := p.factory
-	if f == nil {
-		f = Default()
-	}
+	f := p.factoryFor(ctx)
 	spec := p.spec.clone()
 	if fake, ok, err := f.fakeFor(spec); err != nil {
 		return nil, err
