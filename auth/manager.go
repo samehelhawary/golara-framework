@@ -237,6 +237,7 @@ type requestState struct {
 	c      *http.Ctx
 	guards map[string]Guard
 	def    string
+	acting *acting
 }
 
 type stateKey struct{ m *Manager }
@@ -246,6 +247,9 @@ func (m *Manager) state(c *http.Ctx) *requestState {
 		return v.(*requestState)
 	}
 	st := &requestState{c: c, guards: map[string]Guard{}}
+	if a, ok := c.Context().Value(actingKey{}).(*acting); ok {
+		st.acting, st.def = a, a.def
+	}
 	c.Set(stateKey{m}, st)
 	return st
 }
@@ -254,10 +258,9 @@ func (m *Manager) state(c *http.Ctx) *requestState {
 // selected, else DefaultDriver.
 func (m *Manager) DefaultGuard(c *http.Ctx) string {
 	if c != nil {
-		if v, ok := c.Get(stateKey{m}); ok {
-			if d := v.(*requestState).def; d != "" {
-				return d
-			}
+		// state applies the users a test acts as, which pick the default.
+		if d := m.state(c).def; d != "" {
+			return d
 		}
 	}
 	return m.DefaultDriver()
@@ -294,6 +297,13 @@ func (m *Manager) Guard(c *http.Ctx, name ...string) (Guard, error) {
 		return nil, err
 	}
 	st.guards[n] = g
+	if st.acting != nil {
+		if u, ok := st.acting.users[n]; ok {
+			if err := g.SetUser(u); err != nil {
+				return nil, err
+			}
+		}
+	}
 	return g, nil
 }
 
@@ -418,4 +428,26 @@ func (m *Manager) ActingAs(c *http.Ctx, user Authenticatable, guard ...string) e
 	}
 	m.ShouldUse(c, g.Name())
 	return nil
+}
+
+// acting is the users a test authenticates its requests as, by guard.
+type acting struct {
+	users map[string]Authenticatable
+	def   string
+}
+
+type actingKey struct{}
+
+// WithActingAs returns a copy of ctx whose requests are authenticated as
+// user on the named guard, which also becomes their default guard: the
+// request-scoped form of ActingAs that test clients put in each request's
+// context (the source framework's actingAs in HTTP tests). guard must be
+// a guard name, not "". Calls stack: each guard keeps its latest user.
+func WithActingAs(ctx context.Context, user Authenticatable, guard string) context.Context {
+	next := &acting{users: map[string]Authenticatable{}, def: guard}
+	if prev, ok := ctx.Value(actingKey{}).(*acting); ok {
+		maps.Copy(next.users, prev.users)
+	}
+	next.users[guard] = user
+	return context.WithValue(ctx, actingKey{}, next)
 }

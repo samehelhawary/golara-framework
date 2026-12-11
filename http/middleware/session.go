@@ -63,6 +63,7 @@ func StartSession(mgr *session.Manager, opts ...StartSessionOption) http.Middlew
 			if err := st.Start(c); err != nil {
 				return err
 			}
+			session.ApplyStart(c, st)
 			c.SetSession(st)
 			if _, err := mgr.MaybeGC(c); err != nil {
 				return err
@@ -83,6 +84,9 @@ func StartSession(mgr *session.Manager, opts ...StartSessionOption) http.Middlew
 					c.SetCookie(sessionCookie(cfg, st.Name(), st.ID(), exp, cfg.HTTPOnly))
 				}
 				err := st.Save(c)
+				if err == nil {
+					session.ApplySaved(c, st)
+				}
 				if ch != nil {
 					for _, q := range ch.Queued() {
 						c.SetCookie(queuedCookie(c, cfg, q))

@@ -362,3 +362,35 @@ func (gcFail) GC(context.Context, time.Duration) (int, error) { return 0, errWri
 type readFail struct{ session.Handler }
 
 func (readFail) Read(context.Context, string) ([]byte, error) { return nil, errWrite }
+
+func TestStartSessionHooks(t *testing.T) {
+	mgr := sharedManager()
+	var saved *session.Store
+	hooks := &session.Hooks{
+		Flush: true,
+		Seed:  map[string]any{"seeded": "yes"},
+		Saved: func(s *session.Store) { saved = s },
+	}
+	r := req("GET", "/")
+	r = r.WithContext(session.WithHooks(r.Context(), hooks))
+	var during any
+	run(t, StartSession(mgr), func(c *http.Ctx) error {
+		during, _ = c.Session().Get("seeded")
+		c.Session().Put("put", 1)
+		return nil
+	}, r)
+	if during != "yes" || !hooks.Started {
+		t.Fatalf("seed not applied: %v started=%v", during, hooks.Started)
+	}
+	if saved == nil {
+		t.Fatal("Saved hook not called")
+	}
+	if v, _ := saved.Get("put"); v != 1 {
+		t.Errorf("saved session = %v", saved.All())
+	}
+	// Without hooks nothing changes.
+	run(t, StartSession(mgr), ok, req("GET", "/"))
+	if session.HooksFrom(context.Background()) != nil {
+		t.Errorf("HooksFrom on a bare context")
+	}
+}

@@ -26,6 +26,7 @@ type Response struct {
 	rec       *httptest.ResponseRecorder
 	body      []byte
 	views     []renderedView
+	session   map[string]any // the session after the request; nil without one
 	redirects []*Response
 	json      *JSONString
 }

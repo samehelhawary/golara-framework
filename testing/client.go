@@ -36,6 +36,9 @@ type clientState struct {
 	server            map[string]string
 	ctxFns            []func(context.Context) context.Context
 	beforeEachRequest []func(r *stdhttp.Request)
+	sessionSeed       map[string]any // stored in the next session started
+	sessionFlush      bool           // flush the next session started
+	lastSession       map[string]any // the session after the last request
 }
 
 func (s *clientState) reset() {
@@ -426,6 +429,7 @@ func (a *App) do(method, target string, body []byte, headers map[string]string, 
 	ctx := http.WithViewObserver(req.Context(), func(name string, data any) {
 		rec.views = append(rec.views, renderedView{name: name, data: data})
 	})
+	ctx = a.sessionHooks(ctx, rec)
 	req = req.WithContext(ctx)
 	rec.request = req
 	for _, fn := range a.client.beforeEachRequest {
@@ -440,6 +444,7 @@ func (a *App) do(method, target string, body []byte, headers map[string]string, 
 		rec.body = nil // a server sends no body for HEAD
 	}
 	a.storeCookies(w.Result().Cookies())
+	a.afterSession(ctx, rec)
 	return rec
 }
 
