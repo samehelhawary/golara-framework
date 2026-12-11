@@ -230,6 +230,35 @@ func (io *IO) Anticipate(question string, suggestions []string, def string) (str
 	return io.prompter.Anticipate(question, suggestions, def)
 }
 
+// Search asks for a search query, then lets the user pick one of the
+// options the query finds (laravel/prompts' search() through its
+// line-based fallback, which the source framework also uses in tests). It
+// returns "" when the query finds nothing.
+func (io *IO) Search(question string, options func(query string) []string) (string, error) {
+	query, err := io.prompter.Ask(question, "")
+	if err != nil {
+		return "", err
+	}
+	found := options(query)
+	if len(found) == 0 {
+		return "", nil
+	}
+	return io.prompter.Choice(question, found, "")
+}
+
+// MultiSearch is Search that lets the user pick several options.
+func (io *IO) MultiSearch(question string, options func(query string) []string) ([]string, error) {
+	query, err := io.prompter.Ask(question, "")
+	if err != nil {
+		return nil, err
+	}
+	found := options(query)
+	if len(found) == 0 {
+		return nil, nil
+	}
+	return io.prompter.MultiChoice(question, found, nil)
+}
+
 // Call runs another command and writes its output to this command's output.
 // It returns the command's exit code.
 func (io *IO) Call(ctx context.Context, name string, args ...string) (int, error) {

@@ -108,7 +108,7 @@ func (c *Components) BulletList(elements ...string) {
 	c.io.Write(b.String())
 }
 
-// TwoColumnDetail renders "  first ........ second", filled with dots to
+// TwoColumnDetail renders "  first ........ second  ", filled with dots to
 // the terminal width (at most 150 columns).
 func (c *Components) TwoColumnDetail(first, second string) {
 	first = highlight(ensureNoPunctuation(c.relative(first)))
@@ -123,7 +123,8 @@ func (c *Components) TwoColumnDetail(first, second string) {
 	if second != "" {
 		line += " " + second
 	}
-	c.io.Writeln(line)
+	// The source's view has a two-column margin on both sides (mx-2).
+	c.io.Writeln(line + "  ")
 }
 
 // Task renders "  description ......... 12ms DONE" around fn. fn may return

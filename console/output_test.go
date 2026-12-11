@@ -315,14 +315,15 @@ func TestComponentsTwoColumnDetail(t *testing.T) {
 	io.Components().TwoColumnDetail("Key.", "value!")
 	io.Components().TwoColumnDetail("Only", "")
 	lines := strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n")
-	want0 := "  First " + strings.Repeat(".", 76-6-7) + " Second"
-	if lines[0] != want0 || len(lines[0]) != 78 {
+	// Two columns of margin on each side, as the source's mx-2.
+	want0 := "  First " + strings.Repeat(".", 76-6-7) + " Second  "
+	if lines[0] != want0 || len(lines[0]) != 80 {
 		t.Errorf("line 0 = %q", lines[0])
 	}
-	if !strings.HasPrefix(lines[1], "  Key ") || !strings.HasSuffix(lines[1], " value!") {
+	if !strings.HasPrefix(lines[1], "  Key ") || !strings.HasSuffix(lines[1], " value!  ") {
 		t.Errorf("line 1 = %q", lines[1])
 	}
-	if lines[2] != "  Only "+strings.Repeat(".", 76-5) {
+	if lines[2] != "  Only "+strings.Repeat(".", 76-5)+"  " {
 		t.Errorf("line 2 = %q", lines[2])
 	}
 }

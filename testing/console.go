@@ -3,6 +3,7 @@ package testing
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"sync"
@@ -31,9 +32,54 @@ type PendingCommand struct {
 	exitCode    *int
 	notExitCode *int
 
-	ran    bool
-	code   int
-	output string
+	expectedErr           []string
+	expectedErrSubstrings []string
+
+	ran       bool
+	code      int
+	output    string
+	errOutput string
+
+	// reported and reportedErr are the last output failures reported, so
+	// an expectation added after the run reports only a new failure.
+	reported, reportedErr string
+}
+
+// late reports a question expected after the command ran: it can no
+// longer be answered.
+func (p *PendingCommand) late() *PendingCommand {
+	if p.ran {
+		p.app.t.Helper()
+		last := p.questions[len(p.questions)-1].question
+		p.app.t.Errorf("Question \"%s\" was expected after the command ran.", last)
+	}
+	return p
+}
+
+// recheck checks the output again when an output expectation is added
+// after the command ran (the source framework runs the command when the
+// PendingCommand is destroyed, after every expectation in the chain;
+// here AssertSuccessful and the other assertions run it at once).
+func (p *PendingCommand) recheck() *PendingCommand {
+	if !p.ran {
+		return p
+	}
+	p.app.t.Helper()
+	p.report()
+	return p
+}
+
+func (p *PendingCommand) report() {
+	t := p.app.t
+	t.Helper()
+	if f := p.outputFailure(); f != "" && f != p.reported {
+		p.reported = f
+		t.Errorf("%s\n\nOutput:\n%s", f, p.output)
+	}
+	if f := p.errorOutputFailure(); f != "" && f != p.reportedErr {
+		p.reportedErr = f
+		t.Errorf("%s\n\nError output:\n%s", f, p.errOutput)
+	}
 }
 
 type expectedQuestion struct {
@@ -79,13 +125,13 @@ func (a *App) RunCommand(args ...string) (string, int) {
 // anticipate prompts.
 func (p *PendingCommand) ExpectsQuestion(question, answer string) *PendingCommand {
 	p.questions = append(p.questions, expectedQuestion{question, answer})
-	return p
+	return p.late()
 }
 
 // ExpectsConfirmation answers the confirmation question.
 func (p *PendingCommand) ExpectsConfirmation(question string, yes bool) *PendingCommand {
 	p.questions = append(p.questions, expectedQuestion{question, yes})
-	return p
+	return p.late()
 }
 
 // ExpectsChoice answers the choice question and checks it offered
@@ -96,7 +142,7 @@ func (p *PendingCommand) ExpectsChoice(question, answer string, options ...strin
 	if options != nil {
 		p.choices[question] = expectedChoice{options: options}
 	}
-	return p
+	return p.late()
 }
 
 // ExpectsChoiceStrict is ExpectsChoice that also checks the order of the
@@ -104,7 +150,7 @@ func (p *PendingCommand) ExpectsChoice(question, answer string, options ...strin
 func (p *PendingCommand) ExpectsChoiceStrict(question, answer string, options ...string) *PendingCommand {
 	p.questions = append(p.questions, expectedQuestion{question, answer})
 	p.choices[question] = expectedChoice{options: options, strict: true}
-	return p
+	return p.late()
 }
 
 // ExpectsMultiChoice answers a multiple-choice question with answers.
@@ -113,7 +159,35 @@ func (p *PendingCommand) ExpectsMultiChoice(question string, answers []string, o
 	if options != nil {
 		p.choices[question] = expectedChoice{options: options}
 	}
-	return p
+	return p.late()
+}
+
+// ExpectsSearch answers a search prompt (console.IO.Search): the query
+// search is typed, the command must offer exactly options for it, and
+// answer is picked (the source framework's expectsSearch).
+func (p *PendingCommand) ExpectsSearch(question, answer, search string, options []string) *PendingCommand {
+	return p.ExpectsQuestion(question, search).ExpectsChoice(question, answer, options...)
+}
+
+// ExpectsMultiSearch answers a multi-search prompt (console.IO.MultiSearch)
+// with answers after typing search; the command must offer options.
+func (p *PendingCommand) ExpectsMultiSearch(question string, answers []string, search string, options []string) *PendingCommand {
+	return p.ExpectsQuestion(question, search).ExpectsMultiChoice(question, answers, options...)
+}
+
+// ExpectsErrorOutput expects the line on the command's error output. The
+// source framework has no separate check for it (its assertions read one
+// combined stream, as ExpectsOutput here does); this is a Go addition.
+func (p *PendingCommand) ExpectsErrorOutput(line ...string) *PendingCommand {
+	p.expectedErr = append(p.expectedErr, line...)
+	return p.recheck()
+}
+
+// ExpectsErrorOutputToContain expects some line of the error output to
+// contain s.
+func (p *PendingCommand) ExpectsErrorOutputToContain(s string) *PendingCommand {
+	p.expectedErrSubstrings = append(p.expectedErrSubstrings, s)
+	return p.recheck()
 }
 
 // ExpectsOutput expects the line to be printed; with no line, expects
@@ -122,10 +196,10 @@ func (p *PendingCommand) ExpectsOutput(line ...string) *PendingCommand {
 	if len(line) == 0 {
 		t := true
 		p.expectsOutput = &t
-		return p
+		return p.recheck()
 	}
 	p.expected = append(p.expected, line...)
-	return p
+	return p.recheck()
 }
 
 // DoesntExpectOutput expects the line never to be printed; with no line,
@@ -134,10 +208,10 @@ func (p *PendingCommand) DoesntExpectOutput(line ...string) *PendingCommand {
 	if len(line) == 0 {
 		f := false
 		p.expectsOutput = &f
-		return p
+		return p.recheck()
 	}
 	p.unexpected = append(p.unexpected, line...)
-	return p
+	return p.recheck()
 }
 
 // ExpectsNoOutput is DoesntExpectOutput with no line.
@@ -146,13 +220,13 @@ func (p *PendingCommand) ExpectsNoOutput() *PendingCommand { return p.DoesntExpe
 // ExpectsOutputToContain expects some line to contain s.
 func (p *PendingCommand) ExpectsOutputToContain(s string) *PendingCommand {
 	p.expectedSubstrings = append(p.expectedSubstrings, s)
-	return p
+	return p.recheck()
 }
 
 // DoesntExpectOutputToContain expects no line to contain s.
 func (p *PendingCommand) DoesntExpectOutputToContain(s string) *PendingCommand {
 	p.unexpectedSubstring = append(p.unexpectedSubstring, s)
-	return p
+	return p.recheck()
 }
 
 // ExpectsTable expects the table (as console.IO.Table prints it).
@@ -162,14 +236,14 @@ func (p *PendingCommand) ExpectsTable(headers []string, rows [][]string) *Pendin
 			p.expected = append(p.expected, l)
 		}
 	}
-	return p
+	return p.recheck()
 }
 
 // AssertExitCode runs the command and asserts its exit code.
 func (p *PendingCommand) AssertExitCode(code int) *PendingCommand {
 	p.exitCode = &code
 	p.run()
-	return p
+	return p.recheck()
 }
 
 // AssertNotExitCode runs the command and asserts its exit code is not
@@ -177,7 +251,7 @@ func (p *PendingCommand) AssertExitCode(code int) *PendingCommand {
 func (p *PendingCommand) AssertNotExitCode(code int) *PendingCommand {
 	p.notExitCode = &code
 	p.run()
-	return p
+	return p.recheck()
 }
 
 // AssertSuccessful runs the command and asserts it exited with 0.
@@ -199,11 +273,18 @@ func (p *PendingCommand) Run() int {
 // Execute is Run.
 func (p *PendingCommand) Execute() int { return p.Run() }
 
-// Output returns what the command printed (standard and error output),
-// running it first if needed.
+// Output returns what the command printed (standard and error output,
+// interleaved as written), running it first if needed.
 func (p *PendingCommand) Output() string {
 	p.run()
 	return p.output
+}
+
+// ErrorOutput returns what the command wrote to its error output,
+// running it first if needed.
+func (p *PendingCommand) ErrorOutput() string {
+	p.run()
+	return p.errOutput
 }
 
 func (p *PendingCommand) run() {
@@ -215,9 +296,10 @@ func (p *PendingCommand) run() {
 	p.ran = true
 	fp := &fakePrompter{questions: slices.Clone(p.questions), choices: p.choices, offered: map[string][]string{}}
 	ctx := console.WithPrompter(p.app.Context(), fp)
-	var out bytes.Buffer
-	p.code = p.app.RunWith(ctx, p.args, strings.NewReader(""), &out, &out)
+	var out, errOut bytes.Buffer
+	p.code = p.app.RunWith(ctx, p.args, strings.NewReader(""), &out, io.MultiWriter(&out, &errOut))
 	p.output = out.String()
+	p.errOutput = errOut.String()
 
 	if p.exitCode != nil && p.code != *p.exitCode {
 		t.Errorf("Expected status code %d but received %d.\n\nOutput:\n%s", *p.exitCode, p.code, p.output)
@@ -241,14 +323,31 @@ func (p *PendingCommand) run() {
 			t.Errorf("Question \"%s\" has different options.\n-%q\n+%q", q, want.options, got)
 		}
 	}
-	if f := p.outputFailure(); f != "" {
-		t.Errorf("%s\n\nOutput:\n%s", f, p.output)
+	p.report()
+}
+
+func (p *PendingCommand) errorOutputFailure() string {
+	written := splitLines(p.errOutput)
+	for _, e := range p.expectedErr {
+		if !slices.Contains(written, e) {
+			return fmt.Sprintf("Error output \"%s\" was not printed.", e)
+		}
 	}
+	for _, s := range p.expectedErrSubstrings {
+		if !slices.ContainsFunc(written, func(l string) bool { return strings.Contains(l, s) }) {
+			return fmt.Sprintf("Error output does not contain \"%s\".", s)
+		}
+	}
+	return ""
 }
 
 // lines splits the output into the lines the command wrote.
-func (p *PendingCommand) lines() []string {
-	s := strings.TrimRight(strings.ReplaceAll(p.output, "\r\n", "\n"), "\n")
+func (p *PendingCommand) lines() []string { return splitLines(p.output) }
+
+func splitLines(out string) []string {
+	// Only the final line break is dropped: a trailing empty line is a
+	// line the command wrote, as in the source's FakeBufferedOutput.
+	s := strings.TrimSuffix(strings.ReplaceAll(out, "\r\n", "\n"), "\n")
 	if s == "" {
 		return nil
 	}

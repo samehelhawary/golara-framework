@@ -67,7 +67,7 @@ func TestCallResolvesTheSeederAndRunsIt(t *testing.T) {
 		t.Fatalf("err = %v, log = %v", err, log)
 	}
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	if len(lines) != 2 || spaces.ReplaceAllString(lines[0], " ") != "ClassName RUNNING" ||
+	if len(lines) != 2 || spaces.ReplaceAllString(strings.TrimSpace(lines[0]), " ") != "ClassName RUNNING" ||
 		!regexp.MustCompile(`^ClassName \d+ ms DONE$`).MatchString(spaces.ReplaceAllString(strings.TrimSpace(lines[1]), " ")) {
 		t.Errorf("output = %q", out)
 	}

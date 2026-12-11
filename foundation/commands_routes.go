@@ -4,8 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/samehelhawary/golara-framework/console"
@@ -19,12 +23,16 @@ func (*routeListCommand) Signature() string {
 	return "route:list" +
 		" {--json : Output the route list as JSON}" +
 		" {--method= : Filter the routes by method}" +
+		" {--action= : Filter the routes by action}" +
 		" {--name= : Filter the routes by name}" +
 		" {--domain= : Filter the routes by domain}" +
+		" {--middleware= : Filter the routes by middleware}" +
 		" {--path= : Only show routes matching the given path pattern}" +
 		" {--except-path= : Do not display the routes matching the given path pattern}" +
 		" {--r|reverse : Reverse the ordering of the routes}" +
-		" {--sort=uri : The column (domain, method, uri, name, action) to sort by}"
+		" {--sort=uri : The column (domain, method, uri, name, action, middleware, definition) to sort by}" +
+		" {--except-vendor : Do not display routes defined by vendor packages}" +
+		" {--only-vendor : Only display routes defined by vendor packages}"
 }
 
 func (*routeListCommand) Description() string { return "List all registered routes" }
@@ -38,6 +46,11 @@ type routeRow struct {
 	Name       *string  `json:"name"`
 	Action     string   `json:"action"`
 	Middleware []string `json:"middleware"`
+	// Path is where a closure route's function is defined (file:line),
+	// null for other routes.
+	Path *string `json:"path"`
+	// Vendor reports a route whose handler is defined in a dependency.
+	Vendor bool `json:"vendor"`
 }
 
 func (c *routeListCommand) Handle(_ context.Context, io *console.IO) error {
@@ -64,8 +77,11 @@ func (c *routeListCommand) Handle(_ context.Context, io *console.IO) error {
 
 func (c *routeListCommand) rows(io *console.IO) []routeRow {
 	method := strings.ToUpper(io.Option("method"))
+	action := io.Option("action")
 	name := io.Option("name")
 	domain := io.Option("domain")
+	middleware := io.Option("middleware")
+	exceptVendor, onlyVendor := io.OptionBool("except-vendor"), io.OptionBool("only-vendor")
 	paths := splitList(io.Option("path"))
 	except := splitList(io.Option("except-path"))
 
@@ -74,10 +90,16 @@ func (c *routeListCommand) rows(io *console.IO) []routeRow {
 		rawMethods := strings.Join(rt.Methods(), "|")
 		row := routeRow{
 			Method:     methodLabel(rt.Methods()),
-			URI:        rt.URI(),
+			URI:        resolveRouteURI(rt),
 			Action:     actionLabel(rt.Action()),
 			Middleware: rt.GatheredMiddleware(),
 		}
+		file, line, framework := handlerSource(rt.Handler())
+		if row.Action == "Closure" && file != "" {
+			path := c.relativePath(file) + ":" + strconv.Itoa(line)
+			row.Path = &path
+		}
+		row.Vendor = file != "" && !framework && c.isVendorFile(file)
 		if row.Middleware == nil {
 			row.Middleware = []string{}
 		}
@@ -89,6 +111,12 @@ func (c *routeListCommand) rows(io *console.IO) []routeRow {
 		}
 		switch {
 		case method != "" && !strings.Contains(rawMethods, method):
+			continue
+		case action != "" && !strings.Contains(row.Action, action):
+			continue
+		case middleware != "" && !strings.Contains(strings.Join(row.Middleware, "\n"), middleware):
+			continue
+		case exceptVendor && row.Vendor, onlyVendor && !row.Vendor:
 			continue
 		case name != "" && (row.Name == nil || !strings.Contains(*row.Name, name)):
 			continue
@@ -102,10 +130,17 @@ func (c *routeListCommand) rows(io *console.IO) []routeRow {
 		rows = append(rows, row)
 	}
 
-	sortKey := io.Option("sort")
-	slices.SortStableFunc(rows, func(a, b routeRow) int {
-		return strings.Compare(sortValue(a, sortKey), sortValue(b, sortKey))
-	})
+	if sortKey := io.Option("sort"); sortKey != "definition" {
+		keys := strings.Split(sortKey, ",")
+		slices.SortStableFunc(rows, func(a, b routeRow) int {
+			for _, k := range keys {
+				if c := strings.Compare(sortValue(a, k), sortValue(b, k)); c != 0 {
+					return c
+				}
+			}
+			return 0
+		})
+	}
 	if io.OptionBool("reverse") {
 		slices.Reverse(rows)
 	}
@@ -148,6 +183,8 @@ func sortValue(r routeRow, key string) string {
 		return ""
 	case "action":
 		return r.Action
+	case "middleware":
+		return strings.Join(r.Middleware, "\n")
 	default:
 		return r.URI
 	}
@@ -176,6 +213,74 @@ func containsAny(uri string, parts []string) bool {
 	return false
 }
 
+// resolveRouteURI adds the binding fields back to the URI, as the source's
+// resolveUri does: "users/{user:name}".
+func resolveRouteURI(rt *routing.Route) string {
+	uri := rt.URI()
+	for param, field := range rt.BindingFields() {
+		if field != "" {
+			uri = strings.ReplaceAll(uri, "{"+param+"}", "{"+param+":"+field+"}")
+		}
+	}
+	return uri
+}
+
+// frameworkPrefix is the import path prefix of the framework's own
+// functions, whose routes (redirects, health checks) are never vendor
+// routes, as the source's isFrameworkController.
+const frameworkPrefix = "github.com/samehelhawary/golara-framework/"
+
+// handlerSource returns the file and line where the handler function is
+// defined, and whether it belongs to the framework. It reads the code
+// pointer from fmt's %p formatting, so no reflection is needed.
+func handlerSource(h any) (file string, line int, framework bool) {
+	pc, err := strconv.ParseUint(strings.TrimPrefix(fmt.Sprintf("%p", h), "0x"), 16, 64)
+	if err != nil || pc == 0 {
+		return "", 0, false
+	}
+	fn := runtime.FuncForPC(uintptr(pc))
+	if fn == nil {
+		return "", 0, false
+	}
+	file, line = fn.FileLine(fn.Entry())
+	name := fn.Name()
+	framework = strings.HasPrefix(name, frameworkPrefix)
+	return file, line, framework
+}
+
+// relativePath is the source's getClosurePath: the file relative to the
+// base path, or else to the working directory, with forward slashes.
+func (c *routeListCommand) relativePath(file string) string {
+	for _, base := range []string{c.app.BasePath(), workingDir()} {
+		if base == "" {
+			continue
+		}
+		if rel, err := filepath.Rel(base, filepath.FromSlash(file)); err == nil && !strings.HasPrefix(rel, "..") && !filepath.IsAbs(rel) {
+			return filepath.ToSlash(rel)
+		}
+	}
+	return filepath.ToSlash(file)
+}
+
+func workingDir() string {
+	wd, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	return wd
+}
+
+// isVendorFile reports a file in the base path's vendor directory or in
+// the Go module cache: a dependency rather than the application.
+func (c *routeListCommand) isVendorFile(file string) bool {
+	f := filepath.ToSlash(file)
+	if strings.Contains(f, "/pkg/mod/") {
+		return true
+	}
+	vendor := filepath.ToSlash(c.app.BasePath("vendor")) + "/"
+	return strings.HasPrefix(f, vendor)
+}
+
 // closureRe matches the names Go gives anonymous functions (pkg.fn.func1).
 var closureRe = regexp.MustCompile(`\.func\d+(\.\d+)*$`)
 
@@ -185,7 +290,8 @@ func actionLabel(action string) string {
 	if action == "" || closureRe.MatchString(action) {
 		return "Closure"
 	}
-	return action
+	// A method value (ctrl.Show) is named "pkg.(*ctrl).Show-fm".
+	return strings.TrimSuffix(action, "-fm")
 }
 
 var routeParamRe = regexp.MustCompile(`(\{[^}]+\})`)
@@ -202,17 +308,21 @@ func (c *routeListCommand) printCLI(io *console.IO, rows []routeRow) {
 
 	io.NewLine(1)
 	for _, r := range rows {
+		// The source's uri: "/" for the root, "domain/path" with a domain.
 		uri := strings.TrimPrefix(r.URI, "/")
-		if uri == "" {
-			uri = "/"
-		}
 		if r.Domain != nil {
 			uri = *r.Domain + "/" + uri
+		} else if uri == "" {
+			uri = "/"
 		}
 		action := r.Action
 		if action == "Closure" {
-			// Like the source framework, closures show only the route name.
+			// Like the source framework, closures show the route name and
+			// where the closure is defined.
 			action = ""
+			if r.Path != nil {
+				action = *r.Path
+			}
 		}
 		if r.Name != nil {
 			if action != "" {
