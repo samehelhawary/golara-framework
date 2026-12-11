@@ -54,6 +54,43 @@ services:
       timeout: 3s
       retries: 20
 
+  # Redis Cluster for the redis package's cluster tests: three masters on
+  # ports 7000-7002 in one container, announced by hostname, so run the
+  # tests on the compose network:
+  #   docker run --rm --network golang-framework_default \
+  #     -e GOLARA_REDIS_CLUSTER_ADDRS=redis-cluster:7000,redis-cluster:7001,redis-cluster:7002 \
+  #     -v "$PWD:/src" -w /src golang:1.27 go test ./redis/ ./cache/ ./queue/
+  redis-cluster:
+    image: redis:7-alpine
+    command:
+      - sh
+      - -c
+      - |
+        for p in 7000 7001 7002; do
+          redis-server --port $$p --cluster-enabled yes --cluster-config-file /tmp/nodes-$$p.conf \
+            --cluster-announce-hostname redis-cluster --cluster-preferred-endpoint-type hostname \
+            --save "" --appendonly no --daemonize yes
+        done
+        sleep 1
+        redis-cli --cluster create 127.0.0.1:7000 127.0.0.1:7001 127.0.0.1:7002 --cluster-replicas 0 --cluster-yes || true
+        exec tail -f /dev/null
+
+  # Redis Sentinel for the redis package's sentinel tests: one master and
+  # one sentinel watching it as "mymaster", announced by hostname (run the
+  # tests on the compose network with
+  # GOLARA_REDIS_SENTINEL_ADDRS=redis-sentinel:26379).
+  redis-sentinel-master:
+    image: redis:7-alpine
+  redis-sentinel:
+    image: redis:7-alpine
+    depends_on: [redis-sentinel-master]
+    command:
+      - sh
+      - -c
+      - |
+        printf 'port 26379\nsentinel resolve-hostnames yes\nsentinel announce-hostnames yes\nsentinel monitor mymaster redis-sentinel-master 6379 1\nsentinel down-after-milliseconds mymaster 5000\n' > /tmp/sentinel.conf
+        exec redis-sentinel /tmp/sentinel.conf
+
   memcached:
     image: memcached:1.6-alpine
     ports: ["11211:11211"]

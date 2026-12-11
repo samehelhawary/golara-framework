@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	goredis "github.com/redis/go-redis/v9"
@@ -99,11 +100,16 @@ func (s *Redis) Get(ctx context.Context, key string) ([]byte, bool, error) {
 	return v, true, nil
 }
 
-// Many returns the values at keys with MGET.
+// Many returns the values at keys with MGET; on a cluster, where the
+// keys may hash to different slots, with one GET per key in a pipeline
+// (the source's manyViaPipeline).
 func (s *Redis) Many(ctx context.Context, keys []string) (map[string][]byte, error) {
 	out := make(map[string][]byte, len(keys))
 	if len(keys) == 0 {
 		return out, nil
+	}
+	if s.clustered() {
+		return s.manyViaPipeline(ctx, keys)
 	}
 	full := make([]string, len(keys))
 	for i, k := range keys {
@@ -269,7 +275,18 @@ func (s *Redis) Touch(ctx context.Context, key string, ttl time.Duration) (bool,
 
 // Flush runs FLUSHDB on the store's connection, as the source does: it
 // removes every key of the database, not only the cache's.
-func (s *Redis) Flush(ctx context.Context) error { return s.conn.FlushDB(ctx).Err() }
+//
+// On a cluster every master is flushed, as the source's
+// PhpRedisClusterConnection::flushdb does: FLUSHDB without a key would
+// reach one node only.
+func (s *Redis) Flush(ctx context.Context) error {
+	if cc, ok := s.conn.UniversalClient.(*goredis.ClusterClient); ok {
+		return cc.ForEachMaster(ctx, func(ctx context.Context, c *goredis.Client) error {
+			return c.FlushDB(ctx).Err()
+		})
+	}
+	return s.conn.FlushDB(ctx).Err()
+}
 
 // FlushLocks runs FLUSHDB on the lock connection; it fails with
 // ErrLocksShared when locks use the store's connection.
@@ -304,33 +321,52 @@ func (s *Redis) FlushStaleTags(ctx context.Context) error {
 		batch = nil
 		return err
 	}
-	for {
-		keys, next, err := s.conn.Scan(ctx, cursor, match, 1000).Result()
-		if err != nil {
-			return err
-		}
-		for _, k := range keys {
-			name, ok := strings.CutPrefix(k, prefix+"tag:")
-			if !ok {
-				continue
+	scan := func(ctx context.Context, c goredis.Cmdable) error {
+		cursor = 0
+		for {
+			keys, next, err := c.Scan(ctx, cursor, match, 1000).Result()
+			if err != nil {
+				return err
 			}
-			name, ok = strings.CutSuffix(name, ":entries")
-			if !ok || seen[name] {
-				continue
-			}
-			seen[name] = true
-			batch = append(batch, name)
-			if len(batch) == 1000 {
-				if err := flush(); err != nil {
-					return err
+			for _, k := range keys {
+				name, ok := strings.CutPrefix(k, prefix+"tag:")
+				if !ok {
+					continue
+				}
+				name, ok = strings.CutSuffix(name, ":entries")
+				if !ok || seen[name] {
+					continue
+				}
+				seen[name] = true
+				batch = append(batch, name)
+				if len(batch) == 1000 {
+					if err := flush(); err != nil {
+						return err
+					}
 				}
 			}
+			if next == 0 {
+				return nil
+			}
+			cursor = next
 		}
-		if next == 0 {
-			return flush()
-		}
-		cursor = next
 	}
+	// SCAN without a key reaches one node of a cluster: scan each master.
+	var err error
+	if cc, ok := s.conn.UniversalClient.(*goredis.ClusterClient); ok {
+		var mu sync.Mutex
+		err = cc.ForEachMaster(ctx, func(ctx context.Context, c *goredis.Client) error {
+			mu.Lock()
+			defer mu.Unlock()
+			return scan(ctx, c)
+		})
+	} else {
+		err = scan(ctx, s.conn)
+	}
+	if err != nil {
+		return err
+	}
+	return flush()
 }
 
 // Lock returns a lock on name in the lock connection.
