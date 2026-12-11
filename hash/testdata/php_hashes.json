@@ -1,0 +1,29 @@
+{
+    "generator": "PHP 8.6.0 password_hash",
+    "values": [
+        {
+            "password": "correct horse",
+            "hashes": [
+                "$2y$04$PkQjEWTvng3jpuRPEWwPJ./VEUoC/eGrMazPUkGvMUI4fvqqW8YtW",
+                "$argon2i$v=19$m=1024,t=2,p=1$b0UwMVJNOWJpc09NN2dNeg$MIXFuXaOv5XCYNwof0uEoNkBqCzQ2coma17DgBsM+X8",
+                "$argon2id$v=19$m=2048,t=1,p=2$blhoakloV1guV2I2a2dsYg$zpAVrhOU3Av+ATewAUKfiQZX963NDKwAs9fHXf98hq4"
+            ]
+        },
+        {
+            "password": "pässwörd ✓",
+            "hashes": [
+                "$2y$04$ebcDtGTmUFMKThUZku/u9u8uDntiyiq7nAa78pJOeDcecRtyNwnYS",
+                "$argon2i$v=19$m=1024,t=2,p=1$ZlEzRzlSbDIvbnptcUhQQg$tODy+hPDZnyzJldoTu1GedvVYa791hfJiKLqidAzBR8",
+                "$argon2id$v=19$m=2048,t=1,p=2$cXhTVVF2d3lORVhaTjZaTw$eVvFyQftw+dv0xJIb/yI4eX/T0iQtsSjOijEI2jvAjk"
+            ]
+        },
+        {
+            "password": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "hashes": [
+                "$2y$04$vuk2XkkEE7.HnGVxk2D1lOePlxiN.gg9Xtyk0lr9I2jFvbjkEPEbe",
+                "$argon2i$v=19$m=1024,t=2,p=1$ZUNmTEhtSnBHckRoWi9abQ$tVw/Sqfi7oUmGbw3TCLT1NVIMTy7Hx/Y7cQPntchmTQ",
+                "$argon2id$v=19$m=2048,t=1,p=2$UTFtWC5XTU1zY3hzM2pUVw$w8y1rh4J5whwx52LTLriH2sxNdRClagbRg+fs8IIWhw"
+            ]
+        }
+    ]
+}

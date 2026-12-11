@@ -1,0 +1,213 @@
+{
+    "generator": "PHP 8.6.0 Illuminate\\Encryption\\Encrypter",
+    "payloads": [
+        {
+            "cipher": "aes-128-cbc",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZg==",
+            "plain": "hello",
+            "serialized": false,
+            "payload": "eyJpdiI6Im9uMjd2amMzK3FvaEl1ekszaEpMd2c9PSIsInZhbHVlIjoiOHhaVitnV000eWM0NGY4T05zcVFEQT09IiwibWFjIjoiNTg5MTk2YzhjN2Q4MWE4YjdhMTk1ZWZiODY5MTQzODAxOGVjYmJmMTE4OGRlMzlmMzk5YTIwZThhNzgzZTBiNCIsInRhZyI6IiJ9"
+        },
+        {
+            "cipher": "aes-128-cbc",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZg==",
+            "plain": "hello",
+            "serialized": true,
+            "payload": "eyJpdiI6ImdBYjBKUUlkUnhGT3pteEI1VXluZHc9PSIsInZhbHVlIjoieWtFaU9tMEJhVGxpSUM1MDdyeTlnUT09IiwibWFjIjoiZjZiMDdmOGQwM2Y5ZDBmNWQ5MjcxZWZkMGMyYTZhNzgyZjQ3ZmY0Mjc1ZmJiY2I4YjAxZTBmYWRkNTRlYmUwMCIsInRhZyI6IiJ9"
+        },
+        {
+            "cipher": "aes-128-cbc",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZg==",
+            "plain": "pässwörd ✓",
+            "serialized": false,
+            "payload": "eyJpdiI6Ik1DRFBlU2RFcnpYdkNlZHJmZytWakE9PSIsInZhbHVlIjoiR3B6YkFOMS81Vlc4azVIb2pobUFHdz09IiwibWFjIjoiNDM5NzhlZmJhMTg1MmJmNjg5MWI3NDg3ZmM5MGMzZGU4ZGYxOGUwNTBlNzZhOWQ0MDkzN2I3N2Q2OTMyNDU2MyIsInRhZyI6IiJ9"
+        },
+        {
+            "cipher": "aes-128-cbc",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZg==",
+            "plain": "pässwörd ✓",
+            "serialized": true,
+            "payload": "eyJpdiI6InExb3R5UGlFOFRKK3RMWVZBRXUyU0E9PSIsInZhbHVlIjoiNHdiVmI0QlJqbXkxd2tLdk0yajlMK0U2djB4ODJBZ1dHVmhHdmxzbmF4dz0iLCJtYWMiOiJmNjZlOGFlODlmYjFiYzIzMTJiOTkxOTA4NDJlYWQxMzExNjM5NmJjMWUyYWIzZjNjYWNjNGQ1MTljMjQyYjc4IiwidGFnIjoiIn0="
+        },
+        {
+            "cipher": "aes-128-cbc",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZg==",
+            "plain": "",
+            "serialized": false,
+            "payload": "eyJpdiI6ImtieHQ3T2tTZGFaV1I4Y1NnTHlJQmc9PSIsInZhbHVlIjoiK2hsVlVZUjltaytPeUdqZkg4bTI3UT09IiwibWFjIjoiYjcyNmVhMGFkYzIxYzc0M2Y1N2JkNDZkMjk2NGNmZTkwNWM2NDU0ZGQwNDIwNDJiNjJjYzc4ZWQ3ZTY0YzYxYSIsInRhZyI6IiJ9"
+        },
+        {
+            "cipher": "aes-128-cbc",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZg==",
+            "plain": "",
+            "serialized": true,
+            "payload": "eyJpdiI6InFaQUd5MDVRdTE2NVhRVGxTYkMzVmc9PSIsInZhbHVlIjoiR1VXK1FwK0JyMG55a2M0eVdRUXJKUT09IiwibWFjIjoiZTkyNGM4NjA3MmRkY2YzY2Y1OTZiMTZkYjQ4YTE0OWM3Yzk5NmQ3N2Y0MjU5ODhlYTBhNzk5ODJiNjRhZWU5ZCIsInRhZyI6IiJ9"
+        },
+        {
+            "cipher": "aes-128-cbc",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZg==",
+            "previous_keys": [
+                "ZmVkY2JhOTg3NjU0MzIxMA=="
+            ],
+            "plain": "rotated",
+            "serialized": false,
+            "payload": "eyJpdiI6ImpXVVlnbkpad0tFcWVyUDFSRzRBUEE9PSIsInZhbHVlIjoiczl1ckhKUGhYQnE1N3oyRjRXQVc1UT09IiwibWFjIjoiZGIxZDMzMjVkMzM3ZTg3MzE0MTU5Y2JlYjc5ZTgzMmE1Y2M0ZjRjMzdkMTdiNzg0MDU1YzBhZGRkOTk1NjlhYiIsInRhZyI6IiJ9"
+        },
+        {
+            "cipher": "aes-128-gcm",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZg==",
+            "plain": "hello",
+            "serialized": false,
+            "payload": "eyJpdiI6Im1wdG92WnE2U3JUckVRV2giLCJ2YWx1ZSI6IkZkUktoS289IiwibWFjIjoiIiwidGFnIjoiYjBrNDA0WTdlM0NWRjhrZlU1b0tldz09In0="
+        },
+        {
+            "cipher": "aes-128-gcm",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZg==",
+            "plain": "hello",
+            "serialized": true,
+            "payload": "eyJpdiI6IjlpQ2tkZTZ4Wk1tMVdaMEUiLCJ2YWx1ZSI6IjgzTHloemJRZDFlVVhRZnMiLCJtYWMiOiIiLCJ0YWciOiJXRWFVLzYweGw0aElwN1NDa1ZkbXRBPT0ifQ=="
+        },
+        {
+            "cipher": "aes-128-gcm",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZg==",
+            "plain": "pässwörd ✓",
+            "serialized": false,
+            "payload": "eyJpdiI6IkZVVG1zM1lCWVhmN0lyS2kiLCJ2YWx1ZSI6IjZiL2hhOWo1RjJoZW5zRW1NWEE9IiwibWFjIjoiIiwidGFnIjoiMDBRcm1Va0l3L1FHbm0vY0RoSGdJZz09In0="
+        },
+        {
+            "cipher": "aes-128-gcm",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZg==",
+            "plain": "pässwörd ✓",
+            "serialized": true,
+            "payload": "eyJpdiI6ImhXMEdtMUwxUTN0OEpvaHoiLCJ2YWx1ZSI6IjVjUklVTmozWGl2dXc5NGQ0Tk0zQ1RXc2xvNWc3UT09IiwibWFjIjoiIiwidGFnIjoiUXUwMUVXOVpPT1JJdDBKbGl3ZUMxQT09In0="
+        },
+        {
+            "cipher": "aes-128-gcm",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZg==",
+            "plain": "",
+            "serialized": false,
+            "payload": "eyJpdiI6IjJEcUkxWGMrcDlhcjA1WGciLCJ2YWx1ZSI6IiIsIm1hYyI6IiIsInRhZyI6IlQ4Y0pOMU40VmtObmlZcXNLM2lEcWc9PSJ9"
+        },
+        {
+            "cipher": "aes-128-gcm",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZg==",
+            "plain": "",
+            "serialized": true,
+            "payload": "eyJpdiI6IjNXYmw4dlpwNGVRZzVsQjMiLCJ2YWx1ZSI6IjdPRVpTMyt2a1E9PSIsIm1hYyI6IiIsInRhZyI6IkhZRXRxU0VmM09qdlhYWFo1dlNwalE9PSJ9"
+        },
+        {
+            "cipher": "aes-128-gcm",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZg==",
+            "previous_keys": [
+                "ZmVkY2JhOTg3NjU0MzIxMA=="
+            ],
+            "plain": "rotated",
+            "serialized": false,
+            "payload": "eyJpdiI6IlpPM0NiL1p4Rmt1VWFzMG8iLCJ2YWx1ZSI6ImZLZzVyajZ4NUE9PSIsIm1hYyI6IiIsInRhZyI6IlEwanpNbjd5UnpSdlVycm9FT2dUZVE9PSJ9"
+        },
+        {
+            "cipher": "aes-256-cbc",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+            "plain": "hello",
+            "serialized": false,
+            "payload": "eyJpdiI6IkhnczlWRzlYM0VYbXJ5NVBmaUN4aUE9PSIsInZhbHVlIjoiemR4bE9yZkE1K3kwOXBvVjlUZ3MrUT09IiwibWFjIjoiOWI2YmZiYjYxYjJkMDFhODljMDA0YmNiMTZiMTE4YjNkYTczYmUzNTQ2ODMzNDVmNzQ5ZGU5YjVhMjViMWU0NyIsInRhZyI6IiJ9"
+        },
+        {
+            "cipher": "aes-256-cbc",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+            "plain": "hello",
+            "serialized": true,
+            "payload": "eyJpdiI6ImpoTEZzN2Jaak1ybGVOcENnQyt2VGc9PSIsInZhbHVlIjoiZkhZSitQMkRoRnRYcjZuYjExalpQQT09IiwibWFjIjoiMWYwYzliMDE2NGIwODhiOTk4ODQwMjBjMWJhODhjNDg4NTRiOGIyYzE0MjgyMDdiNDQyZjNhODlkY2QzNzYxNCIsInRhZyI6IiJ9"
+        },
+        {
+            "cipher": "aes-256-cbc",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+            "plain": "pässwörd ✓",
+            "serialized": false,
+            "payload": "eyJpdiI6IndWMFBlblR2RDNTc0lFUExVM0ZLMUE9PSIsInZhbHVlIjoid1FRQXVqbkVsYVNOdGtyRXpPdGxyZz09IiwibWFjIjoiNmQ0MmU0NTgzM2IzZjA1Mjg4NzI1ZjA3NmI5MWM3ZTM3ODhhYWM1OTY3MDQ5ZmExZGVmZjUwODc5MjE3MTViMCIsInRhZyI6IiJ9"
+        },
+        {
+            "cipher": "aes-256-cbc",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+            "plain": "pässwörd ✓",
+            "serialized": true,
+            "payload": "eyJpdiI6Ik1mdk1rcSsyVzJnTHVoTkVkbkYzUkE9PSIsInZhbHVlIjoibzkyTk5BU2hQUmx4aVRmSzR2UFFTSE9oR3hsc0VUbnV6QmVYbU9aekNjND0iLCJtYWMiOiIwNTdiYWFiY2YyNGVhNjIzMjBjYzE5MjQyNjk3NTgzNTY0OTllYTEzMmRkYzIxYWE2ZDU0YjA1OGFlZmZjNjZiIiwidGFnIjoiIn0="
+        },
+        {
+            "cipher": "aes-256-cbc",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+            "plain": "",
+            "serialized": false,
+            "payload": "eyJpdiI6ImVrdEwxUEJXb0FvNUQyRGZMN2dic1E9PSIsInZhbHVlIjoiVGhRcytJZFZKYWVTdGtCN2kvNE0yUT09IiwibWFjIjoiYTk5MDFlNGMyZGU0ZjU3MzEzNzI1Y2Y3ZmE2MTc0NDZhNjUzZjcwNDgyYjI1Yjg2ZTZmNTAyNGUyOTJiMTAyMyIsInRhZyI6IiJ9"
+        },
+        {
+            "cipher": "aes-256-cbc",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+            "plain": "",
+            "serialized": true,
+            "payload": "eyJpdiI6IjdCazd1RjYvTlkzeHBKdkNETXBGbFE9PSIsInZhbHVlIjoibWxaamhubEdDclJVTS9wbUZFMUhhUT09IiwibWFjIjoiNjNiYzA0Y2YxMmNiZWI5MjFjNDQ2YTQ2NDkxMGIxMTU5MWRiZjU2MWQwYjNmMjdjZWM2NWMwYmEzY2Y1MDkxOCIsInRhZyI6IiJ9"
+        },
+        {
+            "cipher": "aes-256-cbc",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+            "previous_keys": [
+                "ZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTA="
+            ],
+            "plain": "rotated",
+            "serialized": false,
+            "payload": "eyJpdiI6ImtXcUwwUkhKU3JQSlkxakVUWEFsc3c9PSIsInZhbHVlIjoiRDVpdkNaN0crNVVRZWxMV0ZYZXUrdz09IiwibWFjIjoiY2M5ZWU2NmJiZTQ5YTU2MWI1OGVlZjZmYzMxNzNiZDM4ZjcxMmIzYTViMTI5ZmVkMjZiYjExZDRhMmY3NDMxZCIsInRhZyI6IiJ9"
+        },
+        {
+            "cipher": "aes-256-gcm",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+            "plain": "hello",
+            "serialized": false,
+            "payload": "eyJpdiI6IkFSL1NZMG9vN2ZCZnRrZUQiLCJ2YWx1ZSI6IlBBK09sOGc9IiwibWFjIjoiIiwidGFnIjoiRUFobFNEc3h0REgvckJxcCtiTXZVdz09In0="
+        },
+        {
+            "cipher": "aes-256-gcm",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+            "plain": "hello",
+            "serialized": true,
+            "payload": "eyJpdiI6IjNHN3A5WGVSVnZqSkh1U3YiLCJ2YWx1ZSI6IlBOeVBnbTFhN05raDRtWS8iLCJtYWMiOiIiLCJ0YWciOiJoK2NORGR6VGc3S1hBazdUb1dydEpBPT0ifQ=="
+        },
+        {
+            "cipher": "aes-256-gcm",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+            "plain": "pässwörd ✓",
+            "serialized": false,
+            "payload": "eyJpdiI6InZDTkNnSGEzY1pua0dUMjUiLCJ2YWx1ZSI6IjVYdTI0L0JOYU1sVmlPMUFCNFE9IiwibWFjIjoiIiwidGFnIjoiVzUvK1g1VlNmTW1TdEVxNnVjelhGUT09In0="
+        },
+        {
+            "cipher": "aes-256-gcm",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+            "plain": "pässwörd ✓",
+            "serialized": true,
+            "payload": "eyJpdiI6IkdzSnVmR0ROTUtOTkc0OEkiLCJ2YWx1ZSI6IlQyQ0RKd1E1cEZEdFBPSXRlbnMyZFdWUE9tSVU4UT09IiwibWFjIjoiIiwidGFnIjoiT3ZDclZId20xREwrMkNOY3NDMkM4UT09In0="
+        },
+        {
+            "cipher": "aes-256-gcm",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+            "plain": "",
+            "serialized": false,
+            "payload": "eyJpdiI6IjUyWVQvajB1MW11R1hmK0kiLCJ2YWx1ZSI6IiIsIm1hYyI6IiIsInRhZyI6IlJYTldxbm5KRmpsZ0MvbmZHenQ0VVE9PSJ9"
+        },
+        {
+            "cipher": "aes-256-gcm",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+            "plain": "",
+            "serialized": true,
+            "payload": "eyJpdiI6Imx6WmNITHJxUE1zT25SdksiLCJ2YWx1ZSI6IjJJODFlQ2ZBd3c9PSIsIm1hYyI6IiIsInRhZyI6InRrSnZ1WDg2QThDT0lERUZGajRCUkE9PSJ9"
+        },
+        {
+            "cipher": "aes-256-gcm",
+            "key": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+            "previous_keys": [
+                "ZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTA="
+            ],
+            "plain": "rotated",
+            "serialized": false,
+            "payload": "eyJpdiI6Ill5ZWV3amV2Y0xhZjlMOGkiLCJ2YWx1ZSI6Im5xcTZaS1dURnc9PSIsIm1hYyI6IiIsInRhZyI6IlN6WERmQmszYitPQVZrNlZ3SWlUUnc9PSJ9"
+        }
+    ]
+}

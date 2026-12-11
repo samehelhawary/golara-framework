@@ -28,6 +28,7 @@ import (
 	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/foundation/maintenance"
+	"github.com/samehelhawary/golara-framework/hash"
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/queue"
 	"github.com/samehelhawary/golara-framework/redis"
@@ -80,6 +81,7 @@ type App struct {
 	bus         *bus.Dispatcher
 	redis       *redis.Manager
 	cache       *cache.Manager
+	hash        *hash.Manager
 
 	encrypter    *crypt.Encrypter
 	encrypterErr error
