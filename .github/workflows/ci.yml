@@ -21,6 +21,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          check-latest: true
       - name: Install pinned linters
         run: go run ./internal/tools/dev setup
       - name: go vet
@@ -40,6 +41,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          check-latest: true
       - name: Test with race detector
         if: runner.os == 'Linux'
         run: go run ./internal/tools/dev test -race -cover
@@ -55,6 +57,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          check-latest: true
       - name: govulncheck
         run: go run ./internal/tools/dev vuln
 
@@ -83,6 +86,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: head/go.mod
+          check-latest: true
           cache-dependency-path: |
             head/go.sum
             head/tools/go.sum

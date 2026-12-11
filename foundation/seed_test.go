@@ -234,6 +234,8 @@ func TestSchemaDump(t *testing.T) {
 		t.Fatal(err)
 	}
 	dump := string(got)
+	// Newer sqlite3 shells write CREATE TABLE IF NOT EXISTS.
+	dump = strings.ReplaceAll(dump, "CREATE TABLE IF NOT EXISTS ", "CREATE TABLE ")
 	wantContains(t, dump, `CREATE TABLE "users"`, `CREATE TABLE "migrations"`,
 		`INSERT INTO migrations VALUES(1,'0001_01_01_000000_create_users_table',1);`,
 		`INSERT INTO migrations VALUES(2,'2026_01_01_000000_it''s',2);`)
@@ -246,6 +248,7 @@ func TestSchemaDump(t *testing.T) {
 		t.Fatal("dump with --path failed")
 	}
 	got, _ = os.ReadFile(custom)
+	got = []byte(strings.ReplaceAll(string(got), "CREATE TABLE IF NOT EXISTS ", "CREATE TABLE "))
 	if strings.Contains(string(got), "INSERT") || !strings.Contains(string(got), `CREATE TABLE "users"`) {
 		t.Errorf("--without-migration-data dump:\n%s", got)
 	}
