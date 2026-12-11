@@ -141,6 +141,7 @@ type Worker struct {
 
 	processed  atomic.Int64
 	lastJobAt  atomic.Int64
+	draining   atomic.Bool // set by drainWith
 	started    time.Time
 	stopMu     sync.Mutex
 	stopReason StopReason
@@ -181,6 +182,7 @@ func (w *Worker) Run(ctx context.Context) (StopReason, error) {
 	if err != nil {
 		return "", err
 	}
+	w.draining.Store(false)
 	w.started = w.m.clock()
 	w.lastJobAt.Store(w.started.UnixNano())
 	w.lastRestartStamp = w.m.lastRestart(ctx)
@@ -211,6 +213,20 @@ func (w *Worker) reason() StopReason {
 	return w.stopReason
 }
 
+// drainWith stops the worker without cancelling the other goroutines'
+// pops: they finish the pop and the job in hand, then exit. A queue that
+// one goroutine finds empty may still hold jobs the others are popping,
+// and cancelling a database pop rolls its reservation back, leaving the
+// job queued after --stop-when-empty.
+func (w *Worker) drainWith(r StopReason) {
+	w.stopMu.Lock()
+	if w.stopReason == "" {
+		w.stopReason = r
+	}
+	w.stopMu.Unlock()
+	w.draining.Store(true)
+}
+
 func (w *Worker) stopWith(r StopReason) {
 	w.stopMu.Lock()
 	if w.stopReason == "" {
@@ -225,7 +241,7 @@ func (w *Worker) stopWith(r StopReason) {
 // loop pops and runs jobs; jobs get jobCtx, which outlives a stop, so
 // that a running job finishes.
 func (w *Worker) loop(ctx, jobCtx context.Context, conn *Connection) {
-	for ctx.Err() == nil {
+	for ctx.Err() == nil && !w.draining.Load() {
 		if !w.shouldRun(ctx, conn) {
 			w.Sleep(ctx, max(w.opts.Sleep, time.Second))
 			if r := w.stopCondition(ctx); r != "" {
@@ -256,11 +272,11 @@ func (w *Worker) loop(ctx, jobCtx context.Context, conn *Connection) {
 		} else {
 			emit(ctx, w.m, WorkerIdle{Connection: conn.name, Queue: w.queueList(), Options: w.opts})
 			if w.opts.StopWhenEmpty {
-				w.stopWith(StopQueueEmpty)
+				w.drainWith(StopQueueEmpty)
 				return
 			}
 			if f := w.opts.StopWhenEmptyFor; f > 0 && w.m.clock().Sub(time.Unix(0, w.lastJobAt.Load())) >= f {
-				w.stopWith(StopQueueEmptyFor)
+				w.drainWith(StopQueueEmptyFor)
 				return
 			}
 			w.Sleep(ctx, w.opts.Sleep)

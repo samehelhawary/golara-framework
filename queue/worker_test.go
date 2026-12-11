@@ -545,3 +545,48 @@ func BenchmarkDispatchSync(b *testing.B) {
 		}
 	}
 }
+
+// slowFirstPopDriver makes the first pop slow and every other pop find
+// the queue empty once the first is in flight: with two goroutines, one
+// sees an empty queue while the other is still popping a job.
+type slowFirstPopDriver struct {
+	*MemoryDriver
+	calls    atomic.Int32
+	inFlight chan struct{}
+}
+
+func (d *slowFirstPopDriver) Pop(ctx context.Context, queue string) (RawJob, error) {
+	if d.calls.Add(1) == 1 {
+		close(d.inFlight)
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err() // a cancelled database pop rolls back
+		case <-time.After(100 * time.Millisecond):
+		}
+		return d.MemoryDriver.Pop(ctx, queue)
+	}
+	<-d.inFlight
+	return nil, nil
+}
+
+// --stop-when-empty with several goroutines: one finding the queue empty
+// lets the others finish the pop and the job in hand.
+func TestWorkerStopWhenEmptyDrains(t *testing.T) {
+	m := NewManager(Config{Connections: map[string]map[string]any{"slow": {"driver": "slow"}}}, WithEvents(events.New()))
+	drv := &slowFirstPopDriver{MemoryDriver: NewMemoryDriver(nil), inFlight: make(chan struct{})}
+	m.Extend("slow", func(DriverConfig) (Driver, error) { return drv, nil })
+	c, err := m.Connection("slow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	push(t, c, recordJob{"drained"})
+	w := NewWorker(m, WorkerOptions{Connection: "slow", Concurrency: 2, StopWhenEmpty: true})
+	w.Sleep = func(context.Context, time.Duration) {}
+	reason, err := w.Run(context.Background())
+	if err != nil || reason != StopQueueEmpty {
+		t.Fatalf("Run = %v %v", reason, err)
+	}
+	if got := takeHandled(); strings.Join(got, ",") != "drained" {
+		t.Errorf("handled %v", got)
+	}
+}
