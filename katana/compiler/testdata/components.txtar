@@ -318,9 +318,22 @@ static_int.katana.html:1:25: prop userId of component components.forms.input is 
 -- flag_string.err --
 flag_string.katana.html:1:16: prop name of component components.forms.input is string: give it a value
 -- namespace.katana --
-<x-mail::button/>
--- namespace.err --
-namespace.katana.html:1:1: component namespaces (<x-mail::button>) are not supported
+<x-mail::button :url="u" color="red">Go</x-mail::button>
+-- namespace.go --
+{
+	var __c1 katana.Component
+	__c1.Attributes = katana.NewAttributes(katana.Attr{Key: "url", Value: u}, katana.Attr{Key: "color", Value: katana.HTML("red")})
+	__m2 := w.Mark()
+	w.Raw("Go")
+	__c1.Slot = w.TakeSlot(__m2, katana.Attributes{})
+	if err := view.Component(w, "mail::button", __c1.Attributes, __c1.Slot, __c1.Slots); err != nil {
+		return err
+	}
+}
+-- namespace_empty.katana --
+<x-mail::/>
+-- namespace_empty.err --
+namespace_empty.katana.html:1:1: invalid component name <x-mail::>: want <x-namespace::name>
 -- unclosed.katana --
 <x-alert>
 -- unclosed.err --

@@ -108,6 +108,12 @@ func emitComponentTag(e *emitter, d *Directive) error {
 	if t.name == "dynamic-component" {
 		return e.dynamicComponent(d, t)
 	}
+	if strings.Contains(t.name, "::") {
+		// <x-ns::name> is found at run time: the views of a namespace
+		// come from another package (mail::button), and the source
+		// framework's replaceNamespace can point it elsewhere per render.
+		return e.runtimeComponent(d, strconv.Quote(t.name), t.attrs)
+	}
 	v, err := e.resolveComponent(t.name, d.Pos)
 	if err != nil {
 		return err
@@ -393,6 +399,14 @@ func (e *emitter) dynamicComponent(d *Directive, t *tag) error {
 	if err != nil {
 		return err
 	}
+	return e.runtimeComponent(d, nameExpr, rest)
+}
+
+// runtimeComponent emits a component found at run time by view.Component
+// from the name nameExpr evaluates to: every attribute goes into its bag
+// and view.Component takes the props out.
+func (e *emitter) runtimeComponent(d *Directive, nameExpr string, rest []tagAttr) error {
+	var err error
 	c := fmt.Sprintf("__c%d", e.id())
 	e.at(d.Pos)
 	e.printf("{\nvar %s katana.Component\n", c)
