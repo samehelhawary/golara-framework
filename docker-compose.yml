@@ -58,18 +58,14 @@ services:
     image: memcached:1.6-alpine
     ports: ["11211:11211"]
 
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: golara
-      MINIO_ROOT_PASSWORD: golara-secret
-    ports: ["9000:9000", "9001:9001"]
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
+  # S3-compatible store (with ACLs) for contrib/aws/s3. The MinIO images
+  # are no longer published; SeaweedFS accepts any key when no identities
+  # are configured.
+  #   GOLARA_S3_ENDPOINT=http://localhost:8333 go test ./s3/...   (contrib/aws)
+  s3:
+    image: chrislusf/seaweedfs:latest
+    command: server -s3 -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=64
+    ports: ["8333:8333"]
 
   mailpit:
     image: axllent/mailpit:latest
