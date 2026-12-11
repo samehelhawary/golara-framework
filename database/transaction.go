@@ -345,6 +345,38 @@ func AfterCommit(ctx context.Context, fn func(ctx context.Context)) {
 	fn(ctx)
 }
 
+// BeginTestTransaction starts a transaction that wraps a whole test, the
+// way the source framework's RefreshDatabase and DatabaseTransactions
+// traits do. Code under test sees an ordinary connection: its own
+// transactions become savepoints, and after-commit callbacks run when
+// those commit (or at once outside them), since the test transaction
+// itself is never committed. Roll it back with Rollback(ctx, 0) when the
+// test ends.
+func (c *Connection) BeginTestTransaction(ctx context.Context) (context.Context, error) {
+	ctx, err := c.Begin(ctx)
+	if err != nil {
+		return ctx, err
+	}
+	s := scopeFrom(ctx)
+	s.mu.Lock()
+	if s.mgr.base == nil {
+		s.mgr.base = map[*Connection]int{}
+	}
+	s.mgr.base[c] = s.states[c].level
+	s.mu.Unlock()
+	return ctx, nil
+}
+
+// ShareTransactions returns ctx carrying the transactions open in from,
+// so queries made with ctx run inside them. Tests use it to put each
+// request inside the test transaction.
+func ShareTransactions(ctx, from context.Context) context.Context {
+	if s := scopeFrom(from); s != nil {
+		return context.WithValue(ctx, txKey{}, s)
+	}
+	return ctx
+}
+
 // AfterRollback runs fn when the innermost transaction level in ctx rolls
 // back. Outside a transaction it does nothing.
 func AfterRollback(ctx context.Context, fn func(ctx context.Context)) {
@@ -390,6 +422,9 @@ type txManager struct {
 	pending   []*txRecord
 	committed []*txRecord
 	current   map[*Connection]*txRecord
+	// base is the level of a connection's test transaction (see
+	// BeginTestTransaction): commits down to it count as outer commits.
+	base map[*Connection]int
 }
 
 func (m *txManager) begin(c *Connection, level int) {
@@ -411,7 +446,7 @@ func (m *txManager) commit(c *Connection, committedLevel, newLevel int) []func()
 	if cur := m.current[c]; cur != nil {
 		m.current[c] = cur.parent
 	}
-	if newLevel != 0 {
+	if newLevel != m.base[c] {
 		return nil
 	}
 	var out []func()
@@ -489,6 +524,9 @@ func (m *txManager) addCallback(fn func()) bool {
 		return false
 	}
 	last := m.pending[len(m.pending)-1]
+	if last.level <= m.base[last.conn] {
+		return false // only the test transaction is open: run now
+	}
 	last.onCommit = append(last.onCommit, fn)
 	return true
 }

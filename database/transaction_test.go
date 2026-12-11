@@ -314,3 +314,38 @@ func TestTransactionEventKindString(t *testing.T) {
 		t.Fatal("unknown kind")
 	}
 }
+
+func TestTestTransaction(t *testing.T) {
+	c := memoryConn(t)
+	ctx, err := c.BeginTestTransaction(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ran []string
+	cb := func(name string) func(context.Context) {
+		return func(context.Context) { ran = append(ran, name) }
+	}
+	AfterCommit(ctx, cb("now"))
+	err = c.Transaction(ctx, func(ctx context.Context) error {
+		AfterCommit(ctx, cb("app-tx"))
+		if len(ran) != 1 {
+			t.Errorf("callback ran inside the app transaction: %v", ran)
+		}
+		return c.Insert(ctx, "insert into users (name) values ('a')")
+	})
+	if err != nil || strings.Join(ran, ",") != "now,app-tx" {
+		t.Fatalf("ran = %v err = %v", ran, err)
+	}
+
+	// A context sharing the test transaction sees its rows.
+	shared := ShareTransactions(context.Background(), ctx)
+	if count(shared, t, c) != 1 || ShareTransactions(context.Background(), context.Background()) == nil {
+		t.Fatalf("shared context does not see the row")
+	}
+	if err := c.Rollback(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	if count(context.Background(), t, c) != 0 {
+		t.Errorf("rolling back the test transaction kept the row")
+	}
+}

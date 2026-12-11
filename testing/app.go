@@ -23,6 +23,9 @@ type App struct {
 
 	t     TB
 	clock *chrono.Fake
+	// dbCtx carries the test transactions (RefreshDatabase,
+	// DatabaseTransactions); nil without them.
+	dbCtx context.Context
 
 	client clientState
 }
@@ -32,6 +35,7 @@ type App struct {
 type Option func(s *setup)
 
 type setup struct {
+	t       TB
 	b       *foundation.Builder
 	envName string
 	clock   *chrono.Fake
@@ -106,7 +110,7 @@ func NewApp(t TB, build func() *foundation.Builder, opts ...Option) *App {
 	}
 	clock := chrono.NewFake(time.Now())
 	clock.Resume()
-	s := &setup{b: b, envName: "testing", clock: clock}
+	s := &setup{t: t, b: b, envName: "testing", clock: clock}
 	for _, o := range opts {
 		o(s)
 	}
@@ -130,6 +134,9 @@ func NewApp(t TB, build func() *foundation.Builder, opts ...Option) *App {
 	})
 	a := &App{App: fa, t: t, clock: clock}
 	a.client.reset()
+	// Requests carry their app, so foundation.FromContext finds this one
+	// even when tests run in parallel.
+	a.WithContext(func(ctx context.Context) context.Context { return foundation.WithApp(ctx, fa) })
 	for _, fn := range s.after {
 		fn(a)
 	}
@@ -139,12 +146,12 @@ func NewApp(t TB, build func() *foundation.Builder, opts ...Option) *App {
 // T returns the test the App reports to.
 func (a *App) T() TB { return a.t }
 
-// Context returns a context carrying the application and its clock, for
-// calling application code directly from a test. Requests the client
-// sends carry the clock the same way, so chrono.Now(ctx) in the
-// application follows FreezeTime and Travel.
+// Context returns a context carrying the application, its clock and
+// whatever requests carry (the test transaction under RefreshDatabase,
+// values added with WithContext), for calling application code directly
+// from a test. chrono.Now(ctx) follows FreezeTime and Travel.
 func (a *App) Context() context.Context {
-	return chrono.WithClock(foundation.WithApp(context.Background(), a.App), a.clock)
+	return a.requestContext()
 }
 
 // Make resolves T from the application container, failing the test when
