@@ -39,11 +39,13 @@ func ForceWrapping(on bool) {
 	wrapMu.Unlock()
 }
 
-// FlushState restores the default wrapping, for tests.
+// FlushState restores the default wrapping, the JSON:API relationship
+// depth and the "jsonapi" member, for tests.
 func FlushState() {
 	wrapMu.Lock()
 	wrapKey, forceWrap = "data", false
 	wrapMu.Unlock()
+	flushJSONAPI()
 }
 
 func globalWrap() (string, bool) {

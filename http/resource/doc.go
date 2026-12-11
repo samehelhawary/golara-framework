@@ -27,4 +27,24 @@
 // globally) unless it already has that key, the With and Additional
 // fields merged in, status 201 for a model that was just created, and the
 // pagination links and meta of each paginator type.
+//
+// # JSON:API
+//
+// JSONAPI resources write JSON:API documents (the source framework's
+// JsonApiResource): resource objects with an id, a type, attributes cut
+// to the request's sparse fieldset (fields[posts]=title), the
+// identifiers of the relationships the request includes
+// (include=author,comments.commenter), links and meta, with the included
+// resource objects in "included", once per type and id, and the
+// application/vnd.api+json content type. Relationships are declared with
+// Strata relations, so what a request includes is loaded with one query
+// per relation:
+//
+//	var PostResource = resource.JSONAPI[models.Post](nil).AttributeNames("title", "content")
+//
+//	func init() {
+//		PostResource.Relationships(resource.Rel(models.PostRel.Author, AuthorResource))
+//	}
+//
+//	return PostResource.Paginate(page).Respond(c)
 package resource
