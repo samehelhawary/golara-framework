@@ -98,10 +98,19 @@ services:
     image: axllent/mailpit:latest
     ports: ["1025:1025", "8025:8025"]
 
+  # DynamoDB for contrib/aws (cache, sessions, failed jobs, batches). The
+  # host port can be moved off 8000 with GOLARA_DYNAMODB_PORT.
+  #   GOLARA_DYNAMODB_ENDPOINT=http://localhost:8000 go test ./...   (contrib/aws)
   dynamodb:
     image: amazon/dynamodb-local:latest
     command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-inMemory"]
-    ports: ["8000:8000"]
+    ports: ["${GOLARA_DYNAMODB_PORT:-8000}:8000"]
+
+  # SQS (ElasticMQ) for contrib/aws/sqs; any key is accepted.
+  #   GOLARA_SQS_ENDPOINT=http://localhost:9324 go test ./sqs/...   (contrib/aws)
+  sqs:
+    image: softwaremill/elasticmq-native:latest
+    ports: ["9324:9324"]
 
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
