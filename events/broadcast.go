@@ -20,14 +20,14 @@ type broadcastHook struct {
 	types sync.Map // type key -> bool
 }
 
-// UseBroadcast installs broadcasting: every dispatched event for which
+// SetBroadcast installs broadcasting: every dispatched event for which
 // match reports true is handed to fn before its listeners run, the source
 // framework's ShouldBroadcast check in Dispatcher::dispatch. match must be
 // a type check (an interface assertion): it is also asked about the zero
 // value of an event type, once per type, so typed dispatches of other
 // types stay on the fast path. Faked, deferred and after-commit events are
 // broadcast when (and if) their listeners run. A nil fn removes it.
-func (d *Dispatcher) UseBroadcast(match func(event any) bool, fn BroadcastFunc) {
+func (d *Dispatcher) SetBroadcast(match func(event any) bool, fn BroadcastFunc) {
 	if fn == nil || match == nil {
 		d.broadcast.Store(nil)
 		return

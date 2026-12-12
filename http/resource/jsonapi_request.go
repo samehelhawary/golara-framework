@@ -91,14 +91,14 @@ func (r *JSONAPIRequest) parseIncluded() {
 // includes (include=a,b.c gives [a b]); with one, the nested paths
 // requested under that relationship (b.c and b.d.e under "b" give
 // [c d.e]), cut to the maximum relationship depth (see
-// MaxRelationshipDepth).
+// SetMaxRelationshipDepth).
 func (r *JSONAPIRequest) SparseIncluded(key ...string) []string {
 	r.includedOnce.Do(r.parseIncluded)
 	if len(key) == 0 {
 		return append([]string{}, r.includeOrder...)
 	}
 	out := []string{}
-	keep := max(0, RelationshipDepth()-1)
+	keep := max(0, MaxRelationshipDepth()-1)
 	for _, v := range r.included[key[0]] {
 		s, ok := v.(string)
 		if !ok || s == "" {

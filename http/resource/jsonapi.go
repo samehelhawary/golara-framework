@@ -30,17 +30,17 @@ var (
 	jsonAPIByTyp = map[any]any{} // (*T)(nil) → *JSONAPIResource[T]
 )
 
-// MaxRelationshipDepth sets how deep include paths may nest (the source
+// SetMaxRelationshipDepth sets how deep include paths may nest (the source
 // framework's JsonApiResource::maxRelationshipDepth; default 5, negative
 // counts as 0). Set it at boot.
-func MaxRelationshipDepth(depth int) {
+func SetMaxRelationshipDepth(depth int) {
 	jsonAPIMu.Lock()
 	maxDepth = max(0, depth)
 	jsonAPIMu.Unlock()
 }
 
-// RelationshipDepth returns the maximum relationship depth.
-func RelationshipDepth() int {
+// MaxRelationshipDepth returns the maximum relationship depth.
+func MaxRelationshipDepth() int {
 	jsonAPIMu.RLock()
 	defer jsonAPIMu.RUnlock()
 	return maxDepth

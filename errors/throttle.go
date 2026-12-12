@@ -97,11 +97,11 @@ func ThrottleUsing[T error](h *Handler, fn func(ctx context.Context, err T) Thro
 	})
 }
 
-// UseRateLimiter sets how the rate limiter for RateLimit throttles is
+// SetRateLimiter sets how the rate limiter for RateLimit throttles is
 // resolved; it is called for each rate-limited report. An error resolving it
 // lets the error be reported. Without one, the Handler counts in memory, for
 // this process only.
-func (h *Handler) UseRateLimiter(resolve func() (RateLimiter, error)) {
+func (h *Handler) SetRateLimiter(resolve func() (RateLimiter, error)) {
 	h.mu.Lock()
 	h.limiter = resolve
 	h.mu.Unlock()

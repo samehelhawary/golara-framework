@@ -307,7 +307,7 @@ func TestQueuedHandlers(t *testing.T) {
 	ListenHandler[orderShipped](d, queued{mailer{&l}})
 	_ = DispatchTo(ctx, d, orderShipped{1}) // no queue: runs synchronously
 	var gotListener, gotEvent any
-	d.UseQueue(func(_ context.Context, listener, event any) error {
+	d.SetQueue(func(_ context.Context, listener, event any) error {
 		gotListener, gotEvent = listener, event
 		return nil
 	})
@@ -316,7 +316,7 @@ func TestQueuedHandlers(t *testing.T) {
 	if _, ok := gotListener.(queued); !ok || gotEvent != (orderShipped{2}) {
 		t.Errorf("queued %v %v", gotListener, gotEvent)
 	}
-	d.UseQueue(nil)
+	d.SetQueue(nil)
 	_ = DispatchTo(ctx, d, orderShipped{3})
 	l.want(t, "mail1", "mail3")
 }

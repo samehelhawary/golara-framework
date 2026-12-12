@@ -119,7 +119,7 @@ func newBatchEnv(t *testing.T, repo BatchRepository, conns ...map[string]map[str
 	})
 	e.d, e.m = New(m), m
 	if repo != nil {
-		e.d.UseBatchRepository(repo)
+		e.d.SetBatchRepository(repo)
 	}
 	t.Cleanup(func() { _ = m.Close() })
 	return e

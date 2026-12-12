@@ -186,10 +186,10 @@ type Deferrer func(ctx context.Context, task func(ctx context.Context) error) bo
 
 var deferrer atomic.Pointer[Deferrer]
 
-// UseDeferrer sets how Defer schedules tasks. The foundation package
+// SetDeferrer sets how Defer schedules tasks. The foundation package
 // installs the application's Defer (its bounded worker pool, run after
 // the response); nil restores the default.
-func UseDeferrer(d Deferrer) {
+func SetDeferrer(d Deferrer) {
 	if d == nil {
 		deferrer.Store(nil)
 		return
@@ -198,7 +198,7 @@ func UseDeferrer(d Deferrer) {
 }
 
 // Defer runs the tasks after the current request or command, through the
-// application's Defer when there is an application (see UseDeferrer), and
+// application's Defer when there is an application (see SetDeferrer), and
 // otherwise at once on new goroutines. The tasks get a ctx that keeps the
 // values of ctx but is never cancelled. Without an application, errors
 // and panics are dropped; with one, they are reported.

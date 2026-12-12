@@ -347,9 +347,9 @@ func (d *Dispatcher) installHooks() {
 	})
 }
 
-// UseBatchRepository stores batches in r (an in-memory repository by
+// SetBatchRepository stores batches in r (an in-memory repository by
 // default).
-func (d *Dispatcher) UseBatchRepository(r BatchRepository) { d.chains.repo.Store(&r) }
+func (d *Dispatcher) SetBatchRepository(r BatchRepository) { d.chains.repo.Store(&r) }
 
 // batchRepository returns the repository, an in-memory one by default.
 func (d *Dispatcher) batchRepository() BatchRepository {

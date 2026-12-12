@@ -14,7 +14,8 @@ var def atomic.Pointer[Manager]
 // SetDefault makes m the default manager of the package functions; the
 // application sets it at boot. It is process-wide: not for parallel
 // tests.
-func SetDefault(m *Manager) { def.Store(m) }
+// It returns the previous default, so a test can put it back.
+func SetDefault(m *Manager) *Manager { return def.Swap(m) }
 
 // Default returns the default manager, or nil.
 func Default() *Manager { return def.Load() }

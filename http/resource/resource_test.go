@@ -192,7 +192,7 @@ func TestWrapping(t *testing.T) {
 	assertBody(t, call(t, "/", func(c *http.Ctx) error { return postResource.Collection([]*rPost{p}).Respond(c) }), 200,
 		`{"items":[{"id":5,"title":"Test Title","custom":true}]}`)
 	resource.FlushState()
-	resource.ForceWrapping(true)
+	resource.ForceWrap(true)
 	assertBody(t, call(t, "/", func(c *http.Ctx) error { return keyed.Make(p).Respond(c) }), 200, `{"data":{"data":{"id":5}}}`)
 	assertBody(t, call(t, "/", func(c *http.Ctx) error { return keyed.ForceWrap(false).Make(p).Respond(c) }), 200, `{"data":{"id":5}}`)
 }

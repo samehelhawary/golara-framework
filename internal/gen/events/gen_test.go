@@ -104,7 +104,7 @@ import (
 func main() {
 	d := events.New()
 	m := queue.NewManager(queue.Config{Default: "sync", Connections: map[string]map[string]any{"sync": {"driver": "sync"}}})
-	d.UseQueue(m.QueueListener)
+	d.SetQueue(m.QueueListener)
 	listeners.RegisterListeners(d)
 	ctx := context.Background()
 	_ = events.DispatchTo(ctx, d, orders.Shipped{ID: 1})

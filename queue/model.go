@@ -106,7 +106,7 @@ func normalizeKey(v any) any {
 }
 
 // ModelStore identifies and loads models for references; strata provides
-// it (strata.QueueModels) and the application installs it with UseModels.
+// it (strata.QueueModels) and the application installs it with SetModels.
 // key is the registry key of the model type T (a model pointer such as
 // *Post), any((*T)(nil)); a model is a T and a list of models a []T.
 type ModelStore interface {
@@ -121,9 +121,9 @@ var modelStore atomic.Pointer[ModelStore]
 // modelKey is the registry key of the model type T: a typed nil *T.
 func modelKey[T any]() any { return (*T)(nil) }
 
-// UseModels installs the model store of model references; nil removes
+// SetModels installs the model store of model references; nil removes
 // it. It is process-wide: not for parallel tests.
-func UseModels(s ModelStore) {
+func SetModels(s ModelStore) {
 	if s == nil {
 		modelStore.Store(nil)
 		return
@@ -132,8 +132,8 @@ func UseModels(s ModelStore) {
 }
 
 // ErrNoModelStore is returned when a model reference is used without a
-// model store (UseModels).
-var ErrNoModelStore = errors.New("queue: no model store installed (queue.UseModels)")
+// model store (SetModels).
+var ErrNoModelStore = errors.New("queue: no model store installed (queue.SetModels)")
 
 func models() (ModelStore, error) {
 	if s := modelStore.Load(); s != nil {

@@ -117,7 +117,7 @@ func TestAuth(t *testing.T) {
 	if Authenticated(w) || Authenticated(w, "web") || Can(w, "x") || CanAny(w, []string{"x"}) {
 		t.Fatal("allowed without an Auth")
 	}
-	UseAuth(fakeAuth{guards: map[string]bool{"": true}})
+	SetAuth(fakeAuth{guards: map[string]bool{"": true}})
 	eq(t, Authenticated(w), true)
 	eq(t, Authenticated(w, "api"), false)
 	ctxAuth := fakeAuth{guards: map[string]bool{"admin": true}, abilities: map[string]bool{"edit": true}}
@@ -134,16 +134,16 @@ func TestAuth(t *testing.T) {
 // Source: BladeEnvironmentStatementsTest::testEnvStatementsAreCompiled (runtime)
 // Source: BladeEnvironmentStatementsTest::testProductionStatementsAreCompiled (runtime)
 func TestEnvironment(t *testing.T) {
-	t.Cleanup(func() { UseEnvironment(nil) })
+	t.Cleanup(func() { SetEnvironment(nil) })
 	w := NewWriter(context.Background())
 	t.Setenv("APP_ENV", "")
 	eq(t, Environment(w), "production")
 	t.Setenv("APP_ENV", "staging")
 	eq(t, Env(w, "local", "staging"), true)
-	UseEnvironment(func(context.Context) string { return "local" })
+	SetEnvironment(func(context.Context) string { return "local" })
 	eq(t, Env(w, "local"), true)
 	eq(t, Env(w, "production"), false)
-	UseEnvironment(nil)
+	SetEnvironment(nil)
 	eq(t, Environment(w), "staging")
 }
 
@@ -151,18 +151,18 @@ type service struct{ name string }
 
 // Source: BladeInjectTest::testDependenciesAreCompiled (runtime)
 func TestInject(t *testing.T) {
-	t.Cleanup(func() { UseResolver(nil) })
+	t.Cleanup(func() { SetResolver(nil) })
 	w := NewWriter(context.Background())
 	if _, err := Inject[*service](w); !errors.Is(err, ErrNoResolver) {
 		t.Fatalf("err = %v", err)
 	}
-	UseResolver(func(context.Context) container.Resolver { return nil })
+	SetResolver(func(context.Context) container.Resolver { return nil })
 	if _, err := Inject[*service](w); !errors.Is(err, ErrNoResolver) {
 		t.Fatalf("err = %v", err)
 	}
 	c := container.New()
 	container.Singleton(c, func(container.Resolver) (*service, error) { return &service{"metrics"}, nil })
-	UseResolver(func(context.Context) container.Resolver { return c })
+	SetResolver(func(context.Context) container.Resolver { return c })
 	s, err := Inject[*service](w)
 	if err != nil || s.name != "metrics" {
 		t.Fatalf("Inject = %v, %v", s, err)

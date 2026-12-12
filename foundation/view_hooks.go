@@ -13,8 +13,8 @@ import (
 // application: the request's container scope when there is one, else the
 // application container.
 func init() {
-	katana.UseEnvironment(viewEnvironment)
-	katana.UseResolver(viewResolver)
+	katana.SetEnvironment(viewEnvironment)
+	katana.SetResolver(viewResolver)
 }
 
 func viewEnvironment(ctx context.Context) string {

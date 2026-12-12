@@ -449,8 +449,8 @@ func (in *Input) Filled(keys ...string) bool {
 	return true
 }
 
-// AnyFilled reports whether at least one key has a non-empty value.
-func (in *Input) AnyFilled(keys ...string) bool {
+// FilledAny reports whether at least one key has a non-empty value.
+func (in *Input) FilledAny(keys ...string) bool {
 	for _, k := range keys {
 		if strings.TrimSpace(in.value(k)) != "" {
 			return true

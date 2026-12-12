@@ -212,8 +212,8 @@ func TestAfterCommit(t *testing.T) {
 	Register[afterCommitJob]("Tests.AfterCommitJob")
 	t.Cleanup(func() { Unregister("Tests.AfterCommitJob") })
 	var pending []func(context.Context)
-	UseAfterCommit(func(_ context.Context, fn func(context.Context)) { pending = append(pending, fn) })
-	t.Cleanup(func() { UseAfterCommit(nil) })
+	SetAfterCommit(func(_ context.Context, fn func(context.Context)) { pending = append(pending, fn) })
+	t.Cleanup(func() { SetAfterCommit(nil) })
 	commit := func() {
 		for _, fn := range pending {
 			fn(context.Background())
@@ -253,7 +253,7 @@ func TestAfterCommit(t *testing.T) {
 	if n, _ := other.Size(ctx, ""); n != 1 {
 		t.Errorf("size after commit = %d", n)
 	}
-	UseAfterCommit(func(ctx context.Context, fn func(context.Context)) { fn(ctx) })
+	SetAfterCommit(func(ctx context.Context, fn func(context.Context)) { fn(ctx) })
 	if id, err := other.Push(ctx, recordJob{"now"}, ""); err != nil || id == "" {
 		t.Errorf("no transaction: %q %v", id, err)
 	}

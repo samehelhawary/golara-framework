@@ -23,7 +23,7 @@
 // with the enclosing request.
 //
 // Responses follow the source framework's JSON: the data wrapped in
-// "data" (Wrap, WithoutWrapping, ForceWrapping, per resource or
+// "data" (Wrap, WithoutWrapping, ForceWrap, per resource or
 // globally) unless it already has that key, the With and Additional
 // fields merged in, status 201 for a model that was just created, and the
 // pagination links and meta of each paginator type.

@@ -64,9 +64,9 @@ $12.50 <b>chat</b>`
 func TestHelpers(t *testing.T) {
 	c := container.New()
 	container.Instance(c, &Greeter{Greeting: "Hello"})
-	katana.UseResolver(func(context.Context) container.Resolver { return c })
-	katana.UseEnvironment(func(context.Context) string { return "testing" })
-	t.Cleanup(func() { katana.UseResolver(nil); katana.UseEnvironment(nil) })
+	katana.SetResolver(func(context.Context) container.Resolver { return c })
+	katana.SetEnvironment(func(context.Context) string { return "testing" })
+	t.Cleanup(func() { katana.SetResolver(nil); katana.SetEnvironment(nil) })
 
 	ctx := katana.WithRequest(context.Background(), fakeRequest{
 		session: map[string]any{"status": "Saved <ok>", "beta.chat": true},
@@ -85,7 +85,7 @@ func TestHelpers(t *testing.T) {
 
 	// Without a request, auth or resolver: no token, nobody signed in,
 	// and @inject fails the render.
-	katana.UseResolver(nil)
+	katana.SetResolver(nil)
 	w = katana.NewWriter(context.Background())
 	if err := PagesHelpers(w, PagesHelpersData{}); err == nil {
 		t.Error("@inject without a container succeeded")

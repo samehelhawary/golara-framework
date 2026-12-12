@@ -405,20 +405,20 @@ func TestJSONAPIWrapperIsData(t *testing.T) {
 
 // Source: JsonApiResourceTest::testFlushStateResetsMaxRelationshipDepthToDefault
 func TestJSONAPIFlushStateResetsDepth(t *testing.T) {
-	if resource.RelationshipDepth() != 5 {
-		t.Fatalf("default depth = %d", resource.RelationshipDepth())
+	if resource.MaxRelationshipDepth() != 5 {
+		t.Fatalf("default depth = %d", resource.MaxRelationshipDepth())
 	}
-	resource.MaxRelationshipDepth(10)
-	if resource.RelationshipDepth() != 10 {
-		t.Fatalf("depth = %d", resource.RelationshipDepth())
+	resource.SetMaxRelationshipDepth(10)
+	if resource.MaxRelationshipDepth() != 10 {
+		t.Fatalf("depth = %d", resource.MaxRelationshipDepth())
 	}
-	resource.MaxRelationshipDepth(-3)
-	if resource.RelationshipDepth() != 0 {
-		t.Fatalf("negative depth = %d", resource.RelationshipDepth())
+	resource.SetMaxRelationshipDepth(-3)
+	if resource.MaxRelationshipDepth() != 0 {
+		t.Fatalf("negative depth = %d", resource.MaxRelationshipDepth())
 	}
 	resource.FlushState()
-	if resource.RelationshipDepth() != 5 {
-		t.Fatalf("flushed depth = %d", resource.RelationshipDepth())
+	if resource.MaxRelationshipDepth() != 5 {
+		t.Fatalf("flushed depth = %d", resource.MaxRelationshipDepth())
 	}
 }
 
@@ -513,7 +513,7 @@ func TestJSONAPIRequestSparseIncluded(t *testing.T) {
 
 // Source: JsonApiRequestTest::testItCanREsolveSparseIncludedWithMaxRelationshipNesting
 func TestJSONAPIRequestSparseIncludedDepth(t *testing.T) {
-	resource.MaxRelationshipDepth(2)
+	resource.SetMaxRelationshipDepth(2)
 	t.Cleanup(resource.FlushState)
 	r := jsonAPIRequest(t, "/?"+includes)
 	sameStrings(t, "all", r.SparseIncluded(), "teams", "posts", "profile")
@@ -523,7 +523,7 @@ func TestJSONAPIRequestSparseIncludedDepth(t *testing.T) {
 
 // Source: JsonApiRequestTest::testItDropsNestedSparseIncludedWithZeroMaxRelationshipNesting
 func TestJSONAPIRequestSparseIncludedZeroDepth(t *testing.T) {
-	resource.MaxRelationshipDepth(0)
+	resource.SetMaxRelationshipDepth(0)
 	t.Cleanup(resource.FlushState)
 	r := jsonAPIRequest(t, "/?include=teams,posts.author,profile.user.profile")
 	sameStrings(t, "all", r.SparseIncluded(), "teams", "posts", "profile")
@@ -837,7 +837,7 @@ func TestJSONAPIRecursiveNestedRelationship(t *testing.T) {
 // Source: JsonApiResourceTest::testItCanResolveRelationshipWithRecursiveNestedRelationshipLimitedToDepthConfiguration
 func TestJSONAPIRecursiveNestedRelationshipDepth(t *testing.T) {
 	jaSetup(t)
-	resource.MaxRelationshipDepth(2)
+	resource.SetMaxRelationshipDepth(2)
 	u := mkUser(t)
 	p := mkProfile(t, u.ID)
 	res := get(t, "/"+q("include=profile.user.profile"), showUser(u.ID))

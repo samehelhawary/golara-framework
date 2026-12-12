@@ -37,7 +37,7 @@ type ShouldHandleEventsAfterCommit interface {
 }
 
 // ShouldQueue marks a listener (a Handler) that runs on the queue: the
-// dispatcher hands it to the function installed with UseQueue.
+// dispatcher hands it to the function installed with SetQueue.
 type ShouldQueue interface {
 	ShouldQueue()
 }
@@ -68,10 +68,10 @@ type AfterCommitFunc func(ctx context.Context, fn func(ctx context.Context))
 
 var afterCommit atomic.Pointer[AfterCommitFunc]
 
-// UseAfterCommit installs the transaction hook used by after-commit events
+// SetAfterCommit installs the transaction hook used by after-commit events
 // and listeners; the application installs database.AfterCommit. Without
 // it they run at once. It is process-wide: not for parallel tests.
-func UseAfterCommit(fn AfterCommitFunc) {
+func SetAfterCommit(fn AfterCommitFunc) {
 	if fn == nil {
 		afterCommit.Store(nil)
 		return
@@ -145,9 +145,9 @@ func New() *Dispatcher {
 	return d
 }
 
-// UseQueue installs the function that queues ShouldQueue listeners. The
+// SetQueue installs the function that queues ShouldQueue listeners. The
 // queue package installs it; without it they run synchronously.
-func (d *Dispatcher) UseQueue(fn QueueFunc) {
+func (d *Dispatcher) SetQueue(fn QueueFunc) {
 	if fn == nil {
 		d.queue.Store(nil)
 		return
@@ -227,7 +227,7 @@ func Respond[E, R any](d *Dispatcher, fn func(ctx context.Context, e E) (R, erro
 
 // ListenHandler registers a listener type. A handler that implements
 // ShouldHandleEventsAfterCommit runs after the transaction in ctx commits;
-// one that implements ShouldQueue goes to the queue (see UseQueue).
+// one that implements ShouldQueue goes to the queue (see SetQueue).
 func ListenHandler[E any](d *Dispatcher, h Handler[E]) {
 	add[E](d, handlerFunc(d, h), label(h))
 }

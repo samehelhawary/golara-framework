@@ -38,8 +38,8 @@
 // Events that implement ShouldDispatchAfterCommit, and listeners that
 // implement ShouldHandleEventsAfterCommit, wait for the database
 // transaction in ctx to commit; the application installs the transaction
-// hook (UseAfterCommit). Listeners that implement ShouldQueue are handed to
-// the queue installed with UseQueue, and run synchronously without one.
+// hook (SetAfterCommit). Listeners that implement ShouldQueue are handed to
+// the queue installed with SetQueue, and run synchronously without one.
 //
 // Fake replaces the listeners of a dispatcher in tests and records what
 // was dispatched, for the Assert functions.

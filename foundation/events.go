@@ -8,7 +8,7 @@ import (
 
 // After-commit events and listeners wait for the database transaction in
 // their ctx.
-func init() { events.UseAfterCommit(database.AfterCommit) }
+func init() { events.SetAfterCommit(database.AfterCommit) }
 
 // Events returns the application's event dispatcher. It is also the
 // default dispatcher of the events package functions, and is bound in the

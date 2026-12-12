@@ -495,11 +495,12 @@ func init() { def.Store(NewManager(Config{})) }
 
 // SetDefault makes m the manager of the package functions; the application sets
 // it at boot. It is process-wide: not for parallel tests.
-func SetDefault(m *Manager) {
+// It returns the previous default, so a test can put it back.
+func SetDefault(m *Manager) *Manager {
 	if m == nil {
 		m = NewManager(Config{})
 	}
-	def.Store(m)
+	return def.Swap(m)
 }
 
 // Default returns the manager of the package functions.

@@ -122,7 +122,7 @@ func Old(w *Writer, key string, def ...any) any {
 
 // Auth answers @auth/@guest and @can/@cannot/@canany. The application
 // installs one over its guards and gate when it boots; until then, or
-// until [WithAuth] or [UseAuth] sets one, nobody is authenticated and
+// until [WithAuth] or [SetAuth] sets one, nobody is authenticated and
 // nothing is allowed.
 type Auth interface {
 	// Check reports whether a user is authenticated with guard ("" is
@@ -137,14 +137,14 @@ type authBox struct{ a Auth }
 var defaultAuth atomic.Pointer[authBox]
 
 // WithAuth returns a copy of ctx carrying a, which views rendered with it
-// use instead of the default set by [UseAuth].
+// use instead of the default set by [SetAuth].
 func WithAuth(ctx context.Context, a Auth) context.Context {
 	return context.WithValue(ctx, authKey{}, a)
 }
 
-// UseAuth sets the Auth views use when their context carries none. Call
+// SetAuth sets the Auth views use when their context carries none. Call
 // it at boot; it is not for parallel tests.
-func UseAuth(a Auth) { defaultAuth.Store(&authBox{a}) }
+func SetAuth(a Auth) { defaultAuth.Store(&authBox{a}) }
 
 func authOf(w *Writer) Auth {
 	if a, ok := w.Context().Value(authKey{}).(Auth); ok && a != nil {
@@ -199,11 +199,11 @@ var (
 	resolverFunc atomic.Pointer[func(ctx context.Context) container.Resolver]
 )
 
-// UseEnvironment sets how views learn the application environment
+// SetEnvironment sets how views learn the application environment
 // (@env, @production). Without it the environment is $APP_ENV, else
 // "production". Call it at boot; it is not for parallel tests. Nil
 // restores the default.
-func UseEnvironment(fn func(ctx context.Context) string) {
+func SetEnvironment(fn func(ctx context.Context) string) {
 	if fn == nil {
 		envFunc.Store(nil)
 		return
@@ -233,9 +233,9 @@ func Env(w *Writer, envs ...string) bool {
 	return false
 }
 
-// UseResolver sets the container @inject resolves from. Call it at boot;
+// SetResolver sets the container @inject resolves from. Call it at boot;
 // it is not for parallel tests. Nil removes it.
-func UseResolver(fn func(ctx context.Context) container.Resolver) {
+func SetResolver(fn func(ctx context.Context) container.Resolver) {
 	if fn == nil {
 		resolverFunc.Store(nil)
 		return
@@ -244,8 +244,8 @@ func UseResolver(fn func(ctx context.Context) container.Resolver) {
 }
 
 // ErrNoResolver is the error of [Inject] when no container is set with
-// [UseResolver].
-var ErrNoResolver = errors.New("katana: @inject needs a container: none is set (katana.UseResolver)")
+// [SetResolver].
+var ErrNoResolver = errors.New("katana: @inject needs a container: none is set (katana.SetResolver)")
 
 // Inject resolves T from the container (@inject); an error when no
 // resolver is set or T is not bound.

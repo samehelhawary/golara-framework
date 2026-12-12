@@ -263,7 +263,8 @@ var def atomic.Pointer[Dispatcher]
 
 // SetDefault makes d the default dispatcher of the package functions; the
 // application sets it at boot. It is process-wide: not for parallel tests.
-func SetDefault(d *Dispatcher) { def.Store(d) }
+// It returns the previous default, so a test can put it back.
+func SetDefault(d *Dispatcher) *Dispatcher { return def.Swap(d) }
 
 // Default returns the default dispatcher, or nil.
 func Default() *Dispatcher { return def.Load() }

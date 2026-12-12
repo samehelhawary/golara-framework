@@ -230,7 +230,7 @@ func TestWithSync(t *testing.T) {
 // (without an application, Defer runs the tasks on goroutines with a
 // detached ctx)
 func TestDeferWithoutApp(t *testing.T) {
-	UseDeferrer(nil)
+	SetDeferrer(nil)
 	type key struct{}
 	ctx, cancel := context.WithCancel(context.WithValue(bg, key{}, "v"))
 	cancel()
@@ -251,16 +251,16 @@ func TestDeferWithoutApp(t *testing.T) {
 // A deferrer takes the tasks it accepts; the others run on goroutines.
 func TestUseDeferrer(t *testing.T) {
 	var taken atomic.Int32
-	UseDeferrer(func(_ context.Context, task func(context.Context) error) bool {
+	SetDeferrer(func(_ context.Context, task func(context.Context) error) bool {
 		taken.Add(1)
 		return true
 	})
-	defer UseDeferrer(nil)
+	defer SetDeferrer(nil)
 	Defer(bg, func(context.Context) error { return nil }, func(context.Context) error { return nil })
 	if taken.Load() != 2 {
 		t.Errorf("taken = %d", taken.Load())
 	}
-	UseDeferrer(func(context.Context, func(context.Context) error) bool { return false })
+	SetDeferrer(func(context.Context, func(context.Context) error) bool { return false })
 	ran := make(chan struct{})
 	Defer(bg, func(context.Context) error { close(ran); return nil })
 	select {

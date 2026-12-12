@@ -125,8 +125,8 @@ func (m *Manager) TransformUsing(driver string, h Handler) *Manager {
 	return m
 }
 
-// UseDisks sets the storage disk resolver.
-func (m *Manager) UseDisks(r DiskResolver) { m.mu.Lock(); m.opts.Disks = r; m.mu.Unlock() }
+// SetDisks sets the storage disk resolver.
+func (m *Manager) SetDisks(r DiskResolver) { m.mu.Lock(); m.opts.Disks = r; m.mu.Unlock() }
 
 func (m *Manager) disk(ctx context.Context, name string) (Disk, error) {
 	m.mu.Lock()
@@ -262,7 +262,8 @@ func Default() *Manager {
 }
 
 // SetDefault replaces the package-level manager.
-func SetDefault(m *Manager) { defaultManager.Store(m) }
+// It returns the previous default, so a test can put it back.
+func SetDefault(m *Manager) *Manager { return defaultManager.Swap(m) }
 
 // FromBytes creates an image on the default manager.
 func FromBytes(b []byte) *Image { return Default().FromBytes(b) }

@@ -80,8 +80,8 @@ func (s *fakeModels) LoadAll(_ context.Context, key any, ids []any, rels []strin
 func useFakeModels(t *testing.T) *fakeModels {
 	t.Helper()
 	s := &fakeModels{rows: map[int64]string{1: "Tim", 2: "Ada", 3: "Bob"}}
-	UseModels(s)
-	t.Cleanup(func() { UseModels(nil) })
+	SetModels(s)
+	t.Cleanup(func() { SetModels(nil) })
 	return s
 }
 
@@ -212,7 +212,7 @@ func TestModelsRefLoads(t *testing.T) {
 }
 
 func TestModelRefWithoutStore(t *testing.T) {
-	UseModels(nil)
+	SetModels(nil)
 	var ref ModelRef[*fakeUser]
 	_ = json.Unmarshal([]byte(`{"class":"x","id":1}`), &ref)
 	if _, err := ref.Get(context.Background()); !errors.Is(err, ErrNoModelStore) {
@@ -232,8 +232,8 @@ func TestModelRefWithoutStore(t *testing.T) {
 }
 
 func TestModelStoreErrors(t *testing.T) {
-	UseModels(wrongModels{})
-	t.Cleanup(func() { UseModels(nil) })
+	SetModels(wrongModels{})
+	t.Cleanup(func() { SetModels(nil) })
 	ctx := context.Background()
 	if _, err := json.Marshal(Model(&fakeUser{})); err == nil {
 		t.Error("identify error ignored")

@@ -12,8 +12,8 @@ import (
 
 func useQueueModels(t *testing.T) {
 	t.Helper()
-	queue.UseModels(QueueModels())
-	t.Cleanup(func() { queue.UseModels(nil) })
+	queue.SetModels(QueueModels())
+	t.Cleanup(func() { queue.SetModels(nil) })
 }
 
 func TestQueueableCollectionImplementation(t *testing.T) {

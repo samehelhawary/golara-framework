@@ -26,7 +26,7 @@ func (a *App) Gate() *gate.Gate { return a.gate }
 // until the authentication services point the gate at the current user
 // (gate.ResolveUsersUsing).
 func (a *App) registerGate() {
-	g := gate.New().UseEvents(a.events)
+	g := gate.New().SetEvents(a.events)
 	g.ReportErrorsUsing(func(ctx context.Context, err error) { a.handler.Report(ctx, err) })
 	a.gate = g
 	container.Instance(a.container, g)
@@ -37,7 +37,7 @@ func (a *App) registerGate() {
 // context's application (else the default gate), and @auth/@guest with
 // the authentication check installed by useViewAuthCheck, else with
 // whether that gate has a user.
-func init() { katana.UseAuth(viewAuth{}) }
+func init() { katana.SetAuth(viewAuth{}) }
 
 var viewAuthCheck atomic.Pointer[func(ctx context.Context, guard string) bool]
 

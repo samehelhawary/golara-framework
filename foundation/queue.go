@@ -12,7 +12,7 @@ import (
 )
 
 // After-commit jobs wait for the database transaction in their ctx.
-func init() { queue.UseAfterCommit(database.AfterCommit) }
+func init() { queue.SetAfterCommit(database.AfterCommit) }
 
 // Queue returns the queue manager built from the "queue" configuration.
 func (a *App) Queue() *queue.Manager { return a.queue }
@@ -94,7 +94,7 @@ func (a *App) registerQueue() {
 	a.registerQueuedListeners()
 	a.bus = bus.New(a.queue)
 	a.bus.ReportTo(a.handler.Report)
-	a.bus.UseBatchRepository(a.batchRepository())
+	a.bus.SetBatchRepository(a.batchRepository())
 	container.Instance(a.container, a.queue)
 	container.Instance(a.container, a.bus)
 	bus.SetDefault(a.bus)
