@@ -4,7 +4,7 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
-## v0.10.0 (unreleased)
+## v0.10.0 (2026-12-12)
 
 The API changes accepted in the review before 1.0. Renamed identifiers keep
 a deprecated alias until 1.0 where Go allows one.
