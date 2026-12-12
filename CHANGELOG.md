@@ -4,6 +4,15 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Fixed
+
+- The web starter's welcome page showed "Golara vv0.9.1": the template
+  printed a "v" before the version, which already starts with one. In an
+  application created with v0.9.1, change `Golara v{{ version() }}` to
+  `Golara {{ version() }}` in `resources/views/welcome.katana.html`.
+
 ## v0.9.1 (2026-12-12)
 
 ### Fixed
