@@ -20,9 +20,21 @@ type Broadcaster struct {
 	jsonp  bool
 }
 
-// New returns a broadcaster over client; jsonp answers auth requests with
-// a "callback" input as JSONP.
-func New(client *Client, jsonp bool) *Broadcaster { return &Broadcaster{client: client, jsonp: jsonp} }
+// New returns a broadcaster over client.
+func New(client *Client, opts ...Option) *Broadcaster {
+	b := &Broadcaster{client: client}
+	for _, opt := range opts {
+		opt(b)
+	}
+	return b
+}
+
+// Option configures New.
+type Option func(*Broadcaster)
+
+// JSONP makes the auth endpoint answer JSONP requests (a "callback"
+// query parameter), as pusher-php-server's does.
+func JSONP() Option { return func(b *Broadcaster) { b.jsonp = true } }
 
 // Client returns the API client.
 func (b *Broadcaster) Client() *Client { return b.client }
@@ -41,7 +53,10 @@ func Register(m *broadcast.Manager) {
 			return nil, err
 		}
 		jsonp, _ := cfg["jsonp"].(bool)
-		return New(client, jsonp), nil
+		if jsonp {
+			return New(client, JSONP()), nil
+		}
+		return New(client), nil
 	}
 	m.Extend("pusher", f).Extend("reverb", f)
 }

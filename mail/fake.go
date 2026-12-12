@@ -135,9 +135,22 @@ func (f *MailFake) AssertOutgoingCount(t TB, n int) {
 	}
 }
 
-// Matching returns the mailables of type T recorded (sent and queued
+// Sent returns the mailables of type T that were sent, those for which
+// pred returns true when it is given (the source framework's sent()).
+func Sent[T Mailable](f *MailFake, pred ...func(T, *Mail) bool) []T {
+	return matching(f, sentOnly, pred...)
+}
+
+// Queued returns the mailables of type T that were queued, those for
+// which pred returns true when it is given (the source framework's
+// queued()).
+func Queued[T Mailable](f *MailFake, pred ...func(T, *Mail) bool) []T {
+	return matching(f, queuedOnly, pred...)
+}
+
+// matching returns the mailables of type T recorded (sent and queued
 // when queued is nil) for which pred, when given, returns true.
-func Matching[T Mailable](f *MailFake, queued *bool, pred ...func(T, *Mail) bool) []T {
+func matching[T Mailable](f *MailFake, queued *bool, pred ...func(T, *Mail) bool) []T {
 	var out []T
 	for _, e := range f.All() {
 		if queued != nil && e.Queued != *queued {
@@ -170,7 +183,7 @@ func name[T Mailable]() string {
 // (recipients included: m.HasTo(…)).
 func AssertSent[T Mailable](t TB, f *MailFake, pred ...func(T, *Mail) bool) {
 	t.Helper()
-	if len(Matching(f, sentOnly, pred...)) == 0 {
+	if len(Sent(f, pred...)) == 0 {
 		t.Errorf("mail: the expected [%s] mailable was not sent", name[T]())
 	}
 }
@@ -179,7 +192,7 @@ func AssertSent[T Mailable](t TB, f *MailFake, pred ...func(T, *Mail) bool) {
 // times.
 func AssertSentTimes[T Mailable](t TB, f *MailFake, n int) {
 	t.Helper()
-	if got := len(Matching[T](f, sentOnly)); got != n {
+	if got := len(Sent[T](f)); got != n {
 		t.Errorf("mail: the expected [%s] mailable was sent %d times instead of %d times", name[T](), got, n)
 	}
 }
@@ -188,7 +201,7 @@ func AssertSentTimes[T Mailable](t TB, f *MailFake, n int) {
 // which pred returns true).
 func AssertNotSent[T Mailable](t TB, f *MailFake, pred ...func(T, *Mail) bool) {
 	t.Helper()
-	if len(Matching(f, sentOnly, pred...)) > 0 {
+	if len(Sent(f, pred...)) > 0 {
 		t.Errorf("mail: the unexpected [%s] mailable was sent", name[T]())
 	}
 }
@@ -197,7 +210,7 @@ func AssertNotSent[T Mailable](t TB, f *MailFake, pred ...func(T, *Mail) bool) {
 // (for which pred returns true).
 func AssertQueued[T Mailable](t TB, f *MailFake, pred ...func(T, *Mail) bool) {
 	t.Helper()
-	if len(Matching(f, queuedOnly, pred...)) == 0 {
+	if len(Queued(f, pred...)) == 0 {
 		t.Errorf("mail: the expected [%s] mailable was not queued", name[T]())
 	}
 }
@@ -206,7 +219,7 @@ func AssertQueued[T Mailable](t TB, f *MailFake, pred ...func(T, *Mail) bool) {
 // queued n times.
 func AssertQueuedTimes[T Mailable](t TB, f *MailFake, n int) {
 	t.Helper()
-	if got := len(Matching[T](f, queuedOnly)); got != n {
+	if got := len(Queued[T](f)); got != n {
 		t.Errorf("mail: the expected [%s] mailable was queued %d times instead of %d times", name[T](), got, n)
 	}
 }
@@ -215,7 +228,7 @@ func AssertQueuedTimes[T Mailable](t TB, f *MailFake, n int) {
 // (for which pred returns true).
 func AssertNotQueued[T Mailable](t TB, f *MailFake, pred ...func(T, *Mail) bool) {
 	t.Helper()
-	if len(Matching(f, queuedOnly, pred...)) > 0 {
+	if len(Queued(f, pred...)) > 0 {
 		t.Errorf("mail: the unexpected [%s] mailable was queued", name[T]())
 	}
 }

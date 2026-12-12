@@ -28,11 +28,19 @@ type runner struct {
 	checked   map[*Event]time.Time
 }
 
+// RunDueOptions configure RunDue.
+type RunDueOptions struct {
+	// Whisper leaves out the "No scheduled commands are ready to run."
+	// line when nothing is due.
+	Whisper bool
+}
+
 // RunDue runs the events due now, then repeats sub-minute events until
 // the end of the minute, the source framework's schedule:run. Output goes
-// to io; with whisper, "No scheduled commands are ready to run." is not
+// to io; with opts.Whisper, "No scheduled commands are ready to run." is not
 // written. It waits for events run in the background before returning.
-func (s *Schedule) RunDue(ctx context.Context, io *console.IO, whisper bool) error {
+func (s *Schedule) RunDue(ctx context.Context, io *console.IO, opts RunDueOptions) error {
+	whisper := opts.Whisper
 	r := &runner{s: s, io: io, startedAt: s.now(ctx), checked: map[*Event]time.Time{}}
 	events := s.DueEvents(ctx, r.startedAt)
 	var repeatable []*Event

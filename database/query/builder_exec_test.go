@@ -98,7 +98,7 @@ func TestJoinSub(t *testing.T) {
 		JoinSub(base().From("contacts").Where("name", "foo"), "sub1", "users.id", "=", 1, "inner", true).
 		JoinSub(base().From("contacts").Where("name", "bar"), "sub2", "users.id", "=", "sub2.user_id")
 	eq(t, b, `select * from "users" inner join (select * from "contacts" where "name" = ?) as "sub1" on "users"."id" = ? inner join (select * from "contacts" where "name" = ?) as "sub2" on "users"."id" = "sub2"."user_id"`)
-	if got := b.RawBindings()[BindingJoin]; !reflect.DeepEqual(got, []any{"foo", 1, "bar"}) {
+	if got := b.BindingsOf(BindingJoin); !reflect.DeepEqual(got, []any{"foo", 1, "bar"}) {
 		t.Fatalf("join bindings = %v", got)
 	}
 	if base().From("users").JoinSub([]string{"foo"}, "sub", "users.id", "=", "sub.id").Err() == nil {

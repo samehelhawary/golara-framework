@@ -53,7 +53,8 @@ func (s *fakeSession) FlashInput(in map[string]any)  { s.input = in }
 func (s *fakeSession) OldInput(k string) (any, bool) { v, ok := s.input[k]; return v, ok }
 func (s *fakeSession) Token() string                 { return "token" }
 func (s *fakeSession) RegenerateToken()              {}
-func (s *fakeSession) Regenerate(bool) error         { return nil }
+func (s *fakeSession) Regenerate() error             { return nil }
+func (s *fakeSession) RegenerateAndDestroy() error   { return nil }
 func (s *fakeSession) Invalidate() error             { return nil }
 func (s *fakeSession) PreviousURL() string           { return s.prev }
 func (s *fakeSession) SetPreviousURL(u string)       { s.prev = u }

@@ -55,6 +55,28 @@ deprecated name is reported (SA1019) with its replacement. Then:
 - `strata.WasRecentlyCreated` also reads a model held as an interface
   (`any`), and is false for a nil pointer or a value that is not a model.
 
+Signatures that could not grow after 1.0:
+
+- `pagination.NewLengthAware`, `NewSimple` and `NewCursorPaginator` take
+  `ctx` as their first argument; `Options.Context` is removed.
+- Bare `true`/`false` arguments are replaced:
+  - `migrate.Migrator.Reset(ctx, migrate.ResetOptions{Paths, Pretend})`.
+  - `migrate.Creator.Create(name, dir, migrate.CreateOptions{Table, Create})`.
+  - `database.Manager.AddConnection(cfg)` refuses a name that is already
+    resolved and `ReplaceConnection(cfg)` replaces it;
+    `ConnectUsing(name, raw, database.Replace())`.
+  - `session.Store.Regenerate()` and `Migrate()` keep the old record;
+    `RegenerateAndDestroy()` and `MigrateAndDestroy()` remove it. The
+    `http.Session` interface changes with them.
+  - `schedule.Schedule.RunDue(ctx, io, schedule.RunDueOptions{Whisper})`.
+  - `middleware.ValidateSignature(v, opts...)` takes
+    `routing.SignatureOption`s (`routing.Relative()`, `routing.Ignore`).
+  - `middleware.HostPattern(appURL)` and
+    `HostPatternWithSubdomains(appURL)`.
+  - `contrib/pusher`: `New(client, pusher.JSONP())`.
+- `mail.Matching(f, queued *bool, ...)` is replaced by `mail.Sent[T](f,
+  pred...)` and `mail.Queued[T](f, pred...)`.
+
 Exported package variables that any code could reassign or modify for the
 whole process are now functions. Add `()` to each use:
 
@@ -80,6 +102,8 @@ whole process are now functions. Add `()` to each use:
 - `inflector`: `UseLanguage` and `ErrUnsupportedLanguage`. Only English
   was ever accepted, so the call did nothing.
 - `strata`: `RelSelect(rel, cols...)` (use `rel.With().Select(cols...)`).
+- `query`: `Builder.RawBindings()`, whose array return type would change
+  with every new binding type (use `BindingsOf(t)`).
 - `str`: `ParseCallback` (it parsed PHP's `Class@method`) and
   `StudlyNormalize`, with their `Stringable` methods.
 - `number`: `WithLocale` and `WithCurrency`, which swapped the

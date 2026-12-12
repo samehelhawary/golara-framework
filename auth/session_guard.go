@@ -412,7 +412,7 @@ func (g *SessionGuard) updateSession(id any) error {
 		return ErrNoSession
 	}
 	s.Put(g.SessionKey(), id)
-	return s.Regenerate(true)
+	return s.RegenerateAndDestroy()
 }
 
 func (g *SessionGuard) queueRecallerCookie(u Authenticatable) {

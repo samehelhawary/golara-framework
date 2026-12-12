@@ -374,7 +374,12 @@ func (b *Builder) globalMiddleware(a *App, m *Middleware, sessCfg session.Config
 	if m.trustHostsOn && !a.IsLocal() && !a.RunningUnitTests() {
 		patterns := m.trustHosts
 		if len(patterns) == 0 {
-			patterns = []string{middleware.HostPattern(config.Get[string](a.config, "app.url"), m.trustSubdomains)}
+			appURL := config.Get[string](a.config, "app.url")
+			if m.trustSubdomains {
+				patterns = []string{middleware.HostPatternWithSubdomains(appURL)}
+			} else {
+				patterns = []string{middleware.HostPattern(appURL)}
+			}
 		}
 		mw, err := middleware.TrustHosts(patterns...)
 		if err != nil {

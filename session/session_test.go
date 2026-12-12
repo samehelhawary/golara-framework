@@ -97,7 +97,7 @@ func TestMigrationRegenerationInvalidate(t *testing.T) {
 	s := newStore(t, h)
 	tok := s.Token()
 
-	if err := s.Migrate(false); err != nil || s.ID() == validID {
+	if err := s.Migrate(); err != nil || s.ID() == validID {
 		t.Fatal("migrate")
 	}
 	if h.Len() != 1 {
@@ -109,7 +109,7 @@ func TestMigrationRegenerationInvalidate(t *testing.T) {
 
 	old := s.ID()
 	_ = h.Write(context.Background(), old, []byte(`{}`))
-	if err := s.Regenerate(true); err != nil || s.ID() == old || s.Token() == tok {
+	if err := s.RegenerateAndDestroy(); err != nil || s.ID() == old || s.Token() == tok {
 		t.Fatal("regenerate")
 	}
 	if b, _ := h.Read(context.Background(), old); b != nil {
@@ -142,7 +142,7 @@ func TestHandlerErrors(t *testing.T) {
 	if err := s.Save(context.Background()); !errors.Is(err, errBoom) {
 		t.Errorf("save: %v", err)
 	}
-	if err := s.Regenerate(true); !errors.Is(err, errBoom) {
+	if err := s.RegenerateAndDestroy(); !errors.Is(err, errBoom) {
 		t.Errorf("regenerate: %v", err)
 	}
 }

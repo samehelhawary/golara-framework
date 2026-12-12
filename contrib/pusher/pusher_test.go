@@ -364,7 +364,10 @@ func authEnv(t *testing.T, result any, withUser, jsonp bool) (*Broadcaster, *bro
 		return nil, nil
 	})
 	ch.Channel("test", func(context.Context, any, broadcast.Params) (any, error) { return result, nil })
-	return New(c, jsonp), ch
+	if jsonp {
+		return New(c, JSONP()), ch
+	}
+	return New(c), ch
 }
 
 func isDenied(err error) bool {
@@ -445,7 +448,7 @@ func TestBroadcasterAuthenticateUser(t *testing.T) {
 // chunks of 100, encrypted channels one by one, "Pusher error: %s.")
 func TestBroadcast(t *testing.T) {
 	s := newServer(t)
-	b := New(s.client(t, func(c *Config) { c.EncryptionMasterKey = []byte(strings.Repeat("k", 32)) }), false)
+	b := New(s.client(t, func(c *Config) { c.EncryptionMasterKey = []byte(strings.Repeat("k", 32)) }))
 	channels := make([]string, 0, 152)
 	for i := range 150 {
 		channels = append(channels, "c"+string(rune('a'+i%26))+strings.Repeat("x", i/26))

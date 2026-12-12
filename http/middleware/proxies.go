@@ -145,10 +145,15 @@ func TrustHosts(patterns ...string) (http.Middleware, error) {
 	}, nil
 }
 
-// HostPattern returns the trusted host pattern for the host of appURL,
-// matching all of its subdomains when subdomains is true. It returns ""
-// when appURL has no host.
-func HostPattern(appURL string, subdomains bool) string {
+// HostPattern returns the trusted host pattern for the host of appURL.
+// It returns "" when appURL has no host.
+func HostPattern(appURL string) string { return hostPattern(appURL, false) }
+
+// HostPatternWithSubdomains is HostPattern matching every subdomain of
+// the host too.
+func HostPatternWithSubdomains(appURL string) string { return hostPattern(appURL, true) }
+
+func hostPattern(appURL string, subdomains bool) string {
 	u, err := url.Parse(appURL)
 	if err != nil || u.Hostname() == "" {
 		return ""

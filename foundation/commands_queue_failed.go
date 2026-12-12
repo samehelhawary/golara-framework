@@ -175,7 +175,7 @@ func (c *makeQueueFailedTableCommand) Handle(_ context.Context, io *console.IO) 
 		return err
 	}
 	creator := &migrate.Creator{CustomStubPath: stubs}
-	if _, err := creator.Create("create_"+table+"_table", dir, table, true); err != nil {
+	if _, err := creator.Create("create_"+table+"_table", dir, migrate.CreateOptions{Table: table, Create: true}); err != nil {
 		return console.Fail("%s", err.Error())
 	}
 	io.Components().Info("Migration created successfully.")

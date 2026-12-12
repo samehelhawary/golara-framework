@@ -58,7 +58,7 @@ return routing.Redirect(c).Route("tasks.index").With("status", "Task was success
 To prevent session fixation, regenerate the ID when the user's privileges change. Logging in through the `auth` package does it for you.
 
 ```go
-if err := c.Session().Regenerate(false); err != nil {
+if err := c.Session().Regenerate(); err != nil {
 	return err
 }
 // Log out: clear the data and start a new session.

@@ -29,7 +29,7 @@ func (AuthenticatedSessionController) Store(c *http.Ctx) error {
 	if err := req.Authenticate(c); err != nil {
 		return err
 	}
-	if err := c.Session().Regenerate(false); err != nil {
+	if err := c.Session().Regenerate(); err != nil {
 		return err
 	}
 	return routing.Redirect(c).Intended(dashboard(c)).Send()

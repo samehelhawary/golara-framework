@@ -117,7 +117,7 @@ func TestSQLMigrationsFromFS(t *testing.T) {
 	v, err := conn.Scalar(ctx, "select count(*) from items")
 	mustNil(t, err)
 	eq(t, toInt(v), 1)
-	_, err = m.Reset(ctx, nil, false)
+	_, err = m.Reset(ctx, ResetOptions{})
 	mustNil(t, err)
 	eq(t, hasTable(t, schemaOf(t, db), "items"), false)
 

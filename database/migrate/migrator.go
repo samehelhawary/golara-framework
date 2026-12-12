@@ -75,6 +75,14 @@ type RollbackOptions struct {
 	Batch int
 }
 
+// ResetOptions configure Migrator.Reset.
+type ResetOptions struct {
+	// Paths selects the migrations that can be rolled back.
+	Paths []string
+	// Pretend writes the SQL instead of running it.
+	Pretend bool
+}
+
 // MigrationStatus is one line of migrate:status.
 type MigrationStatus struct {
 	Name string
@@ -332,7 +340,8 @@ func (m *Migrator) Rollback(ctx context.Context, opts RollbackOptions) ([]string
 
 // Reset rolls back every migration that ran, newest first, and returns
 // their names.
-func (m *Migrator) Reset(ctx context.Context, paths []string, pretend bool) ([]string, error) {
+func (m *Migrator) Reset(ctx context.Context, opts ResetOptions) ([]string, error) {
+	paths, pretend := opts.Paths, opts.Pretend
 	ran, err := m.repo.GetRan(ctx)
 	if err != nil {
 		return nil, err

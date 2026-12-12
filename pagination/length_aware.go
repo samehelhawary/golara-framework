@@ -54,11 +54,11 @@ type LengthAware[T any] struct {
 }
 
 // NewLengthAware returns a paginator over the items of one page. A
-// currentPage below 1 is resolved from the request in opts.Context (and
+// currentPage below 1 is resolved from the request in ctx (and
 // falls back to 1).
-func NewLengthAware[T any](items []T, total, perPage, currentPage int, opts ...Options) *LengthAware[T] {
+func NewLengthAware[T any](ctx context.Context, items []T, total, perPage, currentPage int, opts ...Options) *LengthAware[T] {
 	o := firstOptions(opts)
-	p := &LengthAware[T]{core: newCore(items, perPage, o), total: total, pageName: pageNameOf(o)}
+	p := &LengthAware[T]{core: newCore(ctx, items, perPage, o), total: total, pageName: pageNameOf(o)}
 	p.lastPage = max(ceilDiv(total, max(perPage, 1)), 1)
 	p.currentPage = resolvePage(p.ctx, currentPage, p.pageName)
 	return p

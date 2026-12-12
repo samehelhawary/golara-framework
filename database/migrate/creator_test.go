@@ -23,7 +23,7 @@ func TestBasicCreateMethodStoresMigrationFile(t *testing.T) {
 	// Source: DatabaseMigrationCreatorTest::testBasicCreateMethodStoresMigrationFile
 	dir := t.TempDir()
 	c := &Creator{Now: fixedNow}
-	p, err := c.Create("create_bar", dir, "", false)
+	p, err := c.Create("create_bar", dir, CreateOptions{})
 	mustNil(t, err)
 	eq(t, p, filepath.Join(dir, "2026_12_09_130405_create_bar.go"))
 	want := `package migrations
@@ -57,7 +57,7 @@ func TestBasicCreateMethodCallsPostCreateHooks(t *testing.T) {
 	c := &Creator{Now: fixedNow}
 	var gotTable, gotPath string
 	c.AfterCreate(func(table, path string) { gotTable, gotPath = table, path })
-	p, err := c.Create("create_bar", dir, "baz", false)
+	p, err := c.Create("create_bar", dir, CreateOptions{Table: "baz"})
 	mustNil(t, err)
 	eq(t, gotTable, "baz")
 	eq(t, gotPath, p)
@@ -66,7 +66,7 @@ func TestBasicCreateMethodCallsPostCreateHooks(t *testing.T) {
 func TestTableUpdateMigrationStoresMigrationFile(t *testing.T) {
 	// Source: DatabaseMigrationCreatorTest::testTableUpdateMigrationStoresMigrationFile
 	dir := t.TempDir()
-	p, err := (&Creator{Now: fixedNow}).Create("create_bar", dir, "baz", false)
+	p, err := (&Creator{Now: fixedNow}).Create("create_bar", dir, CreateOptions{Table: "baz"})
 	mustNil(t, err)
 	got := readFile(t, p)
 	if !strings.Contains(got, `return s.Table(ctx, "baz", func(t *schema.Blueprint) {`) || strings.Contains(got, "{{") {
@@ -78,7 +78,7 @@ func TestTableUpdateMigrationStoresMigrationFile(t *testing.T) {
 func TestTableCreationMigrationStoresMigrationFile(t *testing.T) {
 	// Source: DatabaseMigrationCreatorTest::testTableCreationMigrationStoresMigrationFile
 	dir := t.TempDir()
-	p, err := (&Creator{Now: fixedNow}).Create("create_bar", dir, "baz", true)
+	p, err := (&Creator{Now: fixedNow}).Create("create_bar", dir, CreateOptions{Table: "baz", Create: true})
 	mustNil(t, err)
 	want := `package migrations
 
@@ -112,9 +112,9 @@ func TestTableUpdateMigrationWontCreateDuplicateClass(t *testing.T) {
 	// Source: DatabaseMigrationCreatorTest::testTableUpdateMigrationWontCreateDuplicateClass
 	dir := t.TempDir()
 	c := &Creator{Now: fixedNow}
-	_, err := c.Create("migration_creator_fake_migration", dir, "", false)
+	_, err := c.Create("migration_creator_fake_migration", dir, CreateOptions{})
 	mustNil(t, err)
-	_, err = c.Create("migration_creator_fake_migration", dir, "", false)
+	_, err = c.Create("migration_creator_fake_migration", dir, CreateOptions{})
 	if err == nil || err.Error() != "A MigrationCreatorFakeMigration class already exists." {
 		t.Errorf("err = %v", err)
 	}
@@ -124,11 +124,11 @@ func TestMigrationsCreatedWithinTheSameSecondHaveIncreasingDatePrefixes(t *testi
 	// Source: DatabaseMigrationCreatorTest::testMigrationsCreatedWithinTheSameSecondHaveIncreasingDatePrefixes
 	dir := t.TempDir()
 	c := &Creator{Now: fixedNow}
-	a, err := c.Create("first", dir, "", false)
+	a, err := c.Create("first", dir, CreateOptions{})
 	mustNil(t, err)
-	b, err := c.Create("second", dir, "", false)
+	b, err := c.Create("second", dir, CreateOptions{})
 	mustNil(t, err)
-	d, err := c.Create("third", dir, "", false)
+	d, err := c.Create("third", dir, CreateOptions{})
 	mustNil(t, err)
 	eq(t, filepath.Base(a), "2026_12_09_130405_first.go")
 	eq(t, filepath.Base(b), "2026_12_09_130406_second.go")
@@ -139,12 +139,12 @@ func TestCustomStubsAndDefaults(t *testing.T) {
 	dir := t.TempDir()
 	stubs := t.TempDir()
 	mustNil(t, os.WriteFile(filepath.Join(stubs, "migration.create.stub"), []byte("// {{migration}} creates DummyTable / {{table}}\n"), 0o644))
-	p, err := (&Creator{CustomStubPath: stubs, Now: fixedNow}).Create("create_users_table", filepath.Join(dir, "nested"), "users", true)
+	p, err := (&Creator{CustomStubPath: stubs, Now: fixedNow}).Create("create_users_table", filepath.Join(dir, "nested"), CreateOptions{Table: "users", Create: true})
 	mustNil(t, err)
 	eq(t, readFile(t, p), "// 2026_12_09_130405_create_users_table creates users / users\n")
 
 	// Without Now, the current time is used.
-	p, err = (&Creator{}).Create("x", dir, "", false)
+	p, err = (&Creator{}).Create("x", dir, CreateOptions{})
 	mustNil(t, err)
 	if !strings.HasPrefix(filepath.Base(p), time.Now().Format("2006_")) {
 		t.Errorf("path = %s", p)
@@ -153,7 +153,7 @@ func TestCustomStubsAndDefaults(t *testing.T) {
 	// A file in place of the directory fails.
 	file := filepath.Join(dir, "file")
 	mustNil(t, os.WriteFile(file, nil, 0o644))
-	if _, err := (&Creator{}).Create("y", filepath.Join(file, "sub"), "", false); err == nil {
+	if _, err := (&Creator{}).Create("y", filepath.Join(file, "sub"), CreateOptions{}); err == nil {
 		t.Error("expected an error")
 	}
 }

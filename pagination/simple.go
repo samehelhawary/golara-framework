@@ -2,6 +2,7 @@ package pagination
 
 import (
 	"bytes"
+	"context"
 	"strconv"
 )
 
@@ -17,10 +18,10 @@ type Simple[T any] struct {
 // NewSimple returns a paginator over items, which may hold one item more
 // than perPage: that extra item only tells that there is a next page and
 // is dropped. A currentPage below 1 is resolved from the request in
-// opts.Context.
-func NewSimple[T any](items []T, perPage, currentPage int, opts ...Options) *Simple[T] {
+// ctx.
+func NewSimple[T any](ctx context.Context, items []T, perPage, currentPage int, opts ...Options) *Simple[T] {
 	o := firstOptions(opts)
-	p := &Simple[T]{core: newCore(items, perPage, o), pageName: pageNameOf(o)}
+	p := &Simple[T]{core: newCore(ctx, items, perPage, o), pageName: pageNameOf(o)}
 	p.currentPage = resolvePage(p.ctx, currentPage, p.pageName)
 	limit := max(perPage, 0)
 	p.hasMore = len(items) > limit

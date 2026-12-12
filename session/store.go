@@ -353,22 +353,36 @@ func (s *Store) Token() string {
 // RegenerateToken replaces the CSRF token with a new random one.
 func (s *Store) RegenerateToken() { s.Put("_token", str.Random(IDLength)) }
 
-// Migrate gives the session a new ID, keeping its data. When destroy is
-// true the old record is removed from the handler.
-func (s *Store) Migrate(destroy bool) error {
-	if destroy {
-		if err := s.handler.Destroy(s.ctx, s.id); err != nil {
-			return fmt.Errorf("session: destroy: %w", err)
-		}
-	}
+// Migrate gives the session a new ID, keeping its data and leaving the
+// old record in the handler until it expires.
+func (s *Store) Migrate() error {
 	s.id = str.Random(IDLength)
 	return nil
 }
 
+// MigrateAndDestroy is Migrate, removing the old record from the handler
+// first (the source framework's migrate(true)).
+func (s *Store) MigrateAndDestroy() error {
+	if err := s.handler.Destroy(s.ctx, s.id); err != nil {
+		return fmt.Errorf("session: destroy: %w", err)
+	}
+	return s.Migrate()
+}
+
 // Regenerate migrates the session to a new ID and regenerates the CSRF
 // token. Call it after login to prevent session fixation.
-func (s *Store) Regenerate(destroy bool) error {
-	if err := s.Migrate(destroy); err != nil {
+func (s *Store) Regenerate() error {
+	if err := s.Migrate(); err != nil {
+		return err
+	}
+	s.RegenerateToken()
+	return nil
+}
+
+// RegenerateAndDestroy is Regenerate, removing the old record from the
+// handler first (the source framework's regenerate(true)).
+func (s *Store) RegenerateAndDestroy() error {
+	if err := s.MigrateAndDestroy(); err != nil {
 		return err
 	}
 	s.RegenerateToken()
@@ -379,7 +393,7 @@ func (s *Store) Regenerate(destroy bool) error {
 // record.
 func (s *Store) Invalidate() error {
 	s.Flush()
-	return s.Migrate(true)
+	return s.MigrateAndDestroy()
 }
 
 // PreviousURL returns the URL recorded for the previous request.

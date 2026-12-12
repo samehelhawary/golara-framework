@@ -320,7 +320,7 @@ func TestMigrationsCanBeRolledBackAndReset(t *testing.T) {
 
 	_, err = m.Run(ctx, RunOptions{})
 	mustNil(t, err)
-	rolled, err = m.Reset(ctx, nil, false)
+	rolled, err = m.Reset(ctx, ResetOptions{})
 	mustNil(t, err)
 	eq(t, hasTable(t, s, "users"), false)
 	eqSlice(t, rolled, []string{"2016_01_01_100000_create_password_resets_table", "2016_01_01_000000_create_users_table"})
@@ -343,7 +343,7 @@ func TestNothingToDo(t *testing.T) {
 	mustNil(t, err)
 	_, err = m.Rollback(ctx, RollbackOptions{})
 	mustNil(t, err)
-	rolled, err := m.Reset(ctx, nil, false)
+	rolled, err := m.Reset(ctx, ResetOptions{})
 	mustNil(t, err)
 	eq(t, len(rolled), 0)
 	got := out.String()
@@ -384,7 +384,7 @@ func TestMigrationsAcrossMultiplePaths(t *testing.T) {
 	if !strings.Contains(out.String(), "2016_01_01_100000_create_password_resets_table | <fg=yellow;options=bold>Migration not found</>") {
 		t.Errorf("output: %s", out)
 	}
-	rolled, err = m.Reset(ctx, nil, false)
+	rolled, err = m.Reset(ctx, ResetOptions{})
 	mustNil(t, err)
 	eqSlice(t, rolled, []string{"2016_01_01_100000_create_password_resets_table", "2016_01_01_000000_create_users_table", "2016_01_01_200000_create_flights_table"})
 	eq(t, hasTable(t, s, "flights"), false)
@@ -545,7 +545,7 @@ func TestRepositoryErrors(t *testing.T) {
 	if _, err := m.Rollback(ctx, RollbackOptions{}); err == nil {
 		t.Error("Rollback without a migrations table succeeded")
 	}
-	if _, err := m.Reset(ctx, nil, false); err == nil {
+	if _, err := m.Reset(ctx, ResetOptions{}); err == nil {
 		t.Error("Reset without a migrations table succeeded")
 	}
 	if _, err := m.Status(ctx); err == nil {

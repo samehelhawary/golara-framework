@@ -499,7 +499,7 @@ func (c *migrateResetCommand) Handle(ctx context.Context, io *console.IO) error 
 			io.Components().Warn("Migration table not found.")
 			return nil
 		}
-		_, err = m.SetOutput(migrate.ConsoleOutput(io)).Reset(ctx, migrationPaths(io), io.OptionBool("pretend"))
+		_, err = m.SetOutput(migrate.ConsoleOutput(io)).Reset(ctx, migrate.ResetOptions{Paths: migrationPaths(io), Pretend: io.OptionBool("pretend")})
 		return err
 	})
 }

@@ -126,14 +126,14 @@ func links(c *http.Ctx) error {
 
 ## Manual paginators
 
-`pagination.NewLengthAware(items, total, perPage, currentPage, opts)`, `pagination.NewSimple` and `pagination.NewCursorPaginator` build paginators from items you already have:
+`pagination.NewLengthAware(ctx, items, total, perPage, currentPage, opts)`, `pagination.NewSimple` and `pagination.NewCursorPaginator` build paginators from items you already have:
 
 ```go
 func manual(c *http.Ctx, all []string) error {
 	perPage, page := 10, pagination.ResolveCurrentPage(c, "page")
 	start := min((page-1)*perPage, len(all))
 	end := min(start+perPage, len(all))
-	p := pagination.NewLengthAware(all[start:end], len(all), perPage, page, pagination.Options{Path: "/items"})
+	p := pagination.NewLengthAware(c.Context(), all[start:end], len(all), perPage, page, pagination.Options{Path: "/items"})
 	return c.JSON(200, p)
 }
 ```

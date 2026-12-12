@@ -35,7 +35,7 @@ func jsonOf(t *testing.T, v any) string {
 // --- LengthAwarePaginatorTest ----------------------------------------------
 
 func lap() *LengthAware[string] {
-	return NewLengthAware([]string{"item1", "item2", "item3", "item4"}, 4, 2, 2, Options{OnEachSide: 5})
+	return NewLengthAware(context.Background(), []string{"item1", "item2", "item3", "item4"}, 4, 2, 2, Options{OnEachSide: 5})
 }
 
 // Source: LengthAwarePaginatorTest::testLengthAwarePaginatorGetAndSetPageName
@@ -61,7 +61,7 @@ func TestLengthAwarePageInformation(t *testing.T) {
 
 // Source: LengthAwarePaginatorTest::testLengthAwarePaginatorSetCorrectInformationWithNoItems
 func TestLengthAwareNoItems(t *testing.T) {
-	p := NewLengthAware([]string{}, 0, 2, 1)
+	p := NewLengthAware(context.Background(), []string{}, 0, 2, 1)
 	eq(t, "last", p.LastPage(), 1)
 	eq(t, "current", p.CurrentPage(), 1)
 	eq(t, "has pages", p.HasPages(), false)
@@ -73,17 +73,17 @@ func TestLengthAwareNoItems(t *testing.T) {
 
 // Source: LengthAwarePaginatorTest::testLengthAwarePaginatorDoesNotDivideByZeroWhenPerPageIsZero
 func TestLengthAwarePerPageZero(t *testing.T) {
-	p := NewLengthAware([]string{"item1", "item2", "item3", "item4"}, 4, 0, 1)
+	p := NewLengthAware(context.Background(), []string{"item1", "item2", "item3", "item4"}, 4, 0, 1)
 	eq(t, "last", p.LastPage(), 4)
 	eq(t, "per page", p.PerPage(), 0)
 }
 
 // Source: LengthAwarePaginatorTest::testLengthAwarePaginatorOnFirstAndLastPage
 func TestLengthAwareFirstAndLastPage(t *testing.T) {
-	p := NewLengthAware([]string{"1", "2", "3", "4"}, 4, 2, 2)
+	p := NewLengthAware(context.Background(), []string{"1", "2", "3", "4"}, 4, 2, 2)
 	eq(t, "on last", p.OnLastPage(), true)
 	eq(t, "on first", p.OnFirstPage(), false)
-	p = NewLengthAware([]string{"1", "2", "3", "4"}, 4, 2, 1)
+	p = NewLengthAware(context.Background(), []string{"1", "2", "3", "4"}, 4, 2, 1)
 	eq(t, "on last", p.OnLastPage(), false)
 	eq(t, "on first", p.OnFirstPage(), true)
 }
@@ -115,7 +115,7 @@ func TestLengthAwareOptions(t *testing.T) {
 }
 
 func TestLengthAwareAppendsAndFragment(t *testing.T) {
-	p := NewLengthAware(items(3), 30, 3, 2, Options{Path: "/users/", Query: []Param{{"q", "a b"}}})
+	p := NewLengthAware(context.Background(), items(3), 30, 3, 2, Options{Path: "/users/", Query: []Param{{"q", "a b"}}})
 	p.Appends("sort", "name").Appends("page", 9).Appends("tags", []string{"x", "y"}).WithFragment("list")
 	eq(t, "path", p.Path(), "/users")
 	eq(t, "url", p.URL(3), "/users?q=a%20b&sort=name&tags%5B0%5D=x&tags%5B1%5D=y&page=3#list")
@@ -130,7 +130,7 @@ func TestLengthAwareAppendsAndFragment(t *testing.T) {
 // --- JSON ---------------------------------------------------------------------
 
 func TestLengthAwareJSON(t *testing.T) {
-	p := NewLengthAware([]map[string]any{{"id": 3}, {"id": 4}}, 5, 2, 2, Options{Path: "http://x.test/users"})
+	p := NewLengthAware(context.Background(), []map[string]any{{"id": 3}, {"id": 4}}, 5, 2, 2, Options{Path: "http://x.test/users"})
 	want := `{"current_page":2,"data":[{"id":3},{"id":4}],"first_page_url":"http://x.test/users?page=1","from":3,"last_page":3,` +
 		`"last_page_url":"http://x.test/users?page=3","links":[` +
 		`{"url":"http://x.test/users?page=1","label":"&laquo; Previous","page":1,"active":false},` +
@@ -142,7 +142,7 @@ func TestLengthAwareJSON(t *testing.T) {
 		`"prev_page_url":"http://x.test/users?page=1","to":4,"total":5}`
 	eq(t, "json", jsonOf(t, p), want)
 
-	empty := NewLengthAware[int](nil, 0, 15, 1)
+	empty := NewLengthAware[int](context.Background(), nil, 0, 15, 1)
 	eq(t, "empty json", jsonOf(t, empty), `{"current_page":1,"data":[],"first_page_url":"/?page=1","from":null,"last_page":1,`+
 		`"last_page_url":"/?page=1","links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},`+
 		`{"url":"/?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],`+
@@ -150,7 +150,7 @@ func TestLengthAwareJSON(t *testing.T) {
 }
 
 func TestLinkCollectionWithSeparators(t *testing.T) {
-	p := NewLengthAware(items(1), 20, 1, 10)
+	p := NewLengthAware(context.Background(), items(1), 20, 1, 10)
 	var labels []string
 	for _, l := range p.LinkCollection() {
 		labels = append(labels, l.Label)
@@ -164,7 +164,7 @@ func TestLinkCollectionWithSeparators(t *testing.T) {
 
 // Source: PaginatorTest::testSimplePaginatorReturnsRelevantContextInformation
 func TestSimpleContextInformation(t *testing.T) {
-	p := NewSimple([]string{"item3", "item4", "item5"}, 2, 2)
+	p := NewSimple(context.Background(), []string{"item3", "item4", "item5"}, 2, 2)
 	eq(t, "current", p.CurrentPage(), 2)
 	eq(t, "has pages", p.HasPages(), true)
 	eq(t, "has more", p.HasMorePages(), true)
@@ -180,7 +180,7 @@ func TestSimpleContextInformation(t *testing.T) {
 // testItRetrievesThePaginatorOptions
 func TestSimpleTrailingSlash(t *testing.T) {
 	for _, path := range []string{"http://website.com/test/", "http://website.com/test"} {
-		p := NewSimple([]string{"item1", "item2", "item3"}, 2, 2, Options{Path: path})
+		p := NewSimple(context.Background(), []string{"item1", "item2", "item3"}, 2, 2, Options{Path: path})
 		eq(t, "prev", p.PreviousPageURL(), "http://website.com/test?page=1")
 		eq(t, "path", p.Path(), "http://website.com/test")
 		eq(t, "options", p.Options().Path, path)
@@ -189,7 +189,7 @@ func TestSimpleTrailingSlash(t *testing.T) {
 
 // Source: PaginatorTest::testCanTransformPaginatorItems
 func TestSimpleThrough(t *testing.T) {
-	p := NewSimple([]string{"item1", "item2", "item3"}, 3, 1, Options{Path: "http://website.com/test"})
+	p := NewSimple(context.Background(), []string{"item1", "item2", "item3"}, 3, 1, Options{Path: "http://website.com/test"})
 	p.Through(func(s string) string { return s[4:5] })
 	if !slices.Equal(p.Items(), []string{"1", "2", "3"}) {
 		t.Errorf("items = %v", p.Items())
@@ -201,7 +201,7 @@ func TestSimpleThrough(t *testing.T) {
 
 // Source: PaginatorTest::testPaginatorToJson
 func TestSimpleToJSON(t *testing.T) {
-	p := NewSimple([]string{"item/1", "item2", "item3"}, 3, 1)
+	p := NewSimple(context.Background(), []string{"item/1", "item2", "item3"}, 3, 1)
 	got := jsonOf(t, p)
 	var m map[string]any
 	if err := json.Unmarshal([]byte(got), &m); err != nil {
@@ -216,12 +216,12 @@ func TestSimpleToJSON(t *testing.T) {
 func TestSimpleResolvesCurrentPage(t *testing.T) {
 	SetCurrentPageResolver(func(_ context.Context, name string) int { return map[string]int{"page": 3, "comments": 2}[name] })
 	t.Cleanup(func() { SetCurrentPageResolver(nil) })
-	p := NewSimple([]string{"item1", "item2", "item3"}, 2, 0, Options{PageName: "comments"})
+	p := NewSimple(context.Background(), []string{"item1", "item2", "item3"}, 2, 0, Options{PageName: "comments"})
 	eq(t, "current", p.CurrentPage(), 2)
 }
 
 func TestSimpleMisc(t *testing.T) {
-	p := NewSimple([]string{"a"}, 2, 1).HasMorePagesWhen(true)
+	p := NewSimple(context.Background(), []string{"a"}, 2, 1).HasMorePagesWhen(true)
 	eq(t, "has more", p.HasMorePages(), true)
 	eq(t, "on last", p.OnLastPage(), false)
 	eq(t, "on first", p.OnFirstPage(), true)
@@ -254,7 +254,7 @@ func rangeInts(a, b int) []int {
 // Source: UrlWindowTest::testPresenterCanDetermineIfThereAreAnyPagesToShow,
 // testPresenterCanGetAUrlRangeForASmallNumberOfUrls
 func TestWindowSmall(t *testing.T) {
-	p := NewLengthAware([]string{"item1", "item2", "item3", "item4"}, 4, 2, 2)
+	p := NewLengthAware(context.Background(), []string{"item1", "item2", "item3", "item4"}, 4, 2, 2)
 	w := p.Window()
 	eq(t, "has pages", w.HasPages(), true)
 	if !slices.Equal(pagesOf(w.First), []int{1, 2}) || w.Slider != nil || w.Last != nil {
@@ -265,15 +265,15 @@ func TestWindowSmall(t *testing.T) {
 
 // Source: UrlWindowTest::testPresenterCanGetAUrlRangeForAWindowOfLinks
 func TestWindowSlider(t *testing.T) {
-	w := NewLengthAware(items(20), 20, 1, 12).Window()
+	w := NewLengthAware(context.Background(), items(20), 20, 1, 12).Window()
 	if !slices.Equal(pagesOf(w.First), []int{1, 2}) || !slices.Equal(pagesOf(w.Slider), rangeInts(9, 15)) || !slices.Equal(pagesOf(w.Last), []int{19, 20}) {
 		t.Errorf("window = %v %v %v", pagesOf(w.First), pagesOf(w.Slider), pagesOf(w.Last))
 	}
-	w = NewLengthAware(items(20), 20, 1, 17).Window()
+	w = NewLengthAware(context.Background(), items(20), 20, 1, 17).Window()
 	if !slices.Equal(pagesOf(w.First), []int{1, 2}) || w.Slider != nil || !slices.Equal(pagesOf(w.Last), rangeInts(11, 20)) {
 		t.Errorf("near end = %v %v %v", pagesOf(w.First), pagesOf(w.Slider), pagesOf(w.Last))
 	}
-	w = NewLengthAware(items(20), 20, 1, 3).Window()
+	w = NewLengthAware(context.Background(), items(20), 20, 1, 3).Window()
 	if !slices.Equal(pagesOf(w.First), rangeInts(1, 10)) || w.Slider != nil || !slices.Equal(pagesOf(w.Last), []int{19, 20}) {
 		t.Errorf("near start = %v %v %v", pagesOf(w.First), pagesOf(w.Slider), pagesOf(w.Last))
 	}
@@ -281,12 +281,12 @@ func TestWindowSlider(t *testing.T) {
 
 // Source: UrlWindowTest::testCustomUrlRangeForAWindowOfLinks
 func TestWindowCustomOnEachSide(t *testing.T) {
-	p := NewLengthAware(items(20), 20, 1, 8).OnEachSide(1)
+	p := NewLengthAware(context.Background(), items(20), 20, 1, 8).OnEachSide(1)
 	w := p.Window()
 	if !slices.Equal(pagesOf(w.First), []int{1, 2}) || !slices.Equal(pagesOf(w.Slider), []int{7, 8, 9}) || !slices.Equal(pagesOf(w.Last), []int{19, 20}) {
 		t.Errorf("window = %v %v %v", pagesOf(w.First), pagesOf(w.Slider), pagesOf(w.Last))
 	}
-	if NewLengthAware(items(1), 1, 1, 1).Window().HasPages() {
+	if NewLengthAware(context.Background(), items(1), 1, 1, 1).Window().HasPages() {
 		t.Error("single page has pages")
 	}
 }
@@ -294,7 +294,7 @@ func TestWindowCustomOnEachSide(t *testing.T) {
 // --- mapping ---------------------------------------------------------------------
 
 func TestMapLengthAware(t *testing.T) {
-	p := NewLengthAware([]int{1, 2}, 4, 2, 1, Options{Path: "/n"})
+	p := NewLengthAware(context.Background(), []int{1, 2}, 4, 2, 1, Options{Path: "/n"})
 	q := MapLengthAware(p, func(n int) string { return strings.Repeat("x", n) })
 	if !slices.Equal(q.Items(), []string{"x", "xx"}) || q.Total() != 4 || q.Path() != "/n" || q.LastPage() != 2 {
 		t.Errorf("mapped = %+v", q)
@@ -302,7 +302,7 @@ func TestMapLengthAware(t *testing.T) {
 	if _, err := MapLengthAwareErr(p, func(int) (string, error) { return "", context.Canceled }); err == nil {
 		t.Error("expected error")
 	}
-	if _, err := MapSimpleErr(NewSimple([]int{1}, 1, 1), func(int) (int, error) { return 0, context.Canceled }); err == nil {
+	if _, err := MapSimpleErr(NewSimple(context.Background(), []int{1}, 1, 1), func(int) (int, error) { return 0, context.Canceled }); err == nil {
 		t.Error("expected error")
 	}
 	l := lap().Through(strings.ToUpper)

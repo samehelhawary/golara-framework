@@ -282,7 +282,7 @@ func TestMySQLJoinLateral(t *testing.T) {
 	b := my().From("users").JoinLateral(sub1, "sub1").JoinLateral(sub2, "sub2")
 	eq(t, b, "select * from `users` inner join lateral (select * from `contacts` where `contracts`.`user_id` = `users`.`id` and `name` = ?) as `sub1` on true "+
 		"inner join lateral (select * from `contacts` where `contracts`.`user_id` = `users`.`id` and `name` = ?) as `sub2` on true", "foo", "bar")
-	if got := b.RawBindings()[BindingJoin]; len(got) != 2 || got[0] != "foo" || got[1] != "bar" {
+	if got := b.BindingsOf(BindingJoin); len(got) != 2 || got[0] != "foo" || got[1] != "bar" {
 		t.Fatalf("join bindings = %v", got)
 	}
 	sqlErr(t, my().From("users").JoinLateral([]string{"foo"}, "sub"), "")
@@ -552,7 +552,7 @@ func TestMySQLUpdateWithJSONPreparesBindings(t *testing.T) {
 func TestMySQLWrappingJSON(t *testing.T) {
 	b := my().Select("*").From("users").Where("items->sku", "=", "foo-bar")
 	eq(t, b, "select * from `users` where json_unquote(json_extract(`items`, '$.\"sku\"')) = ?", "foo-bar")
-	if w := b.RawBindings()[BindingWhere]; len(w) != 1 || w[0] != "foo-bar" {
+	if w := b.BindingsOf(BindingWhere); len(w) != 1 || w[0] != "foo-bar" {
 		t.Fatalf("where bindings = %v", w)
 	}
 	eq(t, my().Select("*").From("users").Where("items->price", "=", 1), "select * from `users` where json_unquote(json_extract(`items`, '$.\"price\"')) = ?")
