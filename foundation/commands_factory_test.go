@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/samehelhawary/golara-framework/foundation/scaffold"
+	"github.com/samehelhawary/golara-framework/internal/scaffold"
 )
 
 // modelsImporter type-checks a generated factory against the real factory

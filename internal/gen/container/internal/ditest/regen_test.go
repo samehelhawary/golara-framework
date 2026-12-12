@@ -3,7 +3,7 @@ package ditest
 import (
 	"testing"
 
-	"github.com/samehelhawary/golara-framework/container/gen"
+	gen "github.com/samehelhawary/golara-framework/internal/gen/container"
 )
 
 func TestGeneratedWiringIsUpToDate(t *testing.T) {
@@ -17,6 +17,6 @@ func TestGeneratedWiringIsUpToDate(t *testing.T) {
 		}
 	}
 	if err := gen.Check(res); err != nil {
-		t.Fatalf("%v (run go test ./container/gen/internal/ditest -update)", err)
+		t.Fatalf("%v (run go test ./internal/gen/container/internal/ditest -update)", err)
 	}
 }

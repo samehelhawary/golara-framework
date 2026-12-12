@@ -11,7 +11,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"github.com/samehelhawary/golara-framework/database/strata"
-	"github.com/samehelhawary/golara-framework/database/strata/gen"
+	gen "github.com/samehelhawary/golara-framework/internal/gen/strata"
 )
 
 func TestGeneratedIsCurrent(t *testing.T) {

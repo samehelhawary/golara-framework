@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/samehelhawary/golara-framework/database/strata/gen"
+	gen "github.com/samehelhawary/golara-framework/internal/gen/strata"
 )
 
 func newGenModelsCmd() *cobra.Command {

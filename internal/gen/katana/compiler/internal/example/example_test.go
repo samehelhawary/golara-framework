@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/samehelhawary/golara-framework/internal/gen/katana/compiler"
 	"github.com/samehelhawary/golara-framework/katana"
-	"github.com/samehelhawary/golara-framework/katana/compiler"
 )
 
 // The checked-in generated code is what golara gen views produces now.

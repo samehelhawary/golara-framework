@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"github.com/samehelhawary/golara-framework/http"
+	gen "github.com/samehelhawary/golara-framework/internal/gen/validation"
 	"github.com/samehelhawary/golara-framework/internal/httpkit"
 	"github.com/samehelhawary/golara-framework/validation"
-	"github.com/samehelhawary/golara-framework/validation/gen"
 )
 
 var httpKit = httpkit.Load[*http.Ctx, http.RouteInfo, http.Session]()

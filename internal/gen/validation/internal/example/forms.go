@@ -2,7 +2,7 @@
 // test checks that the generator output compiles and validates.
 package example
 
-//go:generate go run ../../../../cmd/golara gen rules .
+//go:generate go run ../../../../../cmd/golara gen rules .
 
 // StoreOrder is a form request.
 type StoreOrder struct {

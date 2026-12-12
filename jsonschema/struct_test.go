@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	gen "github.com/samehelhawary/golara-framework/internal/gen/jsonschema"
 	"github.com/samehelhawary/golara-framework/jsonschema"
-	"github.com/samehelhawary/golara-framework/jsonschema/gen"
 	"github.com/samehelhawary/golara-framework/jsonschema/internal/example"
 )
 

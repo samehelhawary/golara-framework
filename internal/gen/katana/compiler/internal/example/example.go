@@ -4,7 +4,7 @@
 // hand-written code.
 package example
 
-//go:generate go run ../../../../cmd/golara gen views .
+//go:generate go run ../../../../../../cmd/golara gen views .
 
 // Item is a row of the list page.
 type Item struct {

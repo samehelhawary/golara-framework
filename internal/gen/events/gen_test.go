@@ -123,7 +123,7 @@ func TestGenerateBuilds(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(tmp) })
-	pkg := module + "/events/gen/" + filepath.Base(tmp)
+	pkg := module + "/internal/gen/events/" + filepath.Base(tmp)
 	write(t, filepath.Join(tmp, "orders", "orders.go"), "package orders\n\ntype Shipped struct{ ID int }\n")
 	write(t, filepath.Join(tmp, "listeners", "listeners.go"), strings.ReplaceAll(listenersSrc, "%[1]s", pkg))
 	write(t, filepath.Join(tmp, "listeners", "listeners_test.go"), "package listeners\n")

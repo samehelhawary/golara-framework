@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/samehelhawary/golara-framework/console"
-	"github.com/samehelhawary/golara-framework/foundation/scaffold"
+	"github.com/samehelhawary/golara-framework/internal/scaffold"
 )
 
 // env is an application directory with the generators registered.
