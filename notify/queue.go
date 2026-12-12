@@ -95,7 +95,7 @@ func Register[N Notification](name string) {
 // queue.UseModels. The name is the type's queue class name.
 func RegisterNotifiable[T any]() {
 	notifiableTypes.add(&registered{
-		name: TypeName(*new(T)),
+		name: typeName(*new(T)),
 		encode: func(v any) ([]byte, error) {
 			return json.Marshal(queue.Model(v.(T)))
 		},
@@ -146,7 +146,7 @@ func encodeNotifiable(v any) (typedValue, error) {
 	}
 	t, ok := notifiableTypes.of(v)
 	if !ok {
-		return typedValue{}, fmt.Errorf("%w: notifiable %s", ErrNotQueueable, TypeName(v))
+		return typedValue{}, fmt.Errorf("%w: notifiable %s", ErrNotQueueable, typeName(v))
 	}
 	data, err := t.encode(v)
 	return typedValue{Type: t.name, Data: data}, err
@@ -155,7 +155,7 @@ func encodeNotifiable(v any) (typedValue, error) {
 func encodeNotification(n Notification) (typedValue, error) {
 	t, ok := notificationTypes.of(n)
 	if !ok {
-		return typedValue{}, fmt.Errorf("%w: notification %s", ErrNotQueueable, TypeName(n))
+		return typedValue{}, fmt.Errorf("%w: notification %s", ErrNotQueueable, typeName(n))
 	}
 	data, err := t.encode(n)
 	return typedValue{Type: t.name, Data: data}, err
@@ -250,7 +250,7 @@ func (j SendQueuedNotifications) DisplayName() string {
 	if t, ok := notificationTypes.of(j.Notification); ok {
 		return t.name
 	}
-	return TypeName(j.Notification)
+	return typeName(j.Notification)
 }
 
 // Failed calls the notification's Failed method, when it has one.

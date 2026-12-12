@@ -51,7 +51,7 @@ func (m *Manager) AuthHandler(c *http.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return WriteResponse(c, res)
+	return writeResponse(c, res)
 }
 
 // UserAuthHandler is the user authentication endpoint, the source
@@ -68,12 +68,12 @@ func (m *Manager) UserAuthHandler(c *http.Ctx) error {
 	if res == nil {
 		return ErrAccessDenied
 	}
-	return WriteResponse(c, res)
+	return writeResponse(c, res)
 }
 
-// WriteResponse writes an auth response: RawJSON as it is, JSONP with its
+// writeResponse writes an auth response: RawJSON as it is, JSONP with its
 // callback, nil as an empty 200 response, anything else as JSON.
-func WriteResponse(c *http.Ctx, res any) error {
+func writeResponse(c *http.Ctx, res any) error {
 	switch r := res.(type) {
 	case nil:
 		return c.String(200, "")

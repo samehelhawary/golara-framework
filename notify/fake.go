@@ -237,7 +237,7 @@ func AssertCount(t TB, f *NotificationFake, n int) {
 
 func typeOf[N any]() string {
 	var n N
-	name := TypeName(n)
+	name := typeName(n)
 	if name == "<nil>" {
 		name = fmt.Sprintf("%T", (*N)(nil))
 	}

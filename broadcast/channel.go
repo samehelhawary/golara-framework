@@ -47,9 +47,9 @@ func EncryptedPrivateOf(m HasBroadcastChannel) Channel {
 	return EncryptedPrivate(m.BroadcastChannel())
 }
 
-// Names returns the names of channels, the source framework's
+// channelNames returns the names of channels, the source framework's
 // formatChannels.
-func Names(channels []Channel) []string {
+func channelNames(channels []Channel) []string {
 	out := make([]string, len(channels))
 	for i, c := range channels {
 		out[i] = c.Name

@@ -34,22 +34,22 @@ func (SchemaGrammar) FluentCommands() []string { return ssFluentCommands }
 // SupportsSchemaTransactions returns true.
 func (SchemaGrammar) SupportsSchemaTransactions() bool { return true }
 
-// QuoteString quotes s as a Unicode string literal (N'...'), without
+// quoteString quotes s as a Unicode string literal (N'...'), without
 // escaping, as the source framework does.
-func QuoteString(s string) string { return "N'" + s + "'" }
+func quoteString(s string) string { return "N'" + s + "'" }
 
-// QuoteStrings quotes each string and joins them with ", ".
-func QuoteStrings(ss []string) string {
+// quoteStrings quotes each string and joins them with ", ".
+func quoteStrings(ss []string) string {
 	q := make([]string, len(ss))
 	for i, s := range ss {
-		q[i] = QuoteString(s)
+		q[i] = quoteString(s)
 	}
 	return strings.Join(q, ", ")
 }
 
 func schemaOrCurrent(schemaName string) string {
 	if schemaName != "" {
-		return QuoteString(schemaName)
+		return quoteString(schemaName)
 	}
 	return "schema_name()"
 }
@@ -59,9 +59,9 @@ func schemaWhere(schemas []string, column string) string {
 	case 0:
 		return ""
 	case 1:
-		return " and " + column + " = " + QuoteString(schemas[0])
+		return " and " + column + " = " + quoteString(schemas[0])
 	default:
-		return " and " + column + " in (" + QuoteStrings(schemas) + ")"
+		return " and " + column + " in (" + quoteStrings(schemas) + ")"
 	}
 }
 
@@ -77,7 +77,7 @@ func (SchemaGrammar) CompileTableExists(_ *schema.Compiler, schemaName, table st
 	if schemaName != "" {
 		name = schemaName + "." + table
 	}
-	return "select (case when object_id(" + QuoteString(name) + ", 'U') is null then 0 else 1 end) as [exists]"
+	return "select (case when object_id(" + quoteString(name) + ", 'U') is null then 0 else 1 end) as [exists]"
 }
 
 // CompileTables lists the tables with their size.
@@ -116,7 +116,7 @@ func (SchemaGrammar) CompileColumns(_ *schema.Compiler, schemaName, table string
 		"left join sys.default_constraints def on col.default_object_id = def.object_id and col.object_id = def.parent_object_id " +
 		"left join sys.extended_properties as prop on obj.object_id = prop.major_id and col.column_id = prop.minor_id and prop.name = 'MS_Description' " +
 		"left join sys.computed_columns as com on col.column_id = com.column_id and col.object_id = com.object_id " +
-		"where obj.type in ('U', 'V') and obj.name = " + QuoteString(table) + " and scm.name = " + schemaOrCurrent(schemaName) + " " +
+		"where obj.type in ('U', 'V') and obj.name = " + quoteString(table) + " and scm.name = " + schemaOrCurrent(schemaName) + " " +
 		"order by col.column_id"
 }
 
@@ -129,7 +129,7 @@ func (SchemaGrammar) CompileIndexes(_ *schema.Compiler, schemaName, table string
 		"join sys.schemas as scm on tbl.schema_id = scm.schema_id " +
 		"join sys.index_columns as idxcol on idx.object_id = idxcol.object_id and idx.index_id = idxcol.index_id " +
 		"join sys.columns as col on idxcol.object_id = col.object_id and idxcol.column_id = col.column_id " +
-		"where tbl.name = " + QuoteString(table) + " and scm.name = " + schemaOrCurrent(schemaName) + " " +
+		"where tbl.name = " + quoteString(table) + " and scm.name = " + schemaOrCurrent(schemaName) + " " +
 		"group by idx.name, idx.type_desc, idx.is_unique, idx.is_primary_key"
 }
 
@@ -149,7 +149,7 @@ func (SchemaGrammar) CompileForeignKeys(_ *schema.Compiler, schemaName, table st
 		"join sys.tables as ft on ft.object_id = fk.referenced_object_id " +
 		"join sys.schemas as fs on ft.schema_id = fs.schema_id " +
 		"join sys.columns as fc on fkc.referenced_object_id = fc.object_id and fkc.referenced_column_id = fc.column_id " +
-		"where lt.name = " + QuoteString(table) + " and ls.name = " + schemaOrCurrent(schemaName) + " " +
+		"where lt.name = " + quoteString(table) + " and ls.name = " + schemaOrCurrent(schemaName) + " " +
 		"group by fk.name, fs.name, ft.name, fk.update_referential_action_desc, fk.delete_referential_action_desc"
 }
 
@@ -205,7 +205,7 @@ func (g SchemaGrammar) CompileCommand(c *schema.Compiler, bp *schema.Blueprint, 
 	case schema.CmdAdd:
 		return one("alter table " + table() + " add " + schema.ColumnSQL(c, bp, cmd.Column))
 	case schema.CmdRenameColumn:
-		return one("sp_rename " + QuoteString(table()+"."+c.Wrap(cmd.From)) + ", " + c.Wrap(cmd.To) + ", N'COLUMN'")
+		return one("sp_rename " + quoteString(table()+"."+c.Wrap(cmd.From)) + ", " + c.Wrap(cmd.To) + ", N'COLUMN'")
 	case schema.CmdChange:
 		return []string{
 			g.CompileDropDefaultConstraint(c, bp, cmd),
@@ -228,7 +228,7 @@ func (g SchemaGrammar) CompileCommand(c *schema.Compiler, bp *schema.Blueprint, 
 	case schema.CmdDrop:
 		return one("drop table " + table())
 	case schema.CmdDropIfExists:
-		return one("if object_id(" + QuoteString(table()) + ", 'U') is not null drop table " + table())
+		return one("if object_id(" + quoteString(table()) + ", 'U') is not null drop table " + table())
 	case schema.CmdDropColumn:
 		return one(g.CompileDropDefaultConstraint(c, bp, cmd) + ";alter table " + table() + " drop column " + strings.Join(c.WrapArray(cmd.Columns), ", "))
 	case schema.CmdDropPrimary, schema.CmdDropForeign:
@@ -236,9 +236,9 @@ func (g SchemaGrammar) CompileCommand(c *schema.Compiler, bp *schema.Blueprint, 
 	case schema.CmdDropUnique, schema.CmdDropIndex, schema.CmdDropSpatialIndex:
 		return one("drop index " + c.Wrap(cmd.Index) + " on " + table())
 	case schema.CmdRename:
-		return one("sp_rename " + QuoteString(table()) + ", " + c.WrapTable(cmd.To))
+		return one("sp_rename " + quoteString(table()) + ", " + c.WrapTable(cmd.To))
 	case schema.CmdRenameIndex:
-		return one("sp_rename " + QuoteString(table()+"."+c.Wrap(cmd.From)) + ", " + c.Wrap(cmd.To) + ", N'INDEX'")
+		return one("sp_rename " + quoteString(table()+"."+c.Wrap(cmd.From)) + ", " + c.Wrap(cmd.To) + ", N'INDEX'")
 	}
 	return g.BaseGrammar.CompileCommand(c, bp, cmd)
 }
@@ -263,7 +263,7 @@ func (SchemaGrammar) CompileDropDefaultConstraint(c *schema.Compiler, bp *schema
 	}
 	columns := "'" + strings.Join(names, "', '") + "'"
 	table := c.WrapTable(bp)
-	tableName := QuoteString(table)
+	tableName := quoteString(table)
 
 	var sb strings.Builder
 	sb.WriteString("DECLARE @sql NVARCHAR(MAX) = '';")
@@ -324,7 +324,7 @@ func (g SchemaGrammar) ColumnType(c *schema.Compiler, col *schema.ColumnDefiniti
 	case "boolean":
 		return "bit"
 	case "enum":
-		return fmt.Sprintf(`nvarchar(255) check ("%s" in (%s))`, col.Name, QuoteStrings(col.Allowed))
+		return fmt.Sprintf(`nvarchar(255) check ("%s" in (%s))`, col.Name, quoteStrings(col.Allowed))
 	case "date":
 		if col.UseCurrentValue {
 			col.DefaultValue = database.Raw("CAST(GETDATE() AS DATE)")

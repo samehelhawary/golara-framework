@@ -611,7 +611,7 @@ func TestChannels(t *testing.T) {
 	if mc := a.(*MailChannel); mc.Mail() != mail.Default() {
 		t.Error("default mail manager")
 	}
-	if TypeName(&testUser{}) != "notify.testUser" || baseName(invoicePaid{}) != "invoicePaid" {
+	if typeName(&testUser{}) != "notify.testUser" || baseName(invoicePaid{}) != "invoicePaid" {
 		t.Error("type names")
 	}
 	if _, err := (&MailChannel{Mail: func() *mail.Manager { return nil }}).Send(context.Background(), Delivery{Notification: invoicePaid{}}); !errors.Is(err, mail.ErrNoManager) {

@@ -88,9 +88,9 @@ func IsBroadcast(event any) bool {
 	return ok
 }
 
-// EventName returns the name an event is broadcast as: BroadcastAs, else
+// eventName returns the name an event is broadcast as: BroadcastAs, else
 // its Go type name ("orders.OrderShipped").
-func EventName(ev ShouldBroadcast) string {
+func eventName(ev ShouldBroadcast) string {
 	if n, ok := ev.(Namer); ok {
 		return n.BroadcastAs()
 	}
@@ -99,10 +99,10 @@ func EventName(ev ShouldBroadcast) string {
 
 func typeName(v any) string { return strings.TrimPrefix(fmt.Sprintf("%T", v), "*") }
 
-// Payload returns the payload of an event: BroadcastWith (plus the
+// payloadOf returns the payload of an event: BroadcastWith (plus the
 // "socket" key), else the event's JSON object (plus "socket"). socket is
 // the socket ID to exclude, "" for none.
-func Payload(ev ShouldBroadcast, socket string) (map[string]any, error) {
+func payloadOf(ev ShouldBroadcast, socket string) (map[string]any, error) {
 	var payload map[string]any
 	if p, ok := ev.(Payloader); ok {
 		if with := p.BroadcastWith(); with != nil {
@@ -147,11 +147,11 @@ type Delivery struct {
 	Payload    map[string]any `json:"payload"`
 }
 
-// Render computes what an event broadcasts: its name and one delivery per
+// render computes what an event broadcasts: its name and one delivery per
 // connection (BroadcastEvent::handle). connections overrides the event's
 // (nil keeps them). An event without channels renders no deliveries.
-func Render(ev ShouldBroadcast, socket string, connections []string) (name string, deliveries []Delivery, err error) {
-	name = EventName(ev)
+func render(ev ShouldBroadcast, socket string, connections []string) (name string, deliveries []Delivery, err error) {
+	name = eventName(ev)
 	channels := ev.BroadcastOn()
 	if len(channels) == 0 {
 		return name, nil, nil
@@ -164,15 +164,15 @@ func Render(ev ShouldBroadcast, socket string, connections []string) (name strin
 	if len(connections) == 0 {
 		connections = []string{""}
 	}
-	payload, err := Payload(ev, socket)
+	payload, err := payloadOf(ev, socket)
 	if err != nil {
 		return name, nil, err
 	}
 	for _, conn := range connections {
-		d := Delivery{Connection: conn, Channels: Names(channels), Payload: payload}
+		d := Delivery{Connection: conn, Channels: channelNames(channels), Payload: payload}
 		if cc, ok := ev.(ConnectionChanneler); ok {
 			if chs := cc.BroadcastOnConnection(conn); chs != nil {
-				d.Channels = Names(chs)
+				d.Channels = channelNames(chs)
 			}
 		}
 		if cp, ok := ev.(ConnectionPayloader); ok {
@@ -249,7 +249,7 @@ func (j *Job) Handle(ctx context.Context) error {
 		for _, d := range j.Deliveries {
 			conns = append(conns, d.Connection)
 		}
-		if _, deliveries, err = Render(ev, j.Socket, conns); err != nil {
+		if _, deliveries, err = render(ev, j.Socket, conns); err != nil {
 			return err
 		}
 	}
@@ -425,11 +425,11 @@ func eventTypeOf(ev any) (*eventType, bool) {
 	return nil, false
 }
 
-// NewJob builds the broadcast job of an event: a UniqueJob for a
+// newJob builds the broadcast job of an event: a UniqueJob for a
 // queue.ShouldBeUnique event, else a Job. socket is the socket to exclude
 // and connections overrides the event's connections (nil keeps them).
-func NewJob(ev ShouldBroadcast, socket string, connections []string) (queue.Handler, error) {
-	name, deliveries, err := Render(ev, socket, connections)
+func newJob(ev ShouldBroadcast, socket string, connections []string) (queue.Handler, error) {
+	name, deliveries, err := render(ev, socket, connections)
 	if err != nil {
 		return nil, err
 	}

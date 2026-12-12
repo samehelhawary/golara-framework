@@ -119,24 +119,24 @@ func (c *Compiler) ColumnizeStrings(cols []string) string { return c.Columnize(t
 // Value returns the SQL of an expression, or v as a string.
 func (c *Compiler) Value(v any) string { return c.q.Value(v) }
 
-// QuoteString quotes s with single quotes, as the source framework does
+// quoteString quotes s with single quotes, as the source framework does
 // (without escaping).
-func QuoteString(s string) string { return "'" + s + "'" }
+func quoteString(s string) string { return "'" + s + "'" }
 
-// QuoteStrings quotes each string and joins them with ", ".
-func QuoteStrings(ss []string) string {
+// quoteStrings quotes each string and joins them with ", ".
+func quoteStrings(ss []string) string {
 	q := make([]string, len(ss))
 	for i, s := range ss {
-		q[i] = QuoteString(s)
+		q[i] = quoteString(s)
 	}
 	return strings.Join(q, ", ")
 }
 
-// EscapeString doubles the single quotes of s and wraps it in quotes.
-func EscapeString(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+// escapeString doubles the single quotes of s and wraps it in quotes.
+func escapeString(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
-// PrefixArray prepends prefix and a space to each value.
-func PrefixArray(prefix string, values []string) []string {
+// prefixArray prepends prefix and a space to each value.
+func prefixArray(prefix string, values []string) []string {
 	out := make([]string, len(values))
 	for i, v := range values {
 		out[i] = prefix + " " + v
@@ -157,7 +157,7 @@ func (c *Compiler) DefaultValue(v any) string {
 		}
 		return "'0'"
 	case string:
-		return EscapeString(x)
+		return escapeString(x)
 	case driver.Valuer:
 		dv, err := x.Value()
 		if err != nil {
@@ -166,11 +166,11 @@ func (c *Compiler) DefaultValue(v any) string {
 		}
 		return c.DefaultValue(dv)
 	case fmt.Stringer:
-		return EscapeString(x.String())
+		return escapeString(x.String())
 	case []byte:
-		return EscapeString(string(x))
+		return escapeString(string(x))
 	default:
-		return EscapeString(fmt.Sprint(x))
+		return escapeString(fmt.Sprint(x))
 	}
 }
 
@@ -222,8 +222,8 @@ func (e *UnsupportedError) Error() string {
 	return "schema: this database driver does not support " + e.Feature
 }
 
-// Unsupported returns an *UnsupportedError for feature.
-func Unsupported(feature string) error { return &UnsupportedError{Feature: feature} }
+// errUnsupported returns an *UnsupportedError for feature.
+func errUnsupported(feature string) error { return &UnsupportedError{Feature: feature} }
 
 // BaseGrammar is the shared schema grammar. Used alone it quotes
 // identifiers with double quotes and compiles only the commands every
@@ -253,15 +253,15 @@ func (g BaseGrammar) CompileCommand(c *Compiler, bp *Blueprint, cmd *Command) []
 	case CmdForeign:
 		return []string{g.CompileForeign(c, bp, cmd)}
 	case CmdChange:
-		c.Fail(Unsupported("modifying columns"))
+		c.Fail(errUnsupported("modifying columns"))
 	case CmdFulltext:
-		c.Fail(Unsupported("fulltext index creation"))
+		c.Fail(errUnsupported("fulltext index creation"))
 	case CmdDropFullText:
-		c.Fail(Unsupported("fulltext index removal"))
+		c.Fail(errUnsupported("fulltext index removal"))
 	case CmdDropForeign:
-		c.Fail(Unsupported("dropping foreign keys"))
+		c.Fail(errUnsupported("dropping foreign keys"))
 	case CmdVectorIndex, CmdDropVectorIndex:
-		c.Fail(Unsupported("vector indexes"))
+		c.Fail(errUnsupported("vector indexes"))
 	}
 	return nil
 }
@@ -301,13 +301,13 @@ func (BaseGrammar) ColumnType(c *Compiler, col *ColumnDefinition) string {
 	case "raw":
 		return col.Definition
 	case "computed":
-		c.Fail(Unsupported("the computed type"))
+		c.Fail(errUnsupported("the computed type"))
 	case "vector":
-		c.Fail(Unsupported("the vector type"))
+		c.Fail(errUnsupported("the vector type"))
 	case "tsvector":
-		c.Fail(Unsupported("the tsvector type"))
+		c.Fail(errUnsupported("the tsvector type"))
 	default:
-		c.Fail(Unsupported("the " + col.Type + " type"))
+		c.Fail(errUnsupported("the " + col.Type + " type"))
 	}
 	return ""
 }
@@ -327,7 +327,7 @@ func (BaseGrammar) CompileDropDatabaseIfExists(c *Compiler, name string) string 
 
 // CompileSchemas fails: the base grammar cannot list schemas.
 func (BaseGrammar) CompileSchemas(c *Compiler) string {
-	c.Fail(Unsupported("retrieving schemas"))
+	c.Fail(errUnsupported("retrieving schemas"))
 	return ""
 }
 
@@ -336,49 +336,49 @@ func (BaseGrammar) CompileTableExists(*Compiler, string, string) string { return
 
 // CompileTables fails.
 func (BaseGrammar) CompileTables(c *Compiler, _ []string) string {
-	c.Fail(Unsupported("retrieving tables"))
+	c.Fail(errUnsupported("retrieving tables"))
 	return ""
 }
 
 // CompileViews fails.
 func (BaseGrammar) CompileViews(c *Compiler, _ []string) string {
-	c.Fail(Unsupported("retrieving views"))
+	c.Fail(errUnsupported("retrieving views"))
 	return ""
 }
 
 // CompileTypes fails.
 func (BaseGrammar) CompileTypes(c *Compiler, _ []string) string {
-	c.Fail(Unsupported("retrieving user-defined types"))
+	c.Fail(errUnsupported("retrieving user-defined types"))
 	return ""
 }
 
 // CompileColumns fails.
 func (BaseGrammar) CompileColumns(c *Compiler, _, _ string) string {
-	c.Fail(Unsupported("retrieving columns"))
+	c.Fail(errUnsupported("retrieving columns"))
 	return ""
 }
 
 // CompileIndexes fails.
 func (BaseGrammar) CompileIndexes(c *Compiler, _, _ string) string {
-	c.Fail(Unsupported("retrieving indexes"))
+	c.Fail(errUnsupported("retrieving indexes"))
 	return ""
 }
 
 // CompileForeignKeys fails.
 func (BaseGrammar) CompileForeignKeys(c *Compiler, _, _ string) string {
-	c.Fail(Unsupported("retrieving foreign keys"))
+	c.Fail(errUnsupported("retrieving foreign keys"))
 	return ""
 }
 
 // CompileEnableForeignKeyConstraints fails.
 func (BaseGrammar) CompileEnableForeignKeyConstraints(c *Compiler) string {
-	c.Fail(Unsupported("enabling foreign key constraints"))
+	c.Fail(errUnsupported("enabling foreign key constraints"))
 	return ""
 }
 
 // CompileDisableForeignKeyConstraints fails.
 func (BaseGrammar) CompileDisableForeignKeyConstraints(c *Compiler) string {
-	c.Fail(Unsupported("disabling foreign key constraints"))
+	c.Fail(errUnsupported("disabling foreign key constraints"))
 	return ""
 }
 
@@ -387,7 +387,7 @@ func (BaseGrammar) CompileDisableForeignKeyConstraints(c *Compiler) string {
 // ColumnSQL returns a column definition: the wrapped name, the type and
 // the modifiers.
 func ColumnSQL(c *Compiler, bp *Blueprint, col *ColumnDefinition) string {
-	return AddModifiers(c, bp, col, c.Wrap(col)+" "+c.G.ColumnType(c, col))
+	return addModifiers(c, bp, col, c.Wrap(col)+" "+c.G.ColumnType(c, col))
 }
 
 // ColumnsSQL returns the definitions of the blueprint's added columns.
@@ -400,8 +400,8 @@ func ColumnsSQL(c *Compiler, bp *Blueprint) []string {
 	return out
 }
 
-// AddModifiers appends the grammar's modifiers to sql.
-func AddModifiers(c *Compiler, bp *Blueprint, col *ColumnDefinition, sql string) string {
+// addModifiers appends the grammar's modifiers to sql.
+func addModifiers(c *Compiler, bp *Blueprint, col *ColumnDefinition, sql string) string {
 	for _, m := range c.G.Modifiers() {
 		for _, part := range c.G.Modify(c, bp, col, m) {
 			sql += part
@@ -410,10 +410,10 @@ func AddModifiers(c *Compiler, bp *Blueprint, col *ColumnDefinition, sql string)
 	return sql
 }
 
-// CompareVersions compares dotted version strings numerically like PHP's
+// compareVersions compares dotted version strings numerically like PHP's
 // version_compare for plain versions: -1, 0 or 1. Text after the numbers
 // ("17.2 (Debian)", "10.11.6-MariaDB") is ignored.
-func CompareVersions(a, b string) int {
+func compareVersions(a, b string) int {
 	pa, pb := versionParts(a), versionParts(b)
 	for i := 0; i < len(pa) || i < len(pb); i++ {
 		var x, y int
@@ -452,6 +452,6 @@ func versionParts(v string) []int {
 	return out
 }
 
-// VersionLess reports whether a known version v is lower than w. An empty
+// versionLess reports whether a known version v is lower than w. An empty
 // (unknown) version is never lower.
-func VersionLess(v, w string) bool { return v != "" && CompareVersions(v, w) < 0 }
+func versionLess(v, w string) bool { return v != "" && compareVersions(v, w) < 0 }

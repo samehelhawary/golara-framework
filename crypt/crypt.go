@@ -286,7 +286,7 @@ func (e *Encrypter) DecryptString(s string) (string, error) {
 // (s:N:"...";), the same as the source framework's encrypt($string). Use it
 // only for interop with a PHP app that calls decrypt() with unserialize.
 func (e *Encrypter) EncryptPHPString(s string) (string, error) {
-	return e.EncryptString(PHPSerializeString(s))
+	return e.EncryptString(phpSerializeString(s))
 }
 
 // DecryptPHPString decrypts a payload made by the source framework's
@@ -297,7 +297,7 @@ func (e *Encrypter) DecryptPHPString(payload string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return PHPUnserializeString(raw)
+	return phpUnserializeString(raw)
 }
 
 func (e *Encrypter) parsePayload(s string) (payload, []byte, error) {
@@ -409,15 +409,15 @@ func marshalPayload(p payload) ([]byte, error) {
 	return bytes.TrimRight(buf.Bytes(), "\n"), nil
 }
 
-// PHPSerializeString returns s in PHP's serialize() string format:
+// phpSerializeString returns s in PHP's serialize() string format:
 // s:<byte length>:"<s>";.
-func PHPSerializeString(s string) string {
+func phpSerializeString(s string) string {
 	return "s:" + strconv.Itoa(len(s)) + `:"` + s + `";`
 }
 
-// PHPUnserializeString reverses PHPSerializeString. It accepts only the
+// phpUnserializeString reverses phpSerializeString. It accepts only the
 // string form.
-func PHPUnserializeString(v string) (string, error) {
+func phpUnserializeString(v string) (string, error) {
 	rest, ok := strings.CutPrefix(v, "s:")
 	if !ok {
 		return "", fmt.Errorf("crypt: not a serialized PHP string")

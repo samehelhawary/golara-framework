@@ -429,7 +429,7 @@ func TestSQLiteInspection(t *testing.T) {
 	if err := b.DropAllTypes(ctx); err == nil {
 		t.Error("dropping types is not supported")
 	}
-	if v := b.ServerVersion(ctx); CompareVersions(v, "3.35") < 0 {
+	if v := b.ServerVersion(ctx); compareVersions(v, "3.35") < 0 {
 		t.Errorf("server version = %q", v)
 	}
 	if s, err := b.CurrentSchemaName(ctx); err != nil || s != "main" {

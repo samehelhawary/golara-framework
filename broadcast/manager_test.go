@@ -107,7 +107,7 @@ func (named) BroadcastAs() string { return "custom.name" }
 // Source: BroadcastEventTest::testBasicEventBroadcastParameterFormatting,
 // testManualParameterSpecification
 func TestRender(t *testing.T) {
-	name, ds, err := Render(&plain{Name: "a", Count: 1 << 60}, "", nil)
+	name, ds, err := render(&plain{Name: "a", Count: 1 << 60}, "", nil)
 	if err != nil || name != "broadcast.plain" || len(ds) != 1 {
 		t.Fatalf("render = %q %v %v", name, ds, err)
 	}
@@ -115,23 +115,23 @@ func TestRender(t *testing.T) {
 	if !reflect.DeepEqual(ds[0].Payload, want) || !reflect.DeepEqual(ds[0].Channels, []string{"plain"}) || ds[0].Connection != "" {
 		t.Errorf("delivery = %+v", ds[0])
 	}
-	_, ds, _ = Render(shipped{ID: 1, payload: map[string]any{"k": "v"}}, "1.2", nil)
+	_, ds, _ = render(shipped{ID: 1, payload: map[string]any{"k": "v"}}, "1.2", nil)
 	if !reflect.DeepEqual(ds[0].Payload, map[string]any{"k": "v", "socket": "1.2"}) ||
 		!reflect.DeepEqual(ds[0].Channels, []string{"private-orders.1", "all"}) {
 		t.Errorf("manual = %+v", ds[0])
 	}
-	if name, _, _ := Render(named{}, "", nil); name != "custom.name" {
+	if name, _, _ := render(named{}, "", nil); name != "custom.name" {
 		t.Errorf("BroadcastAs = %q", name)
 	}
 	// Without channels nothing is delivered.
-	if _, ds, _ := Render(noChannels{}, "", nil); ds != nil {
+	if _, ds, _ := render(noChannels{}, "", nil); ds != nil {
 		t.Errorf("no channels = %v", ds)
 	}
 	// A non-object event has an empty payload.
-	if _, ds, _ := Render(scalar(3), "", nil); !reflect.DeepEqual(ds[0].Payload, map[string]any{"socket": nil}) {
+	if _, ds, _ := render(scalar(3), "", nil); !reflect.DeepEqual(ds[0].Payload, map[string]any{"socket": nil}) {
 		t.Errorf("scalar = %v", ds[0].Payload)
 	}
-	if _, _, err := Render(broken{}, "", nil); err == nil {
+	if _, _, err := render(broken{}, "", nil); err == nil {
 		t.Error("unencodable event rendered")
 	}
 }
@@ -170,7 +170,7 @@ func (perConnection) BroadcastWithConnection(c string) map[string]any {
 // Source: BroadcastEventTest::testSpecificBroadcasterGiven,
 // testSpecificChannelsPerConnection, testSpecificPayloadPerConnection
 func TestRenderConnections(t *testing.T) {
-	_, ds, err := Render(perConnection{}, "9.9", nil)
+	_, ds, err := render(perConnection{}, "9.9", nil)
 	if err != nil || len(ds) != 2 {
 		t.Fatalf("deliveries = %v %v", ds, err)
 	}
@@ -182,7 +182,7 @@ func TestRenderConnections(t *testing.T) {
 		!reflect.DeepEqual(ds[1].Payload, map[string]any{"b": 2, "socket": "9.9"}) {
 		t.Errorf("log = %+v", ds[1])
 	}
-	_, ds, _ = Render(perConnection{}, "", []string{"x"})
+	_, ds, _ = render(perConnection{}, "", []string{"x"})
 	if len(ds) != 1 || ds[0].Connection != "x" {
 		t.Errorf("via = %+v", ds)
 	}
@@ -256,7 +256,7 @@ func TestQueueOptions(t *testing.T) {
 	if e.size(t, "other", "q1") != 1 {
 		t.Fatal("event connection/queue ignored")
 	}
-	j, err := NewJob(configured{}, "", nil)
+	j, err := newJob(configured{}, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,14 +264,14 @@ func TestQueueOptions(t *testing.T) {
 	if o.Tries != 3 || o.Timeout != time.Minute || o.MaxExceptions != 2 || len(o.Backoff) != 1 || o.DeleteWhenMissingModels {
 		t.Errorf("options = %+v", o)
 	}
-	j, _ = NewJob(plain{}, "", nil)
+	j, _ = newJob(plain{}, "", nil)
 	if o := j.(queue.Configurable).Options(); !o.DeleteWhenMissingModels || o.Tries != 0 {
 		t.Errorf("default options = %+v", o)
 	}
 	if j.(queue.DisplayNamer).DisplayName() != "broadcast.plain" {
 		t.Error("display name")
 	}
-	j, _ = NewJob(afterCommit{}, "", nil)
+	j, _ = newJob(afterCommit{}, "", nil)
 	if o := j.(queue.Configurable).Options(); o.AfterCommit == nil || !*o.AfterCommit {
 		t.Errorf("after commit = %+v", o)
 	}
@@ -290,7 +290,7 @@ func (unique) UniqueFor() time.Duration { return time.Hour }
 
 // Source: BroadcastManagerTest::testUniqueEventsCanBeBroadcast
 func TestUniqueJob(t *testing.T) {
-	j, err := NewJob(unique{plain{Name: "x"}}, "", nil)
+	j, err := newJob(unique{plain{Name: "x"}}, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -387,7 +387,7 @@ func TestRegisteredEvent(t *testing.T) {
 	if msgs := e.rec.Messages(); len(msgs) != 1 || msgs[0].Payload["n"] != 40 {
 		t.Errorf("messages = %+v", msgs)
 	}
-	j, _ := NewJob(registered{N: 1}, "", nil)
+	j, _ := newJob(registered{N: 1}, "", nil)
 	job := j.(*Job)
 	if job.Type != "App.Events.Registered" || string(job.Data) != `{"n":1}` {
 		t.Errorf("job = %+v", job)
@@ -698,7 +698,7 @@ func TestWriteResponse(t *testing.T) {
 	}
 	for _, tc := range cases {
 		c, w := request(t, nil, nil)
-		if err := WriteResponse(c, tc.res); err != nil {
+		if err := writeResponse(c, tc.res); err != nil {
 			t.Fatal(err)
 		}
 		if got := strings.TrimSpace(w.Body.String()); !strings.Contains(got, tc.body) || (tc.body == "" && got != "") {

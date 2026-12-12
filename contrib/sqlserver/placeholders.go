@@ -5,11 +5,11 @@ import (
 	"strings"
 )
 
-// Placeholders converts the "?" placeholders the grammars emit to SQL
-// Server's numbered "@p1", "@p2"... parameters. Placeholders inside string
+// placeholders converts the "?" placeholders the grammars emit to SQL
+// Server's numbered "@p1", "@p2"... parameters. placeholders inside string
 // literals (a doubled quote escapes a quote), bracketed or double-quoted identifiers
 // and comments are left alone, and "??" becomes a literal "?".
-func Placeholders(query string) string {
+func placeholders(query string) string {
 	if strings.IndexByte(query, '?') < 0 {
 		return query
 	}

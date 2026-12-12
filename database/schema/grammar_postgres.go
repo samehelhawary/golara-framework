@@ -50,7 +50,7 @@ func (g PostgresGrammar) CompileSchemas(*Compiler) string {
 
 func pgSchemaOrCurrent(schema string) string {
 	if schema != "" {
-		return QuoteString(schema)
+		return quoteString(schema)
 	}
 	return "current_schema()"
 }
@@ -59,7 +59,7 @@ func pgSchemaOrCurrent(schema string) string {
 func (PostgresGrammar) CompileTableExists(_ *Compiler, schema, table string) string {
 	return fmt.Sprintf("select exists (select 1 from pg_class c, pg_namespace n where "+
 		"n.nspname = %s and c.relname = %s and c.relkind in ('r', 'p') and n.oid = c.relnamespace)",
-		pgSchemaOrCurrent(schema), QuoteString(table))
+		pgSchemaOrCurrent(schema), quoteString(table))
 }
 
 // CompileTables lists the tables.
@@ -100,9 +100,9 @@ func pgSchemaWhere(schemas []string, column string) string {
 	case 0:
 		return column + " <> 'information_schema' and " + column + ` not like 'pg\_%'`
 	case 1:
-		return column + " = " + QuoteString(schemas[0])
+		return column + " = " + quoteString(schemas[0])
 	default:
-		return column + " in (" + QuoteStrings(schemas) + ")"
+		return column + " in (" + quoteStrings(schemas) + ")"
 	}
 }
 
@@ -111,11 +111,11 @@ func pgSchemaWhere(schemas []string, column string) string {
 func (PostgresGrammar) CompileColumns(c *Compiler, schema, table string) string {
 	v := c.ServerVersion()
 	collation := "(select tc.collcollate from pg_catalog.pg_collation tc where tc.oid = a.attcollation) as collation, "
-	if VersionLess(v, "9.1") {
+	if versionLess(v, "9.1") {
 		collation = "null as collation, "
 	}
 	generated := "a.attgenerated as generated, "
-	if VersionLess(v, "12.0") {
+	if versionLess(v, "12.0") {
 		generated = "'' as generated, "
 	}
 	return "select a.attname as name, t.typname as type_name, format_type(a.atttypid, a.atttypmod) as type, " +
@@ -125,7 +125,7 @@ func (PostgresGrammar) CompileColumns(c *Compiler, schema, table string) string 
 		generated +
 		"col_description(c.oid, a.attnum) as comment " +
 		"from pg_attribute a, pg_class c, pg_type t, pg_namespace n " +
-		"where c.relname = " + QuoteString(table) + " and n.nspname = " + pgSchemaOrCurrent(schema) +
+		"where c.relname = " + quoteString(table) + " and n.nspname = " + pgSchemaOrCurrent(schema) +
 		" and a.attnum > 0 and a.attrelid = c.oid and a.atttypid = t.oid and n.oid = c.relnamespace " +
 		"order by a.attnum"
 }
@@ -141,7 +141,7 @@ func (PostgresGrammar) CompileIndexes(_ *Compiler, schema, table string) string 
 		"join pg_am am on am.oid = ic.relam " +
 		"join lateral unnest(i.indkey) with ordinality as indseq(num, ord) on true " +
 		"left join pg_attribute a on a.attrelid = i.indrelid and a.attnum = indseq.num " +
-		"where tc.relname = " + QuoteString(table) + " and tn.nspname = " + pgSchemaOrCurrent(schema) + " " +
+		"where tc.relname = " + quoteString(table) + " and tn.nspname = " + pgSchemaOrCurrent(schema) + " " +
 		"group by ic.relname, am.amname, i.indisunique, i.indisprimary"
 }
 
@@ -160,7 +160,7 @@ func (PostgresGrammar) CompileForeignKeys(_ *Compiler, schema, table string) str
 		"join lateral unnest(c.conkey) with ordinality as conseq(num, ord) on true " +
 		"join pg_attribute la on la.attrelid = c.conrelid and la.attnum = conseq.num " +
 		"join pg_attribute fa on fa.attrelid = c.confrelid and fa.attnum = c.confkey[conseq.ord] " +
-		"where c.contype = 'f' and tc.relname = " + QuoteString(table) + " and tn.nspname = " + pgSchemaOrCurrent(schema) + " " +
+		"where c.contype = 'f' and tc.relname = " + quoteString(table) + " and tn.nspname = " + pgSchemaOrCurrent(schema) + " " +
 		"group by c.conname, fn.nspname, fc.relname, c.confupdtype, c.confdeltype"
 }
 
@@ -236,7 +236,7 @@ func (g PostgresGrammar) CompileCommand(c *Compiler, bp *Blueprint, cmd *Command
 		}
 		parts := make([]string, len(cmd.Columns))
 		for i, col := range cmd.Columns {
-			parts[i] = "to_tsvector(" + QuoteString(lang) + ", " + c.Wrap(col) + ")"
+			parts[i] = "to_tsvector(" + quoteString(lang) + ", " + c.Wrap(col) + ")"
 		}
 		return one("create index " + concurrently(cmd) + c.Wrap(cmd.Index) + " on " + c.WrapTable(bp) +
 			" using gin ((" + strings.Join(parts, " || ") + "))")
@@ -260,7 +260,7 @@ func (g PostgresGrammar) CompileCommand(c *Compiler, bp *Blueprint, cmd *Command
 	case CmdDropIfExists:
 		return one("drop table if exists " + c.WrapTable(bp))
 	case CmdDropColumn:
-		return one("alter table " + c.WrapTable(bp) + " " + strings.Join(PrefixArray("drop column", c.WrapArray(cmd.Columns)), ", "))
+		return one("alter table " + c.WrapTable(bp) + " " + strings.Join(prefixArray("drop column", c.WrapArray(cmd.Columns)), ", "))
 	case CmdDropPrimary:
 		_, table, err := c.Builder.ParseSchemaAndTable(bp.table, "")
 		c.Fail(err)
@@ -280,11 +280,11 @@ func (g PostgresGrammar) CompileCommand(c *Compiler, bp *Blueprint, cmd *Command
 		}
 		comment := "NULL"
 		if col.CommentValue != nil {
-			comment = EscapeString(*col.CommentValue)
+			comment = escapeString(*col.CommentValue)
 		}
 		return one("comment on column " + c.WrapTable(bp) + "." + c.Wrap(col.Name) + " is " + comment)
 	case CmdTableComment:
-		return one("comment on table " + c.WrapTable(bp) + " is " + EscapeString(cmd.Comment))
+		return one("comment on table " + c.WrapTable(bp) + " is " + escapeString(cmd.Comment))
 	}
 	return g.BaseGrammar.CompileCommand(c, bp, cmd)
 }
@@ -364,7 +364,7 @@ func (PostgresGrammar) compileAutoIncrementStartingValues(c *Compiler, bp *Bluep
 		return nil
 	}
 	return []string{fmt.Sprintf("select setval(pg_get_serial_sequence(%s, %s), %d, false)",
-		QuoteString(c.WrapTable(bp)), QuoteString(col.Name), *col.StartingValueValue)}
+		quoteString(c.WrapTable(bp)), quoteString(col.Name), *col.StartingValueValue)}
 }
 
 func (g PostgresGrammar) compileChange(c *Compiler, bp *Blueprint, col *ColumnDefinition) string {
@@ -381,7 +381,7 @@ func (g PostgresGrammar) compileChange(c *Compiler, bp *Blueprint, col *ColumnDe
 		}
 		changes = append(changes, c.G.Modify(c, bp, col, m)...)
 	}
-	return "alter table " + c.WrapTable(bp) + " " + strings.Join(PrefixArray("alter column "+c.Wrap(col), changes), ", ")
+	return "alter table " + c.WrapTable(bp) + " " + strings.Join(prefixArray("alter column "+c.Wrap(col), changes), ", ")
 }
 
 // wrapIndex qualifies an index name with the schema of the blueprint's
@@ -446,7 +446,7 @@ func (g PostgresGrammar) ColumnType(c *Compiler, col *ColumnDefinition) string {
 	case "boolean":
 		return "boolean"
 	case "enum":
-		return fmt.Sprintf(`varchar(255) check ("%s" in (%s))`, col.Name, QuoteStrings(col.Allowed))
+		return fmt.Sprintf(`varchar(255) check ("%s" in (%s))`, col.Name, quoteStrings(col.Allowed))
 	case "json":
 		return "json"
 	case "jsonb":
@@ -581,7 +581,7 @@ func pgGenerated(c *Compiler, col *ColumnDefinition, set bool, expr any, kind st
 			if expr == nil {
 				return []string{"drop expression if exists"}
 			}
-			c.Fail(Unsupported("modifying generated columns"))
+			c.Fail(errUnsupported("modifying generated columns"))
 		}
 		return nil
 	}

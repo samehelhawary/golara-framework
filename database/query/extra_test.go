@@ -283,12 +283,12 @@ func TestGrammarSmallMethods(t *testing.T) {
 	if (PostgresGrammar{}).CompileThreadCount() == "" {
 		t.Fatal("postgres thread count")
 	}
-	if QuoteString("a") != "'a'" || !IsJSONSelector("a->b") {
+	if quoteString("a") != "'a'" || !IsJSONSelector("a->b") {
 		t.Fatal("helpers")
 	}
 	c := NewCompiler(g, "")
-	if got := WrapSegments(c, []string{"a", "b"}); got != `"a"."b"` {
-		t.Fatalf("WrapSegments = %s", got)
+	if got := wrapSegments(c, []string{"a", "b"}); got != `"a"."b"` {
+		t.Fatalf("wrapSegments = %s", got)
 	}
 	field, path := WrapJSONFieldAndPath(c, "meta->tags[0]->name")
 	if field != `"meta"` || path != `, '$."tags"[0]."name"'` {

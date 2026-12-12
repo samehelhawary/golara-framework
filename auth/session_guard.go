@@ -144,7 +144,7 @@ func (g *SessionGuard) User() (Authenticatable, error) {
 	ctx := requestOf(g.c)
 	if s := g.session(); s != nil {
 		if id, ok := s.Get(g.SessionKey()); ok && id != nil && g.provider != nil {
-			u, err := g.provider.RetrieveByID(ctx, NormalizeID(id))
+			u, err := g.provider.RetrieveByID(ctx, normalizeID(id))
 			if err != nil {
 				return nil, err
 			}
@@ -229,7 +229,7 @@ func (g *SessionGuard) ID() any {
 	}
 	if s := g.session(); s != nil {
 		if id, ok := s.Get(g.SessionKey()); ok {
-			return NormalizeID(id)
+			return normalizeID(id)
 		}
 	}
 	return nil
@@ -627,9 +627,9 @@ func mergeCredentials(a, b Credentials) Credentials {
 
 func constEq(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
 
-// NormalizeID turns an identifier read back from the session, where JSON
+// normalizeID turns an identifier read back from the session, where JSON
 // decoding makes numbers float64, into an int64 when it is integral.
-func NormalizeID(id any) any {
+func normalizeID(id any) any {
 	if f, ok := id.(float64); ok && f == math.Trunc(f) && math.Abs(f) < 1<<53 {
 		return int64(f)
 	}

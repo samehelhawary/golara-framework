@@ -386,7 +386,7 @@ func compileUpdateWheres(c *Compiler, b *Builder) string {
 	}
 	joinWheres := strings.Join(parts, " ")
 	if strings.TrimSpace(base) == "" {
-		return "where " + RemoveLeadingBoolean(joinWheres)
+		return "where " + removeLeadingBoolean(joinWheres)
 	}
 	return base + " " + joinWheres
 }

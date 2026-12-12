@@ -194,11 +194,11 @@ func TestRegistryAndNames(t *testing.T) {
 	if !strings.Contains(strings.Join(names, ","), `Database\Seeders\Fqn,Short`) {
 		t.Errorf("names = %v", names)
 	}
-	if NameOf(As("Alias", namedSeeder{})) != "Alias" {
+	if nameOf(As("Alias", namedSeeder{})) != "Alias" {
 		t.Error("As did not rename")
 	}
-	if NameOf(namedSeeder{}) != "Custom" || NameOf(&recordSeeder{}) != "seed.recordSeeder" {
-		t.Errorf("NameOf = %q, %q", NameOf(namedSeeder{}), NameOf(&recordSeeder{}))
+	if nameOf(namedSeeder{}) != "Custom" || nameOf(&recordSeeder{}) != "seed.recordSeeder" {
+		t.Errorf("NameOf = %q, %q", nameOf(namedSeeder{}), nameOf(&recordSeeder{}))
 	}
 	var _ WithoutModelEvents = namedSeeder{}
 	for _, bad := range []func(){func() { Register("", namedSeeder{}) }, func() { Register("x", nil) }} {
@@ -228,7 +228,7 @@ func TestFormatMillis(t *testing.T) {
 	for d, want := range map[time.Duration]string{
 		0: "0", 12 * time.Millisecond: "12", 1234 * time.Millisecond: "1,234", 1234567 * time.Millisecond: "1,234,567", 1500 * time.Microsecond: "2",
 	} {
-		if got := FormatMillis(d); got != want {
+		if got := formatMillis(d); got != want {
 			t.Errorf("FormatMillis(%v) = %q, want %q", d, got, want)
 		}
 	}

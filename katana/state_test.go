@@ -59,7 +59,7 @@ func TestBasicSections(t *testing.T) {
 
 // Source: ViewFactoryTest::testSectionExtending, testSectionMultipleExtending
 func TestSectionExtending(t *testing.T) {
-	ph := ParentPlaceholder("foo")
+	ph := parentPlaceholder("foo")
 	w := newW()
 	w.StartSection("foo")
 	w.Raw("hi " + ph)
@@ -95,12 +95,12 @@ func TestSectionExtending(t *testing.T) {
 	if got := yield(w, "foo"); got != "new  @parent" {
 		t.Errorf("overwrite = %q", got)
 	}
-	if ParentPlaceholder("a") == ParentPlaceholder("b") || !strings.HasPrefix(ParentPlaceholder("a"), "##parent-placeholder-") {
+	if parentPlaceholder("a") == parentPlaceholder("b") || !strings.HasPrefix(parentPlaceholder("a"), "##parent-placeholder-") {
 		t.Error("placeholders")
 	}
 	fresh := newW()
 	fresh.Parent()
-	if fresh.String() != ParentPlaceholder("") {
+	if fresh.String() != parentPlaceholder("") {
 		t.Errorf("parent without a section = %q", fresh.String())
 	}
 }

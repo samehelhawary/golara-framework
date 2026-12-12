@@ -42,7 +42,7 @@ func (MariaDBGrammar) CompileColumns(_ *Compiler, schema, table string) string {
 		"c.column_default as `default`, c.column_comment as `comment`, "+
 		"c.generation_expression as `expression`, c.extra as `extra` "+
 		"from information_schema.columns c where c.table_schema = %s and c.table_name = %s "+
-		"order by c.ordinal_position asc", isJSON, isJSON, mySchemaOrCurrent(schema), QuoteString(table))
+		"order by c.ordinal_position asc", isJSON, isJSON, mySchemaOrCurrent(schema), quoteString(table))
 }
 
 // CompileCommand adds MariaDB's vector index commands to the MySQL ones.
@@ -64,7 +64,7 @@ func (g MariaDBGrammar) CompileCommand(c *Compiler, bp *Blueprint, cmd *Command)
 // ColumnType uses the native uuid type from MariaDB 10.7.
 func (g MariaDBGrammar) ColumnType(c *Compiler, col *ColumnDefinition) string {
 	if col.Type == "uuid" {
-		if VersionLess(c.ServerVersion(), "10.7.0") {
+		if versionLess(c.ServerVersion(), "10.7.0") {
 			return "char(36)"
 		}
 		return "uuid"

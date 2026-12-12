@@ -271,7 +271,7 @@ func TestLuaInt(t *testing.T) {
 			t.Errorf("luaInt(%v) = %d", in, got)
 		}
 	}
-	if !HasHashTag("a{b}c") || HasHashTag("a{}b") || HasHashTag("a{b") || HasHashTag("ab") {
+	if !hasHashTag("a{b}c") || hasHashTag("a{}b") || hasHashTag("a{b") || hasHashTag("ab") {
 		t.Error("HasHashTag")
 	}
 	if id := randomID(); len(id) != 20 {

@@ -62,7 +62,7 @@ func TestComposersAndCreators(t *testing.T) {
 	if err != nil || got != "t:creator,composer" {
 		t.Fatalf("got %q, %v", got, err)
 	}
-	if !HasComposers("posts.show") || !HasComposers("posts/index") || HasComposers("users.show") {
+	if !hasComposers("posts.show") || !hasComposers("posts/index") || hasComposers("users.show") {
 		t.Error("HasComposers")
 	}
 	// The match cache is dropped by a later registration.
