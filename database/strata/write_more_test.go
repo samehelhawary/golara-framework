@@ -36,7 +36,7 @@ func TestModelIncrementScopedToKey(t *testing.T) {
 
 	n, err := Increment(ctx, &counter, "foo", 3)
 	if err != nil || n != 1 || counter.Foo != 5 || IsDirty(&counter) {
-		t.Fatalf("Increment = %d %v foo %d dirty %v", n, err, counter.Foo, GetDirty(&counter))
+		t.Fatalf("Increment = %d %v foo %d dirty %v", n, err, counter.Foo, Dirty(&counter))
 	}
 	if wmFresh(ctx, t, &counter).Foo != 5 || wmFresh(ctx, t, &other).Foo != 2 {
 		t.Error("increment not scoped to the key")
@@ -81,8 +81,8 @@ func TestModelIncrementEach(t *testing.T) {
 	if f := wmFresh(ctx, t, &counter); f.Name != "test" || f.Foo != 5 {
 		t.Errorf("fresh extra = %+v", f)
 	}
-	if GetChanges(&counter)["name"] != "test" {
-		t.Errorf("changes = %v", GetChanges(&counter))
+	if Changes(&counter)["name"] != "test" {
+		t.Errorf("changes = %v", Changes(&counter))
 	}
 
 	// A model that does not exist increments every row.
@@ -151,7 +151,7 @@ func TestModelIncrementEvents(t *testing.T) {
 	_, err := IncrementQuietly(ctx, &counter, "foo", 1, map[string]any{"category": 1})
 	must(t, err)
 	if counter.Foo != 4 || counter.Category == nil || *counter.Category != 1 || !IsDirty(&counter, "category") || IsDirty(&counter, "foo") {
-		t.Errorf("extra dirty = %+v %v", counter, GetDirty(&counter))
+		t.Errorf("extra dirty = %+v %v", counter, Dirty(&counter))
 	}
 	_, err = DecrementEachQuietly(ctx, &counter, map[string]any{"bar": 1}, map[string]any{"category": 2})
 	must(t, err)
@@ -322,7 +322,7 @@ func TestIncrementOrCreateReadsTheWriter(t *testing.T) {
 	if err != nil || WasRecentlyCreated(got) || got.ID != 1 || got.Foo != 2 {
 		t.Fatalf("got %+v %v", got, err)
 	}
-	f, _, err := Query[*wmCounter](ctx).UseWritePDO().Find(ctx, 1)
+	f, _, err := Query[*wmCounter](ctx).UseWriteConnection().Find(ctx, 1)
 	if err != nil || f.Foo != 2 {
 		t.Errorf("writer row = %+v", f)
 	}
@@ -537,7 +537,7 @@ func TestDiscardChanges(t *testing.T) {
 		t.Fatal("not dirty")
 	}
 	must(t, DiscardChanges(&c))
-	if c.Foo != 1 || c.Name != "a" || IsDirty(&c) || !Exists(&c) || len(GetChanges(&c)) != 0 {
+	if c.Foo != 1 || c.Name != "a" || IsDirty(&c) || !Exists(&c) || len(Changes(&c)) != 0 {
 		t.Errorf("discard = %+v", c)
 	}
 	// Relations stay as they are.

@@ -265,7 +265,7 @@ func (p *morphParent[P, M]) apply(ctx context.Context, r *run, m P) error {
 	if err != nil {
 		return err
 	}
-	return strata.AssociateMorph(p.rel, m, owner)
+	return strata.RelAssociateMorph(p.rel, m, owner)
 }
 
 // resolveOwner returns the owner a parent relationship uses: the one it

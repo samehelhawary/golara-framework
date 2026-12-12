@@ -78,7 +78,7 @@ func relPivotCreateOrFirst[P, R any](ctx context.Context, r *Relation[P, R], p P
 		return m, err
 	}
 	createErr := err
-	found, ok, err := newQ(r.rm, conn).UseWritePDO().Where(attrs).First(ctx)
+	found, ok, err := newQ(r.rm, conn).UseWriteConnection().Where(attrs).First(ctx)
 	if err != nil {
 		return found, err
 	}
@@ -91,7 +91,7 @@ func relPivotCreateOrFirst[P, R any](ctx context.Context, r *Relation[P, R], p P
 	if err == nil || !database.IsUniqueConstraintViolation(err) {
 		return found, err
 	}
-	attached, ok, ferr := r.Query(ctx, p).UseWritePDO().Where(attrs).First(ctx)
+	attached, ok, ferr := r.Query(ctx, p).UseWriteConnection().Where(attrs).First(ctx)
 	if ferr != nil {
 		return attached, ferr
 	}

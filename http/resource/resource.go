@@ -252,7 +252,7 @@ func recentlyCreated(m any) (created bool) {
 			created = false
 		}
 	}()
-	return s.StrataState().WasRecentlyCreated
+	return s.StrataState().WasRecentlyCreated()
 }
 
 // isNilValue reports whether v is nil or a nil pointer, map, slice or

@@ -89,7 +89,7 @@ func TestIntegration(t *testing.T) {
 			got, err := FindOrFail[*intUser](ctx, 1)
 			must(t, err)
 			if got.Name != "a" || !got.Active || got.Score != 1.5 || !got.CreatedAt.Equal(t0.Truncate(time.Second)) || IsDirty(got) {
-				t.Errorf("found = %+v dirty %v", got, GetDirty(got))
+				t.Errorf("found = %+v dirty %v", got, Dirty(got))
 			}
 			got.Votes = 3
 			must(t, Save(ctx, got))

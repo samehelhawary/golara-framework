@@ -67,8 +67,8 @@ func (q *Q[T]) WithGlobalScope(name string, fn func(*Q[T])) *Q[T] {
 	return q
 }
 
-// WithoutGlobalScope removes the named global scopes from this query.
-func (q *Q[T]) WithoutGlobalScope(names ...string) *Q[T] {
+// withoutGlobalScope removes the named global scopes from this query.
+func (q *Q[T]) withoutGlobalScope(names ...string) *Q[T] {
 	q.removed = append(slices.Clone(q.removed), names...)
 	return q
 }
@@ -80,7 +80,7 @@ func (q *Q[T]) WithoutGlobalScopes(names ...string) *Q[T] {
 		q.removeAll = true
 		return q
 	}
-	return q.WithoutGlobalScope(names...)
+	return q.withoutGlobalScope(names...)
 }
 
 // WithoutGlobalScopesExcept removes every global scope but the named ones.

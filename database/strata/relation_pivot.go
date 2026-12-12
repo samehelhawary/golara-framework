@@ -411,7 +411,7 @@ func PivotAs[V, T any](m T) (v V, ok bool, err error) {
 			}
 		}
 	}
-	meta.State(v).Exists = true
+	meta.State(v).exists = true
 	return v, true, nil
 }
 

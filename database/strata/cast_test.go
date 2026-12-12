@@ -177,7 +177,7 @@ func TestCastsRoundTrip(t *testing.T) {
 		t.Errorf("emb %v roles %v seen %v where %v", got.Emb, got.Roles, got.Seen, got.Where)
 	}
 	if IsDirty(got) {
-		t.Errorf("freshly loaded model is dirty: %v", GetDirty(got))
+		t.Errorf("freshly loaded model is dirty: %v", Dirty(got))
 	}
 }
 
@@ -203,7 +203,7 @@ func TestCastsNull(t *testing.T) {
 		t.Errorf("got %+v", got)
 	}
 	if IsDirty(got) {
-		t.Errorf("dirty: %v", GetDirty(got))
+		t.Errorf("dirty: %v", Dirty(got))
 	}
 }
 
@@ -224,14 +224,14 @@ func TestCastsDirty(t *testing.T) {
 	got.Born = DateOf(time.Date(1990, 5, 6, 23, 0, 0, 0, time.UTC))
 	got.Emb = Vector{1, 2.5, -3}
 	if IsDirty(got) {
-		t.Fatalf("dirty after same-content assignment: %v", GetDirty(got))
+		t.Fatalf("dirty after same-content assignment: %v", Dirty(got))
 	}
 
 	// In-place change of a loaded map: dirty.
 	got.Options.V["a"] = 2.0
 	got.Tags.V[0] = "rust"
 	got.Secrets.V["pin"] = "0000"
-	dirty := GetDirty(got)
+	dirty := Dirty(got)
 	for _, c := range []string{"options", "tags", "secrets"} {
 		if _, ok := dirty[c]; !ok {
 			t.Errorf("%s not dirty: %v", c, dirty)
@@ -242,13 +242,13 @@ func TestCastsDirty(t *testing.T) {
 	}
 	must(t, Save(ctx, got))
 	if IsDirty(got) {
-		t.Fatalf("dirty after save: %v", GetDirty(got))
+		t.Fatalf("dirty after save: %v", Dirty(got))
 	}
 
 	// After a save, in-place changes are still seen.
 	got.Options.V["c"] = true
 	if !IsDirty(got, "options") || IsDirty(got, "tags") {
-		t.Errorf("after save: %v", GetDirty(got))
+		t.Errorf("after save: %v", Dirty(got))
 	}
 	must(t, Save(ctx, got))
 

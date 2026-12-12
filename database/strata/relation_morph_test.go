@@ -281,7 +281,7 @@ func TestMorphToNestedAndConstrained(t *testing.T) {
 	}
 
 	log.reset()
-	comments, err := base().With(RelMorphWith(mpCommentable, map[string][]any{"post": {"author"}})).Get(ctx)
+	comments, err := base().With(RelMorph(mpCommentable, MorphTypes{With: map[string][]any{"post": {"author"}}})).Get(ctx)
 	must(t, err)
 	if log.count() != 4 {
 		t.Fatalf("%d queries, want 4: %q", log.count(), log.sql)
@@ -310,6 +310,25 @@ func TestMorphToNestedAndConstrained(t *testing.T) {
 			if p == nil || p.Author == nil || len(p.Comments) != 2 {
 				t.Errorf("%s: post = %+v", c.Body, p)
 			}
+		}
+	}
+
+	// RelMorph takes the same per-type loads and constraints in one value.
+	combined := RelMorph(mpCommentable, MorphTypes{
+		With: map[string][]any{"post": {"author", "comments"}},
+		Constrain: map[string]any{
+			"video": func(q *Q[*mpVideo]) { q.Where("title", "v2") },
+			"post":  func(q *Q[*mpPost]) { q.Where("title", "p1") },
+		},
+	})
+	again, err := base().With(combined).Get(ctx)
+	must(t, err)
+	for i, c := range again {
+		p1, _ := As[*mpPost](comments[i].Commentable)
+		p2, _ := As[*mpPost](c.Commentable)
+		if (comments[i].Commentable == nil) != (c.Commentable == nil) || (p1 == nil) != (p2 == nil) ||
+			p1 != nil && (p2.Author == nil || len(p2.Comments) != len(p1.Comments)) {
+			t.Errorf("%s: RelMorph differs from the chained loads", c.Body)
 		}
 	}
 
@@ -369,7 +388,7 @@ func TestMorphToLoadMissing(t *testing.T) {
 	}
 	// Nested loads go to the loaded models, per type.
 	log.reset()
-	must(t, LoadMissingMany(ctx, comments, RelMorphWith(mpCommentable, map[string][]any{"post": {"author"}, "video": {"comments"}})))
+	must(t, LoadMissingMany(ctx, comments, RelMorph(mpCommentable, MorphTypes{With: map[string][]any{"post": {"author"}, "video": {"comments"}}})))
 	if log.count() != 2 {
 		t.Errorf("nested: %d queries %q", log.count(), log.sql)
 	}
@@ -401,7 +420,7 @@ func TestMorphToAssociateAndQuery(t *testing.T) {
 	ctx, _, _ := mpSetup(t)
 	w := mpSeed(ctx, t)
 	c := mpComment{Body: "c"}
-	must(t, AssociateMorph(mpCommentable, &c, &w.video2))
+	must(t, RelAssociateMorph(mpCommentable, &c, &w.video2))
 	if c.CommentableType != "video" || c.CommentableID != w.video2.ID || !RelationLoaded(&c, "commentable") {
 		t.Fatalf("associated %+v", c)
 	}
@@ -410,42 +429,42 @@ func TestMorphToAssociateAndQuery(t *testing.T) {
 	}
 	must(t, Create(ctx, &c))
 
-	v, ok, err := MorphQuery[*mpVideo](ctx, mpCommentable, &c).First(ctx)
+	v, ok, err := RelMorphQuery[*mpVideo](ctx, mpCommentable, &c).First(ctx)
 	must(t, err)
 	if !ok || v.ID != w.video2.ID {
-		t.Errorf("MorphQuery = %+v %v", v, ok)
+		t.Errorf("RelMorphQuery = %+v %v", v, ok)
 	}
-	if _, err := MorphQuery[*mpPost](ctx, mpCommentable, &c).Get(ctx); err == nil {
+	if _, err := RelMorphQuery[*mpPost](ctx, mpCommentable, &c).Get(ctx); err == nil {
 		t.Error("wrong type accepted")
 	}
-	if _, err := MorphQuery[*mpOrphan](ctx, mpCommentable, &c).Get(ctx); err == nil {
+	if _, err := RelMorphQuery[*mpOrphan](ctx, mpCommentable, &c).Get(ctx); err == nil {
 		t.Error("unaliased type accepted")
 	}
 	notMorph := &Relation[*mpComment, *Morph]{Name: "x", Kind: BelongsTo, One: func(m *mpComment) **Morph { return &m.Commentable }}
-	if _, err := MorphQuery[*mpPost](ctx, notMorph, &c).Get(ctx); err == nil {
+	if _, err := RelMorphQuery[*mpPost](ctx, notMorph, &c).Get(ctx); err == nil {
 		t.Error("non-morphTo accepted")
 	}
-	if _, err := mpCommentable.Get(ctx, &c); err == nil || !strings.Contains(err.Error(), "MorphQuery") {
+	if _, err := mpCommentable.Get(ctx, &c); err == nil || !strings.Contains(err.Error(), "RelMorphQuery") {
 		t.Errorf("morphTo Query err = %v", err)
 	}
 
-	must(t, DissociateMorph(mpCommentable, &c))
+	must(t, RelDissociateMorph(mpCommentable, &c))
 	if c.CommentableType != "" || c.CommentableID != 0 || c.Commentable != nil {
 		t.Errorf("dissociated %+v", c)
 	}
-	must(t, AssociateMorph[*mpComment, *mpPost](mpCommentable, &c, nil))
+	must(t, RelAssociateMorph[*mpComment, *mpPost](mpCommentable, &c, nil))
 	var cmv *ClassMorphViolationError
-	if err := AssociateMorph(mpCommentable, &c, &mpOrphan{}); !errors.As(err, &cmv) {
+	if err := RelAssociateMorph(mpCommentable, &c, &mpOrphan{}); !errors.As(err, &cmv) {
 		t.Errorf("orphan associate = %v", err)
 	}
-	if err := AssociateMorph(mpCommentable, &c, &mpUser{}); err != nil {
+	if err := RelAssociateMorph(mpCommentable, &c, &mpUser{}); err != nil {
 		t.Errorf("user associate = %v", err)
 	}
 	other := &Relation[*mpComment, *Morph]{Name: "y", Kind: HasOne, One: func(m *mpComment) **Morph { return &m.Commentable }}
-	if err := AssociateMorph(other, &c, &w.post1); err == nil {
+	if err := RelAssociateMorph(other, &c, &w.post1); err == nil {
 		t.Error("associate on non-morphTo")
 	}
-	if err := DissociateMorph(other, &c); err == nil {
+	if err := RelDissociateMorph(other, &c); err == nil {
 		t.Error("dissociate on non-morphTo")
 	}
 }
@@ -606,15 +625,15 @@ func TestMorphToTextIDsAndOwnerKey(t *testing.T) {
 	if p, ok := As[*mpPost](got[1].Titled); !ok || p.ID != w.post2.ID || got[0].Titled != nil {
 		t.Errorf("by title = %+v / %+v", got[1].Titled, got[0].Titled)
 	}
-	if v, err := MorphQuery[*mpPost](ctx, mpNoteTitled, got[1]).Value(ctx, "id"); err != nil || v == nil {
-		t.Errorf("MorphQuery by title = %v, %v", v, err)
+	if v, err := RelMorphQuery[*mpPost](ctx, mpNoteTitled, got[1]).Value(ctx, "id"); err != nil || v == nil {
+		t.Errorf("RelMorphQuery by title = %v, %v", v, err)
 	}
 	c := mpNote{}
-	must(t, AssociateMorph(mpNoteTitled, &c, &w.post1))
+	must(t, RelAssociateMorph(mpNoteTitled, &c, &w.post1))
 	if c.SubjectID != "p1" || c.SubjectType == nil || *c.SubjectType != "post" {
 		t.Errorf("associated by title %+v", c)
 	}
-	must(t, DissociateMorph(mpNoteTitled, &c))
+	must(t, RelDissociateMorph(mpNoteTitled, &c))
 	if c.SubjectType != nil || c.SubjectID != "" {
 		t.Errorf("dissociated %+v", c)
 	}
@@ -627,13 +646,13 @@ func TestMorphToTextIDsAndOwnerKey(t *testing.T) {
 	if err := bad.eagerLoad(ctx, conn, ptrs, bad.eagerNode()); err == nil {
 		t.Error("bad owner key loaded")
 	}
-	if err := AssociateMorph(bad, &c, &w.post1); err == nil {
+	if err := RelAssociateMorph(bad, &c, &w.post1); err == nil {
 		t.Error("bad owner key associated")
 	}
 	if err := relTouchMorphTo(ctx, bad, got[0], nil); err == nil {
 		t.Error("bad owner key touched")
 	}
-	if _, err := MorphQuery[*mpPost](ctx, bad, got[0]).Get(ctx); err == nil {
+	if _, err := RelMorphQuery[*mpPost](ctx, bad, got[0]).Get(ctx); err == nil {
 		t.Error("bad owner key queried")
 	}
 }

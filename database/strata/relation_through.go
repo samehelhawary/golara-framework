@@ -242,7 +242,7 @@ func relThroughColumns[P, R any](r *Relation[P, R], q *Q[R]) *Q[R] {
 // WithTrashedParents includes the rows whose intermediate model of a
 // through relation is soft deleted (the source framework's
 // withTrashedParents).
-func (q *Q[T]) WithTrashedParents() *Q[T] { return q.WithoutGlobalScope(throughSoftDeleteScope) }
+func (q *Q[T]) WithTrashedParents() *Q[T] { return q.withoutGlobalScope(throughSoftDeleteScope) }
 
 // throughQuery returns R joined to the intermediate table, constrained
 // to p (the source framework's HasOneOrManyThrough::addConstraints).

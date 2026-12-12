@@ -296,14 +296,8 @@ func (q *Q[T]) InRandomOrder(seed ...string) *Q[T] { q.b.InRandomOrder(seed...);
 // Limit limits the rows.
 func (q *Q[T]) Limit(n int) *Q[T] { q.b.Limit(n); return q }
 
-// Take is Limit.
-func (q *Q[T]) Take(n int) *Q[T] { q.b.Take(n); return q }
-
 // Offset skips rows.
 func (q *Q[T]) Offset(n int) *Q[T] { q.b.Offset(n); return q }
-
-// Skip is Offset.
-func (q *Q[T]) Skip(n int) *Q[T] { q.b.Skip(n); return q }
 
 // ForPage limits to one page.
 func (q *Q[T]) ForPage(page, perPage int) *Q[T] { q.b.ForPage(page, perPage); return q }
@@ -311,9 +305,9 @@ func (q *Q[T]) ForPage(page, perPage int) *Q[T] { q.b.ForPage(page, perPage); re
 // LockForUpdate adds "for update".
 func (q *Q[T]) LockForUpdate() *Q[T] { q.b.LockForUpdate(); return q }
 
-// UseWritePDO reads from the write connection (the source framework's
-// useWritePdo).
-func (q *Q[T]) UseWritePDO() *Q[T] { q.writer = true; q.b.UseWriteConnection(); return q }
+// UseWriteConnection reads from the write connection (the source
+// framework's useWritePdo), to see rows this request has just written.
+func (q *Q[T]) UseWriteConnection() *Q[T] { q.writer = true; q.b.UseWriteConnection(); return q }
 
 // When applies fn when cond is true, otherwise the optional fallback.
 func (q *Q[T]) When(cond bool, fn func(*Q[T]), otherwise ...func(*Q[T])) *Q[T] {

@@ -181,7 +181,7 @@ func TestWithCountRuns(t *testing.T) {
 	}
 	// Aggregates are not attributes: the model is clean.
 	if IsDirty(u1) {
-		t.Fatalf("dirty: %v", GetDirty(u1))
+		t.Fatalf("dirty: %v", Dirty(u1))
 	}
 
 	// The cursor keeps them too; a plain query keeps none.
@@ -242,7 +242,7 @@ func TestLoadAggregates(t *testing.T) {
 	}
 	// The loaded field is part of the original: the model stays clean.
 	if IsDirty(users[0]) {
-		t.Fatalf("dirty %v", GetDirty(users[0]))
+		t.Fatalf("dirty %v", Dirty(users[0]))
 	}
 
 	u := users[0]
@@ -355,7 +355,7 @@ func TestMorphAggregates(t *testing.T) {
 
 	// Counts of each type's relations, eagerly and afterwards.
 	log.reset()
-	comments, err := Query[*mpComment](ctx).With(RelMorphWithCount(mpCommentable, map[string][]any{"post": {"comments"}, "video": {"comments", "tags"}})).OrderBy("id").Get(ctx)
+	comments, err := Query[*mpComment](ctx).With(RelMorph(mpCommentable, MorphTypes{Count: map[string][]any{"post": {"comments"}, "video": {"comments", "tags"}}})).OrderBy("id").Get(ctx)
 	must(t, err)
 	if log.count() != 3 {
 		t.Fatalf("%d queries: %q", log.count(), log.sql)

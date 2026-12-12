@@ -58,7 +58,7 @@ func TestIntegrationCasts(t *testing.T) {
 			}
 			// The database reformats the JSON (key order, spaces): still clean.
 			if IsDirty(got) {
-				t.Errorf("loaded model is dirty: %v", GetDirty(got))
+				t.Errorf("loaded model is dirty: %v", Dirty(got))
 			}
 			got.Options.V["a"] = 2.0
 			got.Born = DateOf(time.Date(2000, 1, 2, 0, 0, 0, 0, time.UTC))
@@ -66,13 +66,13 @@ func TestIntegrationCasts(t *testing.T) {
 			again, err := FindOrFail[*intCast](bg, m.ID)
 			must(t, err)
 			if again.Options.V["a"] != 2.0 || again.Born.Year() != 2000 || IsDirty(again) {
-				t.Errorf("after save %+v dirty %v", again, GetDirty(again))
+				t.Errorf("after save %+v dirty %v", again, Dirty(again))
 			}
 
 			null, err := FindOrFail[*intCast](bg, empty.ID)
 			must(t, err)
 			if null.Options.V != nil || null.Price.Valid || !null.Born.IsZero() || null.Ref.String() != "00000000-0000-0000-0000-000000000000" || IsDirty(null) {
-				t.Errorf("null row %+v dirty %v", null, GetDirty(null))
+				t.Errorf("null row %+v dirty %v", null, Dirty(null))
 			}
 			if n, err := Query[*intCast](bg).WhereNull("options").Count(bg); err != nil || n != 1 {
 				t.Errorf("null options rows = %d, %v", n, err)
@@ -176,7 +176,7 @@ func TestIntegrationPgVector(t *testing.T) {
 	got, err := FindOrFail[*pgVecRow](bg, a.ID)
 	must(t, err)
 	if len(got.Emb) != 3 || got.Emb[0] != 1 || got.Emb[1] != 2.5 || got.Emb[2] != -3 || got.Opt != nil || IsDirty(got) {
-		t.Errorf("a = %+v dirty %v", got, GetDirty(got))
+		t.Errorf("a = %+v dirty %v", got, Dirty(got))
 	}
 	text, err := conn.Scalar(bg, "select emb::text from strata_pgvectors where id = ?", a.ID)
 	must(t, err)
@@ -187,7 +187,7 @@ func TestIntegrationPgVector(t *testing.T) {
 	// Changing the vector marks it dirty and saves only that column.
 	got.Opt = Vector{1, 1, 1}
 	if !IsDirty(got, "opt") || IsDirty(got, "emb") {
-		t.Errorf("dirty = %v", GetDirty(got))
+		t.Errorf("dirty = %v", Dirty(got))
 	}
 	must(t, Save(bg, got))
 	again, err := FindOrFail[*pgVecRow](bg, a.ID)

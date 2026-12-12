@@ -46,8 +46,8 @@ func TestGeneratedModelsWithRuntime(t *testing.T) {
 
 	clock.Travel(time.Hour)
 	got.Age = 41
-	if !strata.IsDirty(got) || len(strata.GetDirty(got)) != 1 {
-		t.Fatalf("dirty = %v", strata.GetDirty(got))
+	if !strata.IsDirty(got) || len(strata.Dirty(got)) != 1 {
+		t.Fatalf("dirty = %v", strata.Dirty(got))
 	}
 	var sqls []string
 	database.Conn().Listen(func(_ context.Context, e database.QueryExecuted) { sqls = append(sqls, e.SQL) })

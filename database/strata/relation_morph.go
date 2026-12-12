@@ -45,20 +45,23 @@ func As[T any](m *Morph) (T, bool) {
 }
 
 // MorphTypes configures the eager load of a MorphTo relation per morph
-// type (the source framework's MorphTo::morphWith and constrain), keyed
-// by alias: With adds nested loads for the models of that type, Constrain
-// holds a func(*strata.Q[T]) for the type's model T, Count lists the
-// relations of that type's models to count (the source's morphWithCount,
-// as WithCount). Pass it as the
-// constraint of a string path, or build it with Relation.MorphWith and
-// MorphConstrain:
+// type (the source framework's MorphTo::morphWith, constrain and
+// morphWithCount), keyed by alias: With adds nested loads for the models
+// of that type, Constrain holds a func(*strata.Q[T]) for the type's model
+// T, and Count lists the relations of that type's models to count, as
+// WithCount does. Pass it to RelMorph for a relation value, or as the
+// constraint of a string path:
 //
+//	strata.Query[*Comment](ctx).With(strata.RelMorph(CommentRel.Commentable, strata.MorphTypes{
+//		With:      map[string][]any{"post": {"author"}},
+//		Constrain: map[string]any{"video": func(q *strata.Q[*Video]) { q.Where("public", true) }},
+//	}))
 //	strata.Query[*Comment](ctx).With(map[string]any{
 //		"commentable": strata.MorphTypes{With: map[string][]any{"post": {"author"}}},
 //	})
 //
 // Nested loads given to the relation itself ("commentable.author", or
-// With on the relation) apply to every type; a type without that
+// MorphEagerLoad.With) apply to every type; a type without that
 // relation fails the load with a *RelationNotFoundError, as in the
 // source.
 type MorphTypes struct {
@@ -68,8 +71,8 @@ type MorphTypes struct {
 }
 
 // MorphEagerLoad is an eager load of a MorphTo relation with per-type
-// nested loads and constraints. Build it with Relation.MorphWith or
-// Relation.MorphConstrain; like EagerLoad it is immutable.
+// nested loads, constraints and counts. Build it with RelMorph; like
+// EagerLoad it is immutable.
 type MorphEagerLoad[P any] struct {
 	name   string
 	rel    Relationship[P]
@@ -77,9 +80,19 @@ type MorphEagerLoad[P any] struct {
 	types  MorphTypes
 }
 
+// RelMorph returns an eager load of the MorphTo relation r configured per
+// morph type by types.
+func RelMorph[P any](r *Relation[P, *Morph], types MorphTypes) *MorphEagerLoad[P] {
+	e := &MorphEagerLoad[P]{name: r.Name, rel: r}
+	return e.MorphWith(types.With).MorphConstrain(types.Constrain).MorphWithCount(types.Count)
+}
+
 // RelMorphWith returns an eager load of the MorphTo relation that loads the
 // nested relations of each type's models: types maps aliases to With
 // items for that type's model (the source's morphWith).
+//
+// Deprecated: use RelMorph(r, MorphTypes{With: types}). RelMorphWith will
+// be removed in 1.0.
 func RelMorphWith[P, R any](r *Relation[P, R], types map[string][]any) *MorphEagerLoad[P] {
 	return (&MorphEagerLoad[P]{name: r.Name, rel: r}).MorphWith(types)
 }
@@ -87,11 +100,17 @@ func RelMorphWith[P, R any](r *Relation[P, R], types map[string][]any) *MorphEag
 // RelMorphConstrain returns an eager load of the MorphTo relation whose
 // query for each type the constraint constrains: types maps aliases to a
 // func(*strata.Q[T]) for that type's model T (the source's constrain).
+//
+// Deprecated: use RelMorph(r, MorphTypes{Constrain: types}).
+// RelMorphConstrain will be removed in 1.0.
 func RelMorphConstrain[P, R any](r *Relation[P, R], types map[string]any) *MorphEagerLoad[P] {
 	return (&MorphEagerLoad[P]{name: r.Name, rel: r}).MorphConstrain(types)
 }
 
 // MorphWith returns e with more per-type nested loads.
+//
+// Deprecated: put every per-type load in the MorphTypes given to
+// RelMorph. MorphWith will be removed in 1.0.
 func (e *MorphEagerLoad[P]) MorphWith(types map[string][]any) *MorphEagerLoad[P] {
 	c := *e
 	c.types.With = make(map[string][]any, len(e.types.With)+len(types))
@@ -105,6 +124,9 @@ func (e *MorphEagerLoad[P]) MorphWith(types map[string][]any) *MorphEagerLoad[P]
 }
 
 // MorphConstrain returns e with more per-type constraints.
+//
+// Deprecated: put every per-type constraint in the MorphTypes given to
+// RelMorph. MorphConstrain will be removed in 1.0.
 func (e *MorphEagerLoad[P]) MorphConstrain(types map[string]any) *MorphEagerLoad[P] {
 	c := *e
 	c.types.Constrain = make(map[string]any, len(e.types.Constrain)+len(types))
@@ -120,11 +142,17 @@ func (e *MorphEagerLoad[P]) MorphConstrain(types map[string]any) *MorphEagerLoad
 // RelMorphWithCount returns an eager load of the MorphTo relation that
 // counts relations of the models of each type: types maps aliases to
 // WithCount items for that type's model (the source's morphWithCount).
+//
+// Deprecated: use RelMorph(r, MorphTypes{Count: types}). RelMorphWithCount
+// will be removed in 1.0.
 func RelMorphWithCount[P, R any](r *Relation[P, R], types map[string][]any) *MorphEagerLoad[P] {
 	return (&MorphEagerLoad[P]{name: r.Name, rel: r}).MorphWithCount(types)
 }
 
 // MorphWithCount returns e with more per-type relation counts.
+//
+// Deprecated: put every per-type count in the MorphTypes given to
+// RelMorph. MorphWithCount will be removed in 1.0.
 func (e *MorphEagerLoad[P]) MorphWithCount(types map[string][]any) *MorphEagerLoad[P] {
 	c := *e
 	c.types.Count = make(map[string][]any, len(e.types.Count)+len(types))
@@ -281,11 +309,11 @@ func relMorphClass[P, R any](r *Relation[P, R]) (string, error) {
 // morphQuery returns the relation's query for one parent: R constrained
 // to p's key and P's alias (MorphOne, MorphMany), or the pivot query
 // (MorphToMany, MorphedByMany). A MorphTo relation has no single related
-// type, so its query fails; use MorphQuery.
+// type, so its query fails; use RelMorphQuery.
 func relMorphQuery[P, R any](ctx context.Context, r *Relation[P, R], p P) *Q[R] {
 	switch r.Kind {
 	case MorphTo:
-		return errQ[R](fmt.Errorf("strata: %s.%s is a morphTo relation: query it with strata.MorphQuery[T]", r.pm.Name, r.Name))
+		return errQ[R](fmt.Errorf("strata: %s.%s is a morphTo relation: query it with strata.RelMorphQuery[T]", r.pm.Name, r.Name))
 	case MorphToMany, MorphedByMany:
 		return relBelongsToManyQuery(ctx, r, p)
 	}
@@ -309,16 +337,16 @@ func relMorphQuery[P, R any](ctx context.Context, r *Relation[P, R], p P) *Q[R] 
 	return relInverseAfterQuery(r, q.Where(fk, "=", key).WhereNotNull(fk).Where(typ, "=", alias), p)
 }
 
-// MorphQuery returns the query for the model p's MorphTo relation r
+// RelMorphQuery returns the query for the model p's MorphTo relation r
 // points at, as a query for T (the source framework's
 // $comment->commentable()): a *ClassMorphViolationError when T has no
 // alias, and an error when p points at another type.
-func MorphQuery[T, P any](ctx context.Context, r *Relation[P, *Morph], p P) *Q[T] {
+func RelMorphQuery[T, P any](ctx context.Context, r *Relation[P, *Morph], p P) *Q[T] {
 	if err := r.Resolve(); err != nil {
 		return errQ[T](err)
 	}
 	if r.Kind != MorphTo {
-		return errQ[T](fmt.Errorf("strata: MorphQuery needs a morphTo relation, %s.%s is %s", r.pm.Name, r.Name, r.Kind))
+		return errQ[T](fmt.Errorf("strata: RelMorphQuery needs a morphTo relation, %s.%s is %s", r.pm.Name, r.Name, r.Kind))
 	}
 	alias, err := MorphAliasOf[T]()
 	if err != nil {
@@ -638,16 +666,16 @@ func relSetMorphForeign[P, R any](r *Relation[P, R], p P, m R) error {
 	return r.rm.set(m, i, alias)
 }
 
-// AssociateMorph points p's MorphTo relation r at m (the source
+// RelAssociateMorph points p's MorphTo relation r at m (the source
 // framework's $comment->commentable()->associate($post)): the type column
 // gets T's alias, the id column m's owner key, and the field m. It does
 // not save p.
-func AssociateMorph[P, T any](r *Relation[P, *Morph], p P, m T) error {
-	if err := relNeed(r, "AssociateMorph", MorphTo); err != nil {
+func RelAssociateMorph[P, T any](r *Relation[P, *Morph], p P, m T) error {
+	if err := relNeed(r, "RelAssociateMorph", MorphTo); err != nil {
 		return err
 	}
 	if isNil(m) {
-		return DissociateMorph(r, p)
+		return RelDissociateMorph(r, p)
 	}
 	alias, err := MorphAliasOf[T]()
 	if err != nil {
@@ -670,11 +698,11 @@ func AssociateMorph[P, T any](r *Relation[P, *Morph], p P, m T) error {
 	return nil
 }
 
-// DissociateMorph clears p's MorphTo relation r: both columns become
+// RelDissociateMorph clears p's MorphTo relation r: both columns become
 // NULL (their zero value) and the field nil, marked loaded (the source's
 // dissociate). It does not save p.
-func DissociateMorph[P any](r *Relation[P, *Morph], p P) error {
-	if err := relNeed(r, "DissociateMorph", MorphTo); err != nil {
+func RelDissociateMorph[P any](r *Relation[P, *Morph], p P) error {
+	if err := relNeed(r, "RelDissociateMorph", MorphTo); err != nil {
 		return err
 	}
 	if err := r.pm.set(p, r.pCol, nil); err != nil {

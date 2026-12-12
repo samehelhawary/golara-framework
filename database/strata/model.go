@@ -123,13 +123,13 @@ func Key[T any](m T) any {
 // Exists reports whether m was loaded from or saved to the database.
 func Exists[T any](m T) bool {
 	meta, err := MetaOf[T]()
-	return err == nil && meta.State(m).Exists
+	return err == nil && meta.State(m).exists
 }
 
 // WasRecentlyCreated reports whether m was inserted by its last save.
 func WasRecentlyCreated[T any](m T) bool {
 	meta, err := MetaOf[T]()
-	return err == nil && meta.State(m).WasRecentlyCreated
+	return err == nil && meta.State(m).wasRecentlyCreated
 }
 
 // conn resolves the connection of the model: its own connection name,
@@ -216,7 +216,11 @@ var ErrModelNotFound = errors.New("strata: model not found")
 
 // NotFoundError is returned by the OrFail methods when no model matches,
 // the source framework's ModelNotFoundException. It maps to HTTP 404.
-type NotFoundError[T any] struct {
+// Read the model and keys with errors.As:
+//
+//	var nf *strata.NotFoundError
+//	if errors.As(err, &nf) { log.Info(ctx, "missing", "model", nf.Model) }
+type NotFoundError struct {
 	// Model is the model name.
 	Model string
 	// IDs are the keys that were looked up, if any.
@@ -225,7 +229,7 @@ type NotFoundError[T any] struct {
 
 // Error returns the source framework's message: "No query results for
 // model [User] 1, 2", or "No query results for model [User]." without ids.
-func (e *NotFoundError[T]) Error() string {
+func (e *NotFoundError) Error() string {
 	msg := "No query results for model [" + e.Model + "]"
 	if len(e.IDs) == 0 {
 		return msg + "."
@@ -239,19 +243,19 @@ func (e *NotFoundError[T]) Error() string {
 
 // Is makes errors.Is(err, ErrModelNotFound) and query.ErrRecordNotFound
 // match.
-func (e *NotFoundError[T]) Is(target error) bool {
+func (e *NotFoundError) Is(target error) bool {
 	return target == ErrModelNotFound || target == query.ErrRecordNotFound
 }
 
 // StatusCode maps the error to HTTP 404, as the source framework renders
 // ModelNotFoundException.
-func (e *NotFoundError[T]) StatusCode() int { return 404 }
+func (e *NotFoundError) StatusCode() int { return 404 }
 
 // ShouldntReport keeps the error out of the logs (errors.ShouldntReport):
 // the source framework turns ModelNotFoundException into a 404
 // HttpException, which it never reports.
-func (e *NotFoundError[T]) ShouldntReport() {}
+func (e *NotFoundError) ShouldntReport() {}
 
 func (meta *Meta[T]) notFound(ids ...any) error {
-	return &NotFoundError[T]{Model: meta.Name, IDs: ids}
+	return &NotFoundError{Model: meta.Name, IDs: ids}
 }

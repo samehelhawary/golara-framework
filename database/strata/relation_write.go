@@ -210,7 +210,7 @@ func RelCreateOrFirst[P, R any](ctx context.Context, r *Relation[P, R], p P, att
 	if err == nil || !database.IsUniqueConstraintViolation(err) {
 		return m, err
 	}
-	found, ok, ferr := r.Query(ctx, p).UseWritePDO().Where(attrs).First(ctx)
+	found, ok, ferr := r.Query(ctx, p).UseWriteConnection().Where(attrs).First(ctx)
 	if ferr != nil {
 		return found, ferr
 	}
@@ -224,7 +224,7 @@ func RelCreateOrFirst[P, R any](ctx context.Context, r *Relation[P, R], p P, att
 // with values, or creates one from attrs and values.
 func RelUpdateOrCreate[P, R any](ctx context.Context, r *Relation[P, R], p P, attrs, values map[string]any, joining ...map[string]any) (R, error) {
 	m, err := RelFirstOrCreate(ctx, r, p, attrs, values, joining...)
-	if err != nil || r.rm.State(m).WasRecentlyCreated {
+	if err != nil || r.rm.State(m).wasRecentlyCreated {
 		return m, err
 	}
 	if err := r.rm.fillGuarded(ctx, m, values); err != nil {

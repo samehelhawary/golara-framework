@@ -155,7 +155,7 @@ func TestBelongsToManyQueryHydratesPivot(t *testing.T) {
 		t.Errorf("scan meta values %v %v", pr.scan.Value(got[0], 6), pr.scan.Value(got[0], 1))
 	}
 	if IsDirty(got[0]) || !Exists(got[0]) {
-		t.Errorf("dirty %v exists %v", GetDirty(got[0]), Exists(got[0]))
+		t.Errorf("dirty %v exists %v", Dirty(got[0]), Exists(got[0]))
 	}
 	// The pivot columns are not model columns: saving writes only the model.
 	got[0].Name = "root"

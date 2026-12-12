@@ -70,7 +70,7 @@ func TestModelCollectionHelpers(t *testing.T) {
 // DatabaseEloquentIntegrationTest::testFreshMethodOnCollection.
 func TestFreshModelsAndQueryFor(t *testing.T) {
 	ctx, _, u := ivSetup(t)
-	if got, err := FreshModels[*ivPost](ctx, nil); got != nil || err != nil {
+	if got, err := FreshMany[*ivPost](ctx, nil); got != nil || err != nil {
 		t.Error("fresh of no models")
 	}
 	if _, err := QueryFor[*ivPost](ctx, nil); !errors.Is(err, ErrEmptyCollection) {
@@ -82,7 +82,7 @@ func TestFreshModelsAndQueryFor(t *testing.T) {
 	_, err = Query[*ivPost](ctx).WhereKey(2).Update(ctx, map[string]any{"title": "changed"})
 	must(t, err)
 	must(t, Delete(ctx, posts[0]))
-	fresh, err := FreshModels(ctx, posts, "user")
+	fresh, err := FreshMany(ctx, posts, "user")
 	must(t, err)
 	if len(fresh) != 2 || fresh[0].ID != 2 || fresh[0].Title != "changed" || fresh[1].ID != 1 || fresh[0].User == nil {
 		t.Errorf("fresh = %+v", fresh)
@@ -93,7 +93,7 @@ func TestFreshModelsAndQueryFor(t *testing.T) {
 	if sqlText != `select * from "iv_posts" where "iv_posts"."id" in (?, ?)` {
 		t.Errorf("sql = %s", sqlText)
 	}
-	if _, err := FreshModels(ctx, []*ivNoMeta{{}}); err == nil {
+	if _, err := FreshMany(ctx, []*ivNoMeta{{}}); err == nil {
 		t.Error("fresh of an unregistered model")
 	}
 }

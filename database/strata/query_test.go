@@ -41,7 +41,7 @@ func TestQuerySQL(t *testing.T) {
 			`select * from "users" inner join "posts" on "users"."id" = "posts"."user_id" left join "teams" on "users"."id" = "teams"."user_id" group by "users"."id" having "votes" > ?`},
 		{Query[*testUser](ctx).OrderBy("name").OrderByDesc("id").Apply(Reorder("email")).Limit(5).Offset(10),
 			`select * from "users" order by "email" asc limit 5 offset 10`},
-		{Query[*testUser](ctx).Take(2).Skip(4), `select * from "users" limit 2 offset 4`},
+		{Query[*testUser](ctx).Limit(2).Offset(4), `select * from "users" limit 2 offset 4`},
 		{Query[*testUser](ctx).ForPage(3, 10), `select * from "users" limit 10 offset 20`},
 		{Query[*testUser](ctx).When(true, func(q *Q[*testUser]) { q.Where("a", 1) }).When(false, func(q *Q[*testUser]) { q.Where("b", 1) }, func(q *Q[*testUser]) { q.Where("c", 1) }).Unless(true, func(q *Q[*testUser]) { q.Where("d", 1) }).Tap(func(q *Q[*testUser]) { q.Where("e", 1) }),
 			`select * from "users" where "a" = ? and "c" = ? and "e" = ?`},
@@ -137,7 +137,7 @@ func TestReadsAndAggregates(t *testing.T) {
 	check("Avg", av, err, "2")
 
 	// Reads from the write connection.
-	w, ok, err := Query[*testUser](ctx).UseWritePDO().Where("name", "a").First(ctx)
+	w, ok, err := Query[*testUser](ctx).UseWriteConnection().Where("name", "a").First(ctx)
 	if err != nil || !ok || w.Name != "a" {
 		t.Errorf("UseWritePDO = %v %v %v", w, ok, err)
 	}

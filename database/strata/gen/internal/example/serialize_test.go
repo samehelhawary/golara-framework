@@ -55,9 +55,9 @@ func TestGeneratedSerialization(t *testing.T) {
 	if got := marshal(t, teams); got != want {
 		t.Errorf("teams =\n%s\nwant\n%s", got, want)
 	}
-	// The same through MarshalJSONSlice, a pointer and ToMap.
-	if b, err := strata.MarshalJSONSlice(teams); err != nil || string(b) != want {
-		t.Errorf("MarshalJSONSlice = %s, %v", b, err)
+	// The same through MarshalJSONMany, a pointer and ToMap.
+	if b, err := strata.MarshalJSONMany(teams); err != nil || string(b) != want {
+		t.Errorf("MarshalJSONMany = %s, %v", b, err)
 	}
 	if got := marshal(t, teams[0]); "["+got+"]" != want {
 		t.Errorf("pointer = %s", got)

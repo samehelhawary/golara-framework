@@ -244,11 +244,11 @@ func TestFillQueryOnAndSyncOriginal(t *testing.T) {
 		t.Error("dirty after SyncOriginal")
 	}
 	SyncOriginal(&unregistered{})
-	if GetOriginal(&unregistered{}) != nil || GetChanges(&unregistered{}) != nil {
+	if Original(&unregistered{}) != nil || Changes(&unregistered{}) != nil {
 		t.Error("unregistered original/changes")
 	}
 	var fresh testUser
-	if GetOriginal(&fresh) != nil {
+	if Original(&fresh) != nil {
 		t.Error("original of a new model")
 	}
 	if WasRecentlyCreated(&unregistered{}) || IsDirty(&unregistered{}, "x") {
@@ -276,7 +276,7 @@ func TestNamedConnection(t *testing.T) {
 		t.Error("Key without a primary key column")
 	}
 	var o onOther
-	o.StrataState().Exists = true
+	o.StrataState().exists = true
 	if err := Delete(ctx, &o); err == nil {
 		t.Error("Delete on a missing named connection")
 	}

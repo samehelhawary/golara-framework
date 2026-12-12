@@ -58,7 +58,7 @@ func TestModelEventsOrder(t *testing.T) {
 		t.Errorf("soft delete SQL = %q", *sqls)
 	}
 	if !IsTrashed(got) || !Exists(got) || IsDirty(got) || !got.DeletedAt.Equal(clock.Now()) || !got.UpdatedAt.Equal(clock.Now()) {
-		t.Errorf("after soft delete: trashed=%v exists=%v dirty=%v %+v", IsTrashed(got), Exists(got), GetDirty(got), got)
+		t.Errorf("after soft delete: trashed=%v exists=%v dirty=%v %+v", IsTrashed(got), Exists(got), Dirty(got), got)
 	}
 	if _, ok, _ := Find[*testPost](ctx, p.ID); ok {
 		t.Error("a trashed post is found")
@@ -107,7 +107,7 @@ func TestHaltingEvents(t *testing.T) {
 	// After-events return their error, but the write happened.
 	p := testPost{Title: "halt-created"}
 	if err := Create(ctx, &p); !errors.Is(err, errHalt) || !Exists(&p) || IsDirty(&p) {
-		t.Errorf("created: err = %v, exists = %v, dirty = %v", err, Exists(&p), GetDirty(&p))
+		t.Errorf("created: err = %v, exists = %v, dirty = %v", err, Exists(&p), Dirty(&p))
 	}
 	p.Title = "halt-updating"
 	if err := Save(ctx, &p); !errors.Is(err, errHalt) || !IsDirty(&p) {
@@ -191,7 +191,7 @@ func TestListenersAndObservers(t *testing.T) {
 	})
 	On(Updated, func(_ context.Context, p *testPost) error {
 		// After-events still see the changes, as in the source.
-		log = append(log, "on:updated dirty="+strings.Join(sortedKeys(GetDirty(p)), ","))
+		log = append(log, "on:updated dirty="+strings.Join(sortedKeys(Dirty(p)), ","))
 		if !WasChanged(p) {
 			t.Error("WasChanged is false in updated")
 		}
@@ -294,7 +294,7 @@ func TestGlobalScopes(t *testing.T) {
 	if n, _ := Query[*testUser](ctx).Count(ctx); n != 2 {
 		t.Errorf("count = %d", n)
 	}
-	if n, _ := Query[*testUser](ctx).WithoutGlobalScope("voters").Count(ctx); n != 3 {
+	if n, _ := Query[*testUser](ctx).WithoutGlobalScopes("voters").Count(ctx); n != 3 {
 		t.Errorf("without scope count = %d", n)
 	}
 	if n, _ := Query[*testUser](ctx).WithoutGlobalScopes().Count(ctx); n != 3 {
