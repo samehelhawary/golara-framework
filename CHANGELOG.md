@@ -1,0 +1,51 @@
+# Changelog
+
+All notable changes to Golara are listed here. Versions follow
+[semantic versioning](https://semver.org/); until 1.0 a minor version may
+change the API.
+
+## v0.9.0 (unreleased)
+
+The first tagged release: a release candidate for 1.0. The API may still
+change before 1.0, which freezes it.
+
+### Included
+
+- **Core:** the type-keyed container, providers, config and `.env`
+  loading, `log/slog` logging, the console, maintenance mode.
+- **HTTP:** the radix router (named and signed routes, model binding,
+  resource controllers), middleware, sessions, CSRF, encrypted cookies,
+  CORS, rate limiting, API resources, pagination, Vite and the HTTP client.
+- **Validation:** compiled rule sets, typed form requests, rules from
+  struct tags.
+- **Database:** query and schema builders for PostgreSQL, MySQL, MariaDB,
+  SQLite and SQL Server; migrations, seeders, read/write connections and
+  transactions in `context.Context`.
+- **Strata ORM:** generic queries (`strata.Query[*Post]`), generated
+  scanners, relations including polymorphic and pivot relations, eager
+  loading, casts, soft deletes, observers and factories.
+- **Katana:** templates compiled to Go at build time, components,
+  layouts, fragments and a converter from the source framework's syntax.
+- **Async:** queues (database, Redis, SQS, Beanstalkd), failed-job
+  stores, events, the job bus with chains and batches, the scheduler,
+  process and concurrency helpers.
+- **Services:** cache, Redis, filesystem disks, images, mail,
+  notifications, broadcasting, auth with gates and policies, hashing and
+  encryption compatible with PHP, translation, JSON Schema.
+- **Testing:** the `testing` package (`gtest`) with in-process HTTP
+  tests, fluent assertions, time travel and fakes.
+- **CLI:** `golara new` (web, `--api`, `--auth`), code generation,
+  `make:*` generators, `serve --watch` and the application commands.
+- **Docs:** 51 pages including a migration guide.
+
+### Changed since the repository was published
+
+- Strata model type arguments are pointers: `strata.Query[*Post]`,
+  `Relation[*User, *Post]`, factories returning `*Post`, many-relation
+  fields `[]*Post`. Builds with many models are about ten times cheaper
+  (100 models: 213 s / 16.7 GB before, about 22 s / 2.4 GB now), and a CI
+  check keeps them so.
+- Rarely used query and relation methods became functions and `Clause`
+  values for `q.Apply` (for example `strata.RelToggle`).
+- `foundation.Version` defaults to the framework module version from the
+  application's build info.

@@ -1,0 +1,54 @@
+name: Docs
+
+# Builds the documentation site (site/) and publishes it to GitHub Pages
+# when main changes. Pages must use "GitHub Actions" as its source
+# (Settings > Pages).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - internal/tools/docsite/**
+      - .github/workflows/docs.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: Check links
+        run: go run ./internal/tools/docsite check
+      - name: Build
+        run: go run ./internal/tools/docsite build -o site/public
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/public
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
