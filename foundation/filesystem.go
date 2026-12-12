@@ -66,7 +66,7 @@ func defaultFilesystemsConfig(e *env.Env, a *App) map[string]any {
 // (the source's FilesystemServiceProvider::serveFiles).
 func (a *App) registerFilesystem() error {
 	a.storage = filesystem.NewManager(filesystem.ConfigFromRepository(a.config, a.StoragePath()))
-	filesystem.Use(a.storage)
+	filesystem.SetDefault(a.storage)
 	container.Instance(a.container, a.storage)
 	a.storage.ServeSignedURLsUsing(func(ctx context.Context) filesystem.SignedURLs {
 		c, _ := ctx.(*http.Ctx)

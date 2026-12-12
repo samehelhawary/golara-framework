@@ -60,7 +60,7 @@ func SaveOrIgnore[T any](ctx context.Context, m T, uniqueBy ...string) (bool, er
 }
 
 func (meta *Meta[T]) performInsertOrIgnore(ctx context.Context, conn *database.Connection, m T, uniqueBy []string) (bool, error) {
-	if err := meta.setUniqueIDs(m); err != nil {
+	if err := meta.setUniqueIDs(ctx, m); err != nil {
 		return false, err
 	}
 	if err := fire(ctx, Creating, m); err != nil {

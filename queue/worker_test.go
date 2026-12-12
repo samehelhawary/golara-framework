@@ -100,7 +100,7 @@ func TestWorkerQueuePriority(t *testing.T) {
 // testJobAttemptedEventIsDispatched
 func TestWorkerReleasesOnError(t *testing.T) {
 	_, d, c, w, _, _ := workerSetup(t, WorkerOptions{MaxTries: 3, Backoff: []time.Duration{5 * time.Second}})
-	after, attempted := record[JobReleasedAfterException](d), record[JobAttempted](d)
+	after, attempted := record[JobReleasedAfterError](d), record[JobAttempted](d)
 	push(t, c, failingJob{"oops"})
 	ctx := context.Background()
 	if err := w.RunNextJob(ctx); err == nil || err.Error() != "oops" {

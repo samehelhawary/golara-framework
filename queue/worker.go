@@ -486,7 +486,7 @@ func (w *Worker) handleJobException(ctx context.Context, connection string, job 
 		if rerr := job.Release(ctx, delay); rerr != nil {
 			w.m.report(ctx, rerr)
 		}
-		emit(ctx, w.m, JobReleasedAfterException{Connection: connection, Job: job, Backoff: delay, Err: err})
+		emit(ctx, w.m, JobReleasedAfterError{Connection: connection, Job: job, Backoff: delay, Err: err})
 	}
 	return err
 }

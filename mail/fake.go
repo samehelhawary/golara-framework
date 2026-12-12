@@ -14,9 +14,9 @@ type TB interface {
 	Cleanup(func())
 }
 
-// Fake records the mail sent and queued through a manager instead of
+// MailFake records the mail sent and queued through a manager instead of
 // sending it (the source framework's MailFake).
-type Fake struct {
+type MailFake struct { //nolint:revive // the source framework's name, beside queue.QueueFake
 	mu      sync.Mutex
 	entries []*FakeMail
 }
@@ -36,9 +36,11 @@ type FakeMail struct {
 // Mailable returns the mailable that was sent.
 func (f *FakeMail) Mailable() Mailable { return f.Mail.Source() }
 
-// FakeOn makes m record mail in a Fake until the test ends.
-func FakeOn(t TB, m *Manager) *Fake {
-	f := &Fake{}
+// Fake makes m record mail instead of sending them until the test ends,
+// like bus.Fake, events.Fake and queue.Fake. NewFake does the same for
+// the default manager.
+func Fake(t TB, m *Manager) *MailFake {
+	f := &MailFake{}
 	prev := m.fake.Swap(f)
 	t.Cleanup(func() { m.fake.Store(prev) })
 	return f
@@ -46,30 +48,30 @@ func FakeOn(t TB, m *Manager) *Fake {
 
 // NewFake fakes the default manager (a new one with an array transport
 // when there is none) until the test ends (Mail::fake()).
-func NewFake(t TB) *Fake {
+func NewFake(t TB) *MailFake {
 	m := Default()
 	if m == nil {
 		m = NewManager(nil)
-		Use(m)
+		SetDefault(m)
 		t.Cleanup(func() { def.CompareAndSwap(m, nil) })
 	}
-	return FakeOn(t, m)
+	return Fake(t, m)
 }
 
-func (f *Fake) record(p *Mail, mailer string, queued bool, opts []bus.Option) {
+func (f *MailFake) record(p *Mail, mailer string, queued bool, opts []bus.Option) {
 	f.mu.Lock()
 	f.entries = append(f.entries, &FakeMail{Mail: p, Mailer: mailer, Queued: queued, Options: opts})
 	f.mu.Unlock()
 }
 
 // All returns every recorded mail.
-func (f *Fake) All() []*FakeMail {
+func (f *MailFake) All() []*FakeMail {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.entries)
 }
 
-func (f *Fake) filter(queued bool) []*FakeMail {
+func (f *MailFake) filter(queued bool) []*FakeMail {
 	var out []*FakeMail
 	for _, e := range f.All() {
 		if e.Queued == queued {
@@ -80,13 +82,13 @@ func (f *Fake) filter(queued bool) []*FakeMail {
 }
 
 // Sent returns the mail sent (not queued).
-func (f *Fake) Sent() []*FakeMail { return f.filter(false) }
+func (f *MailFake) Sent() []*FakeMail { return f.filter(false) }
 
 // Queued returns the mail queued.
-func (f *Fake) Queued() []*FakeMail { return f.filter(true) }
+func (f *MailFake) Queued() []*FakeMail { return f.filter(true) }
 
 // AssertNothingSent fails the test when mail was sent.
-func (f *Fake) AssertNothingSent(t TB) {
+func (f *MailFake) AssertNothingSent(t TB) {
 	t.Helper()
 	if n := len(f.Sent()); n > 0 {
 		t.Errorf("mail: %d unexpected mailables were sent", n)
@@ -94,7 +96,7 @@ func (f *Fake) AssertNothingSent(t TB) {
 }
 
 // AssertNothingQueued fails the test when mail was queued.
-func (f *Fake) AssertNothingQueued(t TB) {
+func (f *MailFake) AssertNothingQueued(t TB) {
 	t.Helper()
 	if n := len(f.Queued()); n > 0 {
 		t.Errorf("mail: %d unexpected mailables were queued", n)
@@ -102,14 +104,14 @@ func (f *Fake) AssertNothingQueued(t TB) {
 }
 
 // AssertNothingOutgoing fails the test when mail was sent or queued.
-func (f *Fake) AssertNothingOutgoing(t TB) {
+func (f *MailFake) AssertNothingOutgoing(t TB) {
 	t.Helper()
 	f.AssertNothingSent(t)
 	f.AssertNothingQueued(t)
 }
 
 // AssertSentCount fails the test unless n mailables were sent.
-func (f *Fake) AssertSentCount(t TB, n int) {
+func (f *MailFake) AssertSentCount(t TB, n int) {
 	t.Helper()
 	if got := len(f.Sent()); got != n {
 		t.Errorf("mail: %d mailables were sent, want %d", got, n)
@@ -117,7 +119,7 @@ func (f *Fake) AssertSentCount(t TB, n int) {
 }
 
 // AssertQueuedCount fails the test unless n mailables were queued.
-func (f *Fake) AssertQueuedCount(t TB, n int) {
+func (f *MailFake) AssertQueuedCount(t TB, n int) {
 	t.Helper()
 	if got := len(f.Queued()); got != n {
 		t.Errorf("mail: %d mailables were queued, want %d", got, n)
@@ -126,7 +128,7 @@ func (f *Fake) AssertQueuedCount(t TB, n int) {
 
 // AssertOutgoingCount fails the test unless n mailables were sent or
 // queued.
-func (f *Fake) AssertOutgoingCount(t TB, n int) {
+func (f *MailFake) AssertOutgoingCount(t TB, n int) {
 	t.Helper()
 	if got := len(f.All()); got != n {
 		t.Errorf("mail: %d mailables were sent or queued, want %d", got, n)
@@ -135,7 +137,7 @@ func (f *Fake) AssertOutgoingCount(t TB, n int) {
 
 // Matching returns the mailables of type T recorded (sent and queued
 // when queued is nil) for which pred, when given, returns true.
-func Matching[T Mailable](f *Fake, queued *bool, pred ...func(T, *Mail) bool) []T {
+func Matching[T Mailable](f *MailFake, queued *bool, pred ...func(T, *Mail) bool) []T {
 	var out []T
 	for _, e := range f.All() {
 		if queued != nil && e.Queued != *queued {
@@ -166,7 +168,7 @@ func name[T Mailable]() string {
 // AssertSent fails the test unless a mailable of type T was sent (for
 // which pred returns true). pred gets the mailable and its prepared mail
 // (recipients included: m.HasTo(…)).
-func AssertSent[T Mailable](t TB, f *Fake, pred ...func(T, *Mail) bool) {
+func AssertSent[T Mailable](t TB, f *MailFake, pred ...func(T, *Mail) bool) {
 	t.Helper()
 	if len(Matching(f, sentOnly, pred...)) == 0 {
 		t.Errorf("mail: the expected [%s] mailable was not sent", name[T]())
@@ -175,7 +177,7 @@ func AssertSent[T Mailable](t TB, f *Fake, pred ...func(T, *Mail) bool) {
 
 // AssertSentTimes fails the test unless a mailable of type T was sent n
 // times.
-func AssertSentTimes[T Mailable](t TB, f *Fake, n int) {
+func AssertSentTimes[T Mailable](t TB, f *MailFake, n int) {
 	t.Helper()
 	if got := len(Matching[T](f, sentOnly)); got != n {
 		t.Errorf("mail: the expected [%s] mailable was sent %d times instead of %d times", name[T](), got, n)
@@ -184,7 +186,7 @@ func AssertSentTimes[T Mailable](t TB, f *Fake, n int) {
 
 // AssertNotSent fails the test when a mailable of type T was sent (for
 // which pred returns true).
-func AssertNotSent[T Mailable](t TB, f *Fake, pred ...func(T, *Mail) bool) {
+func AssertNotSent[T Mailable](t TB, f *MailFake, pred ...func(T, *Mail) bool) {
 	t.Helper()
 	if len(Matching(f, sentOnly, pred...)) > 0 {
 		t.Errorf("mail: the unexpected [%s] mailable was sent", name[T]())
@@ -193,7 +195,7 @@ func AssertNotSent[T Mailable](t TB, f *Fake, pred ...func(T, *Mail) bool) {
 
 // AssertQueued fails the test unless a mailable of type T was queued
 // (for which pred returns true).
-func AssertQueued[T Mailable](t TB, f *Fake, pred ...func(T, *Mail) bool) {
+func AssertQueued[T Mailable](t TB, f *MailFake, pred ...func(T, *Mail) bool) {
 	t.Helper()
 	if len(Matching(f, queuedOnly, pred...)) == 0 {
 		t.Errorf("mail: the expected [%s] mailable was not queued", name[T]())
@@ -202,7 +204,7 @@ func AssertQueued[T Mailable](t TB, f *Fake, pred ...func(T, *Mail) bool) {
 
 // AssertQueuedTimes fails the test unless a mailable of type T was
 // queued n times.
-func AssertQueuedTimes[T Mailable](t TB, f *Fake, n int) {
+func AssertQueuedTimes[T Mailable](t TB, f *MailFake, n int) {
 	t.Helper()
 	if got := len(Matching[T](f, queuedOnly)); got != n {
 		t.Errorf("mail: the expected [%s] mailable was queued %d times instead of %d times", name[T](), got, n)
@@ -211,7 +213,7 @@ func AssertQueuedTimes[T Mailable](t TB, f *Fake, n int) {
 
 // AssertNotQueued fails the test when a mailable of type T was queued
 // (for which pred returns true).
-func AssertNotQueued[T Mailable](t TB, f *Fake, pred ...func(T, *Mail) bool) {
+func AssertNotQueued[T Mailable](t TB, f *MailFake, pred ...func(T, *Mail) bool) {
 	t.Helper()
 	if len(Matching(f, queuedOnly, pred...)) > 0 {
 		t.Errorf("mail: the unexpected [%s] mailable was queued", name[T]())
@@ -220,8 +222,13 @@ func AssertNotQueued[T Mailable](t TB, f *Fake, pred ...func(T, *Mail) bool) {
 
 // AssertNotOutgoing fails the test when a mailable of type T was sent
 // or queued.
-func AssertNotOutgoing[T Mailable](t TB, f *Fake, pred ...func(T, *Mail) bool) {
+func AssertNotOutgoing[T Mailable](t TB, f *MailFake, pred ...func(T, *Mail) bool) {
 	t.Helper()
 	AssertNotSent(t, f, pred...)
 	AssertNotQueued(t, f, pred...)
 }
+
+// FakeOn is Fake.
+//
+// Deprecated: use Fake. FakeOn will be removed in 1.0.
+func FakeOn(t TB, m *Manager) *MailFake { return Fake(t, m) }

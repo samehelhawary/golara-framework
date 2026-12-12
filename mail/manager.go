@@ -39,7 +39,7 @@ type Manager struct {
 	logs      func(channel string) (*slog.Logger, error)
 	disks     func(name string) (StorageDisk, error)
 	markdown  *Markdown
-	fake      atomic.Pointer[Fake]
+	fake      atomic.Pointer[MailFake]
 	mu        sync.Mutex
 	mailers   map[string]*Mailer
 	factories map[string]TransportFactory
@@ -508,11 +508,16 @@ func strings1(v any) []string {
 
 var def atomic.Pointer[Manager]
 
-// Use makes m the default manager of the package functions and queued
+// SetDefault makes m the default manager of the package functions and queued
 // mail; the application sets it at boot.
-func Use(m *Manager) { def.Store(m) }
+func SetDefault(m *Manager) { def.Store(m) }
 
-// Default returns the default manager (nil before Use).
+// Use is SetDefault.
+//
+// Deprecated: use SetDefault, as in log/slog. Use will be removed in 1.0.
+func Use(m *Manager) { SetDefault(m) }
+
+// Default returns the default manager (nil before SetDefault).
 func Default() *Manager { return def.Load() }
 
 // To starts a mail to recipients with the default manager.

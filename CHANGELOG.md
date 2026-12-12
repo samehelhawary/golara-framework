@@ -87,6 +87,12 @@ a deprecated alias until 1.0 where Go allows one.
   `CountUnique`, `QueryColumn`, `UniqueID`, `ParseTable` and `FormatDate`.
   Register custom rules with `Extend`, `ExtendImplicit` and
   `RegisterReplacer`.
+- `mail.Fake` and `notify.Fake` are now functions, `Fake(t, manager)`,
+  like `bus.Fake`, `events.Fake` and `queue.Fake`. The fake types are
+  renamed `mail.MailFake` and `notify.NotificationFake`; change
+  `*mail.Fake` to `*mail.MailFake` and `*notify.Fake` to
+  `*notify.NotificationFake` where a test names the type. `NewFake(t)`
+  (the default manager) is unchanged.
 
 ### Deprecated
 
@@ -138,6 +144,12 @@ a deprecated alias until 1.0 where Go allows one.
   `Messages()`, which both types now have.
 - `validation.SetResolver`: use `SetDNSResolver`.
 - `validation.WithMessagesError`: use `validation.NewError`.
+- `Use` in `auth/gate`, `broadcast`, `bus`, `events`, `filesystem`, `mail`
+  and `notify`: use `SetDefault`, as in `log`, `database`, `translation`
+  and `log/slog`.
+- `mail.FakeOn` and `notify.FakeOn`: use `mail.Fake` and `notify.Fake`.
+- `queue.JobReleasedAfterException`: use `JobReleasedAfterError`. The old
+  name is an alias, so existing listeners still receive the event.
 
 ### Added
 
@@ -158,6 +170,16 @@ a deprecated alias until 1.0 where Go allows one.
   `RequestRulesProvider` and `RequestRuleListProvider`, so a request can be
   checked at compile time with `var _ validation.RulesProvider =
   (*StorePostRequest)(nil)`.
+- `support/str`: context-scoped generators. `WithUUIDs`, `WithULIDs` and
+  `WithRandomStrings` put a factory in a context; `UUIDFor`, `UUID7For`,
+  `OrderedUUIDFor`, `ULIDFor` and `RandomFor` use it. Model unique IDs,
+  queued job UUIDs, batch IDs and notification IDs follow the context.
+- `testing`: `App.FreezeUUIDs` and `App.FreezeULIDs` freeze those IDs on
+  one test's contexts, so tests that use them can call `t.Parallel()`.
+- `CONTRIBUTING.md` states the API rules the review settled: an options
+  struct for data and functional options for behaviour, `SetDefault` and
+  `Default` for package defaults, `Fake(t, target, opts...)` for fakes,
+  and context-scoped hooks for tests.
 
 ### Fixed
 

@@ -11,10 +11,15 @@ import (
 
 var def atomic.Pointer[Manager]
 
-// Use makes m the default manager of the package functions; the
+// SetDefault makes m the default manager of the package functions; the
 // application sets it at boot. It is process-wide: not for parallel
 // tests.
-func Use(m *Manager) { def.Store(m) }
+func SetDefault(m *Manager) { def.Store(m) }
+
+// Use is SetDefault.
+//
+// Deprecated: use SetDefault, as in log/slog. Use will be removed in 1.0.
+func Use(m *Manager) { SetDefault(m) }
 
 // Default returns the default manager, or nil.
 func Default() *Manager { return def.Load() }

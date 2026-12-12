@@ -32,7 +32,7 @@ func createUser(t *testing.T, app *gtest.App, states ...any) *models.User {
 
 // sentTo returns the notifications of type N sent to the user (matched by
 // id: the application loads its own copy of the user).
-func sentTo[N notify.Notification](f *notify.Fake, u *models.User) []N {
+func sentTo[N notify.Notification](f *notify.NotificationFake, u *models.User) []N {
 	var out []N
 	for _, s := range notify.Sent[N](f, nil) {
 		if m, ok := s.Notifiable.(*models.User); ok && m.ID == u.ID {

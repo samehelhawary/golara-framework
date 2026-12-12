@@ -60,7 +60,7 @@ func TestNotificationsWiring(t *testing.T) {
 	if m == nil || notify.Default() != m {
 		t.Fatal("notification manager")
 	}
-	f := notify.FakeOn(t, m)
+	f := notify.Fake(t, m)
 	n := notifications.ResetPassword{Token: "x"}
 	if err := notify.Send(context.Background(), notify.Route(notify.Mail, "a@b.c"), n); err != nil {
 		t.Fatal(err)

@@ -97,6 +97,6 @@ func (a *App) registerQueue() {
 	a.bus.UseBatchRepository(a.batchRepository())
 	container.Instance(a.container, a.queue)
 	container.Instance(a.container, a.bus)
-	bus.Use(a.bus)
+	bus.SetDefault(a.bus)
 	a.Terminating(func(context.Context) error { return a.queue.Close() })
 }

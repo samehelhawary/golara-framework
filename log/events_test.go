@@ -76,8 +76,8 @@ func TestMessageLoggedDefaultAndFake(t *testing.T) {
 	// Source: LogLoggerTest::testListenShortcut
 	d := events.New()
 	prev := events.Default()
-	events.Use(d)
-	t.Cleanup(func() { events.Use(prev) })
+	events.SetDefault(d)
+	t.Cleanup(func() { events.SetDefault(prev) })
 	called := false
 	Listen(nil, func(context.Context, MessageLogged) error { called = true; return nil })
 	if !events.HasListeners[MessageLogged](d) {

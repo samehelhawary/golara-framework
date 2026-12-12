@@ -58,8 +58,8 @@ func TestCommandFailedEvent(t *testing.T) {
 	// ListenForFailures enables events on the default dispatcher.
 	m2 := unreachable(t)
 	prev := events.Default()
-	events.Use(events.New())
-	t.Cleanup(func() { events.Use(prev) })
+	events.SetDefault(events.New())
+	t.Cleanup(func() { events.SetDefault(prev) })
 	var got []string
 	m2.ListenForFailures(func(_ context.Context, e CommandFailed) error { got = append(got, e.Command); return nil })
 	c2, _ := m2.Connection()

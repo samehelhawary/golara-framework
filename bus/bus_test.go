@@ -257,7 +257,7 @@ func TestCommitOptions(t *testing.T) {
 
 func TestPackageFunctions(t *testing.T) {
 	if Default() != nil {
-		Use(nil)
+		SetDefault(nil)
 	}
 	ctx := context.Background()
 	if err := Dispatch(ctx, note{}); !errors.Is(err, ErrNoDispatcher) {
@@ -270,8 +270,8 @@ func TestPackageFunctions(t *testing.T) {
 		t.Error("DispatchNow without dispatcher")
 	}
 	d, m, _ := setup(t)
-	Use(d)
-	t.Cleanup(func() { Use(nil) })
+	SetDefault(d)
+	t.Cleanup(func() { SetDefault(nil) })
 	if From(ctx) != d {
 		t.Error("default")
 	}

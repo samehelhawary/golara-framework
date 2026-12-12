@@ -578,13 +578,13 @@ func TestUniqueIDs(t *testing.T) {
 		t.Errorf("replica ids = %+v", c)
 	}
 
-	if id, err := newUniqueID("uuid4"); err != nil || len(id) != 36 || id[14] != '4' {
+	if id, err := newUniqueID(context.Background(), "uuid4"); err != nil || len(id) != 36 || id[14] != '4' {
 		t.Errorf("uuid4 = %q %v", id, err)
 	}
-	if id, err := newUniqueID("ulid"); err != nil || len(id) != 26 || strings.ToLower(id) != id {
+	if id, err := newUniqueID(context.Background(), "ulid"); err != nil || len(id) != 26 || strings.ToLower(id) != id {
 		t.Errorf("ulid = %q %v", id, err)
 	}
-	if _, err := newUniqueID("nope"); err == nil {
+	if _, err := newUniqueID(context.Background(), "nope"); err == nil {
 		t.Error("unknown kind")
 	}
 	if id := NewUniqueID[*testDoc](); len(id) != 36 || NewUniqueID[*testUser]() != "" {
@@ -592,11 +592,11 @@ func TestUniqueIDs(t *testing.T) {
 	}
 	meta, _ := MetaOf[*testDoc]()
 	bad := &Meta[*testDoc]{Name: "Doc", Columns: meta.Columns, Ptr: meta.Ptr, Value: meta.Value, UniqueIDs: "uuid", UniqueIDColumns: []string{"nope"}}
-	if err := bad.setUniqueIDs(&testDoc{}); err == nil {
+	if err := bad.setUniqueIDs(context.Background(), &testDoc{}); err == nil {
 		t.Error("unknown unique ID column")
 	}
 	bad.UniqueIDColumns, bad.UniqueIDs = []string{"id"}, "nope"
-	if err := bad.setUniqueIDs(&testDoc{}); err == nil {
+	if err := bad.setUniqueIDs(context.Background(), &testDoc{}); err == nil {
 		t.Error("unknown unique ID kind")
 	}
 }

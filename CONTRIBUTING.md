@@ -42,6 +42,9 @@ Thank you for helping. This guide covers setup, the conventions every change mus
 - **`context.Context` comes first.** Every function that does I/O takes `ctx context.Context` as its first parameter. Request-scoped state travels in the context, never in package-level variables.
 - **Errors are values.** Return typed errors and match them with `errors.Is`/`errors.As`. Panic only for programmer errors.
 - **No reflection on runtime paths.** `reflect` is allowed only in `internal/reflectx` (boot-time helpers), `internal/gen` (code generation), tests and dev tooling. `forbidigo` enforces this. Use generics or generated code instead.
+- **Options: a struct for data, functional options for behaviour.** A call that takes several plain values, most of them optional, takes an options struct whose zero value means "the defaults" (`strata.PruneOptions`, `strata.IncrementOptions`). A constructor or call that can be configured with behaviour (hooks, clocks, alternative implementations) or that will grow options over time takes `...Option` functions (`bus.Fake(t, d, opts...)`, `log.WithClock`). Do not use positional booleans or a long list of optional positional parameters, and do not mix both styles in one signature.
+- **Package defaults use `SetDefault` and `Default`.** A package with process-wide state installs it with `SetDefault(v)` (as `log/slog` does) and reads it with `Default()`. A test fake is `Fake(t, target, opts...)`; it restores the previous state through `t.Cleanup`.
+- **Hooks that tests replace are context-scoped where they can be.** A process-wide hook (`str.CreateUUIDsUsing`) forbids `t.Parallel`; offer a context value too (`str.WithUUIDs`) and have framework code read it.
 - **Exported identifiers have doc comments**, and every package has a package comment (`doc.go`).
 - Prefer the standard library. Use table-driven tests and `t.Parallel()` where tests are independent.
 

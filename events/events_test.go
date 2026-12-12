@@ -323,9 +323,9 @@ func TestQueuedHandlers(t *testing.T) {
 
 func TestPackageDispatcher(t *testing.T) {
 	prev := Default()
-	t.Cleanup(func() { Use(prev) })
+	t.Cleanup(func() { SetDefault(prev) })
 	d := New()
-	Use(d)
+	SetDefault(d)
 	if Default() != d || From(nil) != d { //nolint:staticcheck // nil ctx is accepted
 		t.Fatal("Use")
 	}
@@ -339,9 +339,9 @@ func TestPackageDispatcher(t *testing.T) {
 	_ = Dispatch(c2, orderShipped{})
 	_ = DispatchName(c2, "n", nil)
 	l.want(t, "default", "ctx", "ctx-name")
-	Use(nil)
+	SetDefault(nil)
 	if Default() == nil || Default() == d {
-		t.Error("Use(nil) should install a fresh dispatcher")
+		t.Error("SetDefault(nil) should install a fresh dispatcher")
 	}
 }
 

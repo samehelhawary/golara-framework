@@ -10,7 +10,7 @@
 //
 // Code that has no dispatcher at hand uses the package functions, which
 // dispatch through the dispatcher in ctx (WithDispatcher) or the default
-// one (Use, set by the application at boot):
+// one (SetDefault, set by the application at boot):
 //
 //	err := events.Dispatch(ctx, OrderShipped{ID: 1})
 //

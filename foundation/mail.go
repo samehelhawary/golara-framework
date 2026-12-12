@@ -99,7 +99,7 @@ func (a *App) registerMail() {
 	}
 	m := mail.NewManager(a.config, opts...)
 	container.Instance(a.container, m)
-	mail.Use(m)
+	mail.SetDefault(m)
 }
 
 // scheduleMailer sends scheduled task output with the default mailer

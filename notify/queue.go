@@ -219,7 +219,7 @@ func (j SendQueuedNotifications) resolveNotifiable(ctx context.Context) (any, er
 }
 
 // ErrNoManager is returned when a queued notification runs without a
-// default manager (see Use).
+// default manager (see SetDefault).
 var ErrNoManager = errors.New("notify: no notification manager (see notify.Use)")
 
 // Handle sends the notification (the source framework's
@@ -271,7 +271,7 @@ func (m *Manager) queue(ctx context.Context, notifiable any, n Notification, loc
 	}
 	var errs []error
 	for _, to := range notifiables(notifiable) {
-		id := str.UUID().String()
+		id := str.UUIDFor(ctx).String()
 		for _, ch := range n.Via(ctx, to) {
 			l := locale
 			if lz, ok := n.(Localized); ok && lz.Locale() != "" {

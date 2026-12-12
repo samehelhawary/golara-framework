@@ -67,6 +67,9 @@ func secureRandom(length int) string {
 
 // CreateRandomStringsUsing makes Random use factory. A nil factory restores
 // the default.
+//
+// It changes the generator for the whole process, so a test that uses it
+// must not call t.Parallel; use WithRandomStrings for a context-scoped factory.
 func CreateRandomStringsUsing(factory func(length int) string) {
 	if factory == nil {
 		randomFactory.Store(nil)
@@ -293,6 +296,9 @@ func OrderedUUID() uuid.UUID {
 
 // CreateUUIDsUsing makes UUID, UUID7 and OrderedUUID return factory(). A nil
 // factory restores the default.
+//
+// It changes the generator for the whole process, so a test that uses it
+// must not call t.Parallel; use WithUUIDs for a context-scoped factory.
 func CreateUUIDsUsing(factory func() uuid.UUID) {
 	if factory == nil {
 		uuidFactory.Store(nil)
@@ -330,7 +336,8 @@ func CreateUUIDsUsingSequence(sequence map[int]uuid.UUID, whenMissing func() uui
 
 // FreezeUUIDs makes every UUID generator return one fixed UUID, which it
 // returns. When fn is not nil, it is called with that UUID and the default
-// behaviour is restored afterwards, even if fn panics.
+// behaviour is restored afterwards, even if fn panics. It is process-wide:
+// not for parallel tests (see WithUUIDs).
 func FreezeUUIDs(fn func(uuid.UUID)) uuid.UUID {
 	u := UUID()
 	CreateUUIDsUsing(func() uuid.UUID { return u })
@@ -386,6 +393,9 @@ func ULIDAt(t time.Time) ulid.ULID {
 
 // CreateULIDsUsing makes ULID and ULIDAt return factory(). A nil factory
 // restores the default.
+//
+// It changes the generator for the whole process, so a test that uses it
+// must not call t.Parallel; use WithULIDs for a context-scoped factory.
 func CreateULIDsUsing(factory func() ulid.ULID) {
 	if factory == nil {
 		ulidFactory.Store(nil)
@@ -423,7 +433,8 @@ func CreateULIDsUsingSequence(sequence map[int]ulid.ULID, whenMissing func() uli
 
 // FreezeULIDs makes ULID return one fixed ULID, which it returns. When fn is
 // not nil, it is called with that ULID and the default behaviour is restored
-// afterwards, even if fn panics.
+// afterwards, even if fn panics. It is process-wide:
+// not for parallel tests (see WithULIDs).
 func FreezeULIDs(fn func(ulid.ULID)) ulid.ULID {
 	u := ULID()
 	CreateULIDsUsing(func() ulid.ULID { return u })

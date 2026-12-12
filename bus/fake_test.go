@@ -437,8 +437,8 @@ func TestBusFakeRestoredAndErrors(t *testing.T) {
 	}
 
 	prev := Default()
-	Use(nil)
-	defer Use(prev)
+	SetDefault(nil)
+	defer SetDefault(prev)
 	rec := &fkTB{T: t}
 	rec.fails("no dispatcher to fake", func() { Fake(rec, nil) })
 

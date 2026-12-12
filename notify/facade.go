@@ -77,12 +77,17 @@ func (a *AnonymousNotifiable) NotifyNow(ctx context.Context, n Notification, cha
 
 var def atomic.Pointer[Manager]
 
-// Use makes m the default manager of the package functions and of queued
+// SetDefault makes m the default manager of the package functions and of queued
 // notifications. The application installs its manager at boot; it is a
 // package setting, not for parallel tests.
-func Use(m *Manager) { def.Store(m) }
+func SetDefault(m *Manager) { def.Store(m) }
 
-// Default returns the default manager, nil before Use.
+// Use is SetDefault.
+//
+// Deprecated: use SetDefault, as in log/slog. Use will be removed in 1.0.
+func Use(m *Manager) { SetDefault(m) }
+
+// Default returns the default manager, nil before SetDefault.
 func Default() *Manager { return def.Load() }
 
 func defaultManager() (*Manager, error) {

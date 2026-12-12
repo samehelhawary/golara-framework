@@ -30,7 +30,7 @@ func (a *App) registerGate() {
 	g.ReportErrorsUsing(func(ctx context.Context, err error) { a.handler.Report(ctx, err) })
 	a.gate = g
 	container.Instance(a.container, g)
-	gate.Use(g)
+	gate.SetDefault(g)
 }
 
 // Views answer @can/@cannot/@canany with the gate of their render

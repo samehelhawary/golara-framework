@@ -261,9 +261,14 @@ func (d *Dispatcher) Bulk(ctx context.Context, jobs []queue.Handler, opts ...Opt
 
 var def atomic.Pointer[Dispatcher]
 
-// Use makes d the default dispatcher of the package functions; the
+// SetDefault makes d the default dispatcher of the package functions; the
 // application sets it at boot. It is process-wide: not for parallel tests.
-func Use(d *Dispatcher) { def.Store(d) }
+func SetDefault(d *Dispatcher) { def.Store(d) }
+
+// Use is SetDefault.
+//
+// Deprecated: use SetDefault, as in log/slog. Use will be removed in 1.0.
+func Use(d *Dispatcher) { SetDefault(d) }
 
 // Default returns the default dispatcher, or nil.
 func Default() *Dispatcher { return def.Load() }
