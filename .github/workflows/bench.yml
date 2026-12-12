@@ -1,0 +1,65 @@
+name: Benchmarks
+
+# Run by hand from the Actions tab ("Run workflow"), choosing the branch
+# to test: it compares that branch with the base branch and fails if a
+# gated benchmark (bench/gated.txt) regresses. It is not part of CI on
+# every push: it takes about 30 minutes and shared runners make timings
+# noisy, so run it for changes to hot paths and before a release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Branch, tag or commit to compare against
+        default: main
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    name: Benchmarks (gate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          path: head
+      - name: Checkout base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.base }}
+          path: base
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: head/go.mod
+          check-latest: true
+          cache-dependency-path: |
+            head/go.sum
+            head/tools/go.sum
+      # Only the gated benchmarks can fail the gate, so only they run, on
+      # both sides, with the tested branch's runner and list.
+      - name: Build benchmark runner
+        working-directory: head
+        run: go build -o "$RUNNER_TEMP/dev" ./internal/tools/dev
+      - name: Benchmark base
+        working-directory: base
+        run: |
+          mkdir -p bench && cp ../head/bench/gated.txt bench/gated.txt
+          "$RUNNER_TEMP/dev" bench -gated -o "$GITHUB_WORKSPACE/bench-old.txt"
+      - name: Benchmark branch
+        working-directory: head
+        run: '"$RUNNER_TEMP/dev" bench -gated -o "$GITHUB_WORKSPACE/bench-new.txt"'
+      - name: Gate regressions
+        working-directory: head
+        run: go run ./internal/tools/dev benchgate "$GITHUB_WORKSPACE/bench-old.txt" "$GITHUB_WORKSPACE/bench-new.txt"
+      - name: Upload benchmark results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmarks
+          path: |
+            bench-old.txt
+            bench-new.txt

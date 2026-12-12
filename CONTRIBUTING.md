@@ -60,7 +60,7 @@ Golara moves work that other frameworks do with runtime reflection to build time
 - Hot-path APIs ship with a benchmark that calls `b.ReportAllocs()`.
 - On hot paths: no `fmt.Sprintf` (use `strconv` / `strings.Builder`), no `any` boxing, and pre-sized slices and maps.
 - Use `internal/bufpool` for temporary buffers.
-- **Gated benchmarks:** benchmarks listed in `bench/gated.txt` are protected. On every pull request, CI benchmarks the base and the head with `-count=10` and fails if a gated benchmark becomes more than 10% slower (sec/op) or allocates more (allocs/op), with statistical significance as computed by benchstat. Add a benchmark to the file when it covers a performance-critical path.
+- **Gated benchmarks:** benchmarks listed in `bench/gated.txt` are protected. The **Benchmarks** workflow (run by hand from the Actions tab, choosing the branch) benchmarks `main` and the branch with `-count=10` and fails if a gated benchmark becomes more than 10% slower (sec/op) or allocates more (allocs/op), with statistical significance as computed by benchstat. It is not run on every push: run it for changes to hot paths and before a release, or locally with `go run ./internal/tools/dev bench -gated` on both sides and `benchgate`. Add a benchmark to the file when it covers a performance-critical path.
 - **End-to-end throughput:** `go run ./internal/tools/dev loadtest [-cores 1|4]` serves a hello world from Golara and from raw `net/http` with identical `http.Server` settings and compares them under keep-alive load. A change to the request path must keep Golara at 90% or more of raw `net/http`. For stable numbers, run it on Linux, where the servers and the load generator are pinned to separate CPUs with `taskset`, for example in a `golang:1.27` container.
 
 ## Architecture decisions
@@ -72,7 +72,7 @@ Significant design decisions are recorded as ADRs (Architecture Decision Records
 Every PR must:
 1. Pass `go run ./internal/tools/dev ci`: vet, lint (including the forbidigo and depguard rules), tests and govulncheck.
 2. Pass the integration tests for any driver it touches (`docker compose up -d <service>`). The database tests run against the compose services with `GOLARA_DB_INTEGRATION=1 go test ./database/...`; `GOLARA_DB_PGSQL_URL`, `GOLARA_DB_MYSQL_URL` and `GOLARA_DB_MARIADB_URL` override the default URLs.
-3. Not regress any gated benchmark.
+3. Not regress any gated benchmark (run the Benchmarks workflow when the change touches a hot path).
 4. Keep coverage of new packages at 80% or higher (`go test -cover`).
 5. Use a focused commit history with imperative commit subjects ("Add radix router", not "Added …").
 

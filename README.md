@@ -57,7 +57,7 @@ golara version
 | `contrib/*` | Separate modules for drivers with heavy dependencies: `aws` (S3, SES, SQS, DynamoDB), `pusher`, `ably`, `memcached`, `beanstalkd`, `ftp`, `sftp`, `mailproviders`, `sqlserver`, `vips` |
 | `tools/` | Pinned developer tools (benchstat, govulncheck), run with `go tool` |
 | `internal/tools/dev` | Cross-platform task runner used locally and in CI |
-| `bench/gated.txt` | Benchmarks that CI protects against regressions |
+| `bench/gated.txt` | Benchmarks the Benchmarks workflow protects against regressions |
 
 ## Development
 
