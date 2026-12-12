@@ -149,14 +149,24 @@ func TestPreviousKeys(t *testing.T) {
 func TestDoesNotDecryptWithKeyWhoseMacDidNotValidate(t *testing.T) {
 	// Source: EncrypterTest::testItDoesNotDecryptWithAKeyWhoseMacDidNotValidate
 	b := MustNew(rep("b", 16), AES128CBC)
-	enc, _ := b.EncryptString("foo")
-	js, _ := base64.StdEncoding.DecodeString(enc)
-	var p payload
-	_ = json.Unmarshal(js, &p)
-	p.MAC = macHex(p.IV, p.Value, rep("c", 16)) // re-MAC under a key that cannot decrypt
-	p.Tag = ""
-	out, _ := json.Marshal(map[string]string{"iv": p.IV, "value": p.Value, "mac": p.MAC})
-	tampered := base64.StdEncoding.EncodeToString(out)
+	c := MustNew(rep("c", 16), AES128CBC)
+	// Re-MAC a "b" ciphertext under "c", whose MAC then validates but which
+	// cannot decrypt it. Decrypting CBC with the wrong key yields random
+	// bytes, which end in valid padding about once in 256 IVs; skip those
+	// IVs so the payload really fails to decrypt under "c".
+	var tampered string
+	for range 100 {
+		enc, _ := b.EncryptString("foo")
+		js, _ := base64.StdEncoding.DecodeString(enc)
+		var p payload
+		_ = json.Unmarshal(js, &p)
+		mac := macHex(p.IV, p.Value, rep("c", 16))
+		out, _ := json.Marshal(map[string]string{"iv": p.IV, "value": p.Value, "mac": mac})
+		tampered = base64.StdEncoding.EncodeToString(out)
+		if _, err := c.DecryptString(tampered); err != nil {
+			break
+		}
+	}
 
 	e := MustNew(rep("a", 16), AES128CBC, WithPreviousKeys(rep("c", 16), rep("b", 16)))
 	if _, err := e.DecryptString(tampered); !errors.Is(err, ErrDecrypt) {
