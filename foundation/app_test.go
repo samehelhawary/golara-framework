@@ -352,10 +352,18 @@ func TestBaseBindings(t *testing.T) {
 	if v := app.Version(); v != "(devel)" {
 		t.Errorf("Version() = %q, want (devel)", v)
 	}
+	// FrameworkVersion is what code without the App shows (the starter
+	// templates); it must never be empty like the Version override.
+	if v := FrameworkVersion(); v != "(devel)" {
+		t.Errorf("FrameworkVersion() = %q, want (devel)", v)
+	}
 	Version = "v1.2.3"
 	defer func() { Version = "" }()
 	if v := app.Version(); v != "v1.2.3" {
 		t.Errorf("Version() with -X = %q", v)
+	}
+	if v := FrameworkVersion(); v != "v1.2.3" {
+		t.Errorf("FrameworkVersion() with -X = %q", v)
 	}
 }
 

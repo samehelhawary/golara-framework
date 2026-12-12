@@ -12,6 +12,6 @@ import (
 // web middleware group (no sessions or CSRF); its root answers with JSON.
 func Web(r *routing.Router) {
 	r.Get("/", func(c *http.Ctx) error {
-		return c.JSON(200, map[string]any{"golara": foundation.Version})
+		return c.JSON(200, map[string]any{"golara": foundation.FrameworkVersion()})
 	}).As("home")
 }

@@ -4,6 +4,19 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v0.9.1 (unreleased)
+
+### Fixed
+
+- Applications created by `golara new` showed an empty framework version
+  (the API starter's `/` route and the web starter's welcome page). They
+  read `foundation.Version`, which is only the `-ldflags` override. The
+  new `foundation.FrameworkVersion()` returns the version as
+  `App.Version()` does, and the starter templates use it. In an
+  application created with v0.9.0, replace `foundation.Version` with
+  `foundation.FrameworkVersion()` in `routes/web.go` (API starter) or
+  `resources/views/views.go` (web starter).
+
 ## v0.9.0 (2026-12-12)
 
 The first tagged release: a release candidate for 1.0. The API may still
