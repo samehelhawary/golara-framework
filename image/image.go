@@ -313,12 +313,6 @@ func (i *Image) ToDataURI(ctx context.Context) (string, error) {
 	return "data:" + DetectMimeType(b) + ";base64," + base64.StdEncoding.EncodeToString(b), nil
 }
 
-// String returns the data URI, or "" when processing fails.
-func (i *Image) String() string {
-	s, _ := i.ToDataURI(context.Background())
-	return s
-}
-
 // MimeType returns the MIME type of the processed image.
 func (i *Image) MimeType(ctx context.Context) (string, error) {
 	b, err := i.ToBytes(ctx)

@@ -58,9 +58,9 @@ func Range[T Integer](start, end T) iter.Seq[T] {
 	}
 }
 
-// Times returns fn(1), fn(2), …, fn(n). With a nil fn it returns 1…n as
-// produced by fn; use [TimesInt] for the plain numbers. A negative n yields
-// forever, like the source's times(INF).
+// Times returns fn(1), fn(2), …, fn(n); fn must not be nil. Use
+// [TimesInt] for the plain numbers. A negative n yields forever, like the
+// source's times(INF).
 func Times[T any](n int, fn func(i int) T) iter.Seq[T] {
 	return func(yield func(T) bool) {
 		for i := 1; n < 0 || i <= n; i++ {

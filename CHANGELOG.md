@@ -20,6 +20,35 @@ deprecated name is reported (SA1019) with its replacement. Then:
   request that still has the bool form is refused with an error that
   names the method (a 500), never let through.
 
+### Fixed
+
+- Strata models that implement `strata.BroadcastsEvents` never broadcast:
+  nothing delivered their events. The application now sends them through
+  its broadcast manager, and the broadcasting docs cover model events.
+- `redis.ConnectionConfig.MaxRetries` set in code was ignored; only a
+  parsed `max_retries` applied. The field now means the same in both
+  cases: 0 keeps the client's default and a negative value disables
+  retries. A configured `max_retries` of 0 still disables them (it parses
+  to -1).
+- `http.DefaultMaxBodyBytes` and `DefaultMaxMemory` were variables read
+  on every request, so changing them while serving was a data race. They
+  are constants now; change the process default with
+  `http.SetDefaultMaxBodyBytes` and `http.SetDefaultMaxMemory`, which are
+  safe at any time. Replace an assignment with the setter.
+- `image.Image.String()` is removed: printing an image with `%v`, a
+  logger or a template ran the whole pipeline, including the download of
+  a `FromURL` image, and hid its error. Call `ToDataURI(ctx)`.
+- `str.CreateUUIDsUsingSequence`, `CreateULIDsUsingSequence` and
+  `CreateRandomStringsUsingSequence` could hand the same entry to two
+  concurrent callers, and with a `whenMissing` function never moved past
+  a gap in the sequence.
+- Error messages of `bus`, `mail` and `notify` named the removed `Use`
+  functions; they name `SetDefault`.
+- Docs: `query.Scan` and `ScanOne` need a `ScanRecord` method you write
+  (the docs said `golara gen models` writes it); the package examples of
+  `strata` and `strata/factory` now compile; and doc comments no longer
+  name removed or missing functions.
+
 ### Removed
 
 - `auth/gate`, `broadcast`, `bus`, `events`, `filesystem`, `mail`,

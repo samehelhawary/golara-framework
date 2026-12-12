@@ -236,13 +236,10 @@ func ConnectCluster(cfg ClusterConfig) (goredis.UniversalClient, error) {
 	}), nil
 }
 
-// retries maps max_retries to go-redis: unset keeps its default (0), and
-// a configured 0 becomes -1, which disables retries.
+// retries maps MaxRetries to go-redis: 0 keeps its default and a negative
+// value is -1, which disables retries.
 func retries(cfg ConnectionConfig) int {
-	if !cfg.hasRetries {
-		return 0
-	}
-	if cfg.MaxRetries == 0 {
+	if cfg.MaxRetries < 0 {
 		return -1
 	}
 	return cfg.MaxRetries

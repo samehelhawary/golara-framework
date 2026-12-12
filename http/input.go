@@ -11,21 +11,50 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/support/str"
 )
 
 // DefaultMaxBodyBytes is the largest request body the input parser reads,
-// unless a Ctx overrides it with SetMaxBodyBytes. A larger body produces a
-// 413 error. It mirrors the post_max_size limit that the source framework's
-// ValidatePostSize middleware enforces.
-var DefaultMaxBodyBytes int64 = 8 << 20
+// unless SetDefaultMaxBodyBytes changes it or a Ctx overrides it with
+// SetMaxBodyBytes. A larger body produces a 413 error. It mirrors the
+// post_max_size limit that the source framework's ValidatePostSize
+// middleware enforces.
+const DefaultMaxBodyBytes int64 = 8 << 20
 
-// DefaultMaxMemory is how much of a multipart body is kept in memory. File
-// parts beyond it spill to temporary files, which are removed when the Ctx
-// is released.
-var DefaultMaxMemory int64 = 32 << 20
+// DefaultMaxMemory is how much of a multipart body is kept in memory,
+// unless SetDefaultMaxMemory changes it. File parts beyond it spill to
+// temporary files, which are removed when the Ctx is released.
+const DefaultMaxMemory int64 = 32 << 20
+
+var maxBodyBytes, maxMemory atomic.Int64
+
+func init() {
+	maxBodyBytes.Store(DefaultMaxBodyBytes)
+	maxMemory.Store(DefaultMaxMemory)
+}
+
+// SetDefaultMaxBodyBytes sets the body limit of requests that do not set
+// their own and returns the previous one. It is safe to call while
+// requests are served; n <= 0 restores DefaultMaxBodyBytes.
+func SetDefaultMaxBodyBytes(n int64) int64 {
+	if n <= 0 {
+		n = DefaultMaxBodyBytes
+	}
+	return maxBodyBytes.Swap(n)
+}
+
+// SetDefaultMaxMemory sets how much of a multipart body is kept in memory
+// and returns the previous value. It is safe to call while requests are
+// served; n <= 0 restores DefaultMaxMemory.
+func SetDefaultMaxMemory(n int64) int64 {
+	if n <= 0 {
+		n = DefaultMaxMemory
+	}
+	return maxMemory.Swap(n)
+}
 
 // InputOptions controls how request input is normalized when it is parsed.
 // They are the Golara form of the source framework's TrimStrings and
@@ -87,7 +116,7 @@ func (c *Ctx) SetInputOptions(o InputOptions) {
 // InputOptions returns the active input options.
 func (c *Ctx) InputOptions() InputOptions { return c.state.opts }
 
-// SetMaxBodyBytes overrides DefaultMaxBodyBytes for this request. It must
+// SetMaxBodyBytes overrides the default body limit for this request. It must
 // be called before the input is first read.
 func (c *Ctx) SetMaxBodyBytes(n int64) { c.state.maxBody = n }
 
@@ -95,7 +124,7 @@ func (c *Ctx) maxBody() int64 {
 	if c.state.maxBody > 0 {
 		return c.state.maxBody
 	}
-	return DefaultMaxBodyBytes
+	return maxBodyBytes.Load()
 }
 
 // ParseInput reads and parses the request body now and returns any error:
@@ -138,7 +167,7 @@ func (c *Ctx) ensureBody() {
 		c.readJSONBody()
 	case mediaType == "multipart/form-data":
 		c.R.Body = stdhttp.MaxBytesReader(c.W, c.R.Body, c.maxBody())
-		if err := c.R.ParseMultipartForm(DefaultMaxMemory); err != nil {
+		if err := c.R.ParseMultipartForm(maxMemory.Load()); err != nil {
 			c.state.parseErr = bodyError(err, "Malformed multipart form data.")
 			return
 		}

@@ -4,6 +4,7 @@ import (
 	"github.com/samehelhawary/golara-framework/broadcast"
 	"github.com/samehelhawary/golara-framework/config/env"
 	"github.com/samehelhawary/golara-framework/container"
+	"github.com/samehelhawary/golara-framework/database/strata"
 )
 
 // Broadcast returns the broadcast manager built from the "broadcasting"
@@ -67,7 +68,8 @@ func defaultBroadcastingConfig(e *env.Env) map[string]any {
 
 // registerBroadcasting builds the broadcast manager: channel parameters
 // bind through the router's bindings, users come from the auth guards,
-// and the events dispatcher hands ShouldBroadcast events to it.
+// the events dispatcher hands ShouldBroadcast events to it, and Strata
+// hands it the events of models that broadcast.
 func (a *App) registerBroadcasting() {
 	m := broadcast.NewManager(broadcast.ConfigFromRepository(a.config),
 		broadcast.WithRedis(a.redis),
@@ -78,6 +80,10 @@ func (a *App) registerBroadcasting() {
 	a.broadcast = m
 	container.Instance(a.container, m)
 	broadcast.Install(a.events, m)
+	// Models that implement strata.BroadcastsEvents broadcast through
+	// the manager of their context; the function is the same for every
+	// application, so installing it again changes nothing.
+	strata.SetModelBroadcaster(broadcastModelEvent)
 }
 
 // WithBroadcasting registers the broadcasting authorization routes

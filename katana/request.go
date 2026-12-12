@@ -120,9 +120,10 @@ func Old(w *Writer, key string, def ...any) any {
 	return nil
 }
 
-// Auth answers @auth/@guest and @can/@cannot/@canany. The auth package
-// implements it; until an application installs one ([WithAuth],
-// [UseAuth]) nobody is authenticated and nothing is allowed.
+// Auth answers @auth/@guest and @can/@cannot/@canany. The application
+// installs one over its guards and gate when it boots; until then, or
+// until [WithAuth] or [UseAuth] sets one, nobody is authenticated and
+// nothing is allowed.
 type Auth interface {
 	// Check reports whether a user is authenticated with guard ("" is
 	// the default guard).

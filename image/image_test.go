@@ -398,7 +398,7 @@ func TestEncodings(t *testing.T) {
 		t.Error("base64 differs")
 	}
 	uri, _ := img.ToDataURI(ctx)
-	if uri != "data:image/jpeg;base64,"+b64 || img.String() != uri {
+	if uri != "data:image/jpeg;base64,"+b64 {
 		t.Errorf("data uri = %.40s", uri)
 	}
 	var sb strings.Builder
@@ -409,8 +409,8 @@ func TestEncodings(t *testing.T) {
 	if _, err := json.Marshal(img); !errors.Is(err, ErrNotSerializable) {
 		t.Errorf("marshal err = %v", err)
 	}
-	if NewManager(Options{}).FromBytes(nil).Optimize("x").String() != "" {
-		t.Error("String of a failing image")
+	if uri, err := NewManager(Options{}).FromBytes(nil).Optimize("x").ToDataURI(ctx); uri != "" || err == nil {
+		t.Error("ToDataURI of a failing image")
 	}
 	for _, f := range []func(context.Context) (string, error){img.Optimize("x").ToBase64, img.Optimize("x").ToDataURI, img.Optimize("x").MimeType, img.Optimize("x").Extension} {
 		if _, err := f(ctx); err == nil {

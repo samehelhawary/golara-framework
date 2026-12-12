@@ -8,8 +8,8 @@ import (
 )
 
 // URLs generates URLs for views: the source framework's url(), route()
-// and asset() helpers. The routing package installs its URL generator
-// with [UseURLs]; katana does not import routing.
+// and asset() helpers. The application installs the router's URL
+// generator with [UseURLs] when it boots; katana does not import routing.
 type URLs interface {
 	// Route returns the URL of the named route.
 	Route(w *Writer, name string, params ...any) (string, error)
@@ -24,8 +24,8 @@ type urlsBox struct{ u URLs }
 
 var defaultURLs atomic.Pointer[urlsBox]
 
-// UseURLs sets the URL generator views use. The routing package calls it
-// in an init function.
+// UseURLs sets the URL generator views use. The application calls it
+// when it boots.
 func UseURLs(u URLs) { defaultURLs.Store(&urlsBox{u}) }
 
 func urls() URLs {
@@ -36,8 +36,9 @@ func urls() URLs {
 }
 
 // ErrNoURLs is the error route() fails a render with when no URL
-// generator is installed (the routing package is not linked in).
-var ErrNoURLs = errors.New("katana: no URL generator: import the routing package")
+// generator is installed: the view is rendered without a booted
+// application.
+var ErrNoURLs = errors.New("katana: no URL generator: boot the application or call katana.UseURLs")
 
 // Route returns the URL of the named route, failing the render when
 // there is no such route (the source framework's route() helper; the

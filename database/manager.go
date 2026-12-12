@@ -241,8 +241,9 @@ func AvailableDrivers() []string {
 
 type connNameKey struct{}
 
-// WithConnection returns a context whose default connection is name, for
-// Manager.For and the package Conn functions.
+// WithConnection returns a context whose default connection is name.
+// Manager.For and ConnectionName read it; Get and Conn take no context
+// and do not.
 func WithConnection(ctx context.Context, name string) context.Context {
 	return context.WithValue(ctx, connNameKey{}, name)
 }

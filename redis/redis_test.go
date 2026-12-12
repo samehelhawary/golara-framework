@@ -37,7 +37,7 @@ func TestParseConfig(t *testing.T) {
 	}
 	d := cfg.Connections["default"]
 	if d.Addr() != "127.0.0.1:6379" || d.Database != 0 || d.Prefix != "laravel-database-" || d.Scheme != "tcp" ||
-		d.MaxRetries != 3 || !d.hasRetries || d.BackoffBase != 100*time.Millisecond || d.BackoffCap != time.Second {
+		d.MaxRetries != 3 || d.BackoffBase != 100*time.Millisecond || d.BackoffCap != time.Second {
 		t.Errorf("default = %+v", d)
 	}
 	c := cfg.Connections["cache"]
@@ -77,7 +77,7 @@ func TestParseConfigErrors(t *testing.T) {
 }
 
 func TestConnect(t *testing.T) {
-	c, err := Connect(ConnectionConfig{Host: "127.0.0.1", Port: 1, Scheme: "tls", hasRetries: true, MaxRetries: 0})
+	c, err := Connect(ConnectionConfig{Host: "127.0.0.1", Port: 1, Scheme: "tls", MaxRetries: -1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,5 +167,24 @@ func TestIntegration(t *testing.T) {
 	}
 	if err := c.Del(ctx, c.Key("greeting")).Err(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// MaxRetries carries its own meaning, so a config built in code behaves
+// like a parsed one: 0 keeps the client default, negative disables, and
+// a configured max_retries of 0 parses to "disabled".
+func TestMaxRetriesSemantics(t *testing.T) {
+	for in, want := range map[int]int{0: 0, 3: 3, -1: -1, -5: -1} {
+		if got := retries(ConnectionConfig{MaxRetries: in}); got != want {
+			t.Errorf("retries(%d) = %d, want %d", in, got, want)
+		}
+	}
+	c, err := ParseConnectionConfig("default", map[string]any{"host": "h", "max_retries": 0}, nil)
+	if err != nil || c.MaxRetries != -1 {
+		t.Errorf("parsed max_retries 0 = %d, %v; want -1", c.MaxRetries, err)
+	}
+	c, err = ParseConnectionConfig("default", map[string]any{"host": "h"}, nil)
+	if err != nil || c.MaxRetries != 0 {
+		t.Errorf("unset max_retries = %d, %v; want 0", c.MaxRetries, err)
 	}
 }

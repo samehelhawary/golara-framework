@@ -9,13 +9,17 @@ import (
 // Model broadcasting (the source framework's BroadcastsEvents trait).
 //
 // This file is the contract: Strata decides when a model event is
-// broadcast and what it carries; the broadcasting package (Phase 7)
-// delivers it by installing a broadcaster with SetModelBroadcaster. A
-// model opts in by implementing BroadcastsEvents on its pointer type:
+// broadcast and what it carries; the application delivers it through
+// its broadcast manager (foundation installs the broadcaster with
+// SetModelBroadcaster when it boots). A model opts in by implementing
+// BroadcastsEvents on its pointer type:
 //
 //	func (p *Post) BroadcastOn(event string) []string {
-//		return []string{strata.ModelChannel(p), "posts"}
+//		return []string{"private-" + strata.ModelChannel(p), "posts"}
 //	}
+//
+// Channel names are used as given: prefix a private channel with
+// "private-" and a presence channel with "presence-".
 //
 // It then broadcasts after its created, updated, deleted, trashed (soft
 // deletes) and restored events, in that model event's place: after the
@@ -84,7 +88,8 @@ var modelBroadcaster atomic.Pointer[ModelBroadcaster]
 
 // SetModelBroadcaster installs the function that delivers model
 // broadcasts and returns the previous one; nil turns model broadcasting
-// off (the default until the broadcasting package installs one).
+// off. An application installs one when it boots; without an application
+// there is none.
 func SetModelBroadcaster(fn ModelBroadcaster) ModelBroadcaster {
 	var prev *ModelBroadcaster
 	if fn == nil {
@@ -178,8 +183,9 @@ func studlyEvent(event string) string {
 
 // ModelChannel returns the model's own channel name, "<Model>.<key>"
 // ("Post.1"): the source's broadcastChannel, with the model name in
-// place of the PHP class name. Return it from BroadcastOn for the
-// source's default of broadcasting on the model's private channel.
+// place of the PHP class name. It has no prefix: return
+// "private-"+ModelChannel(m) from BroadcastOn for the source's default
+// of broadcasting on the model's private channel.
 func ModelChannel[T any](m T) string {
 	return modelName[T]() + "." + fmt.Sprint(Key(m))
 }

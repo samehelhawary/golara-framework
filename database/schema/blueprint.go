@@ -62,7 +62,7 @@ type Blueprint struct {
 	prepared bool
 	err      error
 
-	// Engine, CharsetName and CollationName are table options (MySQL).
+	// EngineName, CharsetName and CollationName are table options (MySQL).
 	EngineName    string
 	CharsetName   string
 	CollationName string
@@ -74,7 +74,7 @@ type Blueprint struct {
 
 // BlueprintState tracks a table's columns, indexes and foreign keys while
 // the commands of a blueprint compile, for databases (SQLite) that alter a
-// table by recreating it. The grammar creates it through StateGrammar.
+// table by recreating it. The grammar creates it through AlterGrammar.
 type BlueprintState interface {
 	Update(cmd *Command)
 }
@@ -107,7 +107,7 @@ func (bp *Blueprint) Commands() []*Command { return bp.commands }
 func (bp *Blueprint) State() BlueprintState { return bp.state }
 
 // SetState sets the blueprint state (used by grammars that implement
-// StateGrammar).
+// AlterGrammar).
 func (bp *Blueprint) SetState(s BlueprintState) { bp.state = s }
 
 // Err returns the first error recorded while describing the blueprint.

@@ -12,7 +12,7 @@ import (
 )
 
 // Schema is a JSON object that keeps its key order: a serialized schema
-// (ToSchema), or a decoded one (FromJSON). Values are nil, bool, string,
+// (ToSchema), or a decoded one (DecodeSchema). Values are nil, bool, string,
 // int64, float64, json.Number, []any, map[string]any or *Schema.
 type Schema struct {
 	keys []string

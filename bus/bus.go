@@ -277,7 +277,7 @@ func WithDispatcher(ctx context.Context, d *Dispatcher) context.Context {
 
 // ErrNoDispatcher is returned by the package functions without a
 // dispatcher in ctx or a default one.
-var ErrNoDispatcher = errors.New("bus: no dispatcher (boot the application or call bus.Use)")
+var ErrNoDispatcher = errors.New("bus: no dispatcher (boot the application or call bus.SetDefault)")
 
 // From returns the dispatcher in ctx, else the default one.
 func From(ctx context.Context) *Dispatcher {

@@ -8,8 +8,9 @@ import (
 )
 
 // RecordScanner is implemented by types that fill themselves from a
-// record. Code generation writes these methods; Scan uses them without
-// reflection.
+// record, so Scan and ScanOne need no reflection. You write ScanRecord
+// yourself; "golara gen models" does not, because Strata models are
+// loaded with strata.Query.
 type RecordScanner interface {
 	ScanRecord(r database.Record) error
 }

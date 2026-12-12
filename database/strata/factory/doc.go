@@ -4,8 +4,8 @@
 // A factory is built from a definition function that returns a new model,
 // with fake data from gofakeit through *F:
 //
-//	var UserFactory = factory.New(func(f *factory.F) User {
-//		return User{Name: f.Name(), Email: f.Email()}
+//	var UserFactory = factory.New(func(f *factory.F) *User {
+//		return &User{Name: f.Name(), Email: f.Email()}
 //	}).Define("admin", func(u *User) { u.Role = RoleAdmin })
 //
 //	users, err := UserFactory.Count(3).State("admin").Create(ctx)

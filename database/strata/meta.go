@@ -145,8 +145,6 @@ type Meta[T any] struct {
 	// one allocation: &make([]Post, n)[0]. Scanning hands out the rows
 	// of a result from such blocks.
 	NewN func(n int) T
-	// Register fills New, Copy and NewN when they are nil, using
-	// reflection; generated code sets them.
 
 	// The runtime fills these lazily; generated code leaves them unset.
 	serialOnce sync.Once

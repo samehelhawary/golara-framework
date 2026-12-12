@@ -32,8 +32,9 @@ const (
 	NoPendingMigrations
 )
 
-// Event is a migration event. Until the event dispatcher arrives, the
-// migrator passes events to the callbacks registered with Listen.
+// Event is a migration event. The migrator passes events to the
+// callbacks registered with Listen; they do not go through the events
+// dispatcher.
 type Event struct {
 	Kind EventKind
 	// Method is "up" or "down".

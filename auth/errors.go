@@ -22,7 +22,8 @@ var ErrPasswordMismatch = errors.New("The given password does not match the curr
 // user and has none: the source framework's AuthenticationException. It
 // renders as a 401 JSON response ({"message": "Unauthenticated."}) for
 // requests that expect JSON, and otherwise as a redirect to RedirectTo,
-// to the RedirectGuestsTo callback, or to the "login" route, remembering
+// to the callback set with RedirectGuestsUsing (foundation's
+// Middleware.RedirectGuestsTo), or to the "login" route, remembering
 // the intended URL.
 type AuthenticationError struct {
 	// Message is "Unauthenticated." when empty.

@@ -12,7 +12,7 @@ import (
 	"github.com/samehelhawary/golara-framework/http"
 )
 
-// Common parameter constraints, as used by WhereNumber, WhereUuid and the
+// Common parameter constraints, as used by WhereNumber, WhereUUID and the
 // other Where helpers.
 const (
 	PatternNumber       = `[0-9]+`

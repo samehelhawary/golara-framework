@@ -297,7 +297,7 @@ func RelIs[P, R any](r *Relation[P, R], p P, m R) bool {
 	if r.Kind.through() {
 		// R holds no key of the far parent: only a row loaded through
 		// this relation carries it (as its through key). Otherwise use
-		// IsCurrent, which asks the database.
+		// RelIsCurrent, which asks the database.
 		v := r.rm.State(m).throughKeyValue()
 		if s, isStr := v.(string); isStr {
 			if _, isStrKey := a.(string); !isStrKey {
