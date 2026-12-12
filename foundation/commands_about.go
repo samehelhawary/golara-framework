@@ -120,7 +120,7 @@ func (c *aboutCommand) gather() *omap.Map[string, []AboutItem] {
 	down := a.IsDownForMaintenance()
 	add("Environment",
 		AboutItem{Label: "Application Name", Value: config.Get[string](cfg, "app.name")},
-		AboutItem{Label: "Golara Version", Value: Version},
+		AboutItem{Label: "Golara Version", Value: frameworkVersion()},
 		AboutItem{Label: "Go Version", Value: strings.TrimPrefix(runtime.Version(), "go")},
 		AboutItem{Label: "Environment", Value: a.Environment()},
 		AboutItem{Label: "Debug Mode", Value: enabledStatus(debug), JSON: debug},

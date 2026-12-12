@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -41,9 +42,48 @@ import (
 	"github.com/samehelhawary/golara-framework/support/str"
 )
 
-// Version is the framework version reported by App.Version. Release builds
-// set it with -ldflags "-X github.com/samehelhawary/golara-framework/foundation.Version=v1.2.3".
-var Version = "0.0.0-dev"
+// Version overrides the framework version reported by App.Version, set
+// with -ldflags "-X github.com/samehelhawary/golara-framework/foundation.Version=v1.2.3".
+// When it is empty, the version is the one of the framework module the
+// application was built with, from its build info ("(devel)" when the
+// framework is the main module or replaced by a local directory).
+var Version string
+
+// moduleVersion is the framework module's version in the build info.
+var moduleVersion = sync.OnceValue(func() string {
+	bi, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "(devel)"
+	}
+	const path = "github.com/samehelhawary/golara-framework"
+	if bi.Main.Path == path {
+		if v := bi.Main.Version; v != "" {
+			return v
+		}
+		return "(devel)"
+	}
+	for _, d := range bi.Deps {
+		if d.Path == path {
+			if d.Replace != nil && d.Replace.Version == "" {
+				return "(devel)"
+			}
+			if d.Replace != nil {
+				return d.Replace.Version
+			}
+			return d.Version
+		}
+	}
+	return "(devel)"
+})
+
+// frameworkVersion returns Version, or the module version when it is
+// empty.
+func frameworkVersion() string {
+	if Version != "" {
+		return Version
+	}
+	return moduleVersion()
+}
 
 // ErrBooted is returned when an operation needs an application that has not
 // booted yet, for example registering a provider after Create.
@@ -215,7 +255,7 @@ func (a *App) IsDebug() bool { return config.Get[bool](a.config, "app.debug") }
 func (a *App) IsBooted() bool { return a.isBooted.Load() }
 
 // Version returns the framework version.
-func (a *App) Version() string { return Version }
+func (a *App) Version() string { return frameworkVersion() }
 
 // Env returns the loaded environment variables.
 func (a *App) Env() *env.Env { return a.env }
