@@ -102,29 +102,41 @@ func relInverseSetter[P, R any](r *Relation[P, R], name string) func(child R, pa
 	if !ok {
 		return nil
 	}
-	switch inv := rel.(type) {
-	case *Relation[R, P]:
-		if inv.Kind != BelongsTo || inv.Resolve() != nil {
+	// Through the interface, not a type switch on *Relation[R, P]: naming
+	// that type would compile the reverse relation's methods for every
+	// relation.
+	set := rel.inverseSetter(any(*new(P)), MorphAliasOf[P])
+	if set == nil {
+		return nil
+	}
+	return func(child R, parent P) { set(child, parent) }
+}
+
+// inverseSetter returns the function setting this relation of a child to
+// a parent of parent's type: when r is a BelongsTo relation to that type
+// or a MorphTo relation (the parent's morph alias from alias); nil
+// otherwise. relInverseSetter calls it on the related model's relation.
+func (r *Relation[P, R]) inverseSetter(parent any, alias func() (string, error)) func(child P, parent any) {
+	if (r.Kind != BelongsTo && r.Kind != MorphTo) || r.Resolve() != nil {
+		return nil
+	}
+	if r.Kind == BelongsTo {
+		if _, ok := parent.(R); !ok {
 			return nil
 		}
-		return func(child R, parent P) {
-			*inv.One(child) = parent
-			relMarkLoaded(inv, child)
-		}
-	case *Relation[R, *Morph]:
-		if inv.Kind != MorphTo || inv.Resolve() != nil {
-			return nil
-		}
-		alias, err := MorphAliasOf[P]()
-		if err != nil {
-			return nil
-		}
-		return func(child R, parent P) {
-			*inv.One(child) = &Morph{Type: alias, Model: parent}
-			relMarkLoaded(inv, child)
+		return func(child P, parent any) {
+			*r.One(child) = parent.(R)
+			relMarkLoaded(r, child)
 		}
 	}
-	return nil
+	a, err := alias()
+	if err != nil {
+		return nil
+	}
+	return func(child P, parent any) {
+		*r.One(child) = any(&Morph{Type: a, Model: parent}).(R)
+		relMarkLoaded(r, child)
+	}
 }
 
 // applyInverse links the related models loaded into parents back to
