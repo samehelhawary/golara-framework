@@ -35,7 +35,7 @@ return c.SetHeader("Content-Type", "text/plain").
 ```
 
 ```go
-c.SetCookie(&stdhttp.Cookie{Name: "name", Value: "value", MaxAge: 3600, Path: "/"})
+c.SetCookie(http.NewCookie("name", "value", 60))
 c.ExpireCookie("name", "/", "")
 ```
 

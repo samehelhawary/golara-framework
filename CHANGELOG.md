@@ -30,12 +30,57 @@ a deprecated alias until 1.0 where Go allows one.
   `App.SetRunningInConsole`, `Builder.InConsole`, `App.WithDeferred`,
   `App.Flush` and `Deferred`. To drop a named deferred callback, call
   `App.ForgetDeferred(ctx, name)`.
+- Request plumbing is no longer exported by `http`: `AcquireCtx`,
+  `ReleaseCtx`, `Finish`, `RunAfterResponse` and `Ctx.AddParam`,
+  `ResetParams`, `SetRoute`, `SetSession`, `SetTrustedProxy`,
+  `SetCookieEncoder` and `SetCookieDecoder`. The router, middleware and
+  kernel reach them internally. Tests that built a `Ctx` by hand use
+  `httptest.NewCtx(t, w, r, opts...)` from `http/httptest`, with
+  `httptest.WithParam` and `httptest.WithSession`.
+- `katana.Request` (implemented by `*http.Ctx`) names its methods
+  `LookupSession` and `LookupOld`. Only custom implementations, such as
+  test fakes, need renaming.
+- `middleware.SignatureChecker` has one method,
+  `VerifySignature(c, opts...) error`, which `*routing.URLGenerator`
+  implements. Custom checkers must implement it instead of
+  `HasValidSignature`.
+- An expired signed URL fails with the new `routing.ErrSignatureExpired`
+  instead of `routing.ErrInvalidSignature`. Both render as the same 403;
+  code that matched expired URLs with `errors.Is(err,
+  routing.ErrInvalidSignature)` must also check `ErrSignatureExpired`.
+- `routing.WithErrorHandler` and `Router.SetErrorHandler` take an
+  `http.ErrorWriter`. Function literals and functions keep working; only a
+  variable declared with the plain func type needs a conversion.
 
 ### Deprecated
 
 - `foundation.BasePath`: use `foundation.UseBasePath`.
 - `Middleware.Web` and `Middleware.API`: use `WebAppend`, `WebPrepend`,
   `APIAppend` and `APIPrepend`.
+- `http`: `Ctx.QueryValue`, `SessionValue` and `OldInput`: use
+  `LookupQuery`, `LookupSession` and `LookupOld` (or `Old` for a value with
+  a default). `Ctx.AnyFilled` and `IsNotFilled`: use `FilledAny` and
+  `Blank`. `http.Bind`: use `http.BindJSON`. `http.WantsJSON(c, err)`: use
+  `http.ErrorWantsJSON`, which no longer reads like `Ctx.WantsJSON()`.
+- `routing`: the resource option functions (`routing.Only`, `Except`,
+  `Names`, `Parameters`, `Shallow`, `Creatable`, `Destroyable`) and the
+  `ResourceOption` parameters of `Resource`, `APIResource`, `Resources`,
+  `Singleton` and the rest: call the same methods on the returned
+  resource, as in `r.Resource("photos", c).Only("index", "show")`.
+- `routing.Is` and `routing.CurrentRouteName`: use `c.RouteIs(...)` and
+  `c.Route().Name()`.
+- `routing.Name` (group option): use `routing.As`, like `Route.As`.
+- `routing.Bind`: use `routing.RegisterBinding`.
+- `URLGenerator.HasValidSignature`, `HasValidSignatureFunc`,
+  `HasCorrectSignature`, `HasCorrectSignatureFunc` and
+  `SignatureHasNotExpired`: use `VerifySignature(c, opts...)`, which
+  returns why a URL failed, with `routing.Relative()`,
+  `routing.Ignore(...)` and `routing.IgnoreFunc(fn)`.
+- `URLGenerator.GetDefaults`: use `DefaultValues`.
+- `Route.WhereUuid` and `WhereUlid`: use `WhereUUID` and `WhereULID`.
+- `Router.Redirect` and `PermanentRedirect`: use `RedirectRoute` and
+  `PermanentRedirectRoute`; `routing.Redirect(c)` builds a redirect
+  response.
 
 ### Added
 
@@ -46,6 +91,11 @@ a deprecated alias until 1.0 where Go allows one.
   `Booting` and `Booted` accept several hooks, and `ProhibitSeeding` and
   `ProhibitSchemaDump` can be called without an argument, like the other
   `Prohibit*` functions.
+- `http`: `Ctx.Request()` and `Ctx.Response()` (the `R` and `W` fields),
+  `http.NewCookie(name, value, minutes)` with the source framework's
+  defaults, and `httptest.NewCtx` for unit tests of handlers.
+- `routing`: `URL.VerifySignature`, so a handler can check a signed URL
+  with `routing.URLFor(c).VerifySignature()`.
 
 ### Fixed
 

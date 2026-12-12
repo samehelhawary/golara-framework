@@ -226,7 +226,7 @@ func TestRouteListJSONControllerHasNullPath(t *stdtesting.T) {
 func TestRouteListExceptVendor(t *stdtesting.T) {
 	app := routeListApp(t, 70, func(r *routing.Router) {
 		r.Get("foo/{user}", fooController{}.Show)
-		r.Redirect("redirect", "destination")
+		r.RedirectRoute("redirect", "destination")
 	})
 	app.Command("route:list -v --except-vendor").
 		AssertSuccessful().

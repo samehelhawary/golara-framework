@@ -188,8 +188,8 @@ func TestWhereConstraints(t *testing.T) {
 		{"whereNumber", func(r *Router) *Route { return r.Get("u/{id}", echoParams).WhereNumber("id") }, "/u/x", false},
 		{"whereAlpha", func(r *Router) *Route { return r.Get("u/{id}", echoParams).WhereAlpha("id") }, "/u/abc", true},
 		{"whereAlphaNumeric", func(r *Router) *Route { return r.Get("u/{id}", echoParams).WhereAlphaNumeric("id") }, "/u/a-1", false},
-		{"whereUuid", func(r *Router) *Route { return r.Get("u/{id}", echoParams).WhereUuid("id") }, "/u/123e4567-e89b-12d3-a456-426614174000", true},
-		{"whereUlid", func(r *Router) *Route { return r.Get("u/{id}", echoParams).WhereUlid("id") }, "/u/01ARZ3NDEKTSV4RRFFQ69G5FAV", true},
+		{"whereUuid", func(r *Router) *Route { return r.Get("u/{id}", echoParams).WhereUUID("id") }, "/u/123e4567-e89b-12d3-a456-426614174000", true},
+		{"whereUlid", func(r *Router) *Route { return r.Get("u/{id}", echoParams).WhereULID("id") }, "/u/01ARZ3NDEKTSV4RRFFQ69G5FAV", true},
 		{"whereIn quoted", func(r *Router) *Route { return r.Get("u/{id}", echoParams).WhereIn("id", "a.b") }, "/u/axb", false},
 	}
 	for _, tt := range tests {
@@ -347,15 +347,15 @@ func TestRedirectRoutes(t *testing.T) {
 		status   int
 		location string
 	}{
-		{"relative", func(r *Router) { r.Redirect("contact_us", "contact") }, "/contact_us", 302, "contact"},
-		{"absolute path", func(r *Router) { r.Redirect("contact_us", "/contact") }, "/contact_us", 302, "/contact"},
-		{"custom status", func(r *Router) { r.Redirect("contact_us", "contact", 301) }, "/contact_us", 301, "contact"},
-		{"permanent", func(r *Router) { r.PermanentRedirect("contact_us", "contact") }, "/contact_us", 301, "contact"},
-		{"with params", func(r *Router) { r.Redirect("u/{user}", "/users/{user}") }, "/u/7", 302, "/users/7"},
-		{"optional missing", func(r *Router) { r.Redirect("u/{user?}", "/users/{user?}") }, "/u", 302, "/users"},
+		{"relative", func(r *Router) { r.RedirectRoute("contact_us", "contact") }, "/contact_us", 302, "contact"},
+		{"absolute path", func(r *Router) { r.RedirectRoute("contact_us", "/contact") }, "/contact_us", 302, "/contact"},
+		{"custom status", func(r *Router) { r.RedirectRoute("contact_us", "contact", 301) }, "/contact_us", 301, "contact"},
+		{"permanent", func(r *Router) { r.PermanentRedirectRoute("contact_us", "contact") }, "/contact_us", 301, "contact"},
+		{"with params", func(r *Router) { r.RedirectRoute("u/{user}", "/users/{user}") }, "/u/7", 302, "/users/7"},
+		{"optional missing", func(r *Router) { r.RedirectRoute("u/{user?}", "/users/{user?}") }, "/u", 302, "/users"},
 		{"redirect beats get", func(r *Router) {
 			r.Get("contact_us", func(*http.Ctx) error { return errors.New("not reachable") })
-			r.Redirect("contact_us", "contact")
+			r.RedirectRoute("contact_us", "contact")
 		}, "/contact_us", 302, "contact"},
 	}
 	for _, tt := range tests {
@@ -370,7 +370,7 @@ func TestRedirectRoutes(t *testing.T) {
 	}
 
 	r := New()
-	r.Redirect("users", "users/{user}")
+	r.RedirectRoute("users", "users/{user}")
 	if w := serve(t, r, "GET", "/users"); w.Code != 500 {
 		t.Errorf("missing parameter = %d", w.Code)
 	}

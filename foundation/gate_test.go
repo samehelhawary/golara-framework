@@ -37,7 +37,7 @@ func (gatePostPolicy) GateCall(_ context.Context, user any, _ string, args []any
 func TestGateRegistered(t *testing.T) {
 	ok := func(c *http.Ctx) error { return c.String(200, "ok") }
 	app, _ := webApp(t, nil, func(r *routing.Router) {
-		routing.Bind(r, "post", func(_ *http.Ctx, b routing.Binding) (*gatePost, error) { return &gatePost{id: b.Value}, nil })
+		routing.RegisterBinding(r, "post", func(_ *http.Ctx, b routing.Binding) (*gatePost, error) { return &gatePost{id: b.Value}, nil })
 		r.Get("dashboard", ok).Middleware("can:view-dashboard")
 		r.Get("posts/{post}", ok).Middleware(routing.MiddlewareBindings, "can:update,post")
 	})

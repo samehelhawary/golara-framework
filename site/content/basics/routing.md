@@ -58,9 +58,9 @@ HTML forms can only send `GET` and `POST`. For `PUT`, `PATCH` and `DELETE`, send
 ## Redirect routes
 
 ```go
-r.Redirect("/here", "/there")             // 302
-r.Redirect("/old", "/new", 301)
-r.PermanentRedirect("/legacy", "/modern") // 301
+r.RedirectRoute("/here", "/there")             // 302
+r.RedirectRoute("/old", "/new", 301)
+r.PermanentRedirectRoute("/legacy", "/modern") // 301
 ```
 
 ## Parameters
@@ -95,7 +95,7 @@ r.Get("/lang/{locale?}", setLocale).Defaults("locale", "en")
 ```go
 r.Get("/users/{id}", show).WhereNumber("id")
 r.Get("/users/{name}", byName).WhereAlpha("name")
-r.Get("/orders/{uuid}", order).WhereUuid("uuid")
+r.Get("/orders/{uuid}", order).WhereUUID("uuid")
 r.Get("/category/{category}", category).WhereIn("category", "movies", "songs")
 r.Get("/files/{path}", file).Where("path", ".*") // a catch-all: matches slashes
 ```
@@ -122,7 +122,7 @@ postURL := routing.URLFor(c).MustRoute("posts.show", 42) // "/posts/42"
 return routing.Redirect(c).Route("profile").Send()
 ```
 
-Check the current route with `c.RouteIs("posts.*")` or `routing.CurrentRouteName(c)`.
+Check the current route with `c.RouteIs("posts.*")`, or read its name with `c.Route().Name()` after checking `c.Route()` for nil.
 
 ## Groups
 
@@ -132,7 +132,7 @@ Groups share options with the routes registered inside them:
 r.Group(func(r *routing.Router) {
 	r.Get("/users", adminUsers).As("users") // name "admin.users", path /admin/users
 	r.Get("/settings", adminSettings).As("settings")
-}, routing.Prefix("admin"), routing.Name("admin."), routing.Middleware("auth"))
+}, routing.Prefix("admin"), routing.As("admin."), routing.Middleware("auth"))
 ```
 
 The same, written as a chain:

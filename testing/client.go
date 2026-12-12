@@ -803,5 +803,5 @@ func writeFile(w *multipart.Writer, field string, f *File) error {
 func (a *App) signatureValid(req *stdhttp.Request) bool {
 	c := httpKit.Acquire(httptest.NewRecorder(), req)
 	defer httpKit.Release(c)
-	return a.Router().URL().HasValidSignature(c, true)
+	return a.Router().URL().VerifySignature(c) == nil
 }

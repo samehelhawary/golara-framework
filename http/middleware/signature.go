@@ -10,21 +10,25 @@ import (
 // SignatureChecker validates signed URLs. *routing.URLGenerator implements
 // it.
 type SignatureChecker interface {
-	HasValidSignature(c *http.Ctx, absolute bool, ignore ...string) bool
+	VerifySignature(c *http.Ctx, opts ...routing.SignatureOption) error
 }
 
-// ValidateSignature rejects requests whose URL signature is missing,
-// wrong or expired with routing.ErrInvalidSignature (403), as the source
+// ValidateSignature rejects requests whose URL signature is missing or
+// wrong with routing.ErrInvalidSignature, and expired ones with
+// routing.ErrSignatureExpired (both 403), as the source
 // framework's ValidateSignature middleware does. With relative set, the
 // signature covers only the path and query (URLs from a relative
 // SignedRoute). Query parameters named in ignore are left out of the
 // check.
 func ValidateSignature(v SignatureChecker, relative bool, ignore ...string) http.Middleware {
-	ignore = slices.Clone(ignore)
+	opts := []routing.SignatureOption{routing.Ignore(ignore...)}
+	if relative {
+		opts = append(opts, routing.Relative())
+	}
 	return func(next http.Handler) http.Handler {
 		return func(c *http.Ctx) error {
-			if !v.HasValidSignature(c, !relative, ignore...) {
-				return routing.ErrInvalidSignature
+			if err := v.VerifySignature(c, opts...); err != nil {
+				return err
 			}
 			return next(c)
 		}

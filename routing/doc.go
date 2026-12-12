@@ -8,7 +8,7 @@
 //	r.Get("/posts/{post}", posts.Show).As("posts.show").WhereNumber("post")
 //	r.Group(func(r *routing.Router) {
 //		r.Resource("photos", photos.Controller{})
-//	}, routing.Prefix("admin"), routing.Name("admin."), routing.Middleware("auth"))
+//	}, routing.Prefix("admin"), routing.As("admin."), routing.Middleware("auth"))
 //	if err := r.Compile(); err != nil { ... }
 //	http.ListenAndServe(":8080", r)
 //
@@ -51,7 +51,7 @@
 // # Names
 //
 // Routes are named with As (Name is the getter that RouteInfo requires).
-// Inside a group with routing.Name("admin."), As("users") produces
+// Inside a group with routing.As("admin."), As("users") produces
 // "admin.users". Unlike the source, a route that is never named has no name,
 // even inside a named group.
 package routing

@@ -7,6 +7,7 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -119,7 +120,7 @@ var importTable = map[string]string{
 	"view": "view", "vite": "vite", "maintenance": "foundation/maintenance",
 	"messagebag": "support/messagebag", "jsonschema": "jsonschema", "timebox": "support/timebox",
 	"inflector": "support/inflector", "omap": "support/omap", "routebind": "database/strata/routebind", "authprovider": "database/strata/authprovider",
-	"dbrule": "validation/dbrule",
+	"dbrule": "validation/dbrule", "htest": "http/httptest",
 }
 
 // stdTable maps the standard library names snippets use to import paths.
@@ -139,8 +140,8 @@ const module = "github.com/samehelhawary/golara-framework"
 // importFor returns the import line for a package name a snippet uses.
 func importFor(name string) (string, bool) {
 	if p, ok := importTable[name]; ok {
-		if name == "gtest" {
-			return `gtest "` + module + "/" + p + `"`, true
+		if path.Base(p) != name {
+			return name + " " + strconv.Quote(module+"/"+p), true
 		}
 		return strconv.Quote(module + "/" + p), true
 	}

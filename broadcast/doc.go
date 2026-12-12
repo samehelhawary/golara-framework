@@ -45,6 +45,6 @@
 // is registered with RegisterEvent, in which case the worker renders it
 // again; the dispatch-time options (toOthers, via) travel in the ctx;
 // channel callbacks are shared by every connection; parameters bind
-// through the router's explicit bindings (routing.Bind), as there is no
+// through the router's explicit bindings (routing.RegisterBinding), as there is no
 // reflection to bind by parameter type.
 package broadcast

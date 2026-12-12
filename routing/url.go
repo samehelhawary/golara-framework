@@ -66,9 +66,14 @@ type URLGenerationError struct{ Message string }
 
 func (e *URLGenerationError) Error() string { return e.Message }
 
-// ErrInvalidSignature is the 403 error for a missing, wrong or expired URL
+// ErrInvalidSignature is the 403 error for a missing or wrong URL
 // signature, the source framework's InvalidSignatureException.
 var ErrInvalidSignature error = errors.HTTP(403, "Invalid signature.")
+
+// ErrSignatureExpired is the 403 error for a correctly signed URL whose
+// expires time has passed. Its response is the same as
+// ErrInvalidSignature's; errors.Is tells the two apart.
+var ErrSignatureExpired error = errors.HTTP(403, "Invalid signature.")
 
 // URLGenerator builds URLs to paths, assets and named routes, and signs
 // and verifies signed URLs. One generator is shared by all requests; bind
@@ -94,14 +99,19 @@ type URLGenerator struct {
 // URLOption configures a URLGenerator.
 type URLOption func(*URLGenerator)
 
-// WithRootURL forces the root URL ("https://example.com") instead of the
-// request's scheme and host. It is also the root used without a request.
+// WithRootURL forces the root URL ("https://example.com") of every
+// generated URL, even during a request, whose scheme and host are then
+// ignored: the source framework's URL::forceRootUrl. Use it behind a proxy
+// that hides the public host. It is also the root used without a request.
+// Set WithDefaultRoot instead to keep request-relative URLs.
 func WithRootURL(root string) URLOption {
 	return func(g *URLGenerator) { g.forcedRoot = strings.TrimRight(root, "/") }
 }
 
-// WithDefaultRoot sets the root used outside a request (console commands,
-// queued jobs): the source framework builds that request from app.url.
+// WithDefaultRoot sets the root used only outside a request (console
+// commands, queued jobs), as the source framework does with app.url.
+// During a request URLs keep the request's scheme and host. WithRootURL,
+// when set, wins over it.
 func WithDefaultRoot(root string) URLOption {
 	return func(g *URLGenerator) { g.defaultRoot = strings.TrimRight(root, "/") }
 }
@@ -193,8 +203,14 @@ func (g *URLGenerator) Defaults(values map[string]string) {
 	}
 }
 
-// GetDefaults returns a copy of the generator-wide parameter defaults.
-func (g *URLGenerator) GetDefaults() map[string]string {
+// GetDefaults is DefaultValues.
+//
+// Deprecated: use DefaultValues. GetDefaults will be removed in 1.0.
+func (g *URLGenerator) GetDefaults() map[string]string { return g.DefaultValues() }
+
+// DefaultValues returns a copy of the generator-wide parameter defaults
+// set with Defaults.
+func (g *URLGenerator) DefaultValues() map[string]string {
 	if d := g.defaults.Load(); d != nil {
 		return maps.Clone(*d)
 	}
@@ -205,8 +221,8 @@ func (g *URLGenerator) GetDefaults() map[string]string {
 // root URL given with WithRootURL is used ("http://localhost" without one).
 func (g *URLGenerator) For(c *http.Ctx) URL { return URL{g: g, c: c} }
 
-// URL is a URLGenerator bound to a request. It is a small value; create it
-// with URLGenerator.For whenever it is needed.
+// URL is a URLGenerator bound to a request. It is a small value; get it
+// with URLFor in a handler, or URLGenerator.For, whenever it is needed.
 type URL struct {
 	g *URLGenerator
 	c *http.Ctx
@@ -1062,28 +1078,110 @@ func sign(s, key string) string {
 	return hex.EncodeToString(m.Sum(nil))
 }
 
+// SignatureOption configures VerifySignature.
+type SignatureOption func(*signatureCheck)
+
+type signatureCheck struct {
+	relative bool
+	ignore   func(param string) bool
+}
+
+// Relative checks a signature that covers only the path and query, as
+// made by a relative SignedRoute. By default the scheme and host are
+// covered too.
+func Relative() SignatureOption { return func(s *signatureCheck) { s.relative = true } }
+
+// Ignore leaves the named query parameters, such as tracking parameters
+// added after signing, out of the check. It adds to earlier Ignore and
+// IgnoreFunc options.
+func Ignore(params ...string) SignatureOption {
+	params = slices.Clone(params)
+	return IgnoreFunc(func(p string) bool { return slices.Contains(params, p) })
+}
+
+// IgnoreFunc leaves the query parameters for which ignore returns true
+// out of the check. It adds to earlier Ignore and IgnoreFunc options.
+func IgnoreFunc(ignore func(param string) bool) SignatureOption {
+	return func(s *signatureCheck) {
+		if prev := s.ignore; prev != nil {
+			s.ignore = func(p string) bool { return prev(p) || ignore(p) }
+			return
+		}
+		s.ignore = ignore
+	}
+}
+
+// VerifySignature checks the request's URL signature. It returns nil for a
+// correct signature that has not expired, ErrInvalidSignature for a
+// missing or wrong one, and ErrSignatureExpired for a correct one whose
+// expires time has passed. Both errors render as 403.
+func (g *URLGenerator) VerifySignature(c *http.Ctx, opts ...SignatureOption) error {
+	var s signatureCheck
+	for _, o := range opts {
+		o(&s)
+	}
+	if !g.correctSignature(c, !s.relative, s.ignore) {
+		return ErrInvalidSignature
+	}
+	if !g.signatureNotExpired(c) {
+		return ErrSignatureExpired
+	}
+	return nil
+}
+
 // HasValidSignature reports whether the request has a correct signature
-// that has not expired. absolute must match how the URL was generated;
-// query parameters named in ignore are left out of the check.
+// that has not expired.
+//
+// Deprecated: use VerifySignature. HasValidSignature will be removed in 1.0.
 func (g *URLGenerator) HasValidSignature(c *http.Ctx, absolute bool, ignore ...string) bool {
-	return g.HasCorrectSignature(c, absolute, ignore...) && g.SignatureHasNotExpired(c)
+	return g.VerifySignature(c, legacySignatureOptions(absolute, Ignore(ignore...))...) == nil
 }
 
 // HasValidSignatureFunc is HasValidSignature with a function that selects
 // the query parameters to ignore.
+//
+// Deprecated: use VerifySignature with IgnoreFunc. HasValidSignatureFunc
+// will be removed in 1.0.
 func (g *URLGenerator) HasValidSignatureFunc(c *http.Ctx, absolute bool, ignore func(param string) bool) bool {
-	return g.HasCorrectSignatureFunc(c, absolute, ignore) && g.SignatureHasNotExpired(c)
+	return g.VerifySignature(c, legacySignatureOptions(absolute, IgnoreFunc(ignore))...) == nil
 }
 
 // HasCorrectSignature reports whether the request's signature matches its
-// URL under any of the signing keys.
+// URL under any of the signing keys, whether or not it has expired.
+//
+// Deprecated: use VerifySignature, which returns ErrSignatureExpired for
+// a correct but expired signature. HasCorrectSignature will be removed in
+// 1.0.
 func (g *URLGenerator) HasCorrectSignature(c *http.Ctx, absolute bool, ignore ...string) bool {
-	return g.HasCorrectSignatureFunc(c, absolute, func(p string) bool { return slices.Contains(ignore, p) })
+	return g.correctSignature(c, absolute, func(p string) bool { return slices.Contains(ignore, p) })
 }
 
 // HasCorrectSignatureFunc is HasCorrectSignature with a function that
 // selects the query parameters to ignore.
+//
+// Deprecated: use VerifySignature with IgnoreFunc.
+// HasCorrectSignatureFunc will be removed in 1.0.
 func (g *URLGenerator) HasCorrectSignatureFunc(c *http.Ctx, absolute bool, ignore func(param string) bool) bool {
+	return g.correctSignature(c, absolute, ignore)
+}
+
+// SignatureHasNotExpired reports whether the request's expires parameter,
+// if any, is still in the future.
+//
+// Deprecated: use VerifySignature, which returns ErrSignatureExpired.
+// SignatureHasNotExpired will be removed in 1.0.
+func (g *URLGenerator) SignatureHasNotExpired(c *http.Ctx) bool { return g.signatureNotExpired(c) }
+
+func legacySignatureOptions(absolute bool, ignore SignatureOption) []SignatureOption {
+	if absolute {
+		return []SignatureOption{ignore}
+	}
+	return []SignatureOption{Relative(), ignore}
+}
+
+// correctSignature reports whether the request's signature matches its URL
+// under any of the signing keys.
+func (g *URLGenerator) correctSignature(c *http.Ctx, absolute bool, ignore func(param string) bool) bool {
 	v, ok := c.LookupQuery("signature")
 	signature, isString := v.(string)
 	if !ok || !isString {
@@ -1112,9 +1210,9 @@ func (g *URLGenerator) HasCorrectSignatureFunc(c *http.Ctx, absolute bool, ignor
 	return false
 }
 
-// SignatureHasNotExpired reports whether the request's expires parameter,
-// if any, is still in the future.
-func (g *URLGenerator) SignatureHasNotExpired(c *http.Ctx) bool {
+// signatureNotExpired reports whether the request's expires parameter, if
+// any, is still in the future.
+func (g *URLGenerator) signatureNotExpired(c *http.Ctx) bool {
 	v, ok := c.LookupQuery("expires")
 	if !ok || v == nil {
 		return true
@@ -1152,12 +1250,23 @@ var plainGenerator = NewURLGenerator(nil)
 
 // URLFor returns the URL generator of the router that matched c, bound to
 // c. Without a matched route it returns a generator with no named routes.
+// It is how handlers build URLs:
+//
+//	u := routing.URLFor(c)
+//	link, err := u.Route("posts.show", post.ID)
+//
+// URLGenerator.For and Router.URL are for code that holds the router, such
+// as providers and tests.
 func URLFor(c *http.Ctx) URL {
 	if rt := CurrentRoute(c); rt != nil && rt.router != nil {
 		return rt.router.URL().For(c)
 	}
 	return plainGenerator.For(c)
 }
+
+// VerifySignature checks the request's URL signature; see
+// URLGenerator.VerifySignature.
+func (u URL) VerifySignature(opts ...SignatureOption) error { return u.g.VerifySignature(u.c, opts...) }
 
 // chronoNow is the generation-time clock, for TemporarySignedRoute callers
 // that pass durations.

@@ -97,9 +97,11 @@ After a failed validation the input is flashed to the session, so a form can be 
 
 ```go
 v, ok := c.Cookie("theme")
-c.SetCookie(&stdhttp.Cookie{Name: "theme", Value: "dark", Path: "/", MaxAge: 3600})
+c.SetCookie(http.NewCookie("theme", "dark", 60)) // 60 minutes
 c.ExpireCookie("theme", "/", "")
 ```
+
+`http.NewCookie(name, value, minutes)` uses the path `/`, `HttpOnly` and `SameSite=Lax`; set other fields, such as `Secure` or `Domain`, on the cookie it returns. A lifetime of 0 makes a session cookie.
 
 Cookies set by the application are encrypted by the `web` group's `EncryptCookies` middleware; `c.Cookie` returns the decrypted value.
 

@@ -66,8 +66,14 @@ func Prefix(prefix string) GroupOption {
 	return func(a *groupAttrs) { a.prefix, a.prefixSet = prefix, true }
 }
 
-// Name prefixes the names of the group's routes, the source's "as".
-func Name(prefix string) GroupOption { return func(a *groupAttrs) { a.as += prefix } }
+// As prefixes the names of the group's routes, the source's "as", like
+// Registrar.As and Route.As.
+func As(prefix string) GroupOption { return func(a *groupAttrs) { a.as += prefix } }
+
+// Name is As.
+//
+// Deprecated: use As. Name will be removed in 1.0.
+func Name(prefix string) GroupOption { return As(prefix) }
 
 // Middleware adds middleware to the group's routes.
 func Middleware(entries ...any) GroupOption {

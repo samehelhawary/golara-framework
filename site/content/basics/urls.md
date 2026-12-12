@@ -48,6 +48,14 @@ Protect the route with the `signed` middleware; a missing or wrong signature ans
 r.Get("/unsubscribe/{user}", unsubscribe).As("unsubscribe").Middleware("signed")
 ```
 
+To check a signature in a handler instead, call `VerifySignature`. It returns `routing.ErrInvalidSignature` for a missing or wrong signature and `routing.ErrSignatureExpired` for an expired one; both answer 403. `routing.Relative()` checks a URL made with `SignedRoutePath`, and `routing.Ignore("utm_source")` leaves query parameters added after signing out of the check:
+
+```go
+if err := routing.URLFor(c).VerifySignature(routing.Ignore("utm_source")); err != nil {
+	return err
+}
+```
+
 Signatures use `APP_KEY`, so changing the key invalidates every signed URL.
 
 ## Default values

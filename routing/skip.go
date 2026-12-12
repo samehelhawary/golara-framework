@@ -59,8 +59,9 @@ func (s *MiddlewareSkip) All() bool { return s.all }
 func (s *MiddlewareSkip) Names() []string { return slices.Clone(s.names) }
 
 // EnableMiddlewareSkipping makes the router honour SkipMiddleware in
-// request contexts. Test helpers call it; until then the router does not
-// look for a skip set, so serving costs nothing extra.
+// request contexts. The testing package's WithoutMiddleware calls it;
+// applications do not need it. Until it is called the router does not look
+// for a skip set, so serving costs nothing extra.
 func (r *Router) EnableMiddlewareSkipping() { r.skipping.Store(true) }
 
 // skipChains caches the handler chains built for skip sets.

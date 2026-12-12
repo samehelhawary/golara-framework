@@ -33,7 +33,7 @@ func TestBroadcastWiring(t *testing.T) {
 	app := mustCreate(t, Configure(UseBasePath(t.TempDir())).
 		WithEnvLookup(func(k string) (string, bool) { v, ok := env[k]; return v, ok }).
 		WithRouting(func(r *routing.Router) {
-			routing.Bind(r, "tenant", func(_ *http.Ctx, b routing.Binding) (*tenant, error) {
+			routing.RegisterBinding(r, "tenant", func(_ *http.Ctx, b routing.Binding) (*tenant, error) {
 				return &tenant{ID: b.Value}, nil
 			})
 		}).
