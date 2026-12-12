@@ -33,8 +33,8 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/samehelhawary/golara-framework/database/strata/gen"
-	"github.com/samehelhawary/golara-framework/katana/compiler"
+	"github.com/samehelhawary/golara-framework/internal/gen/katana/compiler"
+	gen "github.com/samehelhawary/golara-framework/internal/gen/strata"
 	"github.com/samehelhawary/golara-framework/support/str"
 )
 

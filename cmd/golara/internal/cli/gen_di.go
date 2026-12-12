@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/samehelhawary/golara-framework/container/gen"
+	gen "github.com/samehelhawary/golara-framework/internal/gen/container"
 )
 
 func newGenDICmd() *cobra.Command {

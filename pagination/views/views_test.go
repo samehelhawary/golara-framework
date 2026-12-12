@@ -6,8 +6,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/samehelhawary/golara-framework/internal/gen/katana/compiler"
 	"github.com/samehelhawary/golara-framework/katana"
-	"github.com/samehelhawary/golara-framework/katana/compiler"
 	"github.com/samehelhawary/golara-framework/view"
 )
 

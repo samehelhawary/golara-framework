@@ -22,9 +22,9 @@ bench-*.txt
 go.work
 go.work.sum
 
-# Packages container/gen tests and dev compilecost create while they run
+# Packages internal/gen/container tests and dev compilecost create while they run
 /zz_compilecost_*/
-/container/gen/internal/zz_compile_*/
+/internal/gen/container/internal/zz_compile_*/
 
 # Docs site build output and snippet compile scratch
 /site/public/

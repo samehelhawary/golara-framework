@@ -167,7 +167,7 @@ func TestGenerateBuilds(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(tmp) })
-	pkg := module + "/auth/gate/gen/" + filepath.Base(tmp)
+	pkg := module + "/internal/gen/gate/" + filepath.Base(tmp)
 	write(t, filepath.Join(tmp, "models", "models.go"), modelsSrc)
 	write(t, filepath.Join(tmp, "policies", "policies.go"), strings.ReplaceAll(policiesSrc, "%[1]s", pkg))
 	write(t, filepath.Join(tmp, "policies", "policies_test.go"), "package policies\n")

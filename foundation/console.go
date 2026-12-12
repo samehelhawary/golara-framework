@@ -12,7 +12,7 @@ import (
 	"github.com/samehelhawary/golara-framework/console"
 	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/foundation/maintenance"
-	"github.com/samehelhawary/golara-framework/foundation/scaffold"
+	"github.com/samehelhawary/golara-framework/internal/scaffold"
 )
 
 // defaultShutdownTimeout is the graceful shutdown bound when

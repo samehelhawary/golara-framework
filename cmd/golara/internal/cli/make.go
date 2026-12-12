@@ -11,7 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/samehelhawary/golara-framework/console"
-	"github.com/samehelhawary/golara-framework/foundation/scaffold"
+	"github.com/samehelhawary/golara-framework/internal/scaffold"
 )
 
 // newMakeCmds returns the generators (make:* and stub:publish) as golara

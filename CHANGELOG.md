@@ -104,6 +104,13 @@ whole process are now functions. Add `()` to each use:
   `ApplySaved` (the test client's session hooks), `http.ViewErrorsKey`
   and `http.ViewErrors`, and `middleware.ParseErrorBags`. Read the shared
   error bags with `middleware.Errors(c)` or `c.ErrorBag(name)`.
+- The code generators are internal packages now; run them through the
+  `golara` command (`golara gen ...`, `golara make:...`), as before.
+  Moved under `internal/`: `katana/compiler`, `katana/convert`,
+  `foundation/scaffold`, and the `gen` packages of `container`,
+  `auth/gate`, `events`, `validation`, `jsonschema` and
+  `database/strata`. `database/strata/genapi`, which generated models
+  import, stays public.
 - `mail`, `notify`: `FakeOn` (use `Fake`).
 - `queue`: `JobReleasedAfterException` (use `JobReleasedAfterError`).
 - `foundation`: `BasePath` (use `UseBasePath`), `Middleware.Web` and

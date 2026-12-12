@@ -15,7 +15,7 @@ import (
 
 // Ported from tests/Auth/AuthAccessGateTest.php. The source's class
 // fixtures become hand-written PolicyHandlers here; generated ones are
-// tested in auth/gate/gen.
+// tested in internal/gen/gate.
 
 type user struct {
 	ID      int

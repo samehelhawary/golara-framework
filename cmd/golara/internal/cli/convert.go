@@ -10,8 +10,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/samehelhawary/golara-framework/katana/compiler"
-	"github.com/samehelhawary/golara-framework/katana/convert"
+	"github.com/samehelhawary/golara-framework/internal/gen/katana/compiler"
+	"github.com/samehelhawary/golara-framework/internal/gen/katana/convert"
 )
 
 const bladeSuffix = ".blade.php"

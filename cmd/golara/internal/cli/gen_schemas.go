@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/samehelhawary/golara-framework/jsonschema/gen"
+	gen "github.com/samehelhawary/golara-framework/internal/gen/jsonschema"
 )
 
 func newGenSchemasCmd() *cobra.Command {

@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/samehelhawary/golara-framework/events/gen"
+	gen "github.com/samehelhawary/golara-framework/internal/gen/events"
 )
 
 func newGenEventsCmd() *cobra.Command {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	modelgen "github.com/samehelhawary/golara-framework/database/strata/gen"
+	modelgen "github.com/samehelhawary/golara-framework/internal/gen/strata"
 )
 
 func loadSite(t *testing.T) *Site {

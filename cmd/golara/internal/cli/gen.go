@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/samehelhawary/golara-framework/validation/gen"
+	gen "github.com/samehelhawary/golara-framework/internal/gen/validation"
 )
 
 func newGenCmd() *cobra.Command {
