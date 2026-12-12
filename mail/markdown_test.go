@@ -5,8 +5,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-
-	"github.com/samehelhawary/golara-framework/mail/views"
 )
 
 // MarkdownParserTest::markdownDataProvider.
@@ -28,7 +26,7 @@ func TestParse(t *testing.T) {
 }
 
 func testMarkdown() *Markdown {
-	return NewMarkdown(MarkdownOptions{App: views.App{Name: "Golara", URL: "http://localhost"}})
+	return NewMarkdown(MarkdownOptions{App: App{Name: "Golara", URL: "http://localhost"}})
 }
 
 // SendingMarkdownMailTest::testMailIsSent: the components, the theme

@@ -36,8 +36,8 @@
 //
 // # Views
 //
-// The link views are Katana ports of the source's Blade views, in package
-// pagination/views and registered as pagination::tailwind,
+// The link views are Katana ports of the source's Blade views,
+// registered as pagination::tailwind,
 // pagination::bootstrap-5 and so on. Links returns katana.HTML, which a
 // Katana template echoes unescaped ({{ users.Links() }}). UseBootstrap and
 // the other Use functions pick the default views; RegisterView adds a

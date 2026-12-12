@@ -12,9 +12,9 @@ import (
 
 	"github.com/yuin/goldmark"
 
+	"github.com/samehelhawary/golara-framework/internal/mail/markdown"
+	"github.com/samehelhawary/golara-framework/internal/mail/views"
 	"github.com/samehelhawary/golara-framework/katana"
-	"github.com/samehelhawary/golara-framework/mail/internal/markdown"
-	"github.com/samehelhawary/golara-framework/mail/views"
 	"github.com/samehelhawary/golara-framework/view"
 )
 
@@ -32,6 +32,12 @@ const ComponentsNamespace = "mail"
 // every call.
 func DefaultComponentPaths() []string { return []string{"components.mail"} }
 
+// App is what the mail components show of the application: its name and
+// URL (the source framework's config('app.name') and config('app.url')),
+// the locale of the html lang attribute when the render has none, and
+// the clock of the footer's year (nil is time.Now).
+type App = views.App
+
 // Markdown renders Markdown mail (the source framework's
 // Illuminate\Mail\Markdown): the template is rendered with the HTML
 // components, converted to HTML and given the theme's CSS inline, and
@@ -41,7 +47,7 @@ type Markdown struct {
 	theme  string
 	paths  []string
 	themes map[string]string
-	app    views.App
+	app    App
 }
 
 // MarkdownOptions configure a Markdown renderer.
@@ -52,7 +58,7 @@ type MarkdownOptions struct {
 	// (DefaultComponentPaths when nil).
 	Paths []string
 	// App is what the components show of the application.
-	App views.App
+	App App
 }
 
 // NewMarkdown returns a Markdown renderer.

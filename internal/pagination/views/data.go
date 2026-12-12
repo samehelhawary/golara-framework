@@ -12,7 +12,7 @@ import (
 	"github.com/samehelhawary/golara-framework/katana"
 )
 
-//go:generate go run ../../cmd/golara gen views --namespace pagination .
+//go:generate go run ../../../cmd/golara gen views --namespace pagination .
 
 // PageURL is a page number and its URL.
 type PageURL struct {

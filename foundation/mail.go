@@ -9,7 +9,6 @@ import (
 	"github.com/samehelhawary/golara-framework/config/env"
 	"github.com/samehelhawary/golara-framework/container"
 	"github.com/samehelhawary/golara-framework/mail"
-	"github.com/samehelhawary/golara-framework/mail/views"
 	"github.com/samehelhawary/golara-framework/schedule"
 )
 
@@ -74,7 +73,7 @@ func (a *App) registerMail() {
 	opts := []mail.ManagerOption{
 		mail.ManagerEvents(a.events),
 		mail.ManagerBus(a.bus),
-		mail.ManagerApp(views.App{
+		mail.ManagerApp(mail.App{
 			Name:   config.Get[string](a.config, "app.name"),
 			URL:    config.Get[string](a.config, "app.url"),
 			Locale: config.Get[string](a.config, "app.locale"),

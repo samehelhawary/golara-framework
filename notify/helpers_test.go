@@ -10,10 +10,9 @@ import (
 	"github.com/samehelhawary/golara-framework/database/schema"
 	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/mail"
-	mailviews "github.com/samehelhawary/golara-framework/mail/views"
 	"github.com/samehelhawary/golara-framework/queue"
 
-	_ "github.com/samehelhawary/golara-framework/notify/views"
+	_ "github.com/samehelhawary/golara-framework/internal/notify/views"
 )
 
 // testUser is a notifiable routing mail to its address and the database
@@ -101,7 +100,7 @@ func newEnv(t *testing.T) *env {
 		"mailers": map[string]any{"array": map[string]any{"transport": "array"}},
 		"from":    map[string]any{"address": "hello@example.com", "name": "Example"},
 	}})
-	mm := mail.NewManager(cfg, mail.ManagerEvents(ev), mail.ManagerBus(b), mail.ManagerApp(mailviews.App{Name: "Golara", URL: "https://example.com"}))
+	mm := mail.NewManager(cfg, mail.ManagerEvents(ev), mail.ManagerBus(b), mail.ManagerApp(mail.App{Name: "Golara", URL: "https://example.com"}))
 	m := NewManager(WithEvents(ev), WithBus(b), WithMail(func() *mail.Manager { return mm }))
 	prev := def.Swap(m)
 	t.Cleanup(func() { def.Store(prev) })
