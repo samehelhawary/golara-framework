@@ -348,8 +348,14 @@ func TestBaseBindings(t *testing.T) {
 	if FromContext(WithApp(context.Background(), other)) != other {
 		t.Error("WithApp/FromContext broken")
 	}
-	if app.Version() != Version {
-		t.Error("Version")
+	// In the framework's own tests it is the main module: "(devel)".
+	if v := app.Version(); v != "(devel)" {
+		t.Errorf("Version() = %q, want (devel)", v)
+	}
+	Version = "v1.2.3"
+	defer func() { Version = "" }()
+	if v := app.Version(); v != "v1.2.3" {
+		t.Errorf("Version() with -X = %q", v)
 	}
 }
 

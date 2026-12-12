@@ -303,7 +303,7 @@ func (b *Builder) loadConfiguration(_ context.Context, a *App) error {
 			"previous_keys":     stringsToAny(e.List("APP_PREVIOUS_KEYS", nil)),
 			"maintenance":       map[string]any{"driver": e.String("APP_MAINTENANCE_DRIVER", "file"), "store": e.String("APP_MAINTENANCE_STORE", "database")},
 			"running_tests":     a.envName == "testing",
-			"framework_version": Version,
+			"framework_version": frameworkVersion(),
 		},
 		"database": defaultDatabaseConfig(e, a),
 		"queue":    defaultQueueConfig(e),
