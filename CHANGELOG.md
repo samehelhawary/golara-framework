@@ -4,7 +4,7 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
-## v0.9.1 (unreleased)
+## v0.9.1 (2026-12-12)
 
 ### Fixed
 
