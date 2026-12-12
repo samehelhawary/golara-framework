@@ -59,3 +59,8 @@ func Load[C, R, S any]() Kit[C, R, S] {
 	}
 	return k
 }
+
+// ViewErrorsKey is the Ctx key (Set, Get) of the validation error bags
+// views read with @error. The ShareErrorsFromSession middleware stores
+// them; the value has a MessageBag(name string) katana.MessageBag method.
+type ViewErrorsKey struct{}

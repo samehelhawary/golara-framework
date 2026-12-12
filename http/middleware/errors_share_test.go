@@ -57,7 +57,7 @@ func TestErrorsWithoutMiddlewareOrSession(t *testing.T) {
 
 func TestParseErrorBags(t *testing.T) {
 	typed := map[string]map[string][]string{"default": {"a": {"x"}}}
-	if b := ParseErrorBags(typed); b.First("a") != "x" {
+	if b := parseErrorBags(typed); b.First("a") != "x" {
 		t.Errorf("typed: %v", b)
 	}
 	generic := map[string]any{
@@ -66,14 +66,14 @@ func TestParseErrorBags(t *testing.T) {
 		"bags":    ErrorBag{"e": {"v"}},
 		"bad":     42,
 	}
-	b := ParseErrorBags(generic)
+	b := parseErrorBags(generic)
 	if got := b.Get("a"); !slices.Equal(got, []string{"x", "y"}) || b.First("b") != "z" || b.Has("c") {
 		t.Errorf("generic default: %v", b["default"])
 	}
 	if b.Bag("typed").First("d") != "w" || b.Bag("bags").First("e") != "v" || b.Bag("bad").Any() || !b.HasBag("bad") {
 		t.Errorf("generic bags: %v", b)
 	}
-	if ParseErrorBags(b)["typed"] == nil || ParseErrorBags("x") != nil {
+	if parseErrorBags(b)["typed"] == nil || parseErrorBags("x") != nil {
 		t.Error("ErrorBags or junk input")
 	}
 	if b.Count() != 3 || !b.Any() || b.First("missing") != "" {

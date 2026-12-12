@@ -15,6 +15,7 @@ import (
 	"github.com/samehelhawary/golara-framework/crypt"
 	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/internal/sessionkit"
 	"github.com/samehelhawary/golara-framework/routing"
 	"github.com/samehelhawary/golara-framework/session"
 	"github.com/samehelhawary/golara-framework/support/chrono"
@@ -366,13 +367,13 @@ func (readFail) Read(context.Context, string) ([]byte, error) { return nil, errW
 func TestStartSessionHooks(t *testing.T) {
 	mgr := sharedManager()
 	var saved *session.Store
-	hooks := &session.Hooks{
+	hooks := &sessionkit.Hooks{
 		Flush: true,
 		Seed:  map[string]any{"seeded": "yes"},
 		Saved: func(s *session.Store) { saved = s },
 	}
 	r := req("GET", "/")
-	r = r.WithContext(session.WithHooks(r.Context(), hooks))
+	r = r.WithContext(sessionkit.WithHooks(r.Context(), hooks))
 	var during any
 	run(t, StartSession(mgr), func(c *http.Ctx) error {
 		during, _ = c.Session().Get("seeded")
@@ -390,7 +391,7 @@ func TestStartSessionHooks(t *testing.T) {
 	}
 	// Without hooks nothing changes.
 	run(t, StartSession(mgr), ok, req("GET", "/"))
-	if session.HooksFrom(context.Background()) != nil {
+	if sessionkit.HooksFrom(context.Background()) != nil {
 		t.Errorf("HooksFrom on a bare context")
 	}
 }

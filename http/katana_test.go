@@ -3,6 +3,7 @@ package http
 import (
 	"testing"
 
+	"github.com/samehelhawary/golara-framework/internal/httpkit"
 	"github.com/samehelhawary/golara-framework/katana"
 )
 
@@ -29,7 +30,7 @@ func TestCtxRequestWithoutSession(t *testing.T) {
 	if c.ErrorBag("default") != nil {
 		t.Error("error bag without sharing")
 	}
-	c.Set(ViewErrorsKey{}, viewBags{"default": oneBag{}})
+	c.Set(httpkit.ViewErrorsKey{}, viewBags{"default": oneBag{}})
 	if b := c.ErrorBag("default"); b == nil || b.First("email") != "bad email" {
 		t.Errorf("bag = %v", b)
 	}

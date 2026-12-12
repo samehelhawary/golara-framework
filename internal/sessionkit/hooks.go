@@ -1,6 +1,13 @@
-package session
+// Package sessionkit holds the hooks the testing package uses to take
+// part in the sessions the StartSession middleware starts. It is internal
+// so the session package's API has no test plumbing.
+package sessionkit
 
-import "context"
+import (
+	"context"
+
+	"github.com/samehelhawary/golara-framework/session"
+)
 
 // Hooks lets a test client take part in the sessions StartSession starts
 // for its requests: seed or flush the session before the handler runs,
@@ -14,7 +21,7 @@ type Hooks struct {
 	// Started is set by StartSession once it applied Flush and Seed.
 	Started bool
 	// Saved, when not nil, receives the session after it is saved.
-	Saved func(s *Store)
+	Saved func(s *session.Store)
 }
 
 type hooksKey struct{}
@@ -31,7 +38,7 @@ func HooksFrom(ctx context.Context) *Hooks {
 }
 
 // ApplyStart applies the hooks in ctx to a session that has just started.
-func ApplyStart(ctx context.Context, s *Store) {
+func ApplyStart(ctx context.Context, s *session.Store) {
 	h := HooksFrom(ctx)
 	if h == nil {
 		return
@@ -46,7 +53,7 @@ func ApplyStart(ctx context.Context, s *Store) {
 }
 
 // ApplySaved reports a saved session to the hooks in ctx.
-func ApplySaved(ctx context.Context, s *Store) {
+func ApplySaved(ctx context.Context, s *session.Store) {
 	if h := HooksFrom(ctx); h != nil && h.Saved != nil {
 		h.Saved(s)
 	}

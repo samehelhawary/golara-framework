@@ -7,6 +7,7 @@ import (
 
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/internal/httpkit"
+	"github.com/samehelhawary/golara-framework/internal/sessionkit"
 	"github.com/samehelhawary/golara-framework/session"
 	"github.com/samehelhawary/golara-framework/support/chrono"
 )
@@ -67,7 +68,7 @@ func StartSession(mgr *session.Manager, opts ...StartSessionOption) http.Middlew
 			if err := st.Start(c); err != nil {
 				return err
 			}
-			session.ApplyStart(c, st)
+			sessionkit.ApplyStart(c, st)
 			httpKit.SetSession(c, st)
 			if _, err := mgr.MaybeGC(c); err != nil {
 				return err
@@ -89,7 +90,7 @@ func StartSession(mgr *session.Manager, opts ...StartSessionOption) http.Middlew
 				}
 				err := st.Save(c)
 				if err == nil {
-					session.ApplySaved(c, st)
+					sessionkit.ApplySaved(c, st)
 				}
 				if ch != nil {
 					for _, q := range ch.Queued() {

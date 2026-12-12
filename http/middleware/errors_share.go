@@ -4,6 +4,7 @@ import (
 	"sort"
 
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/internal/httpkit"
 	"github.com/samehelhawary/golara-framework/katana"
 	"github.com/samehelhawary/golara-framework/routing"
 )
@@ -67,7 +68,7 @@ type ErrorBags map[string]ErrorBag
 func (e ErrorBags) Bag(name string) ErrorBag { return e[name] }
 
 // MessageBag returns the named bag for views (@error), nil when it does
-// not exist; it implements http.ViewErrors.
+// not exist; Ctx.ErrorBag reads it for @error.
 func (e ErrorBags) MessageBag(name string) katana.MessageBag {
 	if b, ok := e[name]; ok {
 		return b
@@ -99,7 +100,7 @@ func (e ErrorBags) Count() int { return e["default"].Count() }
 // ShareErrorsFromSession makes the error bags flashed to the session (under
 // routing.SessionErrorsKey) available to the request through Errors. It is
 // the source framework's ShareErrorsFromSession middleware. Views read
-// the same bags with @error (under http.ViewErrorsKey). Without a session
+// the same bags with @error. Without a session
 // the bags are empty.
 func ShareErrorsFromSession() http.Middleware {
 	return func(next http.Handler) http.Handler {
@@ -107,13 +108,13 @@ func ShareErrorsFromSession() http.Middleware {
 			var bags ErrorBags
 			if s := c.Session(); s != nil {
 				if v, ok := s.Get(routing.SessionErrorsKey); ok {
-					bags = ParseErrorBags(v)
+					bags = parseErrorBags(v)
 				}
 			}
 			if bags == nil {
 				bags = ErrorBags{}
 			}
-			c.Set(http.ViewErrorsKey{}, bags)
+			c.Set(httpkit.ViewErrorsKey{}, bags)
 			return next(c)
 		}
 	}
@@ -121,7 +122,7 @@ func ShareErrorsFromSession() http.Middleware {
 
 // Errors returns the request's shared error bags. It is never nil.
 func Errors(c *http.Ctx) ErrorBags {
-	if v, ok := c.Get(http.ViewErrorsKey{}); ok {
+	if v, ok := c.Get(httpkit.ViewErrorsKey{}); ok {
 		if b, ok := v.(ErrorBags); ok {
 			return b
 		}
@@ -129,12 +130,12 @@ func Errors(c *http.Ctx) ErrorBags {
 	return ErrorBags{}
 }
 
-// ParseErrorBags converts a session value to ErrorBags. It accepts the
+// parseErrorBags converts a session value to ErrorBags. It accepts the
 // shape routing's WithErrors stores within a request
 // (map[string]map[string][]string) and the generic shape a JSON session
 // payload decodes to on the next request (map[string]any). Anything else
 // gives nil.
-func ParseErrorBags(v any) ErrorBags {
+func parseErrorBags(v any) ErrorBags {
 	switch t := v.(type) {
 	case ErrorBags:
 		return t

@@ -99,6 +99,11 @@ whole process are now functions. Add `()` to each use:
   - `view`: `Normalize`, `HasComposers`.
   - `auth.NormalizeID`, `notify.TypeName`, `katana.ParentPlaceholder`,
     `middleware.ParseSize`.
+- Plumbing between framework packages moved to internal packages:
+  `session.Hooks`, `WithHooks`, `HooksFrom`, `ApplyStart` and
+  `ApplySaved` (the test client's session hooks), `http.ViewErrorsKey`
+  and `http.ViewErrors`, and `middleware.ParseErrorBags`. Read the shared
+  error bags with `middleware.Errors(c)` or `c.ErrorBag(name)`.
 - `mail`, `notify`: `FakeOn` (use `Fake`).
 - `queue`: `JobReleasedAfterException` (use `JobReleasedAfterError`).
 - `foundation`: `BasePath` (use `UseBasePath`), `Middleware.Web` and
