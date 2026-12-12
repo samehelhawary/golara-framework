@@ -12,8 +12,8 @@ import (
 func newCtx(t testing.TB, r *stdhttp.Request) (*Ctx, *stdhttptest.ResponseRecorder) {
 	t.Helper()
 	rec := stdhttptest.NewRecorder()
-	c := AcquireCtx(rec, r)
-	t.Cleanup(func() { ReleaseCtx(c) })
+	c := acquireCtx(rec, r)
+	t.Cleanup(func() { releaseCtx(c) })
 	return c, rec
 }
 

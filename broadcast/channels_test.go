@@ -12,7 +12,10 @@ import (
 
 	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/internal/httpkit"
 )
+
+var httpKit = httpkit.Load[*http.Ctx, http.RouteInfo, http.Session]()
 
 // user is a test user with an identifier.
 type user struct{ ID int }
@@ -33,8 +36,8 @@ func request(t *testing.T, form url.Values, header map[string]string) (*http.Ctx
 		r.Header.Set(k, v)
 	}
 	w := httptest.NewRecorder()
-	c := http.AcquireCtx(w, r)
-	t.Cleanup(func() { http.ReleaseCtx(c) })
+	c := httpKit.Acquire(w, r)
+	t.Cleanup(func() { httpKit.Release(c) })
 	return c, w
 }
 

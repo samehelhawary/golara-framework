@@ -21,7 +21,7 @@ func newRecorder() *stdhttptest.ResponseRecorder { return stdhttptest.NewRecorde
 func TestParams(t *testing.T) {
 	c, _ := newCtx(t, req("GET", "/", nil))
 	for i := range 10 {
-		c.AddParam("p"+string(rune('0'+i)), "v"+string(rune('0'+i)))
+		c.addParam("p"+string(rune('0'+i)), "v"+string(rune('0'+i)))
 	}
 	if c.Param("p0") != "v0" || c.Param("p9") != "v9" || c.Param("nope") != "" {
 		t.Error("Param lookup across inline and spilled params failed")
@@ -35,7 +35,7 @@ func TestParams(t *testing.T) {
 	if c.Param("p1") != "x" || c.Param("p9") != "y" || c.Param("new") != "z" {
 		t.Error("SetParam failed")
 	}
-	c.ResetParams()
+	c.resetParams()
 	if len(c.Params()) != 0 {
 		t.Error("ResetParams failed")
 	}
@@ -75,18 +75,18 @@ func TestContextBehaviour(t *testing.T) {
 func TestReleaseClearsState(t *testing.T) {
 	r := formReq("POST", "/?q=1", "a=1")
 	rec := newRecorder()
-	c := AcquireCtx(rec, r)
-	c.AddParam("id", "7")
+	c := acquireCtx(rec, r)
+	c.addParam("id", "7")
 	c.Set(ctxKey{}, "v")
-	c.SetRoute(fakeRoute{name: "x"})
+	c.setRoute(fakeRoute{name: "x"})
 	c.SetInputOptions(InputOptions{Trim: true})
-	c.SetTrustedProxy(func(string) bool { return true })
+	c.setTrustedProxy(func(string) bool { return true })
 	_ = c.Input("a")
 	c.Status(500)
-	ReleaseCtx(c)
+	releaseCtx(c)
 
-	c2 := AcquireCtx(newRecorder(), req("GET", "/", nil))
-	defer ReleaseCtx(c2)
+	c2 := acquireCtx(newRecorder(), req("GET", "/", nil))
+	defer releaseCtx(c2)
 	if c2.Param("id") != "" || c2.Route() != nil || c2.Input("a") != nil || c2.InputOptions().Trim || c2.state.trusted != nil || c2.state.status != 0 {
 		t.Error("pooled Ctx kept state from the previous request")
 	}
@@ -241,7 +241,7 @@ func TestUploadEdgeCases(t *testing.T) {
 	DefaultMaxMemory = 1
 	t.Cleanup(func() { DefaultMaxMemory = old })
 	big := multipartReq(t, nil, map[string][]string{"f": {"big.txt"}}, strings.Repeat("x", 4096))
-	bigCtx := AcquireCtx(newRecorder(), big)
+	bigCtx := acquireCtx(newRecorder(), big)
 	if !bigCtx.HasFile("f") {
 		t.Fatal("big upload missing")
 	}
@@ -256,7 +256,7 @@ func TestUploadEdgeCases(t *testing.T) {
 			}
 		}
 	}
-	ReleaseCtx(bigCtx)
+	releaseCtx(bigCtx)
 	if tmp != "" {
 		if _, err := os.Stat(tmp); !os.IsNotExist(err) {
 			t.Errorf("temp file %s not removed", tmp)
@@ -275,21 +275,21 @@ func TestSetInputOptionsReparsesMultipart(t *testing.T) {
 
 func TestFinishRunsBeforeHeaderHooksForEmptyResponses(t *testing.T) {
 	rec := stdhttptest.NewRecorder()
-	c := AcquireCtx(rec, stdhttptest.NewRequest("GET", "/", nil))
-	defer ReleaseCtx(c)
+	c := acquireCtx(rec, stdhttptest.NewRequest("GET", "/", nil))
+	defer releaseCtx(c)
 	ran := 0
 	c.W.BeforeWriteHeader(func() { ran++; c.W.Header().Set("X-Hook", "1") })
 	c.AfterResponse(func(*Ctx) { ran += 10 })
-	Finish(c)
-	Finish(c) // idempotent: every hook runs once
+	finish(c)
+	finish(c) // idempotent: every hook runs once
 	if rec.Code != 200 || rec.Header().Get("X-Hook") != "1" || ran != 11 {
 		t.Errorf("code=%d hook=%q ran=%d", rec.Code, rec.Header().Get("X-Hook"), ran)
 	}
 }
 
 func TestReleasedCtxIsACanceledContext(t *testing.T) {
-	c := AcquireCtx(newRecorder(), stdhttptest.NewRequest("GET", "/", nil))
-	ReleaseCtx(c)
+	c := acquireCtx(newRecorder(), stdhttptest.NewRequest("GET", "/", nil))
+	releaseCtx(c)
 	if c.Err() == nil {
 		t.Error("Err() = nil after release, want context.Canceled")
 	}

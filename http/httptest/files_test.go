@@ -55,8 +55,8 @@ func TestFakeFiles(t *testing.T) {
 	}()
 
 	req := MultipartRequest("POST", "/upload", map[string]string{"title": "t"}, map[string]*http.UploadedFile{"avatar": Image("me.png")})
-	c2 := http.AcquireCtx(nil, req)
-	defer http.ReleaseCtx(c2)
+	c2 := httpKit.Acquire(nil, req)
+	defer httpKit.Release(c2)
 	up, err := c2.FormFile("avatar")
 	if err != nil || up.ClientName() != "me.png" || up.Extension() != "png" || c2.Input("title") != "t" {
 		t.Errorf("MultipartRequest: %v %v", up, err)

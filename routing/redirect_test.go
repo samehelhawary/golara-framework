@@ -75,10 +75,10 @@ func newRedirectEnv(t *testing.T, method, target string) *redirectEnv {
 	r.Get("bar/{id}", noop).As("item")
 	g := NewURLGenerator(r, WithKeys("secret"))
 	w := httptest.NewRecorder()
-	c := http.AcquireCtx(w, httptest.NewRequest(method, target, nil))
-	t.Cleanup(func() { http.ReleaseCtx(c) })
+	c := httpKit.Acquire(w, httptest.NewRequest(method, target, nil))
+	t.Cleanup(func() { httpKit.Release(c) })
 	s := newFakeSession()
-	c.SetSession(s)
+	httpKit.SetSession(c, s)
 	return &redirectEnv{r: r, g: g, c: c, w: w, ses: s}
 }
 
@@ -120,7 +120,7 @@ func TestRedirectComplex(t *testing.T) {
 
 func TestRedirectGuestAndIntended(t *testing.T) {
 	e := newRedirectEnv(t, "GET", "http://foo.com/bar?x=1")
-	e.c.SetRoute(&Route{uri: "bar"})
+	httpKit.SetRoute(e.c, &Route{uri: "bar"})
 	rr := e.g.Redirect(e.c).Guest("login")
 	eq(t, "http://foo.com/login", rr.TargetURL())
 	eq(t, "http://foo.com/bar?x=1", IntendedURL(e.c))
@@ -226,7 +226,7 @@ func TestRedirectErrors(t *testing.T) {
 		t.Fatal("non-redirect status must fail")
 	}
 
-	e.c.SetSession(nil)
+	httpKit.SetSession(e.c, nil)
 	for _, rr := range []*RedirectResponse{
 		e.g.Redirect(e.c).To("x").With("a", 1),
 		e.g.Redirect(e.c).To("x").WithInput(),

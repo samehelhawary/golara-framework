@@ -324,7 +324,7 @@ func TestOnce(t *testing.T) {
 func TestLoginWithoutSession(t *testing.T) {
 	m := newManager(newProvider(), events.New())
 	r := newRequest(t, "POST", "/", "")
-	r.c.SetSession(nil)
+	httpKit.SetSession(r.c, nil)
 	g := sessionGuard(t, m, r)
 	if _, err := g.LoginUsingID(1, false); !errors.Is(err, auth.ErrNoSession) {
 		t.Errorf("err = %v", err)

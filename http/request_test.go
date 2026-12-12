@@ -69,7 +69,7 @@ func TestIsAndRouteIs(t *testing.T) {
 	if c.RouteIs("posts.*") {
 		t.Error("RouteIs without a route must be false")
 	}
-	c.SetRoute(fakeRoute{name: "posts.show"})
+	c.setRoute(fakeRoute{name: "posts.show"})
 	if !c.RouteIs("posts.*") || c.RouteIs("users.*") || !c.RouteIs("users.*", "posts.show") {
 		t.Error("RouteIs wrong")
 	}
@@ -136,7 +136,7 @@ func TestHostSchemeAndIP(t *testing.T) {
 	}
 
 	trusted := func(ip string) bool { return strings.HasPrefix(ip, "10.") || ip == "198.51.100.2" }
-	p.SetTrustedProxy(trusted)
+	p.setTrustedProxy(trusted)
 	if p.IP() != "203.0.113.9" || !reflect.DeepEqual(p.IPs(), []string{"203.0.113.9"}) {
 		t.Errorf("IP behind proxies = %s, %v", p.IP(), p.IPs())
 	}
@@ -146,13 +146,13 @@ func TestHostSchemeAndIP(t *testing.T) {
 
 	all, _ := newCtx(t, req("GET", "/", nil, "X-Forwarded-For", "10.0.0.9", "X-Forwarded-Host", "h.example:81", "X-Forwarded-Proto", "http"))
 	all.R.RemoteAddr = "10.0.0.1:5000"
-	all.SetTrustedProxy(func(string) bool { return true })
+	all.setTrustedProxy(func(string) bool { return true })
 	if all.IP() != "10.0.0.9" || all.Port() != 81 || all.Scheme() != "http" {
 		t.Errorf("all-trusted chain: ip=%s port=%d", all.IP(), all.Port())
 	}
 	v6, _ := newCtx(t, req("GET", "/", nil, "X-Forwarded-Host", "h.example"))
 	v6.R.RemoteAddr = "[::1]:80"
-	v6.SetTrustedProxy(func(string) bool { return true })
+	v6.setTrustedProxy(func(string) bool { return true })
 	if v6.IP() != "::1" || v6.Port() != 80 {
 		t.Errorf("ipv6 remote: %s %d", v6.IP(), v6.Port())
 	}
@@ -176,7 +176,7 @@ func TestCookies(t *testing.T) {
 	if _, ok := c.Cookie("missing"); ok {
 		t.Error("missing cookie found")
 	}
-	c.SetCookieDecoder(func(name, raw string) (string, bool) {
+	c.setCookieDecoder(func(name, raw string) (string, bool) {
 		if name == "secret" {
 			return "plain-" + raw, true
 		}

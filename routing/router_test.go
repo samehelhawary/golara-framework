@@ -528,8 +528,8 @@ func TestRouteInfoAndHelpers(t *testing.T) {
 	}
 
 	// Outside a route, there is no current name.
-	c := http.AcquireCtx(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
-	defer http.ReleaseCtx(c)
+	c := httpKit.Acquire(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
+	defer httpKit.Release(c)
 	if CurrentRouteName(c) != "" || Is(c, "*") || CurrentRoute(c) != nil {
 		t.Error("helpers without a route")
 	}

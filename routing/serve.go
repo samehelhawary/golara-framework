@@ -13,7 +13,11 @@ import (
 
 	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/internal/httpkit"
 )
+
+// httpKit is package http's request plumbing (internal/httpkit).
+var httpKit = httpkit.Load[*http.Ctx, http.RouteInfo, http.Session]()
 
 // table is the compiled matching structure.
 type table struct {
@@ -197,10 +201,10 @@ func compileDomain(pattern string, wheres map[string]string) (*domainTree, error
 
 // ServeHTTP implements net/http.Handler.
 func (r *Router) ServeHTTP(w stdhttp.ResponseWriter, req *stdhttp.Request) {
-	c := http.AcquireCtx(w, req)
+	c := httpKit.Acquire(w, req)
 	r.Handle(c)
-	http.Finish(c)
-	http.ReleaseCtx(c)
+	httpKit.Finish(c)
+	httpKit.Release(c)
 }
 
 // Handle dispatches a request whose Ctx was already acquired, for kernels
@@ -250,7 +254,7 @@ func (r *Router) dispatchSkip(c *http.Ctx, s *MiddlewareSkip) error {
 			}
 			if e := d.root.match(path, 0, &m); e != nil {
 				for i, name := range d.names {
-					c.AddParam(name, hostVals[i])
+					httpKit.AddParam(c, name, hostVals[i])
 				}
 				return r.run(c, e, &m, s)
 			}
@@ -266,13 +270,13 @@ func (r *Router) dispatchSkip(c *http.Ctx, s *MiddlewareSkip) error {
 
 func (r *Router) run(c *http.Ctx, e *endpoint, m *matcher, s *MiddlewareSkip) error {
 	rt := e.route
-	c.SetRoute(rt)
+	httpKit.SetRoute(c, rt)
 	for i, name := range e.names {
-		c.AddParam(name, m.val(i))
+		httpKit.AddParam(c, name, m.val(i))
 	}
 	for _, d := range rt.defaultList {
 		if _, ok := c.LookupParam(d.Key); !ok {
-			c.AddParam(d.Key, d.Value)
+			httpKit.AddParam(c, d.Key, d.Value)
 		}
 	}
 	if s != nil {

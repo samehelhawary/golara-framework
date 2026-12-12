@@ -17,8 +17,12 @@ import (
 
 	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/internal/httpkit"
 	"github.com/samehelhawary/golara-framework/routing"
 )
+
+// httpKit is package http's request plumbing (internal/httpkit).
+var httpKit = httpkit.Load[*http.Ctx, http.RouteInfo, http.Session]()
 
 // WithRouting registers routes and middleware. The hooks run after the
 // providers have booted, in the order given, and the router is compiled
@@ -52,19 +56,19 @@ func (k *kernel) ServeHTTP(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 		// Reads after a write in this request go to the write pool.
 		r = r.WithContext(database.WithStickyScope(r.Context()))
 	}
-	c := http.AcquireCtx(w, r)
+	c := httpKit.Acquire(w, r)
 	defer func() {
 		if v := recover(); v != nil {
 			if v == stdhttp.ErrAbortHandler { //nolint:errorlint // sentinel compared by identity, as net/http does
-				http.ReleaseCtx(c)
+				httpKit.Release(c)
 				panic(v)
 			}
 			a.renderError(c, errors.NewPanicError(v))
 		}
-		http.ReleaseCtx(c)
+		httpKit.Release(c)
 	}()
 	a.router.Handle(c)
-	http.Finish(c)
+	httpKit.Finish(c)
 }
 
 // renderError reports err and, when nothing was written yet, renders it

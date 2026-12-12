@@ -121,11 +121,11 @@ func (c *Ctx) BearerToken() string {
 	return h
 }
 
-// SetTrustedProxy installs the function that decides whether an address
+// setTrustedProxy installs the function that decides whether an address
 // is a trusted proxy. When the direct peer is trusted, the X-Forwarded-*
 // headers are honoured by IP, IPs, Scheme, Host and Port. The TrustProxies
 // middleware sets it.
-func (c *Ctx) SetTrustedProxy(trusted func(ip string) bool) { c.state.trusted = trusted }
+func (c *Ctx) setTrustedProxy(trusted func(ip string) bool) { c.state.trusted = trusted }
 
 func (c *Ctx) remoteIP() string {
 	host, _, err := net.SplitHostPort(c.R.RemoteAddr)
@@ -268,10 +268,10 @@ func (c *Ctx) HTTPHost() string {
 	return host
 }
 
-// SetCookieDecoder installs the function that turns a raw cookie value into
+// setCookieDecoder installs the function that turns a raw cookie value into
 // its plain value, for example by decrypting it. The EncryptCookies
 // middleware sets it. Returning false hides the cookie.
-func (c *Ctx) SetCookieDecoder(dec func(name, raw string) (string, bool)) {
+func (c *Ctx) setCookieDecoder(dec func(name, raw string) (string, bool)) {
 	c.state.cookieDec = dec
 }
 

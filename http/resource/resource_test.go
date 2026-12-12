@@ -13,8 +13,11 @@ import (
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/http/httptest"
 	"github.com/samehelhawary/golara-framework/http/resource"
+	"github.com/samehelhawary/golara-framework/internal/httpkit"
 	"github.com/samehelhawary/golara-framework/pagination"
 )
+
+var httpKit = httpkit.Load[*http.Ctx, http.RouteInfo, http.Session]()
 
 // The models of the tests, with Metas written by hand the way "golara
 // gen models" writes them.
@@ -597,12 +600,12 @@ func BenchmarkPaginatedCollection(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		w := discard{h: stdhttp.Header{}}
-		c := http.AcquireCtx(&w, req)
+		c := httpKit.Acquire(&w, req)
 		p := pagination.NewLengthAware(items, 1000, 100, 2, pagination.Options{Path: "/posts"})
 		if err := r.Paginate(p).Respond(c); err != nil {
 			b.Fatal(err)
 		}
-		http.ReleaseCtx(c)
+		httpKit.Release(c)
 	}
 }
 

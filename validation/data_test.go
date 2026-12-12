@@ -8,7 +8,10 @@ import (
 	"testing"
 
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/internal/httpkit"
 )
+
+var httpKit = httpkit.Load[*http.Ctx, http.RouteInfo, http.Session]()
 
 func TestFromRequest(t *testing.T) {
 	var body bytes.Buffer
@@ -20,8 +23,8 @@ func TestFromRequest(t *testing.T) {
 	_ = mw.Close()
 	r := httptest.NewRequest("POST", "/?page=2", &body)
 	r.Header.Set("Content-Type", mw.FormDataContentType())
-	c := http.AcquireCtx(httptest.NewRecorder(), r)
-	defer http.ReleaseCtx(c)
+	c := httpKit.Acquire(httptest.NewRecorder(), r)
+	defer httpKit.Release(c)
 
 	data := FromRequest(c)
 	if data["name"] != "Taylor" || data["page"] != "2" {

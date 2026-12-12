@@ -283,8 +283,8 @@ func TestResponseWriterPassthrough(t *testing.T) {
 
 	// WriteString falls back to Write when the writer lacks WriteString.
 	plain := &plainWriter{h: stdhttp.Header{}}
-	c2 := AcquireCtx(plain, req("GET", "/", nil))
-	defer ReleaseCtx(c2)
+	c2 := acquireCtx(plain, req("GET", "/", nil))
+	defer releaseCtx(c2)
 	if _, err := c2.W.WriteString("abc"); err != nil || plain.body.String() != "abc" || c2.W.Size() != 3 {
 		t.Error("WriteString fallback failed")
 	}

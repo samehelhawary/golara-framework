@@ -49,11 +49,11 @@ func TestRemoteAddrForms(t *testing.T) {
 	for addr, want := range map[string]string{"10.0.0.1:80": "10.0.0.1", "10.0.0.1": "10.0.0.1", "pipe": "pipe"} {
 		r := req("GET", "/")
 		r.RemoteAddr = addr
-		c := http.AcquireCtx(nil, r)
+		c := httpKit.Acquire(nil, r)
 		if got := remoteAddr(c); got != want {
 			t.Errorf("%q: %q", addr, got)
 		}
-		http.ReleaseCtx(c)
+		httpKit.Release(c)
 	}
 }
 

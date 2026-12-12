@@ -9,16 +9,19 @@ import (
 	"testing"
 
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/internal/httpkit"
 	"github.com/samehelhawary/golara-framework/validation"
 	"github.com/samehelhawary/golara-framework/validation/gen"
 )
+
+var httpKit = httpkit.Load[*http.Ctx, http.RouteInfo, http.Session]()
 
 func ctx(t *testing.T, body string) *http.Ctx {
 	t.Helper()
 	r := httptest.NewRequest("POST", "/", strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/json")
-	c := http.AcquireCtx(httptest.NewRecorder(), r)
-	t.Cleanup(func() { http.ReleaseCtx(c) })
+	c := httpKit.Acquire(httptest.NewRecorder(), r)
+	t.Cleanup(func() { httpKit.Release(c) })
 	return c
 }
 

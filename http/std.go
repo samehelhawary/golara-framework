@@ -40,8 +40,8 @@ func StdHandler(h Handler, onError ErrorWriter) stdhttp.Handler {
 		onError = WriteError
 	}
 	return stdhttp.HandlerFunc(func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
-		c := AcquireCtx(w, r)
-		defer ReleaseCtx(c)
+		c := acquireCtx(w, r)
+		defer releaseCtx(c)
 		if err := h(c); err != nil && !c.W.Written() {
 			onError(c, err)
 		}

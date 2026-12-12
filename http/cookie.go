@@ -23,7 +23,7 @@ func (c *Ctx) ExpireCookie(name, path, domain string) {
 	c.SetCookie(&stdhttp.Cookie{Name: name, Value: "", Path: path, Domain: domain, MaxAge: -1})
 }
 
-// SetCookieEncoder installs a function that transforms every outgoing cookie
+// setCookieEncoder installs a function that transforms every outgoing cookie
 // before it is sent, for example to encrypt its value. The EncryptCookies
 // middleware calls it; it pairs with SetCookieDecoder.
-func (c *Ctx) SetCookieEncoder(enc func(ck *stdhttp.Cookie)) { c.cookieEnc = enc }
+func (c *Ctx) setCookieEncoder(enc func(ck *stdhttp.Cookie)) { c.cookieEnc = enc }

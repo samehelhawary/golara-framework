@@ -27,16 +27,16 @@ func ok(c *http.Ctx) error { return c.String(200, "OK") }
 func run(t testing.TB, m http.Middleware, h http.Handler, r *stdhttp.Request, setup ...func(c *http.Ctx)) *httptest.ResponseRecorder {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	c := http.AcquireCtx(rec, r)
-	defer http.ReleaseCtx(c)
-	c.SetRoute(route{uri: r.URL.Path})
+	c := httpKit.Acquire(rec, r)
+	defer httpKit.Release(c)
+	httpKit.SetRoute(c, route{uri: r.URL.Path})
 	for _, s := range setup {
 		s(c)
 	}
 	if err := m(h)(c); err != nil && !c.W.Written() {
 		http.WriteError(c, err)
 	}
-	http.Finish(c)
+	httpKit.Finish(c)
 	return rec
 }
 
@@ -72,8 +72,8 @@ func TestAddVary(t *testing.T) {
 
 func TestMatchesPath(t *testing.T) {
 	r := req("GET", "http://example.com/api/users?x=1")
-	c := http.AcquireCtx(httptest.NewRecorder(), r)
-	defer http.ReleaseCtx(c)
+	c := httpKit.Acquire(httptest.NewRecorder(), r)
+	defer httpKit.Release(c)
 	cases := map[string]bool{
 		"api/*": true, "/api/*/": true, "web/*": false, "/": false,
 		"http://example.com/api/*": true, "*users?x=1": true, "https://*": false,

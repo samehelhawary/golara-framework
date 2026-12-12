@@ -202,9 +202,9 @@ func TestThrottleRedisAfterHitError(t *testing.T) {
 		return []ratelimit.Limit{ratelimit.PerMinute(1).After(func(int) bool { return true })}
 	})
 	rec := httptest.NewRecorder()
-	ctx := http.AcquireCtx(rec, req("GET", "/"))
-	defer http.ReleaseCtx(ctx)
-	ctx.SetRoute(route{uri: "/"})
+	ctx := httpKit.Acquire(rec, req("GET", "/"))
+	defer httpKit.Release(ctx)
+	httpKit.SetRoute(ctx, route{uri: "/"})
 	err := th.Using("after")(func(c *http.Ctx) error {
 		on.Store(true)
 		return c.String(200, "OK")
@@ -231,9 +231,9 @@ func BenchmarkThrottleRedis(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		clear(w.h)
-		c := http.AcquireCtx(w, r)
-		c.SetRoute(rt)
+		c := httpKit.Acquire(w, r)
+		httpKit.SetRoute(c, rt)
 		_ = h(c)
-		http.ReleaseCtx(c)
+		httpKit.Release(c)
 	}
 }
