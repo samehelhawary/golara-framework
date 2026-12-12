@@ -49,7 +49,7 @@ func init() {
 		"lint":          {"golangci-lint every module, then actionlint the workflows", lint},
 		"test":          {"go test every module [-race] [-cover]", test},
 		"vuln":          {"govulncheck every module", vuln},
-		"bench":         {"run benchmarks into a file [-o bench-new.txt] [-count 10]", bench},
+		"bench":         {"run benchmarks into a file [-o bench-new.txt] [-count 10] [-gated]", bench},
 		"benchgate":     {"compare two benchmark files and fail on gated regressions: benchgate <old> <new>", benchGate},
 		"compose-check": {"validate docker-compose.yml", composeCheck},
 		"ci":            {"vet, lint, test (race where supported) and vuln, in that order", ci},
@@ -259,19 +259,99 @@ func bench(args []string) error {
 	out := fs.String("o", "bench-new.txt", "output file")
 	count := fs.Int("count", 10, "runs per benchmark (benchstat needs several)")
 	pattern := fs.String("bench", ".", "benchmark pattern")
+	gatedOnly := fs.Bool("gated", false, "run only the gated benchmarks ("+gatedFile+"), in the packages that define them")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	pkgs := []string{"./..."}
+	if *gatedOnly {
+		var err error
+		if *pattern, pkgs, err = gatedBenchmarks(); err != nil {
+			return err
+		}
 	}
 	f, err := os.Create(*out)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	fmt.Printf("==> go test -run=^$ -bench=%s -benchmem -count=%d ./... > %s\n", *pattern, *count, *out)
-	cmd := exec.Command("go", "test", "-run=^$", "-bench="+*pattern, "-benchmem", fmt.Sprintf("-count=%d", *count), "./...")
+	goArgs := append([]string{"test", "-run=^$", "-bench=" + *pattern, "-benchmem", fmt.Sprintf("-count=%d", *count)}, pkgs...)
+	fmt.Printf("==> go %s > %s\n", strings.Join(goArgs, " "), *out)
+	cmd := exec.Command("go", goArgs...)
 	cmd.Stdout = io.MultiWriter(f, os.Stdout)
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
+}
+
+// gatedBenchmarks returns a -bench pattern matching the gated benchmarks
+// and the packages whose tests define them, so a gate run skips the rest.
+func gatedBenchmarks() (string, []string, error) {
+	gf, err := os.Open(gatedFile)
+	if err != nil {
+		return "", nil, err
+	}
+	gated, err := benchgate.ParseGated(gf)
+	gf.Close()
+	if err != nil {
+		return "", nil, err
+	}
+	decl := regexp.MustCompile(`(?m)^func Benchmark(\w+)\(`)
+	dirs := map[string]bool{}
+	found := map[string]bool{}
+	err = filepath.WalkDir(".", func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			name := d.Name()
+			if path != "." && (strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || name == "testdata" || name == "docs" || name == "node_modules") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, m := range decl.FindAllSubmatch(src, -1) {
+			if name := string(m[1]); gated[name] {
+				found[name] = true
+				dirs["./"+filepath.ToSlash(filepath.Dir(path))] = true
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	var missing []string
+	for name := range gated {
+		if !found[name] {
+			missing = append(missing, name)
+		}
+	}
+	if len(missing) > 0 {
+		// The base of a pull request may not have a benchmark it adds.
+		sort.Strings(missing)
+		fmt.Fprintf(os.Stderr, "dev bench: gated benchmarks not found, skipped: %s\n", strings.Join(missing, ", "))
+	}
+	if len(found) == 0 {
+		return "", nil, errors.New("dev bench: no gated benchmark found")
+	}
+	names := make([]string, 0, len(found))
+	for name := range found {
+		names = append(names, regexp.QuoteMeta(name))
+	}
+	sort.Strings(names)
+	pkgs := make([]string, 0, len(dirs))
+	for d := range dirs {
+		pkgs = append(pkgs, d)
+	}
+	sort.Strings(pkgs)
+	return "^Benchmark(" + strings.Join(names, "|") + ")$", pkgs, nil
 }
 
 func benchGate(args []string) error {

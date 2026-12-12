@@ -76,6 +76,7 @@ jobs:
     name: Benchmarks (gate)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout pull request
         uses: actions/checkout@v4
@@ -93,17 +94,20 @@ jobs:
           cache-dependency-path: |
             head/go.sum
             head/tools/go.sum
+      # Only the gated benchmarks (bench/gated.txt) can fail the pull
+      # request, so only they run, on both sides, with the pull request's
+      # runner and list.
+      - name: Build benchmark runner
+        working-directory: head
+        run: go build -o "$RUNNER_TEMP/dev" ./internal/tools/dev
       - name: Benchmark base
         working-directory: base
         run: |
-          if [ -f internal/tools/dev/main.go ]; then
-            go run ./internal/tools/dev bench -o "$GITHUB_WORKSPACE/bench-old.txt"
-          else
-            echo "base has no benchmark runner; skipping comparison" > "$GITHUB_WORKSPACE/bench-old.txt"
-          fi
+          mkdir -p bench && cp ../head/bench/gated.txt bench/gated.txt
+          "$RUNNER_TEMP/dev" bench -gated -o "$GITHUB_WORKSPACE/bench-old.txt"
       - name: Benchmark pull request
         working-directory: head
-        run: go run ./internal/tools/dev bench -o "$GITHUB_WORKSPACE/bench-new.txt"
+        run: '"$RUNNER_TEMP/dev" bench -gated -o "$GITHUB_WORKSPACE/bench-new.txt"'
       - name: Gate regressions
         working-directory: head
         run: |

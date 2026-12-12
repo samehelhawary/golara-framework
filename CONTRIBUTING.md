@@ -24,7 +24,7 @@ Thank you for helping. This guide covers setup, the conventions every change mus
 | `go run ./internal/tools/dev lint` | golangci-lint every module, actionlint on the workflows |
 | `go run ./internal/tools/dev test [-race] [-cover]` | Test the root module and every `contrib/*` module |
 | `go run ./internal/tools/dev vuln` | govulncheck every module |
-| `go run ./internal/tools/dev bench [-o file]` | Run benchmarks (10 runs each) into a file |
+| `go run ./internal/tools/dev bench [-o file] [-gated]` | Run benchmarks (10 runs each) into a file; `-gated` runs only those in `bench/gated.txt`, as CI does |
 | `go run ./internal/tools/dev benchgate old.txt new.txt` | Compare two benchmark files and fail on gated regressions |
 | `go run ./internal/tools/dev compose-check` | Validate `docker-compose.yml` |
 
