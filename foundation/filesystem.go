@@ -9,6 +9,7 @@ import (
 	"github.com/samehelhawary/golara-framework/container"
 	"github.com/samehelhawary/golara-framework/filesystem"
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/routing"
 )
 
 // Storage returns the application's filesystem manager: the source
@@ -94,7 +95,7 @@ func (a *App) registerFilesystem() error {
 	if err != nil {
 		return fmt.Errorf("foundation: %w", err)
 	}
-	valid := func(c *http.Ctx) bool { return a.router.URL().HasValidSignature(c, false) }
+	valid := func(c *http.Ctx) bool { return a.router.URL().VerifySignature(c, routing.Relative()) == nil }
 	for _, sd := range served {
 		a.router.Get(sd.URI+"/{path}", filesystem.ServeFileHandler(a.storage, sd, a.IsProduction(), valid)).
 			Where("path", ".*").As("storage." + sd.Name)

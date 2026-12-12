@@ -350,14 +350,14 @@ func TestURLDefaults(t *testing.T) {
 	u.Defaults(map[string]string{"x": "y"})
 	eq(t, "/nl/bar", m(u.RoutePath("opt")))
 	eq(t, "/en/bar", m(g.For(ctxFor(t, "GET", "/")).RoutePath("opt")))
-	if got := g.GetDefaults(); got["locale"] != "en" || len(got) != 2 {
+	if got := g.DefaultValues(); got["locale"] != "en" || len(got) != 2 {
 		t.Fatalf("defaults = %v", got)
 	}
 
 	// For(nil).Defaults sets generator defaults.
 	g.For(nil).Defaults(map[string]string{"locale": "es"})
 	eq(t, "/es/bar", m(g.For(nil).RoutePath("opt")))
-	if NewURLGenerator(nil).GetDefaults() == nil {
+	if NewURLGenerator(nil).DefaultValues() == nil {
 		t.Fatal("GetDefaults must not return nil")
 	}
 }

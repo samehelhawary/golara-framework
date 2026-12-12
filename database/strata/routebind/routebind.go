@@ -14,7 +14,7 @@
 // field of the route ({post:slug}), else the model's RouteKeyName() when
 // it has that method, else its primary key. When no model matches, the
 // request ends with the route's Missing handler or a 404, as with every
-// routing.Bind resolver. Bound values are T.
+// routing.RegisterBinding resolver. Bound values are T.
 //
 // Scoped bindings (Route.ScopeBindings, or a binding field on a child
 // parameter) look the child up through the parent's relation named after
@@ -85,7 +85,7 @@ func Model[T any](r *routing.Router, param string, opts ...Option[T]) {
 		o(b)
 	}
 	registerParent[T]()
-	routing.Bind(r, param, b.resolve)
+	routing.RegisterBinding(r, param, b.resolve)
 }
 
 // Get returns the model bound to param.
@@ -176,7 +176,7 @@ func notFound[T any](value string) error {
 	return &NotFoundError{Err: &strata.NotFoundError[T]{Model: name, IDs: []any{value}}}
 }
 
-// resolve is the routing.Bind resolver.
+// resolve is the routing.RegisterBinding resolver.
 func (b *binding[T]) resolve(c *http.Ctx, bd routing.Binding) (T, error) {
 	var none T
 	meta, err := strata.MetaOf[T]()

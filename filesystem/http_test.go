@@ -129,7 +129,7 @@ func servedApp(t *testing.T, production bool, cfg map[string]any) (*routing.Rout
 	})
 	served, err := m.Served()
 	must(t, err)
-	valid := func(c *http.Ctx) bool { return r.URL().HasValidSignature(c, false) }
+	valid := func(c *http.Ctx) bool { return r.URL().VerifySignature(c, routing.Relative()) == nil }
 	for _, sd := range served {
 		r.Get(sd.URI+"/{path}", filesystem.ServeFileHandler(m, sd, production, valid)).Where("path", ".*").As("storage." + sd.Name)
 		r.Put(sd.URI+"/{path}", filesystem.ReceiveFileHandler(m, sd, production, valid)).Where("path", ".*").As("storage." + sd.Name + ".upload")

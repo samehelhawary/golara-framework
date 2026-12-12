@@ -25,7 +25,7 @@ func canRouter(t *testing.T, g *gate.Gate, register func(r *routing.Router)) *ro
 	r := routing.New()
 	r.AliasMiddleware(routing.MiddlewareBindings, routing.Simple(routing.SubstituteBindings(r)))
 	r.AliasMiddleware(routing.MiddlewareCan, gate.CanFactory(g))
-	routing.Bind(r, "post", func(_ *http.Ctx, b routing.Binding) (*post, error) { return &post{id: b.Value}, nil })
+	routing.RegisterBinding(r, "post", func(_ *http.Ctx, b routing.Binding) (*post, error) { return &post{id: b.Value}, nil })
 	register(r)
 	if err := r.Compile(); err != nil {
 		t.Fatal(err)

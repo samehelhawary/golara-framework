@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	stderrors "errors"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -67,30 +68,66 @@ func TestValidateSignature(t *testing.T) {
 	}
 }
 
-type stubChecker struct{ got []any }
-
-func (s *stubChecker) HasValidSignature(_ *http.Ctx, absolute bool, ignore ...string) bool {
-	s.got = []any{absolute, strings.Join(ignore, ",")}
-	return true
+// The alias parameters choose relative checking and extra ignored query
+// parameters, on top of the application-wide list ("g").
+func TestValidateSignatureFactoryParams(t *testing.T) {
+	r := routing.New()
+	g := routing.NewURLGenerator(r, routing.WithKeys("secret"), routing.WithRootURL("http://example.com"))
+	r.SetURLGenerator(g)
+	r.AliasMiddleware("signed", ValidateSignatureFactory(g, "g"))
+	for _, p := range []string{"", ":relative", ":relative,a", ":a,b", ":a,relative"} {
+		r.Get("/r"+strings.NewReplacer(":", "", ",", "-").Replace(p), ok).As("r" + p).Middleware("signed" + p)
+	}
+	u := g.For(nil)
+	sign := func(name string, relative bool) string {
+		t.Helper()
+		var s string
+		var err error
+		if relative {
+			s, err = u.SignedRoutePath(name)
+			s = "http://other.test" + s
+		} else {
+			s, err = u.SignedRoute(name)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	cases := []struct {
+		name     string
+		relative bool
+		extra    string
+		want     int
+	}{
+		{"r", false, "&g=1", 200},
+		{"r", false, "&a=1", 403},
+		{"r:relative", true, "&g=1", 200},
+		{"r:relative", false, "", 403}, // absolute URL signed, checked as relative
+		{"r:relative,a", true, "&a=1&g=1", 200},
+		{"r:relative,a", true, "&b=1", 403},
+		{"r:a,b", false, "&a=1&b=2&g=3", 200},
+		{"r:a,b", false, "&c=1", 403},
+		{"r:a,relative", false, "&relative=1&a=1", 200}, // relative only counts first
+	}
+	for _, tc := range cases {
+		target := sign(tc.name, tc.relative) + tc.extra
+		if got := get(r, target); got != tc.want {
+			t.Errorf("%s %s: %d, want %d", tc.name, target, got, tc.want)
+		}
+	}
 }
 
-func TestValidateSignatureFactoryParams(t *testing.T) {
-	s := &stubChecker{}
-	f := ValidateSignatureFactory(s, "g")
-	for params, want := range map[string][]any{
-		"":           {true, "g"},
-		"relative":   {false, "g"},
-		"relative,a": {false, "a,g"},
-		"a,b":        {true, "a,b,g"},
-		"a,relative": {true, "a,relative,g"},
-	} {
-		var p []string
-		if params != "" {
-			p = strings.Split(params, ",")
-		}
-		run(t, f(p), ok, req("GET", "/"))
-		if s.got[0] != want[0] || s.got[1] != want[1] {
-			t.Errorf("%q: %v, want %v", params, s.got, want)
-		}
+func TestValidateSignatureExpiredError(t *testing.T) {
+	r, u := signedRouter(t)
+	expired, err := u.TemporarySignedRoute("direct", time.Now().Add(-time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got error
+	r.SetErrorHandler(func(_ *http.Ctx, err error) { got = err })
+	get(r, expired)
+	if !stderrors.Is(got, routing.ErrSignatureExpired) || stderrors.Is(got, routing.ErrInvalidSignature) {
+		t.Errorf("expired URL: %v", got)
 	}
 }

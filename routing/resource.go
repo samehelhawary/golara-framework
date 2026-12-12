@@ -82,36 +82,61 @@ func (r *Router) ResourceParameters(params map[string]string) *Router {
 }
 
 // ResourceOption configures a resource registration.
+//
+// Deprecated: configure the PendingResource that Resource returns with its
+// methods (Only, Except, Names, ...). The variadic ResourceOption
+// parameters will be removed in 1.0.
 type ResourceOption func(*PendingResource)
 
 // Only limits a resource to the given actions.
+//
+// Deprecated: call the PendingResource method Only on the result of
+// Resource instead. Only will be removed in 1.0.
 func Only(actions ...string) ResourceOption {
 	return func(p *PendingResource) { p.Only(actions...) }
 }
 
 // Except removes actions from a resource.
+//
+// Deprecated: call the PendingResource method Except on the result of
+// Resource instead. Except will be removed in 1.0.
 func Except(actions ...string) ResourceOption {
 	return func(p *PendingResource) { p.Except(actions...) }
 }
 
 // Names overrides route names per action.
+//
+// Deprecated: call the PendingResource method Names on the result of
+// Resource instead. Names will be removed in 1.0.
 func Names(names map[string]string) ResourceOption {
 	return func(p *PendingResource) { p.Names(names) }
 }
 
 // Parameters overrides parameter names per resource segment.
+//
+// Deprecated: call the PendingResource method Parameters on the result of
+// Resource instead. Parameters will be removed in 1.0.
 func Parameters(params map[string]string) ResourceOption {
 	return func(p *PendingResource) { p.Parameters(params) }
 }
 
 // Shallow registers the member routes of a nested resource without the
 // parent segments.
+//
+// Deprecated: call the PendingResource method Shallow on the result of
+// Resource instead. Shallow will be removed in 1.0.
 func Shallow() ResourceOption { return func(p *PendingResource) { p.Shallow() } }
 
 // Creatable adds create, store and destroy routes to a singleton.
+//
+// Deprecated: call the PendingResource method Creatable on the result of
+// Resource instead. Creatable will be removed in 1.0.
 func Creatable() ResourceOption { return func(p *PendingResource) { p.Creatable() } }
 
 // Destroyable adds a destroy route to a singleton.
+//
+// Deprecated: call the PendingResource method Destroyable on the result of
+// Resource instead. Destroyable will be removed in 1.0.
 func Destroyable() ResourceOption { return func(p *PendingResource) { p.Destroyable() } }
 
 // PendingResource is a resource registration that can still be configured.
@@ -311,8 +336,9 @@ func (p *PendingResource) WithTrashed(actions ...string) *PendingResource {
 	return p
 }
 
-// Register creates the routes now. The router calls it automatically; it
-// is exported for code that wants the routes immediately.
+// Register creates the routes now. Applications do not need it: the router
+// calls it when it is compiled or its routes are listed. Call it only to
+// inspect the resource's routes before then.
 func (p *PendingResource) Register() {
 	if p.done {
 		return

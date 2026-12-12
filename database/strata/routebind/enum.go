@@ -39,7 +39,7 @@ func Enum[E ~string | ~int | ~int64](r *routing.Router, param string, cases ...E
 	for _, c := range cases {
 		byText[fmt.Sprint(c)] = c
 	}
-	routing.Bind(r, param, func(_ *http.Ctx, b routing.Binding) (E, error) {
+	routing.RegisterBinding(r, param, func(_ *http.Ctx, b routing.Binding) (E, error) {
 		if c, ok := byText[b.Value]; ok {
 			return c, nil
 		}

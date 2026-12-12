@@ -56,7 +56,7 @@ type Option func(*Router)
 // WithErrorHandler sets the function that handles errors returned by route
 // handlers and middleware, and the router's own 404 and 405 errors. The
 // default writes errors.StatusOf(err) with a plain-text message.
-func WithErrorHandler(fn func(c *http.Ctx, err error)) Option {
+func WithErrorHandler(fn http.ErrorWriter) Option {
 	return func(r *Router) { r.errorHandler = fn }
 }
 
@@ -77,7 +77,7 @@ func New(opts ...Option) *Router {
 }
 
 // SetErrorHandler replaces the error handler. See WithErrorHandler.
-func (r *Router) SetErrorHandler(fn func(c *http.Ctx, err error)) {
+func (r *Router) SetErrorHandler(fn http.ErrorWriter) {
 	r.mustNotBeCompiled()
 	r.errorHandler = fn
 }
@@ -212,11 +212,27 @@ func (r *Router) addRoute(methods []string, uri string, h http.Handler, local *g
 	return rt
 }
 
-// Redirect registers a route that redirects to destination with status
-// (302 by default). Parameters in destination, such as "/users/{user}",
-// are filled from the matched route. A destination without a leading slash
-// is sent as given, as the source does.
+// Redirect is RedirectRoute.
+//
+// Deprecated: use RedirectRoute; routing.Redirect builds a redirect
+// response. Router.Redirect will be removed in 1.0.
 func (r *Router) Redirect(from, destination string, status ...int) *Route {
+	return r.RedirectRoute(from, destination, status...)
+}
+
+// PermanentRedirect is PermanentRedirectRoute.
+//
+// Deprecated: use PermanentRedirectRoute. PermanentRedirect will be
+// removed in 1.0.
+func (r *Router) PermanentRedirect(from, destination string) *Route {
+	return r.PermanentRedirectRoute(from, destination)
+}
+
+// RedirectRoute registers a route that redirects to destination with
+// status (302 by default). Parameters in destination, such as
+// "/users/{user}", are filled from the matched route. A destination
+// without a leading slash is sent as given, as the source does.
+func (r *Router) RedirectRoute(from, destination string, status ...int) *Route {
 	code := 302
 	if len(status) > 0 {
 		code = status[0]
@@ -226,9 +242,9 @@ func (r *Router) Redirect(from, destination string, status ...int) *Route {
 	return rt
 }
 
-// PermanentRedirect registers a 301 redirect.
-func (r *Router) PermanentRedirect(from, destination string) *Route {
-	return r.Redirect(from, destination, 301)
+// PermanentRedirectRoute registers a 301 redirect.
+func (r *Router) PermanentRedirectRoute(from, destination string) *Route {
+	return r.RedirectRoute(from, destination, 301)
 }
 
 // Fallback registers the route that runs when no other route matches a
@@ -286,6 +302,9 @@ func (r *Router) HasRoute(names ...string) bool {
 }
 
 // CurrentRouteName returns the name of the route matched for c, or "".
+//
+// Deprecated: use c.Route().Name() after checking c.Route() for nil, or
+// c.RouteIs to test the name. CurrentRouteName will be removed in 1.0.
 func CurrentRouteName(c *http.Ctx) string {
 	if rt := c.Route(); rt != nil {
 		return rt.Name()
@@ -296,6 +315,8 @@ func CurrentRouteName(c *http.Ctx) string {
 // Is reports whether the route matched for c has a name matching any of
 // the patterns, which may use * wildcards. It is the source's
 // Route::is / Router::currentRouteNamed.
+//
+// Deprecated: use c.RouteIs. Is will be removed in 1.0.
 func Is(c *http.Ctx, patterns ...string) bool {
 	name := CurrentRouteName(c)
 	if name == "" {

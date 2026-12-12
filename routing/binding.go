@@ -33,22 +33,29 @@ type Binding struct {
 
 type binder func(c *http.Ctx, b Binding) (any, error)
 
-// Bind registers the resolver for a route parameter name, the source's
+// RegisterBinding registers the resolver for a route parameter name, the source's
 // Route::bind. SubstituteBindings calls it for every route that has the
 // parameter, and handlers read the result with Model:
 //
-//	routing.Bind(r, "post", func(c *http.Ctx, b routing.Binding) (*Post, error) {
+//	routing.RegisterBinding(r, "post", func(c *http.Ctx, b routing.Binding) (*Post, error) {
 //		return posts.Find(c, b.Value)
 //	})
 //
 // A resolver signals "not found" by returning ErrModelNotFound (or an error
 // wrapping it, or a 404 HTTP error).
-func Bind[T any](r *Router, param string, resolve func(c *http.Ctx, b Binding) (T, error)) {
+func RegisterBinding[T any](r *Router, param string, resolve func(c *http.Ctx, b Binding) (T, error)) {
 	r.mustNotBeCompiled()
 	if r.binders == nil {
 		r.binders = make(map[string]binder)
 	}
 	r.binders[param] = func(c *http.Ctx, b Binding) (any, error) { return resolve(c, b) }
+}
+
+// Bind is RegisterBinding.
+//
+// Deprecated: use RegisterBinding. Bind will be removed in 1.0.
+func Bind[T any](r *Router, param string, resolve func(c *http.Ctx, b Binding) (T, error)) {
+	RegisterBinding(r, param, resolve)
 }
 
 // HasBinding reports whether a resolver is registered for the parameter.
