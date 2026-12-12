@@ -26,7 +26,7 @@ Thank you for helping. This guide covers setup, the conventions every change mus
 | `go run ./internal/tools/dev vuln` | govulncheck every module |
 | `go run ./internal/tools/dev bench [-o file] [-gated]` | Run benchmarks (10 runs each) into a file; `-gated` runs only those in `bench/gated.txt`, as CI does |
 | `go run ./internal/tools/dev benchgate old.txt new.txt` | Compare two benchmark files and fail on gated regressions |
-| `go run ./internal/tools/dev compilecost [-models 100]` | Compile a generated package of Strata models and report its time and peak memory; CI fails over 90 s or 3 GiB for 100 models |
+| `go run ./internal/tools/dev compilecost [-models 100]` | Compile a generated package of Strata models and report its time and peak memory; CI fails over 30 s or 3 GiB for 100 models |
 | `go run ./internal/tools/dev compose-check` | Validate `docker-compose.yml` |
 
 `-race` needs cgo and a C compiler. On Windows without one, `ci` runs tests without `-race`, and Linux CI always runs with it.
