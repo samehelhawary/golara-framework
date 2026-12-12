@@ -367,8 +367,14 @@ func ErrorHandler(c *Ctx) *errors.Handler {
 	return h
 }
 
-// WantsJSON reports whether err should be rendered as JSON for this request:
-// the handler's ShouldRenderJSONWhen callback when one is set, otherwise
-// Ctx.ExpectsJSON. Self-rendering errors use it to match the default
-// rendering.
-func WantsJSON(c *Ctx, err error) bool { return wantsJSON(c, ErrorHandler(c), err) }
+// ErrorWantsJSON reports whether err should be rendered as JSON for this
+// request: the handler's ShouldRenderJSONWhen callback when one is set,
+// otherwise Ctx.ExpectsJSON. Self-rendering errors use it to match the
+// default rendering. Ctx.WantsJSON answers a different question: whether
+// JSON is the most acceptable response type.
+func ErrorWantsJSON(c *Ctx, err error) bool { return wantsJSON(c, ErrorHandler(c), err) }
+
+// WantsJSON is ErrorWantsJSON.
+//
+// Deprecated: use ErrorWantsJSON. WantsJSON will be removed in 1.0.
+func WantsJSON(c *Ctx, err error) bool { return ErrorWantsJSON(c, err) }

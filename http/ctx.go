@@ -48,8 +48,9 @@ const maxInlineParams = 8
 // it can be passed anywhere a ctx is expected.
 type Ctx struct {
 	// W is the response writer. It records the status and the bytes written.
+	// Response returns it too.
 	W *ResponseWriter
-	// R is the underlying request.
+	// R is the underlying request. Request returns it too.
 	R *stdhttp.Request
 
 	params    [maxInlineParams]Param
@@ -66,6 +67,13 @@ type Ctx struct {
 }
 
 var ctxPool = sync.Pool{New: func() any { return new(Ctx) }}
+
+// Request returns the underlying request, the same value as the R field.
+func (c *Ctx) Request() *stdhttp.Request { return c.R }
+
+// Response returns the response writer, the same value as the W field. It
+// records the status and the bytes written.
+func (c *Ctx) Response() *ResponseWriter { return c.W }
 
 // acquireCtx returns a pooled Ctx bound to w and r. The router and the
 // kernel call it; application code normally receives a Ctx from them.

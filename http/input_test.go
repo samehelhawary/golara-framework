@@ -51,7 +51,7 @@ func TestInputSources(t *testing.T) {
 		if c.Query("name") != "Taylor" || c.Query("nope", "x") != "x" {
 			t.Error("Query getter wrong")
 		}
-		if v, ok := c.QueryValue("user"); !ok || v.(map[string]any)["age"] != "30" {
+		if v, ok := c.LookupQuery("user"); !ok || v.(map[string]any)["age"] != "30" {
 			t.Error("QueryValue wrong")
 		}
 	})
@@ -160,10 +160,10 @@ func TestInputPresence(t *testing.T) {
 		{"Filled null", c.Filled("city"), false},
 		{"Filled empty list", c.Filled("empty"), false},
 		{"Filled missing", c.Filled("nope"), false},
-		{"AnyFilled", c.AnyFilled("age", "name"), true},
-		{"AnyFilled none", c.AnyFilled("age", "city"), false},
-		{"IsNotFilled", c.IsNotFilled("age", "city", "foo.baz"), true},
-		{"IsNotFilled false", c.IsNotFilled("age", "name"), false},
+		{"FilledAny", c.FilledAny("age", "name"), true},
+		{"FilledAny none", c.FilledAny("age", "city"), false},
+		{"Blank", c.Blank("age", "city", "foo.baz"), true},
+		{"Blank false", c.Blank("age", "name"), false},
 	}
 	for _, tt := range tests {
 		if tt.got != tt.want {
@@ -309,7 +309,7 @@ func TestBind(t *testing.T) {
 		Age  int    `json:"age"`
 	}
 	c, _ := newCtx(t, jsonReq("POST", "/", `{"name":"Taylor","age":30}`))
-	p, err := Bind[payload](c)
+	p, err := BindJSON[payload](c)
 	if err != nil || p.Name != "Taylor" || p.Age != 30 {
 		t.Errorf("Bind = %+v, %v", p, err)
 	}
@@ -318,19 +318,19 @@ func TestBind(t *testing.T) {
 	}
 
 	bad, _ := newCtx(t, jsonReq("POST", "/", `{"name":`))
-	if _, err := Bind[payload](bad); errors.StatusOf(err) != 400 {
+	if _, err := BindJSON[payload](bad); errors.StatusOf(err) != 400 {
 		t.Errorf("malformed Bind = %v", err)
 	}
 	wrongType, _ := newCtx(t, jsonReq("POST", "/", `{"age":"x"}`))
-	if _, err := Bind[payload](wrongType); errors.StatusOf(err) != 400 {
+	if _, err := BindJSON[payload](wrongType); errors.StatusOf(err) != 400 {
 		t.Errorf("type mismatch Bind = %v", err)
 	}
 	form, _ := newCtx(t, formReq("POST", "/", "name=x"))
-	if _, err := Bind[payload](form); errors.StatusOf(err) != 415 {
+	if _, err := BindJSON[payload](form); errors.StatusOf(err) != 415 {
 		t.Errorf("form Bind = %v", err)
 	}
 	empty, _ := newCtx(t, jsonReq("POST", "/", ""))
-	if p, err := Bind[payload](empty); err != nil || p != (payload{}) {
+	if p, err := BindJSON[payload](empty); err != nil || p != (payload{}) {
 		t.Errorf("empty Bind = %+v, %v", p, err)
 	}
 }

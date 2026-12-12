@@ -16,11 +16,11 @@ type fakeRequest struct {
 }
 
 func (r fakeRequest) CSRFToken() string { return "tok&1" }
-func (r fakeRequest) SessionValue(k string) (any, bool) {
+func (r fakeRequest) LookupSession(k string) (any, bool) {
 	v, ok := r.session[k]
 	return v, ok
 }
-func (r fakeRequest) OldInput(k string) (any, bool) {
+func (r fakeRequest) LookupOld(k string) (any, bool) {
 	v, ok := r.old[k]
 	return v, ok
 }

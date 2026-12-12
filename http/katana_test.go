@@ -20,10 +20,10 @@ func TestCtxRequestWithoutSession(t *testing.T) {
 	if c.CSRFToken() != "" {
 		t.Error("token without a session")
 	}
-	if _, ok := c.SessionValue("x"); ok {
+	if _, ok := c.LookupSession("x"); ok {
 		t.Error("session value without a session")
 	}
-	if _, ok := c.OldInput("x"); ok {
+	if _, ok := c.LookupOld("x"); ok {
 		t.Error("old input without a session")
 	}
 	if c.ErrorBag("default") != nil {

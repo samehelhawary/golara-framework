@@ -1084,7 +1084,7 @@ func (g *URLGenerator) HasCorrectSignature(c *http.Ctx, absolute bool, ignore ..
 // HasCorrectSignatureFunc is HasCorrectSignature with a function that
 // selects the query parameters to ignore.
 func (g *URLGenerator) HasCorrectSignatureFunc(c *http.Ctx, absolute bool, ignore func(param string) bool) bool {
-	v, ok := c.QueryValue("signature")
+	v, ok := c.LookupQuery("signature")
 	signature, isString := v.(string)
 	if !ok || !isString {
 		return false
@@ -1115,7 +1115,7 @@ func (g *URLGenerator) HasCorrectSignatureFunc(c *http.Ctx, absolute bool, ignor
 // SignatureHasNotExpired reports whether the request's expires parameter,
 // if any, is still in the future.
 func (g *URLGenerator) SignatureHasNotExpired(c *http.Ctx) bool {
-	v, ok := c.QueryValue("expires")
+	v, ok := c.LookupQuery("expires")
 	if !ok || v == nil {
 		return true
 	}

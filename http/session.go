@@ -1,8 +1,11 @@
 package http
 
-// Session is the request's session as handlers and middleware see it. The
-// session package implements it, and the StartSession middleware attaches
-// it to the Ctx with SetSession; http does not import session.
+// Session is the request's session as handlers and middleware see it. Only
+// the session package implements it, and the StartSession middleware
+// attaches it to the Ctx; http does not import session. The interface may
+// gain methods in minor releases, so applications should use it, not
+// implement it; tests that need a session can attach a real one with
+// httptest.WithSession.
 //
 // Keys use dot notation, as in the source framework.
 type Session interface {

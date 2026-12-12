@@ -26,18 +26,29 @@ func (c *Ctx) CSRFToken() string {
 	return c.session.Token()
 }
 
-// SessionValue returns the session value for key; false without a
-// session.
-func (c *Ctx) SessionValue(key string) (any, bool) {
+// SessionValue is LookupSession.
+//
+// Deprecated: use LookupSession. SessionValue will be removed in 1.0.
+func (c *Ctx) SessionValue(key string) (any, bool) { return c.LookupSession(key) }
+
+// LookupSession returns the session value for key; false without a session
+// or such a value.
+func (c *Ctx) LookupSession(key string) (any, bool) {
 	if c.session == nil {
 		return nil, false
 	}
 	return c.session.Get(key)
 }
 
-// OldInput returns the input flashed by the previous request; false
-// without a session or such input.
-func (c *Ctx) OldInput(key string) (any, bool) {
+// OldInput is LookupOld.
+//
+// Deprecated: use LookupOld, or Old for a value with a default. OldInput
+// will be removed in 1.0.
+func (c *Ctx) OldInput(key string) (any, bool) { return c.LookupOld(key) }
+
+// LookupOld returns the input flashed by the previous request; false
+// without a session or such input. Old returns it with a default.
+func (c *Ctx) LookupOld(key string) (any, bool) {
 	if c.session == nil {
 		return nil, false
 	}
