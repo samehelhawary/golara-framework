@@ -34,7 +34,7 @@ func TestCreateAndFind(t *testing.T) {
 		t.Errorf("timestamps = %v %v, want %v", u.CreatedAt, u.UpdatedAt, want)
 	}
 	if IsDirty(&u) {
-		t.Errorf("new model dirty after save: %v", GetDirty(&u))
+		t.Errorf("new model dirty after save: %v", Dirty(&u))
 	}
 
 	got, ok, err := Find[*testUser](ctx, 1)
@@ -43,7 +43,7 @@ func TestCreateAndFind(t *testing.T) {
 		t.Fatalf("Find = %+v, %v", got, ok)
 	}
 	if !Exists(got) || WasRecentlyCreated(got) || IsDirty(got) {
-		t.Errorf("loaded model state: exists=%v recent=%v dirty=%v", Exists(got), WasRecentlyCreated(got), GetDirty(got))
+		t.Errorf("loaded model state: exists=%v recent=%v dirty=%v", Exists(got), WasRecentlyCreated(got), Dirty(got))
 	}
 	if !Is(&u, got) || IsNot(&u, got) {
 		t.Error("Is: same row")
@@ -76,13 +76,13 @@ func TestUpdateWritesOnlyDirtyColumns(t *testing.T) {
 	clock.Travel(time.Hour)
 	u.Name = "otwell"
 	if !IsDirty(&u) || !IsDirty(&u, "name") || IsDirty(&u, "email") || IsClean(&u, "name") {
-		t.Fatalf("dirty = %v", GetDirty(&u))
+		t.Fatalf("dirty = %v", Dirty(&u))
 	}
-	if d := GetDirty(&u); len(d) != 1 || d["name"] != "otwell" {
-		t.Errorf("GetDirty = %v", d)
+	if d := Dirty(&u); len(d) != 1 || d["name"] != "otwell" {
+		t.Errorf("Dirty = %v", d)
 	}
-	if o := GetOriginal(&u); o["name"] != "taylor" {
-		t.Errorf("GetOriginal = %v", o)
+	if o := Original(&u); o["name"] != "taylor" {
+		t.Errorf("Original = %v", o)
 	}
 	must(t, Save(ctx, &u))
 	if len(log) != 1 || log[0] != `update "users" set "name" = ?, "updated_at" = ? where "id" = ?` {
@@ -92,10 +92,10 @@ func TestUpdateWritesOnlyDirtyColumns(t *testing.T) {
 		t.Errorf("timestamps after update = %v / %v", u.CreatedAt, u.UpdatedAt)
 	}
 	if !WasChanged(&u) || !WasChanged(&u, "name") || WasChanged(&u, "email") {
-		t.Errorf("changes = %v", GetChanges(&u))
+		t.Errorf("changes = %v", Changes(&u))
 	}
-	if c := GetChanges(&u); len(c) != 2 {
-		t.Errorf("GetChanges = %v", c)
+	if c := Changes(&u); len(c) != 2 {
+		t.Errorf("Changes = %v", c)
 	}
 	if IsDirty(&u) {
 		t.Error("dirty after save")
@@ -174,7 +174,7 @@ func TestFreshAndRefresh(t *testing.T) {
 	}
 	must(t, Refresh(ctx, u))
 	if u.Name != "changed" || IsDirty(u) {
-		t.Errorf("Refresh = %+v dirty=%v", u, GetDirty(u))
+		t.Errorf("Refresh = %+v dirty=%v", u, Dirty(u))
 	}
 	var unsaved testUser
 	if _, ok, err := Fresh(ctx, &unsaved); ok || err != nil {
@@ -183,7 +183,7 @@ func TestFreshAndRefresh(t *testing.T) {
 	must(t, Refresh(ctx, &unsaved))
 	_, err = conn.Delete(ctx, `delete from users`)
 	must(t, err)
-	var nf *NotFoundError[*testUser]
+	var nf *NotFoundError
 	if err := Refresh(ctx, u); !errors.As(err, &nf) {
 		t.Errorf("Refresh of deleted row = %v", err)
 	}
@@ -252,7 +252,7 @@ func TestStringKeyWithoutTracking(t *testing.T) {
 	if len(log) != 1 || log[0] != `update "tags" set "slug" = ?, "label" = ? where "slug" = ?` {
 		t.Errorf("update = %v", log)
 	}
-	if !IsDirty(&tag) || GetOriginal(&tag) != nil {
+	if !IsDirty(&tag) || Original(&tag) != nil {
 		t.Error("untracked models are always dirty and have no original")
 	}
 	got, err := FindOrFail[*testTag](ctx, "go")
@@ -275,7 +275,7 @@ func TestNotFoundErrors(t *testing.T) {
 	if !errors.Is(err, ErrModelNotFound) || !errors.Is(err, query.ErrRecordNotFound) {
 		t.Error("errors.Is")
 	}
-	var nf *NotFoundError[*testUser]
+	var nf *NotFoundError
 	if !errors.As(err, &nf) || nf.StatusCode() != 404 {
 		t.Error("errors.As / status")
 	}
@@ -499,7 +499,7 @@ func TestUnregisteredModel(t *testing.T) {
 	if Save(ctx, &u) == nil || Delete(ctx, &u) == nil || Touch(ctx, &u) == nil || Refresh(ctx, &u) == nil {
 		t.Error("writes on unregistered model")
 	}
-	if IsDirty(&u) || Exists(&u) || Key(&u) != nil || GetDirty(&u) != nil || WasChanged(&u) || Is(&u, &u) {
+	if IsDirty(&u) || Exists(&u) || Key(&u) != nil || Dirty(&u) != nil || WasChanged(&u) || Is(&u, &u) {
 		t.Error("state of unregistered model")
 	}
 	if _, err := Replicate(context.Background(), &u); err == nil {
@@ -541,7 +541,7 @@ func TestOriginalAliasing(t *testing.T) {
 	}
 
 	o, ok := OriginalModel(got)
-	if !ok || o.Name != "a" || Exists(o) || GetOriginal(o) != nil {
+	if !ok || o.Name != "a" || Exists(o) || Original(o) != nil {
 		t.Errorf("OriginalModel = %+v %v (state must be cleared)", o, ok)
 	}
 	must(t, Save(ctx, got))

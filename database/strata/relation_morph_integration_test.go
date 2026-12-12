@@ -23,7 +23,7 @@ func TestIntegrationMorphRelations(t *testing.T) {
 
 			log.reset()
 			comments, err := Query[*mpComment](ctx).Where("commentable_type", "!=", "").
-				With(RelMorphWith(mpCommentable, map[string][]any{"post": {"author"}})).OrderBy("id").Get(ctx)
+				With(RelMorph(mpCommentable, MorphTypes{With: map[string][]any{"post": {"author"}}})).OrderBy("id").Get(ctx)
 			must(t, err)
 			if log.count() != 4 {
 				t.Errorf("morphTo eager: %d queries %q", log.count(), log.sql)

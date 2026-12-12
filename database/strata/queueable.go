@@ -29,9 +29,9 @@ func className[T any]() string {
 // getQueueableId): its primary key.
 func QueueableID[T any](m T) any { return Key(m) }
 
-// QueueableIDs returns the identifiers of models, in order (the source
+// QueueableIDMany returns the identifiers of models, in order (the source
 // framework's getQueueableIds): each model's QueueableID.
-func QueueableIDs[T any](models []T) []any {
+func QueueableIDMany[T any](models []T) []any {
 	ids := make([]any, len(models))
 	for i := range models {
 		ids[i] = QueueableID(models[i])
@@ -236,7 +236,7 @@ func (meta *Meta[T]) restoreQuery(ctx context.Context, connection string) *Q[T] 
 	if q == nil {
 		q = Query[T](ctx)
 	}
-	return q.WithoutGlobalScopes().UseWritePDO()
+	return q.WithoutGlobalScopes().UseWriteConnection()
 }
 
 func (meta *Meta[T]) qLoad(ctx context.Context, id any, relations []string, connection string) (any, bool, error) {

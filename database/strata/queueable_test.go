@@ -23,7 +23,7 @@ func TestQueueableCollectionImplementation(t *testing.T) {
 		t.Errorf("class %q", got)
 	}
 	users := []*rlUser{{IDModel: IDModel{ID: 3}}, {IDModel: IDModel{ID: 1}}}
-	if ids := QueueableIDs(users); !slices.Equal(ids, []any{int64(3), int64(1)}) {
+	if ids := QueueableIDMany(users); !slices.Equal(ids, []any{int64(3), int64(1)}) {
 		t.Errorf("ids %#v", ids)
 	}
 	if id := QueueableID(users[0]); id != int64(3) {

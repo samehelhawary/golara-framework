@@ -102,7 +102,7 @@ func Restore[T any](ctx context.Context, m T) error {
 	if err := meta.set(m, i, nil); err != nil {
 		return err
 	}
-	meta.State(m).Exists = true
+	meta.State(m).exists = true
 	if err := Save(ctx, m); err != nil {
 		return err
 	}
@@ -190,7 +190,7 @@ func (q *Q[T]) WithTrashed(with ...bool) *Q[T] {
 	if len(with) > 0 && !with[0] {
 		return q.WithoutTrashed()
 	}
-	return q.WithoutGlobalScope(softDeleteScope)
+	return q.withoutGlobalScope(softDeleteScope)
 }
 
 // WithoutTrashed leaves soft-deleted models out of the results (the
@@ -199,7 +199,7 @@ func (q *Q[T]) WithoutTrashed() *Q[T] {
 	if !qSoftDeleting(q) {
 		return q
 	}
-	q.WithoutGlobalScope(softDeleteScope)
+	q.withoutGlobalScope(softDeleteScope)
 	q.b.WhereNull(q.meta.qualify(q.meta.SoftDelete))
 	return q
 }
@@ -209,7 +209,7 @@ func (q *Q[T]) OnlyTrashed() *Q[T] {
 	if !qSoftDeleting(q) {
 		return q
 	}
-	q.WithoutGlobalScope(softDeleteScope)
+	q.withoutGlobalScope(softDeleteScope)
 	q.b.WhereNotNull(q.meta.qualify(q.meta.SoftDelete))
 	return q
 }

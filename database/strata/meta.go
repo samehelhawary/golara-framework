@@ -2,6 +2,7 @@ package strata
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 	"sync"
 	"time"
@@ -143,22 +144,22 @@ type Meta[T any] struct {
 // Model: whether the row exists in the database and the original column
 // values used for dirty tracking. The runtime owns its contents.
 type State struct {
-	// Exists reports whether the model was loaded from or saved to the
+	// exists reports whether the model was loaded from or saved to the
 	// database (the source framework's $exists).
-	Exists bool
-	// WasRecentlyCreated is true after an insert (the source's
+	exists bool
+	// wasRecentlyCreated is true after an insert (the source's
 	// $wasRecentlyCreated).
-	WasRecentlyCreated bool
+	wasRecentlyCreated bool
 	// lazyGuard is set on models of a multi-row result while
 	// PreventLazyLoading is on: loading one of their relations on its own
 	// is a lazy-loading violation.
 	lazyGuard bool
 	// original is a copy of the model as last loaded or saved (a T with
 	// a cleared State); nil when tracking is off or before loading. Read
-	// it with OriginalModel or GetOriginal.
+	// it with OriginalModel or Original.
 	original any
-	// Changes holds the columns written by the last save, by name.
-	Changes map[string]any
+	// changes holds the columns written by the last save, by name.
+	changes map[string]any
 	// loaded has bit i set when Meta.Relations[i] has been loaded into
 	// the model (eagerly or with Load), the source's relationLoaded.
 	// Models with more than 64 relations track the rest in extra.
@@ -167,6 +168,19 @@ type State struct {
 	// dirty-tracking copy) stays small: nil for most models.
 	extra *stateExtra
 }
+
+// Exists reports whether the model was loaded from or saved to the
+// database (the source framework's $exists). strata.Exists(m) reads it
+// for a model value.
+func (s *State) Exists() bool { return s.exists }
+
+// WasRecentlyCreated reports whether the last save inserted the model
+// (the source framework's $wasRecentlyCreated).
+func (s *State) WasRecentlyCreated() bool { return s.wasRecentlyCreated }
+
+// Changes returns a copy of the columns written by the last save, by
+// name; strata.Changes(m) is the same for a model value.
+func (s *State) Changes() map[string]any { return maps.Clone(s.changes) }
 
 // stateExtra is the rarely used part of State.
 type stateExtra struct {

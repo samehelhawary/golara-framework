@@ -41,7 +41,7 @@ func TestCreateSaves(t *testing.T) {
 	ctx, conn := setup(t)
 	u, err := userFactory.CreateOne(ctx, map[string]any{"name": "Taylor"})
 	must(t, err)
-	if u.ID == 0 || u.Name != "Taylor" || u.CreatedAt.IsZero() || !u.StrataState().Exists {
+	if u.ID == 0 || u.Name != "Taylor" || u.CreatedAt.IsZero() || !u.StrataState().Exists() {
 		t.Fatalf("created %+v", u)
 	}
 	us, err := userFactory.Count(4).Create(ctx)

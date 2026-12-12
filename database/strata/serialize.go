@@ -58,7 +58,7 @@ type serialInfo struct {
 	relKeys []string
 	// appendNames are the names of Meta.Appends.
 	appendNames []string
-	// perModel is the JSON size of a model in the last MarshalJSONSlice
+	// perModel is the JSON size of a model in the last MarshalJSONMany
 	// call, to size the next one's buffer.
 	perModel atomic.Int64
 }
@@ -193,7 +193,7 @@ func (e *jsonEnc) encode(v any) error {
 // jsonPayload is implemented by the JSON casts: the value to encode.
 type jsonPayload interface{ jsonPayload() any }
 
-// encoders pools the encoders of MarshalJSON and MarshalJSONSlice;
+// encoders pools the encoders of MarshalJSON and MarshalJSONMany;
 // buffers grown past maxPooledJSON are dropped.
 var encoders = sync.Pool{New: func() any { return &jsonEnc{b: make([]byte, 0, 1024)} }}
 
@@ -224,10 +224,10 @@ func MarshalJSON[T any](m T) ([]byte, error) {
 	return slices.Clone(e.b), nil
 }
 
-// MarshalJSONSlice encodes models as a JSON array into one buffer: the
+// MarshalJSONMany encodes models as a JSON array into one buffer: the
 // same output as json.Marshal(models) for generated models, without
 // encoding/json's per-element copy and validation.
-func MarshalJSONSlice[T any](models []T) ([]byte, error) {
+func MarshalJSONMany[T any](models []T) ([]byte, error) {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return nil, err
@@ -810,8 +810,8 @@ func ToMap[T any](m T) (*omap.Map[string, any], error) {
 	return modelMap(&mapEnc{}, meta, m)
 }
 
-// ToMaps returns ToMap of every model.
-func ToMaps[T any](models []T) ([]*omap.Map[string, any], error) {
+// ToMapMany returns ToMap of every model.
+func ToMapMany[T any](models []T) ([]*omap.Map[string, any], error) {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return nil, err

@@ -203,17 +203,17 @@ func TestMarshalAttributes(t *testing.T) {
 	if got := srJSON(t, u); got != srTaylorAttrs+"}" {
 		t.Errorf("json =\n%s\nwant\n%s}", got, srTaylorAttrs)
 	}
-	// Through a pointer and a slice, and MarshalJSONSlice, the same.
+	// Through a pointer and a slice, and MarshalJSONMany, the same.
 	if got := srJSON(t, &u); got != srTaylorAttrs+"}" {
 		t.Errorf("pointer json = %s", got)
 	}
 	us := []*srUser{&u, &u}
-	b, err := MarshalJSONSlice(us)
+	b, err := MarshalJSONMany(us)
 	must(t, err)
 	if want := srJSON(t, us); string(b) != want || want != "["+srTaylorAttrs+"},"+srTaylorAttrs+"}]" {
 		t.Errorf("slice = %s\nwant %s", b, want)
 	}
-	if b, err := MarshalJSONSlice([]*srUser{}); err != nil || string(b) != "[]" {
+	if b, err := MarshalJSONMany([]*srUser{}); err != nil || string(b) != "[]" {
 		t.Errorf("empty slice = %s, %v", b, err)
 	}
 	bio := "hi <there>"
@@ -359,14 +359,14 @@ func TestSerializationOverrides(t *testing.T) {
 	if _, err := MarshalJSON(&unregistered); err == nil {
 		t.Error("marshal of an unregistered model")
 	}
-	if _, err := MarshalJSONSlice([]struct{ Model }{}); err == nil {
+	if _, err := MarshalJSONMany([]struct{ Model }{}); err == nil {
 		t.Error("marshal slice of an unregistered model")
 	}
 	if _, err := ToMap(&unregistered); err == nil {
 		t.Error("ToMap of an unregistered model")
 	}
-	if _, err := ToMaps([]struct{ Model }{}); err == nil {
-		t.Error("ToMaps of an unregistered model")
+	if _, err := ToMapMany([]struct{ Model }{}); err == nil {
+		t.Error("ToMapMany of an unregistered model")
 	}
 }
 
@@ -397,10 +397,10 @@ func TestToMap(t *testing.T) {
 	if ps, ok := posts.([]*omap.Map[string, any]); !ok || len(ps) != 1 {
 		t.Errorf("posts = %#v", posts)
 	}
-	ms, err := ToMaps([]*srUser{&u, ptrTo(srTaylor())})
+	ms, err := ToMapMany([]*srUser{&u, ptrTo(srTaylor())})
 	must(t, err)
 	if len(ms) != 2 || ms[1].Has("posts") {
-		t.Errorf("ToMaps = %v", ms)
+		t.Errorf("ToMapMany = %v", ms)
 	}
 }
 
@@ -550,7 +550,7 @@ func TestMarshalDateFormatAndErrors(t *testing.T) {
 	if _, err := MarshalJSON(&m); !errors.Is(err, ErrUnsupportedValue) || !strings.Contains(err.Error(), "DF.f") {
 		t.Errorf("NaN column = %v", err)
 	}
-	if _, err := MarshalJSONSlice([]*dfModel{&m}); err == nil {
+	if _, err := MarshalJSONMany([]*dfModel{&m}); err == nil {
 		t.Error("NaN in slice")
 	}
 	must(t, SetHidden(&m, "f"))
@@ -613,7 +613,7 @@ func TestMarshalAggregates(t *testing.T) {
 }
 
 // The Marshal1k benchmarks encode 1,000 users with two loaded posts
-// each: through json.Marshal (the generated method), MarshalJSONSlice, and
+// each: through json.Marshal (the generated method), MarshalJSONMany, and
 // encoding/json on equivalent plain structs, the baseline.
 func BenchmarkMarshal1k(b *testing.B) {
 	users, _ := marshalFixture()
@@ -629,7 +629,7 @@ func BenchmarkMarshal1kSlice(b *testing.B) {
 	users, _ := marshalFixture()
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := MarshalJSONSlice(users); err != nil {
+		if _, err := MarshalJSONMany(users); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -815,8 +815,8 @@ func TestToMapErrors(t *testing.T) {
 	c := mpComment{Commentable: &Morph{Type: "nope", Model: &mpUser{}}}
 	must(t, mpCommentable.Resolve())
 	relMarkLoaded(mpCommentable, &c)
-	if _, err := ToMaps([]*mpComment{&c}); err == nil {
-		t.Error("ToMaps nested error")
+	if _, err := ToMapMany([]*mpComment{&c}); err == nil {
+		t.Error("ToMapMany nested error")
 	}
 	if _, err := ToMap(&c); err == nil {
 		t.Error("ToMap nested error")

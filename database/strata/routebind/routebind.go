@@ -173,7 +173,7 @@ func notFound[T any](value string) error {
 	if meta, err := strata.MetaOf[T](); err == nil {
 		name = meta.Name
 	}
-	return &NotFoundError{Err: &strata.NotFoundError[T]{Model: name, IDs: []any{value}}}
+	return &NotFoundError{Err: &strata.NotFoundError{Model: name, IDs: []any{value}}}
 }
 
 // resolve is the routing.RegisterBinding resolver.

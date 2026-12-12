@@ -130,7 +130,7 @@ func TestBelongsToManyCreateOrFirst(t *testing.T) {
 	}
 	created, err := RelUpdateOrCreate(ctx, ivUserRel.Tags, &other, map[string]any{"name": "c"}, map[string]any{"name": "c"})
 	must(t, err)
-	if !created.StrataState().WasRecentlyCreated || created.ID != 5 {
+	if !created.StrataState().wasRecentlyCreated || created.ID != 5 {
 		t.Errorf("created = %+v", created)
 	}
 

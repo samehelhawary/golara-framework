@@ -80,8 +80,8 @@ func TestReadOnlyWrites(t *testing.T) {
 	// Changing a ReadOnly field alone writes nothing.
 	log.reset()
 	a.PostsCount = 9
-	if IsDirty(&a) || IsDirty(&a, "posts_count") || len(GetDirty(&a)) != 0 {
-		t.Errorf("read-only field is dirty: %v", GetDirty(&a))
+	if IsDirty(&a) || IsDirty(&a, "posts_count") || len(Dirty(&a)) != 0 {
+		t.Errorf("read-only field is dirty: %v", Dirty(&a))
 	}
 	must(t, Save(ctx, &a))
 	if log.count() != 0 {
@@ -90,10 +90,10 @@ func TestReadOnlyWrites(t *testing.T) {
 	a.Name = "Anna"
 	must(t, Save(ctx, &a))
 	if log.count() != 1 || strings.Contains(log.sql[0], "posts_count") || !WasChanged(&a, "name") || WasChanged(&a, "posts_count") {
-		t.Errorf("update = %q, changes %v", log.sql, GetChanges(&a))
+		t.Errorf("update = %q, changes %v", log.sql, Changes(&a))
 	}
-	if _, ok := GetOriginal(&a)["posts_count"]; ok {
-		t.Errorf("original = %v", GetOriginal(&a))
+	if _, ok := Original(&a)["posts_count"]; ok {
+		t.Errorf("original = %v", Original(&a))
 	}
 }
 
@@ -117,7 +117,7 @@ func TestReadOnlyScan(t *testing.T) {
 		SelectRaw("(select count(*) from ro_posts where ro_posts.author_id = ro_authors.id) as posts_count").FirstOrFail(ctx)
 	must(t, err)
 	if got.PostsCount != 3 || IsDirty(got) {
-		t.Errorf("counted = %+v dirty %v", got, GetDirty(got))
+		t.Errorf("counted = %+v dirty %v", got, Dirty(got))
 	}
 	// Replicate keeps the value, as the source copies every attribute.
 	c, err := Replicate(ctx, got)

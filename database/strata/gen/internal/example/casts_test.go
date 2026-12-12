@@ -55,10 +55,10 @@ func TestGeneratedCastModel(t *testing.T) {
 		t.Fatalf("found = %+v", got)
 	}
 	if strata.IsDirty(got) {
-		t.Fatalf("loaded model is dirty: %v", strata.GetDirty(got))
+		t.Fatalf("loaded model is dirty: %v", strata.Dirty(got))
 	}
 	got.Settings.V["theme"] = "light"
-	if d := strata.GetDirty(got); len(d) != 1 || d["settings"] == nil {
+	if d := strata.Dirty(got); len(d) != 1 || d["settings"] == nil {
 		t.Fatalf("dirty = %v", d)
 	}
 	if err := strata.Save(ctx, got); err != nil {

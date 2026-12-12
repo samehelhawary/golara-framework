@@ -56,11 +56,11 @@ func TestGeneratedReadOnlyAndEagerLimit(t *testing.T) {
 	team := teams[0]
 	team.MembersCount = 0
 	if strata.IsDirty(team) {
-		t.Errorf("dirty = %v", strata.GetDirty(team))
+		t.Errorf("dirty = %v", strata.Dirty(team))
 	}
 	team.Name = "green"
 	must(strata.Save(ctx, team))
 	if strata.WasChanged(team, TeamColMembersCount) || !strata.WasChanged(team, TeamColName) {
-		t.Errorf("changes = %v", strata.GetChanges(team))
+		t.Errorf("changes = %v", strata.Changes(team))
 	}
 }

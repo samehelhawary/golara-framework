@@ -175,7 +175,7 @@ func runEagerLimits(t *testing.T, conn *database.Connection) {
 			func(u *elUser) []int64 { return elIDs(u.Roles) }, []int64{2, 1}, []int64{5, 4}},
 		{"hasMany", elUserRel.Posts.Constrain(func(q *Q[*elPost]) { q.Latest("created_at").Limit(2) }),
 			func(u *elUser) []int64 { return elIDs(u.Posts) }, []int64{3, 2}, []int64{6, 5}},
-		{"hasManyWithOffset", elUserRel.Posts.Constrain(func(q *Q[*elPost]) { q.Latest("created_at").Take(2).Skip(1) }),
+		{"hasManyWithOffset", elUserRel.Posts.Constrain(func(q *Q[*elPost]) { q.Latest("created_at").Limit(2).Offset(1) }),
 			func(u *elUser) []int64 { return elIDs(u.Posts) }, []int64{2, 1}, []int64{5, 4}},
 		{"hasManyThrough", elUserRel.Comments.Constrain(func(q *Q[*elComment]) { q.Latest("el_comments.created_at").Limit(2) }),
 			func(u *elUser) []int64 { return elIDs(u.Comments) }, []int64{3, 2}, []int64{6, 5}},

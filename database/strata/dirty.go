@@ -157,8 +157,8 @@ func IsDirty[T any](m T, columns ...string) bool {
 // IsClean is the opposite of IsDirty.
 func IsClean[T any](m T, columns ...string) bool { return !IsDirty(m, columns...) }
 
-// GetDirty returns the changed columns and their current values.
-func GetDirty[T any](m T) map[string]any {
+// Dirty returns the changed columns and their current values.
+func Dirty[T any](m T) map[string]any {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return nil
@@ -170,10 +170,10 @@ func GetDirty[T any](m T) map[string]any {
 	return out
 }
 
-// GetOriginal returns the original values, by column (without the
+// Original returns the original values, by column (without the
 // ReadOnly columns); nil when the model does not track changes or was not
 // loaded.
-func GetOriginal[T any](m T) map[string]any {
+func Original[T any](m T) map[string]any {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return nil
@@ -227,7 +227,7 @@ func WasChanged[T any](m T, columns ...string) bool {
 	if err != nil {
 		return false
 	}
-	changes := meta.State(m).Changes
+	changes := meta.State(m).changes
 	if len(columns) == 0 {
 		return len(changes) > 0
 	}
@@ -239,14 +239,14 @@ func WasChanged[T any](m T, columns ...string) bool {
 	return false
 }
 
-// GetChanges returns the columns written by the last save.
-func GetChanges[T any](m T) map[string]any {
+// Changes returns the columns written by the last save.
+func Changes[T any](m T) map[string]any {
 	meta, err := MetaOf[T]()
 	if err != nil {
 		return nil
 	}
-	out := make(map[string]any, len(meta.State(m).Changes))
-	for k, v := range meta.State(m).Changes {
+	out := make(map[string]any, len(meta.State(m).changes))
+	for k, v := range meta.State(m).changes {
 		out[k] = v
 	}
 	return out

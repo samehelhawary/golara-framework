@@ -105,7 +105,7 @@ func TestIntegrationRelationQueries(t *testing.T) {
 			if len(comments) != 2 {
 				t.Fatalf("v1 comments %+v", comments)
 			}
-			comments, err = Query[*mpComment](mctx).With(RelMorphWithCount(mpCommentable, map[string][]any{"post": {"comments"}})).
+			comments, err = Query[*mpComment](mctx).With(RelMorph(mpCommentable, MorphTypes{Count: map[string][]any{"post": {"comments"}}})).
 				WhereNotMorphedTo("commentable", "video").OrderBy("id").Get(mctx)
 			must(t, err)
 			p, _ := As[*mpPost](comments[0].Commentable)

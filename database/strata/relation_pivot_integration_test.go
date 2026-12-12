@@ -69,7 +69,7 @@ func TestIntegrationBelongsToMany(t *testing.T) {
 				t.Errorf("pivot %v", piv)
 			}
 			if IsDirty(users[0].Roles[0]) {
-				t.Errorf("dirty %v", GetDirty(users[0].Roles[0]))
+				t.Errorf("dirty %v", Dirty(users[0].Roles[0]))
 			}
 			got, err := relBelongsToManyQuery(ctx, pvUserRoles, users[1]).WherePivot("expires", "later").Get(ctx)
 			must(t, err)

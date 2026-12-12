@@ -165,10 +165,10 @@ func filterByKeys[T any, V any](models []T, set map[any]V, keep bool) []T {
 	return out
 }
 
-// FreshModels reloads models from the database, in their order, leaving
+// FreshMany reloads models from the database, in their order, leaving
 // out those that no longer exist (the source's Collection::fresh), with
 // the relations of with eager loaded.
-func FreshModels[T any](ctx context.Context, models []T, with ...any) ([]T, error) {
+func FreshMany[T any](ctx context.Context, models []T, with ...any) ([]T, error) {
 	if len(models) == 0 {
 		return nil, nil
 	}

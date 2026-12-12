@@ -37,7 +37,7 @@ func SaveOrIgnore[T any](ctx context.Context, m T, uniqueBy ...string) (bool, er
 	if err != nil {
 		return false, err
 	}
-	if meta.State(m).Exists {
+	if meta.State(m).exists {
 		return false, ErrExistingModel
 	}
 	conn, err := meta.conn(ctx)
@@ -94,9 +94,9 @@ func (meta *Meta[T]) performInsertOrIgnore(ctx context.Context, conn *database.C
 		}
 	}
 	st := meta.State(m)
-	st.Exists = true
-	st.WasRecentlyCreated = true
-	st.Changes = nil
+	st.exists = true
+	st.wasRecentlyCreated = true
+	st.changes = nil
 	return true, fire(ctx, Created, m)
 }
 
@@ -199,7 +199,7 @@ func DiscardChanges[T any](m T) error {
 			cp.copyRelation(m, cur)
 		}
 	}
-	st.Changes = nil
+	st.changes = nil
 	*meta.State(m) = st
 	return nil
 }
@@ -277,7 +277,7 @@ func mergeMaps(sets []map[string]any) map[string]any {
 // incDec is the source framework's incrementOrDecrement(Each).
 func (meta *Meta[T]) incDec(ctx context.Context, conn *database.Connection, m T, columns, extra map[string]any, inc bool) (int64, error) {
 	q := newQ(meta, conn)
-	if !meta.State(m).Exists {
+	if !meta.State(m).exists {
 		return qIncDecEach(ctx, q, columns, extra, inc)
 	}
 	names := slices.Sorted(maps.Keys(columns))
@@ -320,7 +320,7 @@ func (meta *Meta[T]) incDec(ctx context.Context, conn *database.Connection, m T,
 	for _, i := range dirty {
 		changes[meta.Columns[i]] = meta.Value(m, i)
 	}
-	meta.State(m).Changes = changes
+	meta.State(m).changes = changes
 	err = fire(ctx, Updated, m)
 	meta.syncOriginalColumns(m, idx)
 	return n, err
@@ -493,7 +493,7 @@ func (q *Q[T]) IncrementOrCreate(ctx context.Context, attrs map[string]any, colu
 	}
 	values[column] = def
 	m, err := q.FirstOrCreate(ctx, attrs, values)
-	if err != nil || q.meta.State(m).WasRecentlyCreated {
+	if err != nil || q.meta.State(m).wasRecentlyCreated {
 		return m, err
 	}
 	_, err = q.meta.incDec(ctx, q.conn, m, map[string]any{column: step}, maps.Clone(extra), true)

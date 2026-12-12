@@ -255,9 +255,13 @@ func TestRecentlyCreatedIs201(t *testing.T) {
 	assertBody(t, res, 201, `{"data":{"id":3,"title":"New","custom":true}}`)
 
 	ptrs := resource.Of(func(_ *http.Ctx, p *rPost) resource.Map { return resource.Map{{"title", p.Title}} })
-	created := rPost{Title: "x"}
-	created.StrataState().WasRecentlyCreated = true
-	assertBody(t, call(t, "/", func(c *http.Ctx) error { return ptrs.Make(&created).Respond(c) }), 201, `{"data":{"title":"x"}}`)
+	created := rPost{UserID: 1, Title: "x"}
+	assertBody(t, call(t, "/", func(c *http.Ctx) error {
+		if err := strata.Create(c.Context(), &created); err != nil {
+			return err
+		}
+		return ptrs.Make(&created).Respond(c)
+	}), 201, `{"data":{"title":"x"}}`)
 	assertBody(t, call(t, "/", func(c *http.Ctx) error { return ptrs.Make(nil).Respond(c) }), 200, `{"data":null}`)
 	assertBody(t, call(t, "/", func(c *http.Ctx) error { return created.respond(c) }), 200, `{"data":{"title":"x"}}`)
 }

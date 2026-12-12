@@ -133,7 +133,7 @@ func (s *scanner[T]) scan(rows *sql.Rows, m T) error {
 		return err
 	}
 	st := s.meta.State(m)
-	st.Exists = true
+	st.exists = true
 	if len(s.aggs) > 0 {
 		s.keepAggregates(st)
 	}
@@ -275,7 +275,7 @@ func (meta *Meta[T]) fromRecord(r database.Record) (T, error) {
 			}
 		}
 	}
-	meta.State(m).Exists = true
+	meta.State(m).exists = true
 	meta.syncOriginal(m)
 	return m, nil
 }
