@@ -2,7 +2,7 @@
 
 Golara is a batteries-included web framework for Go. It offers an expressive, convention-driven developer experience on a fast, type-safe runtime that compiles to a single binary.
 
-> **Status: alpha, working towards 1.0.** The runtime, HTTP layer, database layer, the Strata ORM, Katana views, async processing and the infrastructure services are implemented and tested, so applications can be built today. Phase 8 (developer experience: testing utilities, `make:*` generators, the `golara new` starter app and the docs) is in progress. The API can still change before 1.0.
+> **Status: release candidate (v0.9).** Every planned part of the framework is implemented, tested and documented: the runtime, HTTP layer, database layer, the Strata ORM, Katana views, async processing, the infrastructure services, the testing package, the `golara` CLI and the starter app. The API can still change before 1.0. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
@@ -41,11 +41,22 @@ These are its design principles:
 - `context.Context` everywhere
 - errors as values
 
-## Install the CLI
+## Get started
 
 ```sh
 go install github.com/samehelhawary/golara-framework/cmd/golara@latest
-golara version
+golara new blog        # --auth adds login and registration, --api an API-only app
+cd blog
+go run ./cmd/app migrate
+golara serve --watch
+```
+
+The documentation, including a tutorial and a guide for developers coming from the source framework, is in [`site/content`](site/content) and is published at https://samehelhawary.github.io/golara-framework/.
+
+Drivers with heavy dependencies are separate modules under `contrib/`, for example:
+
+```sh
+go get github.com/samehelhawary/golara-framework/contrib/aws
 ```
 
 ## Repository layout

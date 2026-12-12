@@ -77,4 +77,11 @@ Every PR must:
 4. Keep coverage of new packages at 80% or higher (`go test -cover`).
 5. Use a focused commit history with imperative commit subjects ("Add radix router", not "Added …").
 
+## Releasing
+
+1. Run the **Benchmarks** workflow on `main`, and `go run ./internal/tools/dev ci`.
+2. Move the CHANGELOG.md entry from "unreleased" to the version and date.
+3. Tag `main` (`git tag vX.Y.Z && git push origin vX.Y.Z`). The `contrib/*` modules need no tag: applications require the framework, which overrides the placeholder version in their `go.mod` files.
+4. Check the published module from a clean directory: `GOBIN=$PWD/bin go install github.com/samehelhawary/golara-framework/cmd/golara@vX.Y.Z`, then `golara new app --auth`, `go test ./...`, `go run ./cmd/app migrate`, and `go run ./cmd/app about`, which must show vX.Y.Z.
+
 By contributing, you agree that your contributions are licensed under the [MIT license](LICENSE).
