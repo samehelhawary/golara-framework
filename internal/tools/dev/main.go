@@ -51,6 +51,7 @@ func init() {
 		"vuln":          {"govulncheck every module", vuln},
 		"bench":         {"run benchmarks into a file [-o bench-new.txt] [-count 10] [-gated]", bench},
 		"benchgate":     {"compare two benchmark files and fail on gated regressions: benchgate <old> <new>", benchGate},
+		"compilecost":   {"compile a generated package of Strata models and fail over budget [-models 100] [-max-seconds s] [-max-mb n]", compileCost},
 		"compose-check": {"validate docker-compose.yml", composeCheck},
 		"ci":            {"vet, lint, test (race where supported) and vuln, in that order", ci},
 		"loadtest":      {"end-to-end throughput, golara vs raw net/http [-cores 1] [-rounds 3] [-d 5s] [-min 0.90]", loadtest},
