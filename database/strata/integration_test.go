@@ -20,7 +20,7 @@ func init() {
 		Timestamps: true, CreatedAt: "created_at", UpdatedAt: "updated_at", Track: true, Columns: um.Columns,
 		Ptr:   func(m *intUser, i int) any { return um.Ptr((*testUser)(m), i) },
 		Value: func(m *intUser, i int) any { return um.Value((*testUser)(m), i) },
-		State: func(m *intUser) *State { return m.StrataState() },
+		Model: func(m *intUser) *Model { return &m.Model },
 	})
 }
 

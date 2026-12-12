@@ -55,14 +55,14 @@ func init() {
 		Value: func(m *bcPost, i int) any {
 			return [](any){m.ID, m.Title, m.DeletedAt}[i]
 		},
-		State: func(m *bcPost) *State { return m.StrataState() },
+		Model: func(m *bcPost) *Model { return &m.Model },
 	})
 	Register(&Meta[*bcPlain]{
 		Name: "BcPlain", Table: "bc_plain", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Guarded: []string{"*"}, Columns: []string{"id", "title"}, Track: true,
 		Ptr:   func(m *bcPlain, i int) any { return [](any){&m.ID, &m.Title}[i] },
 		Value: func(m *bcPlain, i int) any { return [](any){m.ID, m.Title}[i] },
-		State: func(m *bcPlain) *State { return m.StrataState() },
+		Model: func(m *bcPlain) *Model { return &m.Model },
 	})
 }
 

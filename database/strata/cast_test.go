@@ -86,7 +86,7 @@ func init() {
 		Value: func(m *castModel, i int) any {
 			return []any{m.ID, m.Options, m.Tags, m.Secret, m.Secrets, m.Price, m.Born, m.Link, m.Title, m.Ref, m.Emb, m.Roles, m.Seen, m.Where}[i]
 		},
-		State: func(m *castModel) *State { return m.StrataState() },
+		Model: func(m *castModel) *Model { return &m.Model },
 	})
 	registerIntCast()
 }

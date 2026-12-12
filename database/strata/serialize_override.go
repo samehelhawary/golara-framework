@@ -45,7 +45,7 @@ func override[T any](m T, fn func(meta *Meta[T], o *serialOverride) error) error
 	if err != nil {
 		return err
 	}
-	st := meta.State(m)
+	st := meta.Model(m).st()
 	var x stateExtra
 	if st.extra != nil {
 		x = *st.extra
@@ -232,7 +232,7 @@ func Appends[T any](m T) []string {
 }
 
 func (meta *Meta[T]) overrideOf(m T) *serialOverride {
-	if st := meta.State(m); st.extra != nil {
+	if st := meta.Model(m).st(); st.extra != nil {
 		return st.extra.serial
 	}
 	return nil

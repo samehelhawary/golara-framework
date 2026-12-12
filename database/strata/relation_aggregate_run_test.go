@@ -31,7 +31,7 @@ func init() {
 			return []any{&m.ID, &m.Name, &m.PostsCount, &m.CreatedAt, &m.UpdatedAt}[i]
 		},
 		Value:     func(m *agUser, i int) any { return []any{m.ID, m.Name, m.PostsCount, m.CreatedAt, m.UpdatedAt}[i] },
-		State:     func(m *agUser) *State { return m.StrataState() },
+		Model:     func(m *agUser) *Model { return &m.Model },
 		Relations: []Relationship[*agUser]{agUserPosts, agUserProfile},
 	})
 }
@@ -194,7 +194,7 @@ func TestWithCountRuns(t *testing.T) {
 	}
 	plain, _, err := Query[*agUser](ctx).First(ctx)
 	must(t, err)
-	if plain.StrataState().extra != nil {
+	if plain.st().extra != nil {
 		t.Fatal("plain query keeps aggregates")
 	}
 	// A count of related models through Find and First.

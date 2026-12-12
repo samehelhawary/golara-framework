@@ -76,7 +76,7 @@ func init() {
 			}
 			return nil
 		},
-		State: func(m *testUser) *State { return m.StrataState() },
+		Model: func(m *testUser) *Model { return &m.Model },
 	})
 	Register(&Meta[*testTag]{
 		Name: "Tag", Table: "tags", PrimaryKey: "slug", KeyType: "string",
@@ -93,7 +93,7 @@ func init() {
 			}
 			return m.Label
 		},
-		State: func(m *testTag) *State { return m.StrataState() },
+		Model: func(m *testTag) *Model { return &m.Model },
 	})
 }
 

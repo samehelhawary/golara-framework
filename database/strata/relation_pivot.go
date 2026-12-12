@@ -185,7 +185,7 @@ func pivotScanMeta[R any](related *Meta[R], k *pivotKeys) *Meta[R] {
 	for _, c := range k.columns {
 		cols = append(cols, "pivot_"+c)
 	}
-	state := related.State
+	state := related.Model
 	return &Meta[R]{
 		Name: related.Name, Table: related.Table, Connection: related.Connection,
 		PrimaryKey: related.PrimaryKey, KeyType: related.KeyType, Incrementing: related.Incrementing,
@@ -193,25 +193,25 @@ func pivotScanMeta[R any](related *Meta[R], k *pivotKeys) *Meta[R] {
 		Columns: cols, Track: related.Track,
 		SoftDelete: related.SoftDelete, UniqueIDs: related.UniqueIDs, UniqueIDColumns: related.UniqueIDColumns,
 		Relations: related.Relations, Fillable: related.Fillable, Guarded: related.Guarded,
-		State: state, New: related.New, Copy: related.Copy, NewN: related.NewN, size: related.size,
+		Model: state, New: related.New, Copy: related.Copy, NewN: related.NewN, size: related.size,
 		Ptr: func(m R, i int) any {
 			if i < n {
 				return related.Ptr(m, i)
 			}
-			return &pivotDest{st: state(m), column: k.columns[i-n], keys: k}
+			return &pivotDest{st: state(m).st(), column: k.columns[i-n], keys: k}
 		},
 		Value: func(m R, i int) any {
 			if i < n {
 				return related.Value(m, i)
 			}
-			return state(m).pivotRow()[k.columns[i-n]]
+			return state(m).st().pivotRow()[k.columns[i-n]]
 		},
 	}
 }
 
 // pivotDest scans one pivot column into State.pivot.
 type pivotDest struct {
-	st     *State
+	st     *modelState
 	column string
 	keys   *pivotKeys
 }
@@ -349,7 +349,7 @@ func relBelongsToManyEager[P, R any](ctx context.Context, r *Relation[P, R], par
 			return err
 		}
 		for i := range models {
-			fk := keyOf(pr.related.State(models[i]).pivotRow()[pr.keys.foreignPivotKey])
+			fk := keyOf(pr.related.Model(models[i]).st().pivotRow()[pr.keys.foreignPivotKey])
 			groups[fk] = append(groups[fk], models[i])
 		}
 	}
@@ -388,7 +388,7 @@ func PivotOf[T any](m T) map[string]any {
 	if err != nil {
 		return nil
 	}
-	return meta.State(m).pivotRow()
+	return meta.Model(m).st().pivotRow()
 }
 
 // PivotAs returns the pivot row of m as a V, a registered pivot model
@@ -411,7 +411,7 @@ func PivotAs[V, T any](m T) (v V, ok bool, err error) {
 			}
 		}
 	}
-	meta.State(v).exists = true
+	meta.Model(v).st().exists = true
 	return v, true, nil
 }
 

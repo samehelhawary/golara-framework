@@ -2,7 +2,6 @@ package strata
 
 import (
 	"fmt"
-	"maps"
 	"strings"
 	"sync"
 	"time"
@@ -42,7 +41,7 @@ const (
 // generated accessors the runtime uses to scan, insert and update it.
 // "golara gen models" writes it, and applications read it through MetaOf;
 // they do not build one. The accessor fields (AppendJSON, Ptr, Value,
-// State, New, Copy, NewN) are for generated code and may change with the
+// Model, New, Copy, NewN) are for generated code and may change with the
 // generator.
 type Meta[T any] struct {
 	// Name is the Go type name ("User"); it names the model in errors.
@@ -135,8 +134,8 @@ type Meta[T any] struct {
 	// Value returns the value of column i, for inserts, updates and
 	// dirty checks.
 	Value func(m T, i int) any
-	// State returns the model's embedded runtime state (see Model).
-	State func(m T) *State
+	// Model returns the model's embedded Model: &m.Model.
+	Model func(m T) *Model
 	// New returns a new zero model: new(Post).
 	New func() T
 	// Copy copies src into dst: *dst = *src.
@@ -162,10 +161,10 @@ type Meta[T any] struct {
 	size uintptr
 }
 
-// State is the per-instance runtime state of a model, embedded through
+// modelState is the per-instance runtime state of a model, embedded through
 // Model: whether the row exists in the database and the original column
 // values used for dirty tracking. The runtime owns its contents.
-type State struct {
+type modelState struct {
 	// exists reports whether the model was loaded from or saved to the
 	// database (the source framework's $exists).
 	exists bool
@@ -190,19 +189,6 @@ type State struct {
 	// dirty-tracking copy) stays small: nil for most models.
 	extra *stateExtra
 }
-
-// Exists reports whether the model was loaded from or saved to the
-// database (the source framework's $exists). strata.Exists(m) reads it
-// for a model value.
-func (s *State) Exists() bool { return s.exists }
-
-// WasRecentlyCreated reports whether the last save inserted the model
-// (the source framework's $wasRecentlyCreated).
-func (s *State) WasRecentlyCreated() bool { return s.wasRecentlyCreated }
-
-// Changes returns a copy of the columns written by the last save, by
-// name; strata.Changes(m) is the same for a model value.
-func (s *State) Changes() map[string]any { return maps.Clone(s.changes) }
 
 // stateExtra is the rarely used part of State.
 type stateExtra struct {
@@ -230,7 +216,7 @@ type stateExtra struct {
 }
 
 // more returns the extra state, allocating it on first use.
-func (s *State) more() *stateExtra {
+func (s *modelState) more() *stateExtra {
 	if s.extra == nil {
 		s.extra = &stateExtra{}
 	}
@@ -238,7 +224,7 @@ func (s *State) more() *stateExtra {
 }
 
 // pivotRow returns the pivot row, or nil.
-func (s *State) pivotRow() map[string]any {
+func (s *modelState) pivotRow() map[string]any {
 	if s.extra == nil {
 		return nil
 	}
@@ -257,7 +243,7 @@ type Append[T any] struct {
 // timestamp fields are declared by the model itself (or by embedding
 // IDModel, which adds the common ID, CreatedAt and UpdatedAt fields).
 type Model struct {
-	state State
+	state modelState
 }
 
 // IDModel is Model plus the common columns of the source framework's
@@ -293,9 +279,12 @@ type SoftDeletes struct {
 	DeletedAt *time.Time `db:"deleted_at"`
 }
 
-// StrataState returns the runtime state. Generated Meta.State functions
-// call it; application code normally uses the strata functions instead.
-func (m *Model) StrataState() *State { return &m.state }
+// st returns the runtime state.
+func (m *Model) st() *modelState { return &m.state }
+
+// strataModel lets Strata find the embedded Model of a value it only has
+// as an interface.
+func (m *Model) strataModel() *Model { return m }
 
 var (
 	metasMu sync.RWMutex

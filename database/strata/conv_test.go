@@ -267,7 +267,7 @@ func TestNamedConnection(t *testing.T) {
 		Name: "OnOther", Table: "others", PrimaryKey: "id", Connection: "missing",
 		Ptr:   func(*onOther, int) any { return nil },
 		Value: func(*onOther, int) any { return nil },
-		State: func(m *onOther) *State { return m.StrataState() },
+		Model: func(m *onOther) *Model { return &m.Model },
 	})
 	if _, err := Query[*onOther](ctx).Get(ctx); err == nil {
 		t.Error("query on a missing named connection")
@@ -276,7 +276,7 @@ func TestNamedConnection(t *testing.T) {
 		t.Error("Key without a primary key column")
 	}
 	var o onOther
-	o.StrataState().exists = true
+	o.st().exists = true
 	if err := Delete(ctx, &o); err == nil {
 		t.Error("Delete on a missing named connection")
 	}

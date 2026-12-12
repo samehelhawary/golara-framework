@@ -45,8 +45,8 @@ func TestRegisteredMeta(t *testing.T) {
 		t.Error("NotAModel is registered")
 	}
 	var u User
-	if m.State(&u) != u.StrataState() {
-		t.Error("State does not return the embedded state")
+	if m.Model(&u) != &u.Model {
+		t.Error("Model does not return the embedded Model")
 	}
 	if m.Ptr(&u, 99) != nil || m.Value(&u, 99) != nil {
 		t.Error("out-of-range column")

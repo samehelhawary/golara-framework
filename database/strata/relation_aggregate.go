@@ -304,7 +304,7 @@ func Aggregate[T any](m T, name string) (any, bool) {
 	if err != nil || isNil(m) {
 		return nil, false
 	}
-	if st := meta.State(m); st.extra != nil {
+	if st := meta.Model(m).st(); st.extra != nil {
 		if v, ok := st.extra.aggregates[name]; ok {
 			return v, true
 		}
@@ -360,12 +360,12 @@ func (meta *Meta[T]) setAggregate(m T, name string, v any) error {
 		if err := meta.set(m, i, v); err != nil {
 			return err
 		}
-		if orig, ok := meta.State(m).original.(T); ok && !isNil(orig) {
+		if orig, ok := meta.Model(m).st().original.(T); ok && !isNil(orig) {
 			return meta.set(orig, i, v)
 		}
 		return nil
 	}
-	x := meta.State(m).more()
+	x := meta.Model(m).st().more()
 	if x.aggregates == nil {
 		x.aggregates = map[string]any{}
 	}

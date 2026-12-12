@@ -67,7 +67,7 @@ func init() {
 		Value: func(m *wmCounter, i int) any {
 			return []any{m.ID, m.Name, m.Foo, m.Bar, m.Category, m.Score, m.Amount, m.CreatedAt, m.UpdatedAt}[i]
 		},
-		State: func(m *wmCounter) *State { return m.StrataState() },
+		Model: func(m *wmCounter) *Model { return &m.Model },
 	})
 	Register(&Meta[*wmNode]{
 		Name: "Node", Table: "wm_nodes", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
@@ -75,14 +75,14 @@ func init() {
 		Relations: []Relationship[*wmNode]{wmNodeRel.Parent, wmNodeRel.Children},
 		Ptr:       func(m *wmNode, i int) any { return []any{&m.ID, &m.ParentID, &m.Name}[i] },
 		Value:     func(m *wmNode, i int) any { return []any{m.ID, m.ParentID, m.Name}[i] },
-		State:     func(m *wmNode) *State { return m.StrataState() },
+		Model:     func(m *wmNode) *Model { return &m.Model },
 	})
 	Register(&Meta[*wmDoc]{
 		Name: "Doc", Table: "wm_docs", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "data"},
 		Ptr:     func(m *wmDoc, i int) any { return []any{&m.ID, &m.Data}[i] },
 		Value:   func(m *wmDoc, i int) any { return []any{m.ID, m.Data}[i] },
-		State:   func(m *wmDoc) *State { return m.StrataState() },
+		Model:   func(m *wmDoc) *Model { return &m.Model },
 	})
 	Register(&Meta[*wmUnique]{
 		Name: "Unique", Table: "wm_uniques", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
@@ -92,7 +92,7 @@ func init() {
 			return []any{&m.ID, &m.UUID, &m.Name, &m.Role, &m.RoleString}[i]
 		},
 		Value: func(m *wmUnique, i int) any { return []any{m.ID, m.UUID, m.Name, m.Role, m.RoleString}[i] },
-		State: func(m *wmUnique) *State { return m.StrataState() },
+		Model: func(m *wmUnique) *Model { return &m.Model },
 	})
 }
 

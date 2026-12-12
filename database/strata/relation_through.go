@@ -139,7 +139,7 @@ func throughScanMeta[R any](related *Meta[R]) *Meta[R] {
 	cols := make([]string, n, n+1)
 	copy(cols, related.Columns)
 	cols = append(cols, throughKeyAlias)
-	state := related.State
+	state := related.Model
 	return &Meta[R]{
 		Name: related.Name, Table: related.Table, Connection: related.Connection,
 		PrimaryKey: related.PrimaryKey, KeyType: related.KeyType, Incrementing: related.Incrementing,
@@ -147,24 +147,24 @@ func throughScanMeta[R any](related *Meta[R]) *Meta[R] {
 		Columns: cols, Track: related.Track,
 		SoftDelete: related.SoftDelete, UniqueIDs: related.UniqueIDs, UniqueIDColumns: related.UniqueIDColumns,
 		Relations: related.Relations, Fillable: related.Fillable, Guarded: related.Guarded,
-		State: state, New: related.New, Copy: related.Copy, NewN: related.NewN, size: related.size,
+		Model: state, New: related.New, Copy: related.Copy, NewN: related.NewN, size: related.size,
 		Ptr: func(m R, i int) any {
 			if i < n {
 				return related.Ptr(m, i)
 			}
-			return &throughKeyDest{st: state(m)}
+			return &throughKeyDest{st: state(m).st()}
 		},
 		Value: func(m R, i int) any {
 			if i < n {
 				return related.Value(m, i)
 			}
-			return state(m).throughKeyValue()
+			return state(m).st().throughKeyValue()
 		},
 	}
 }
 
 // throughKeyDest scans the through key into the model's State.
-type throughKeyDest struct{ st *State }
+type throughKeyDest struct{ st *modelState }
 
 func (d *throughKeyDest) Scan(src any) error {
 	if b, ok := src.([]byte); ok {
@@ -176,7 +176,7 @@ func (d *throughKeyDest) Scan(src any) error {
 }
 
 // throughKeyValue returns the through key, or nil.
-func (s *State) throughKeyValue() any {
+func (s *modelState) throughKeyValue() any {
 	if s.extra == nil {
 		return nil
 	}
@@ -297,7 +297,7 @@ func relThroughEager[P, R any](ctx context.Context, r *Relation[P, R], conn *dat
 func relMatchThrough[P, R any](r *Relation[P, R], parents []P, results []R) {
 	intKeys := relIntParentKeys(r, parents)
 	key := func(m R) (any, bool) {
-		v := r.rm.State(m).throughKeyValue()
+		v := r.rm.Model(m).st().throughKeyValue()
 		if intKeys {
 			if s, isStr := v.(string); isStr {
 				n, err := asInt(s)

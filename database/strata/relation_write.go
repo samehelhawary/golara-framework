@@ -224,7 +224,7 @@ func RelCreateOrFirst[P, R any](ctx context.Context, r *Relation[P, R], p P, att
 // with values, or creates one from attrs and values.
 func RelUpdateOrCreate[P, R any](ctx context.Context, r *Relation[P, R], p P, attrs, values map[string]any, joining ...map[string]any) (R, error) {
 	m, err := RelFirstOrCreate(ctx, r, p, attrs, values, joining...)
-	if err != nil || r.rm.State(m).wasRecentlyCreated {
+	if err != nil || r.rm.Model(m).st().wasRecentlyCreated {
 		return m, err
 	}
 	if err := r.rm.fillGuarded(ctx, m, values); err != nil {
@@ -298,7 +298,7 @@ func RelIs[P, R any](r *Relation[P, R], p P, m R) bool {
 		// R holds no key of the far parent: only a row loaded through
 		// this relation carries it (as its through key). Otherwise use
 		// RelIsCurrent, which asks the database.
-		v := r.rm.State(m).throughKeyValue()
+		v := r.rm.Model(m).st().throughKeyValue()
 		if s, isStr := v.(string); isStr {
 			if _, isStrKey := a.(string); !isStrKey {
 				if n, err := asInt(s); err == nil {

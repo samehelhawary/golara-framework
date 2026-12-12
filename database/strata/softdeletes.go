@@ -102,7 +102,7 @@ func Restore[T any](ctx context.Context, m T) error {
 	if err := meta.set(m, i, nil); err != nil {
 		return err
 	}
-	meta.State(m).exists = true
+	meta.Model(m).st().exists = true
 	if err := Save(ctx, m); err != nil {
 		return err
 	}

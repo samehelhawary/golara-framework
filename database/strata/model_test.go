@@ -557,3 +557,18 @@ func TestOriginalAliasing(t *testing.T) {
 		t.Error("OriginalModel of an unregistered model")
 	}
 }
+
+// WasRecentlyCreated reads a model held as an interface, and is false for
+// a nil pointer and for values that are not models.
+func TestWasRecentlyCreatedOfAny(t *testing.T) {
+	u := &testUser{}
+	u.st().wasRecentlyCreated = true
+	var held any = u
+	var nilUser *testUser
+	if !WasRecentlyCreated(u) || !WasRecentlyCreated(held) {
+		t.Error("created model not reported")
+	}
+	if WasRecentlyCreated(nilUser) || WasRecentlyCreated(any(nilUser)) || WasRecentlyCreated(any(3)) || WasRecentlyCreated[any](nil) {
+		t.Error("nil pointer or non-model reported as created")
+	}
+}

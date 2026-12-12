@@ -94,7 +94,7 @@ func init() {
 		Relations: []strata.Relationship[*jUser]{jUserRel.Profile, jUserRel.Posts, jUserRel.ChaperonePosts, jUserRel.Comments, jUserRel.Teams},
 		Ptr:       func(m *jUser, i int) any { return []any{&m.ID, &m.Name, &m.Email}[i] },
 		Value:     func(m *jUser, i int) any { return []any{m.ID, m.Name, m.Email}[i] },
-		State:     func(m *jUser) *strata.State { return m.StrataState() },
+		Model:     func(m *jUser) *strata.Model { return &m.Model },
 	})
 	strata.Register(&strata.Meta[*jPost]{
 		Name: "Post", Table: "ja_posts", PrimaryKey: "id", KeyType: "int", Incrementing: true,
@@ -102,7 +102,7 @@ func init() {
 		Relations: []strata.Relationship[*jPost]{jPostRel.Comments, jPostRel.Author},
 		Ptr:       func(m *jPost, i int) any { return []any{&m.ID, &m.UserID, &m.Title, &m.Content}[i] },
 		Value:     func(m *jPost, i int) any { return []any{m.ID, m.UserID, m.Title, m.Content}[i] },
-		State:     func(m *jPost) *strata.State { return m.StrataState() },
+		Model:     func(m *jPost) *strata.Model { return &m.Model },
 	})
 	strata.Register(&strata.Meta[*jComment]{
 		Name: "Comment", Table: "ja_comments", PrimaryKey: "id", KeyType: "int", Incrementing: true,
@@ -110,7 +110,7 @@ func init() {
 		Relations: []strata.Relationship[*jComment]{jCommentCommenter},
 		Ptr:       func(m *jComment, i int) any { return []any{&m.ID, &m.PostID, &m.UserID, &m.Content}[i] },
 		Value:     func(m *jComment, i int) any { return []any{m.ID, m.PostID, m.UserID, m.Content}[i] },
-		State:     func(m *jComment) *strata.State { return m.StrataState() },
+		Model:     func(m *jComment) *strata.Model { return &m.Model },
 	})
 	strata.Register(&strata.Meta[*jProfile]{
 		Name: "Profile", Table: "ja_profiles", PrimaryKey: "id", KeyType: "int", Incrementing: true,
@@ -118,14 +118,14 @@ func init() {
 		Relations: []strata.Relationship[*jProfile]{jProfileUser},
 		Ptr:       func(m *jProfile, i int) any { return []any{&m.ID, &m.UserID, &m.DateOfBirth, &m.Timezone}[i] },
 		Value:     func(m *jProfile, i int) any { return []any{m.ID, m.UserID, m.DateOfBirth, m.Timezone}[i] },
-		State:     func(m *jProfile) *strata.State { return m.StrataState() },
+		Model:     func(m *jProfile) *strata.Model { return &m.Model },
 	})
 	strata.Register(&strata.Meta[*jTeam]{
 		Name: "Team", Table: "ja_teams", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Columns: []string{"id", "user_id", "name", "personal_team"},
 		Ptr:     func(m *jTeam, i int) any { return []any{&m.ID, &m.UserID, &m.Name, &m.PersonalTeam}[i] },
 		Value:   func(m *jTeam, i int) any { return []any{m.ID, m.UserID, m.Name, m.PersonalTeam}[i] },
-		State:   func(m *jTeam) *strata.State { return m.StrataState() },
+		Model:   func(m *jTeam) *strata.Model { return &m.Model },
 	})
 }
 

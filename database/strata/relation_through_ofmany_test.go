@@ -104,21 +104,21 @@ var otUserRel = struct {
 
 func init() {
 	thRegister("OtUser", "ot_users", []string{"id"},
-		func(m *otUser) []any { return []any{&m.ID} }, func(m *otUser) *State { return m.StrataState() },
+		func(m *otUser) []any { return []any{&m.ID} }, func(m *otUser) *Model { return &m.Model },
 		[]Relationship[*otUser]{otUserRel.LatestLogin, otUserRel.LatestLoginSD, otUserRel.FirstLogin, otUserRel.FooState,
 			otUserRel.LastUpdatedFoo, otUserRel.LatestUpdCreated, otUserRel.Price, otUserRel.PriceWithoutKey, otUserRel.PriceWithKeyColumn}, "")
 	thRegister("OtIntermediate", "ot_intermediates", []string{"id", "user_id", "deleted_at"},
-		func(m *otIntermediate) []any { return []any{&m.ID, &m.UserID, &m.DeletedAt} }, func(m *otIntermediate) *State { return m.StrataState() }, nil, "deleted_at")
+		func(m *otIntermediate) []any { return []any{&m.ID, &m.UserID, &m.DeletedAt} }, func(m *otIntermediate) *Model { return &m.Model }, nil, "deleted_at")
 	thRegister("OtLogin", "ot_logins", []string{"id", "intermediate_id", "deleted_at"},
-		func(m *otLogin) []any { return []any{&m.ID, &m.IntermediateID, &m.DeletedAt} }, func(m *otLogin) *State { return m.StrataState() }, nil, "")
+		func(m *otLogin) []any { return []any{&m.ID, &m.IntermediateID, &m.DeletedAt} }, func(m *otLogin) *Model { return &m.Model }, nil, "")
 	thRegister("OtLoginSD", "ot_logins", []string{"id", "intermediate_id", "deleted_at"},
-		func(m *otLoginSD) []any { return []any{&m.ID, &m.IntermediateID, &m.DeletedAt} }, func(m *otLoginSD) *State { return m.StrataState() }, nil, "deleted_at")
+		func(m *otLoginSD) []any { return []any{&m.ID, &m.IntermediateID, &m.DeletedAt} }, func(m *otLoginSD) *Model { return &m.Model }, nil, "deleted_at")
 	thRegister("OtState", "ot_states", []string{"id", "state", "type", "intermediate_id", "created_at", "updated_at"},
 		func(m *otState) []any {
 			return []any{&m.ID, &m.State, &m.Type, &m.IntermediateID, &m.CreatedAt, &m.UpdatedAt}
-		}, func(m *otState) *State { return m.StrataState() }, nil, "")
+		}, func(m *otState) *Model { return &m.Model }, nil, "")
 	thRegister("OtPrice", "ot_prices", []string{"id", "published_at", "intermediate_id"},
-		func(m *otPrice) []any { return []any{&m.ID, &m.PublishedAt, &m.IntermediateID} }, func(m *otPrice) *State { return m.StrataState() }, nil, "")
+		func(m *otPrice) []any { return []any{&m.ID, &m.PublishedAt, &m.IntermediateID} }, func(m *otPrice) *Model { return &m.Model }, nil, "")
 }
 
 // otTables are the source test's tables (sqlite).
@@ -298,7 +298,7 @@ func TestThroughOfManyResults(t *testing.T) {
 	if IsDirty(latest) || !Exists(latest) || latest.IntermediateID != 1 {
 		t.Errorf("latest = %+v", latest)
 	}
-	if v := otUserRel.LatestLogin.rm.State(latest).throughKeyValue(); v == nil {
+	if v := otUserRel.LatestLogin.rm.Model(latest).st().throughKeyValue(); v == nil {
 		t.Errorf("through key missing")
 	}
 	got, err := otUserRel.LatestLogin.Get(ctx, u)

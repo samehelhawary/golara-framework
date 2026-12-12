@@ -78,7 +78,7 @@ func init() {
 			return []any{&m.ID, &m.FooID, &m.Name, &m.MorphType, &m.MorphID}[i]
 		},
 		Value:     func(m *ebParent, i int) any { return []any{m.ID, m.FooID, m.Name, m.MorphType, m.MorphID}[i] },
-		State:     func(m *ebParent) *State { return m.StrataState() },
+		Model:     func(m *ebParent) *Model { return &m.Model },
 		Relations: []Relationship[*ebParent]{ebParentFoo, ebParentAddress, ebParentRoles, ebParentMorph},
 	})
 	Register(&Meta[*ebClose]{
@@ -86,7 +86,7 @@ func init() {
 		Columns:   []string{"id", "price", "discount"},
 		Ptr:       func(m *ebClose, i int) any { return []any{&m.ID, &m.Price, &m.Discount}[i] },
 		Value:     func(m *ebClose, i int) any { return []any{m.ID, m.Price, m.Discount}[i] },
-		State:     func(m *ebClose) *State { return m.StrataState() },
+		Model:     func(m *ebClose) *Model { return &m.Model },
 		Relations: []Relationship[*ebClose]{ebCloseBar},
 	})
 	Register(&Meta[*ebFar]{
@@ -94,7 +94,7 @@ func init() {
 		Columns:   []string{"id", "eloquent_builder_test_model_close_related_stub_id", "foreign_key"},
 		Ptr:       func(m *ebFar, i int) any { return []any{&m.ID, &m.CloseID, &m.ForeignKey}[i] },
 		Value:     func(m *ebFar, i int) any { return []any{m.ID, m.CloseID, m.ForeignKey}[i] },
-		State:     func(m *ebFar) *State { return m.StrataState() },
+		Model:     func(m *ebFar) *Model { return &m.Model },
 		Relations: []Relationship[*ebFar]{ebFarRoles},
 	})
 	Register(&Meta[*ebSelf]{
@@ -102,7 +102,7 @@ func init() {
 		Columns: []string{"id", "parent_id", "name"},
 		Ptr:     func(m *ebSelf, i int) any { return []any{&m.ID, &m.ParentID, &m.Name}[i] },
 		Value:   func(m *ebSelf, i int) any { return []any{m.ID, m.ParentID, m.Name}[i] },
-		State:   func(m *ebSelf) *State { return m.StrataState() },
+		Model:   func(m *ebSelf) *Model { return &m.Model },
 		Relations: []Relationship[*ebSelf]{
 			ebSelfParentFoo, ebSelfChildFoo, ebSelfChildFoos, ebSelfParentBars, ebSelfChildBars, ebSelfBazes,
 		},

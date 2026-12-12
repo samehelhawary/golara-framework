@@ -61,7 +61,7 @@ func init() {
 		Columns:   []string{"id", "name", "created_at", "updated_at"},
 		Ptr:       func(m *pvUser, i int) any { return []any{&m.ID, &m.Name, &m.CreatedAt, &m.UpdatedAt}[i] },
 		Value:     func(m *pvUser, i int) any { return []any{m.ID, m.Name, m.CreatedAt, m.UpdatedAt}[i] },
-		State:     func(m *pvUser) *State { return m.StrataState() },
+		Model:     func(m *pvUser) *Model { return &m.Model },
 		Relations: []Relationship[*pvUser]{pvUserRoles, pvUserTags},
 	})
 	Register(&Meta[*pvRole]{
@@ -70,7 +70,7 @@ func init() {
 		Columns:   []string{"id", "name", "created_at", "updated_at"},
 		Ptr:       func(m *pvRole, i int) any { return []any{&m.ID, &m.Name, &m.CreatedAt, &m.UpdatedAt}[i] },
 		Value:     func(m *pvRole, i int) any { return []any{m.ID, m.Name, m.CreatedAt, m.UpdatedAt}[i] },
-		State:     func(m *pvRole) *State { return m.StrataState() },
+		Model:     func(m *pvRole) *Model { return &m.Model },
 		Relations: []Relationship[*pvRole]{pvRoleUsers},
 	})
 	Register(&Meta[*pvRoleUser]{
@@ -78,7 +78,7 @@ func init() {
 		Columns: []string{"pv_user_id", "pv_role_id", "expires"},
 		Ptr:     func(m *pvRoleUser, i int) any { return []any{&m.UserID, &m.RoleID, &m.Expires}[i] },
 		Value:   func(m *pvRoleUser, i int) any { return []any{m.UserID, m.RoleID, m.Expires}[i] },
-		State:   func(m *pvRoleUser) *State { return m.StrataState() },
+		Model:   func(m *pvRoleUser) *Model { return &m.Model },
 	})
 }
 
@@ -738,7 +738,7 @@ func TestBelongsToManyDefaults(t *testing.T) {
 		t.Error("castKey fallback")
 	}
 
-	var st State
+	var st modelState
 	d := &pivotDest{st: &st, column: "c"}
 	buf := []byte("abc")
 	must(t, d.Scan(buf))
