@@ -299,6 +299,6 @@ func (m *Manager) reportErr(ctx context.Context, err error) {
 // Install makes the events dispatcher broadcast ShouldBroadcast events
 // through m before their listeners run, and makes m the default manager.
 func Install(d *events.Dispatcher, m *Manager) {
-	d.UseBroadcast(IsBroadcast, m.Queue)
+	d.UseBroadcast(isBroadcast, m.Queue)
 	SetDefault(m)
 }

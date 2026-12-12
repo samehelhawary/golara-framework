@@ -208,7 +208,7 @@ func blank(v any) bool {
 		return len(x) == 0
 	case map[string]any:
 		return len(x) == 0
-	case Lener:
+	case hasLen:
 		return x.Len() == 0
 	}
 	return false

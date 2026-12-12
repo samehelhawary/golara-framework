@@ -2,12 +2,12 @@ package katana
 
 import "github.com/samehelhawary/golara-framework/internal/reflectx"
 
-// Lener is a value with a length, such as a collection.
-type Lener interface{ Len() int }
+// hasLen is a value with a length, such as a collection.
+type hasLen interface{ Len() int }
 
 // Empty reports whether v is empty (the template's @empty(v)): nil, a
-// zero number, false, an empty string, or a slice, map or Lener of
-// length zero; other values are empty when they are their type's zero
+// zero number, false, an empty string, or a slice, map or value with a
+// Len method of length zero; other values are empty when they are their type's zero
 // value. Unlike the source framework's empty(), the string "0" is not
 // empty.
 func Empty[T any](v T) bool {
@@ -36,7 +36,7 @@ func Empty[T any](v T) bool {
 		return len(x) == 0
 	case map[string]string:
 		return len(x) == 0
-	case Lener:
+	case hasLen:
 		return x.Len() == 0
 	default:
 		return reflectx.IsEmpty(x)

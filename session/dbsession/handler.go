@@ -35,9 +35,9 @@ type Resolver interface {
 	Connection(name ...string) (*database.Connection, error)
 }
 
-// RequestInfo is implemented by request contexts (*http.Ctx) that the
+// requestInfo is implemented by request contexts (*http.Ctx) that the
 // handler reads the client's IP address and user agent from.
-type RequestInfo interface {
+type requestInfo interface {
 	IP() string
 	UserAgent() string
 }
@@ -168,7 +168,7 @@ func (h *Handler) payload(ctx context.Context, data []byte) map[string]any {
 	if h.userID != nil {
 		p["user_id"] = h.userID(ctx)
 	}
-	if r, ok := ctx.(RequestInfo); ok {
+	if r, ok := ctx.(requestInfo); ok {
 		p["ip_address"] = r.IP()
 		p["user_agent"] = truncateAgent(r.UserAgent())
 	}
