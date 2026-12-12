@@ -51,7 +51,7 @@ func parseArrayRule(parts []string) ruleSpec {
 // normalizeName normalizes a rule name, mapping the "int" and "bool" aliases
 // as the source framework's parser does.
 func normalizeName(name string) string {
-	n := NormalizeRuleName(name)
+	n := normalizeRuleName(name)
 	switch n {
 	case "int":
 		return "integer"

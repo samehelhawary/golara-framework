@@ -165,9 +165,12 @@ func (r *full) PrepareForValidation(c *http.Ctx, data map[string]any) map[string
 	return out
 }
 
-func (r *full) Authorize(c *http.Ctx) bool {
+func (r *full) Authorize(c *http.Ctx) error {
 	r.calls = append(r.calls, "authorize")
-	return c.Header("X-Deny") == ""
+	if c.Header("X-Deny") != "" {
+		return ErrUnauthorized
+	}
+	return nil
 }
 func (r *full) Messages() map[string]string   { return map[string]string{"name.min": "Too short."} }
 func (r *full) Attributes() map[string]string { return map[string]string{"email": "email address"} }
@@ -581,5 +584,31 @@ func TestScalarConverters(t *testing.T) {
 	}
 	if err := decode(&struct{}{}, map[string]any{"c": make(chan int)}); err == nil {
 		t.Error("decode marshal error lost")
+	}
+}
+
+// boolAuth uses the deprecated bool form of Authorize.
+type boolAuth struct {
+	Name string `json:"name"`
+}
+
+func (r *boolAuth) Rules() Rules                     { return Rules{"name": "required"} }
+func (r *boolAuth) Authorize(c *http.Ctx) bool       { return c.Header("X-Deny") == "" }
+func (r *boolAuth) PassedValidation(*http.Ctx) error { return nil }
+
+var (
+	_ RulesProvider   = (*boolAuth)(nil)
+	_ PassedValidator = (*boolAuth)(nil)
+	_ Authorizer      = (*full)(nil)
+)
+
+func TestDeprecatedBoolAuthorizer(t *testing.T) {
+	c, _ := jsonCtx(t, `{"name":"x"}`, "X-Deny", "1")
+	if _, err := Validated[boolAuth](c); !stdErrors.Is(err, ErrUnauthorized) {
+		t.Errorf("deny: %v", err)
+	}
+	c, _ = jsonCtx(t, `{"name":"x"}`)
+	if r, err := Validated[boolAuth](c); err != nil || r.Name != "x" {
+		t.Errorf("allow: %+v %v", r, err)
 	}
 }

@@ -138,11 +138,11 @@ func TestRegexArrayRule(t *testing.T) {
 
 func TestCompilePCREErrors(t *testing.T) {
 	for _, p := range []string{"", "a", "abc", "/abc", "/abc/q", `\abc\`, "/(?<=a)b/"} {
-		if _, err := CompilePCRE(p); err == nil {
-			t.Errorf("CompilePCRE(%q) succeeded", p)
+		if _, _, err := compilePCRE(p); err == nil {
+			t.Errorf("compilePCRE(%q) succeeded", p)
 		}
 	}
-	re, err := CompilePCRE("  /a\\Z/")
+	re, _, err := compilePCRE("  /a\\Z/")
 	if err != nil || !re.MatchString("a\n") {
 		t.Errorf("\\Z: %v", err)
 	}
@@ -236,14 +236,14 @@ func (f fakeResolver) LookupMX(_ context.Context, name string) ([]*net.MX, error
 
 // testValidateActiveUrl and testValidateEmailWithDnsCheck, with faked DNS.
 func TestDNSRules(t *testing.T) {
-	prev := SetResolver(fakeResolver{
+	prev := SetDNSResolver(fakeResolver{
 		hosts: map[string][]string{"google.com": {"1.2.3.4"}, "a-only.test": {"1.2.3.4"}},
 		mx: map[string][]*net.MX{
 			"example.com":  {{Host: "mx.example.com.", Pref: 10}},
 			"null-mx.test": {{Host: ".", Pref: 0}},
 		},
 	})
-	defer SetResolver(prev)
+	defer SetDNSResolver(prev)
 	runCases(t, []ruleCase{
 		{"active_url", X("aslsdlks"), false},
 		{"active_url", X([]any{"fdsfs", "fdsfds"}), false},
@@ -371,7 +371,7 @@ func TestStringRuleEdges(t *testing.T) {
 		{"email", X("\"a\x01\"@example.com"), false},
 		{"email", X(`"a"b@example.com`), false},
 	})
-	if FormatDate(testNow, "Y-m-d") != "2024-06-15" {
-		t.Error("FormatDate")
+	if formatDate(testNow, "Y-m-d") != "2024-06-15" {
+		t.Error("formatDate")
 	}
 }

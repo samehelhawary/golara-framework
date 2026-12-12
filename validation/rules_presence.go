@@ -14,7 +14,7 @@ import (
 
 func init() {
 	pass := func(*Value, *Params) bool { return true }
-	for _, d := range []RuleDef{
+	for _, d := range []ruleDef{
 		{Name: "sometimes", Fn: pass},
 		{Name: "bail", Fn: pass},
 		{Name: "nullable", Fn: pass},
@@ -86,7 +86,7 @@ func init() {
 			return !anyFailingRequired(v, p.Args)
 		}, Dependent: true, MinArgs: 1, MaxArgs: -1},
 	} {
-		Register(d)
+		registerRule(d)
 	}
 }
 
@@ -98,7 +98,7 @@ func prohibitedCheck(v *Value) bool { return !isRequired(v.Value) }
 // dependent builds an "_if" (when true) or "_unless" (when false) rule:
 // check runs when the other attribute's value is (or is not) one of the
 // listed values.
-func dependent(when bool, check func(v *Value) bool) RuleFunc {
+func dependent(when bool, check func(v *Value) bool) StringRuleFunc {
 	return func(v *Value, p *Params) bool {
 		values, other := parseDependent(v, p.Args)
 		if inLoose(other, values) == when {
@@ -109,7 +109,7 @@ func dependent(when bool, check func(v *Value) bool) RuleFunc {
 }
 
 // whenOther builds the "_if_accepted" and "_if_declined" rules.
-func whenOther(cond func(any) bool, check func(v *Value) bool) RuleFunc {
+func whenOther(cond func(any) bool, check func(v *Value) bool) StringRuleFunc {
 	return func(v *Value, p *Params) bool {
 		other, _ := v.Lookup(p.Args[0])
 		if cond(other) {

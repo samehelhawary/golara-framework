@@ -83,7 +83,7 @@ func (e *Error) Error() string {
 	}
 	r := e.Result
 	tr := r.formatter().tr
-	msgs := r.Errors().All()
+	msgs := r.Bag().All()
 	if len(msgs) == 0 {
 		return tr.Get(r.context(), "The given data was invalid.", nil)
 	}
@@ -98,26 +98,37 @@ func (e *Error) Error() string {
 	return msg
 }
 
-// Errors returns attribute → messages, the source framework's errors().
-func (e *Error) Errors() map[string][]string {
+// Messages returns attribute → messages, the source framework's errors().
+func (e *Error) Messages() map[string][]string {
 	if e.Result == nil {
 		return map[string][]string{}
 	}
 	return e.Result.Messages()
 }
 
+// Errors is Messages.
+//
+// Deprecated: use Messages; Result.Errors returns a bag, which Bag gives
+// on both types. Errors will be removed in 1.0.
+func (e *Error) Errors() map[string][]string { return e.Messages() }
+
 // Bag returns the messages as a bag, in failure order.
 func (e *Error) Bag() *messagebag.Bag {
 	if e.Result == nil {
 		return messagebag.New()
 	}
-	return e.Result.Errors()
+	return e.Result.Bag()
 }
 
-// WithMessagesError returns an error with the given messages, the source
+// WithMessagesError is NewError.
+//
+// Deprecated: use NewError. WithMessagesError will be removed in 1.0.
+func WithMessagesError(messages map[string][]string) *Error { return NewError(messages) }
+
+// NewError returns an error with the given messages, the source
 // framework's ValidationException::withMessages. Attributes are added in
 // sorted order.
-func WithMessagesError(messages map[string][]string) *Error {
+func NewError(messages map[string][]string) *Error {
 	r := &Result{ctx: context.Background()}
 	keys := make([]string, 0, len(messages))
 	for k := range messages {
@@ -169,5 +180,5 @@ func (e *Error) Render(c *http.Ctx) error {
 	} else {
 		rd.Back()
 	}
-	return rd.WithInput(input).WithErrors(e.Errors(), bag).Send()
+	return rd.WithInput(input).WithErrors(e.Messages(), bag).Send()
 }

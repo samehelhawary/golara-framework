@@ -11,7 +11,7 @@ import (
 )
 
 func init() {
-	Register(RuleDef{Name: "t_msg_fail", MaxArgs: -1, Fn: func(*Value, *Params) bool { return false }})
+	registerRule(ruleDef{Name: "t_msg_fail", MaxArgs: -1, Fn: func(*Value, *Params) bool { return false }})
 }
 
 func firstMsg(t *testing.T, rules Rules, data map[string]any, attr string, opts ...Option) string {

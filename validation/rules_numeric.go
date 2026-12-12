@@ -9,23 +9,23 @@ import (
 )
 
 func init() {
-	Register(RuleDef{Name: "numeric", Fn: ruleNumeric, MaxArgs: 1})
-	Register(RuleDef{Name: "integer", Fn: ruleInteger, MaxArgs: 1})
-	Register(RuleDef{Name: "decimal", Fn: ruleDecimal, MinArgs: 1, MaxArgs: 2, Prepare: intArgs})
-	Register(RuleDef{Name: "digits", Fn: ruleDigits, MinArgs: 1, MaxArgs: 1, Prepare: intArgs})
-	Register(RuleDef{Name: "digits_between", Fn: ruleDigitsBetween, MinArgs: 2, MaxArgs: 2, Prepare: intArgs})
-	Register(RuleDef{Name: "min_digits", Fn: ruleMinDigits, MinArgs: 1, MaxArgs: 1, Prepare: intArgs})
-	Register(RuleDef{Name: "max_digits", Fn: ruleMaxDigits, MinArgs: 1, MaxArgs: 1, Prepare: intArgs})
-	Register(RuleDef{Name: "multiple_of", Fn: ruleMultipleOf, MinArgs: 1, MaxArgs: 1})
-	Register(RuleDef{Name: "boolean", Fn: ruleBoolean, MaxArgs: 1})
-	Register(RuleDef{Name: "size", Fn: sizeRule(func(c int) bool { return c == 0 }), Size: true, MinArgs: 1, MaxArgs: 1})
-	Register(RuleDef{Name: "min", Fn: sizeRule(func(c int) bool { return c >= 0 }), Size: true, MinArgs: 1, MaxArgs: 1})
-	Register(RuleDef{Name: "max", Fn: sizeRule(func(c int) bool { return c <= 0 }), Size: true, MinArgs: 1, MaxArgs: 1})
-	Register(RuleDef{Name: "between", Fn: ruleBetween, Size: true, MinArgs: 2, MaxArgs: 2})
-	Register(RuleDef{Name: "gt", Fn: compareRule(func(c int) bool { return c > 0 }), Size: true, Dependent: true, MinArgs: 1, MaxArgs: 1})
-	Register(RuleDef{Name: "gte", Fn: compareRule(func(c int) bool { return c >= 0 }), Size: true, Dependent: true, MinArgs: 1, MaxArgs: 1})
-	Register(RuleDef{Name: "lt", Fn: compareRule(func(c int) bool { return c < 0 }), Size: true, Dependent: true, MinArgs: 1, MaxArgs: 1})
-	Register(RuleDef{Name: "lte", Fn: compareRule(func(c int) bool { return c <= 0 }), Size: true, Dependent: true, MinArgs: 1, MaxArgs: 1})
+	registerRule(ruleDef{Name: "numeric", Fn: ruleNumeric, MaxArgs: 1})
+	registerRule(ruleDef{Name: "integer", Fn: ruleInteger, MaxArgs: 1})
+	registerRule(ruleDef{Name: "decimal", Fn: ruleDecimal, MinArgs: 1, MaxArgs: 2, Prepare: intArgs})
+	registerRule(ruleDef{Name: "digits", Fn: ruleDigits, MinArgs: 1, MaxArgs: 1, Prepare: intArgs})
+	registerRule(ruleDef{Name: "digits_between", Fn: ruleDigitsBetween, MinArgs: 2, MaxArgs: 2, Prepare: intArgs})
+	registerRule(ruleDef{Name: "min_digits", Fn: ruleMinDigits, MinArgs: 1, MaxArgs: 1, Prepare: intArgs})
+	registerRule(ruleDef{Name: "max_digits", Fn: ruleMaxDigits, MinArgs: 1, MaxArgs: 1, Prepare: intArgs})
+	registerRule(ruleDef{Name: "multiple_of", Fn: ruleMultipleOf, MinArgs: 1, MaxArgs: 1})
+	registerRule(ruleDef{Name: "boolean", Fn: ruleBoolean, MaxArgs: 1})
+	registerRule(ruleDef{Name: "size", Fn: sizeRule(func(c int) bool { return c == 0 }), Size: true, MinArgs: 1, MaxArgs: 1})
+	registerRule(ruleDef{Name: "min", Fn: sizeRule(func(c int) bool { return c >= 0 }), Size: true, MinArgs: 1, MaxArgs: 1})
+	registerRule(ruleDef{Name: "max", Fn: sizeRule(func(c int) bool { return c <= 0 }), Size: true, MinArgs: 1, MaxArgs: 1})
+	registerRule(ruleDef{Name: "between", Fn: ruleBetween, Size: true, MinArgs: 2, MaxArgs: 2})
+	registerRule(ruleDef{Name: "gt", Fn: compareRule(func(c int) bool { return c > 0 }), Size: true, Dependent: true, MinArgs: 1, MaxArgs: 1})
+	registerRule(ruleDef{Name: "gte", Fn: compareRule(func(c int) bool { return c >= 0 }), Size: true, Dependent: true, MinArgs: 1, MaxArgs: 1})
+	registerRule(ruleDef{Name: "lt", Fn: compareRule(func(c int) bool { return c < 0 }), Size: true, Dependent: true, MinArgs: 1, MaxArgs: 1})
+	registerRule(ruleDef{Name: "lte", Fn: compareRule(func(c int) bool { return c <= 0 }), Size: true, Dependent: true, MinArgs: 1, MaxArgs: 1})
 }
 
 // intArgs checks that every argument is an integer and returns them.
@@ -200,7 +200,7 @@ func ruleBoolean(v *Value, p *Params) bool {
 
 // sizeRule builds size, min and max: the value's size compared to the
 // argument.
-func sizeRule(ok func(cmp int) bool) RuleFunc {
+func sizeRule(ok func(cmp int) bool) StringRuleFunc {
 	return func(v *Value, p *Params) bool {
 		size, sok := sizeOf(v)
 		arg, aok := numberArg(p.Args[0])
@@ -217,7 +217,7 @@ func ruleBetween(v *Value, p *Params) bool {
 }
 
 // compareRule builds gt, gte, lt and lte. Source: ValidatesAttributes::validateGt
-func compareRule(ok func(cmp int) bool) RuleFunc {
+func compareRule(ok func(cmp int) bool) StringRuleFunc {
 	return func(v *Value, p *Params) bool {
 		param := p.Args[0]
 		other, _ := v.Lookup(param)

@@ -201,7 +201,7 @@ func TestExistsInList(t *testing.T) {
 	if len(f) != 1 || f[0].Rule != "exists" || !reflect.DeepEqual(f[0].Args, []string{"users", "id", "type", "foo"}) {
 		t.Errorf("failure = %#v", f)
 	}
-	if msg := r.Errors().First("id"); msg != "The selected id is invalid." {
+	if msg := r.Bag().First("id"); msg != "The selected id is invalid." {
 		t.Errorf("message = %q", msg)
 	}
 }
@@ -251,7 +251,7 @@ func TestUniqueString(t *testing.T) {
 	// The ignored id survives the round trip through the rule string.
 	args := ruleArgs(Unique("table", "column").Ignore(`Taylor, Otwell"'..-"`, "id_column").Where("foo", "bar").String())
 	v := validation.NewValue(context.Background(), "x", nil, false, nil)
-	if got := validation.UniqueID(v, args[2]); got != `Taylor, Otwell"'..-"` || args[3] != "id_column" {
+	if got := kit.UniqueID(v, args[2]); got != `Taylor, Otwell"'..-"` || args[3] != "id_column" {
 		t.Errorf("round trip = %#v %q", got, args)
 	}
 }
@@ -304,7 +304,7 @@ func TestUsingCallbackAndFailures(t *testing.T) {
 	if f := res.FailuresFor("id"); len(f) != 1 || f[0].Rule != "unique" {
 		t.Errorf("unique failure = %#v", f)
 	}
-	if msg := res.Errors().First("id"); msg != "The id has already been taken." {
+	if msg := res.Bag().First("id"); msg != "The id has already been taken." {
 		t.Errorf("message = %q", msg)
 	}
 

@@ -8,7 +8,11 @@ import (
 	"time"
 
 	"github.com/samehelhawary/golara-framework/validation"
+	"github.com/samehelhawary/golara-framework/validation/internal/vkit"
 )
+
+// kit is package validation's helpers for rule packages.
+var kit = vkit.Load[*validation.Value, validation.PresenceQuery]()
 
 // --- date -------------------------------------------------------------------
 
@@ -86,7 +90,7 @@ func (r *DateRule) date(d any) string {
 		if format == "" {
 			format = "Y-m-d"
 		}
-		return validation.FormatDate(t, format)
+		return kit.FormatDate(t, format)
 	}
 	return formatValue(d)
 }

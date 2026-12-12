@@ -12,19 +12,19 @@ import (
 )
 
 func init() {
-	Register(RuleDef{Name: "array", Fn: ruleArray, MaxArgs: -1})
-	Register(RuleDef{Name: "array_keys", Fn: ruleArray, MinArgs: 1, MaxArgs: -1})
-	Register(RuleDef{Name: "list", Fn: ruleList})
-	Register(RuleDef{Name: "distinct", Fn: ruleDistinct, MaxArgs: 2})
-	Register(RuleDef{Name: "in", Fn: ruleIn, MaxArgs: -1})
-	Register(RuleDef{Name: "not_in", Fn: ruleNotIn, MaxArgs: -1})
-	Register(RuleDef{Name: "in_array", Fn: ruleInArray, MinArgs: 1, MaxArgs: 1})
-	Register(RuleDef{Name: "in_array_keys", Fn: ruleInArrayKeys, MaxArgs: -1})
-	Register(RuleDef{Name: "contains", Fn: ruleContains, MaxArgs: -1})
-	Register(RuleDef{Name: "doesnt_contain", Fn: ruleDoesntContain, MaxArgs: -1})
-	Register(RuleDef{Name: "confirmed", Fn: ruleConfirmed, Dependent: true, MaxArgs: 1})
-	Register(RuleDef{Name: "same", Fn: ruleSame, Dependent: true, MinArgs: 1, MaxArgs: 1})
-	Register(RuleDef{Name: "different", Fn: ruleDifferent, Dependent: true, MinArgs: 1, MaxArgs: -1})
+	registerRule(ruleDef{Name: "array", Fn: ruleArray, MaxArgs: -1})
+	registerRule(ruleDef{Name: "array_keys", Fn: ruleArray, MinArgs: 1, MaxArgs: -1})
+	registerRule(ruleDef{Name: "list", Fn: ruleList})
+	registerRule(ruleDef{Name: "distinct", Fn: ruleDistinct, MaxArgs: 2})
+	registerRule(ruleDef{Name: "in", Fn: ruleIn, MaxArgs: -1})
+	registerRule(ruleDef{Name: "not_in", Fn: ruleNotIn, MaxArgs: -1})
+	registerRule(ruleDef{Name: "in_array", Fn: ruleInArray, MinArgs: 1, MaxArgs: 1})
+	registerRule(ruleDef{Name: "in_array_keys", Fn: ruleInArrayKeys, MaxArgs: -1})
+	registerRule(ruleDef{Name: "contains", Fn: ruleContains, MaxArgs: -1})
+	registerRule(ruleDef{Name: "doesnt_contain", Fn: ruleDoesntContain, MaxArgs: -1})
+	registerRule(ruleDef{Name: "confirmed", Fn: ruleConfirmed, Dependent: true, MaxArgs: 1})
+	registerRule(ruleDef{Name: "same", Fn: ruleSame, Dependent: true, MinArgs: 1, MaxArgs: 1})
+	registerRule(ruleDef{Name: "different", Fn: ruleDifferent, Dependent: true, MinArgs: 1, MaxArgs: -1})
 }
 
 // Source: ValidatesAttributes::validateArray and validateArrayKeys
