@@ -51,7 +51,7 @@ func (a *App) registerSchedule() {
 			}
 			return a.Console().Call(ctx, args[0], args[1:]...)
 		}),
-		schedule.WithEvents(func() *events.Dispatcher { return a.events }),
+		schedule.WithEventsResolver(func() *events.Dispatcher { return a.events }),
 		schedule.WithBus(func(context.Context) *bus.Dispatcher { return a.bus }),
 		schedule.WithMailer(a.scheduleMailer),
 	}

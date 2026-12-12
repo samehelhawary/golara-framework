@@ -89,7 +89,9 @@ func (f *Factory[T]) makeModels(ctx context.Context, r *run, n int, parent any, 
 	}
 	for i := range out {
 		for _, fn := range f.afterMaking {
-			fn(out[i])
+			if err := fn(ctx, out[i]); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return out, nil

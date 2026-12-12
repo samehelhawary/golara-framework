@@ -5,14 +5,12 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+
+	"github.com/samehelhawary/golara-framework/support"
 )
 
-// TB is the part of testing.TB the fake uses.
-type TB interface {
-	Helper()
-	Errorf(format string, args ...any)
-	Cleanup(fn func())
-}
+// TB is the part of testing.TB the fakes and assertions use.
+type TB = support.TB
 
 // ReportFake records the errors a Handler is asked to report instead of
 // reporting them: the source framework's Exceptions::fake(). Create it

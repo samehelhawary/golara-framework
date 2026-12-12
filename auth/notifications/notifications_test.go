@@ -166,7 +166,7 @@ func TestVerifyEmail(t *testing.T) {
 // The default senders send the notices through notify.
 func TestSenders(t *testing.T) {
 	configure(t)
-	f := notify.NewFake(t)
+	f := notify.Fake(t, nil)
 	ctx := context.Background()
 	u := &user{email: "a@b.c"}
 	if err := SendResetLink(ctx, u, "t1"); err != nil {

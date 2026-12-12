@@ -110,7 +110,7 @@ func TestRunDuePausedAndOneServer(t *testing.T) {
 	runs.Store(0)
 	one.run(t, true)
 	// A second server sharing the cache in the same minute skips it.
-	other := New(WithClock(one.clock), WithLocation(time.UTC), WithCache(one.s.caches), WithEvents(one.s.dispatcher))
+	other := New(WithClock(one.clock), WithLocation(time.UTC), WithCache(one.s.caches), WithEventsResolver(one.s.dispatcher))
 	other.Call(func(context.Context) error { runs.Add(100); return nil }).Name("single").OnOneServer()
 	out, _ := withIO(one.ctx(), t, func(ctx context.Context, io *console.IO) error {
 		return other.RunDue(ctx, io, RunDueOptions{Whisper: true})

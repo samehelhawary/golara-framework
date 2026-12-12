@@ -896,7 +896,7 @@ func TestDefaultAndContext(t *testing.T) {
 func TestFake(t *testing.T) {
 	e := newEnv(t)
 	e.manifest(defaultManifest(), "build")
-	f := Fake()
+	f := NewFake()
 	h, err := f.Tags(context.Background(), []string{"resources/js/app.js"})
 	eq(t, h, katana.HTML(""))
 	eq(t, err, nil)
@@ -951,5 +951,21 @@ func BenchmarkViteTags(b *testing.B) {
 		if _, err := v.Tags(ctx, entries); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func TestFakeInstallsDefault(t *testing.T) {
+	prev := Default()
+	t.Run("faked", func(t *testing.T) {
+		f := Fake(t)
+		if Default() != f || From(context.Background()) != f {
+			t.Error("the fake is not the default")
+		}
+		h, err := f.Tags(context.Background(), []string{"resources/js/app.js"})
+		eq(t, h, katana.HTML(""))
+		eq(t, err, nil)
+	})
+	if Default() != prev {
+		t.Error("the default was not put back when the test ended")
 	}
 }

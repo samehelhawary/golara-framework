@@ -266,11 +266,12 @@ func TestAfterHooks(t *testing.T) {
 	ctx, _ := setup(t)
 	var made, created int
 	f := userFactory.
-		AfterMaking(func(u *fUser) {
+		AfterMaking(func(_ context.Context, u *fUser) error {
 			made++
 			if u.ID != 0 {
 				t.Error("afterMaking after save")
 			}
+			return nil
 		}).
 		AfterCreating(func(ctx context.Context, u *fUser) error {
 			created++
@@ -387,5 +388,17 @@ func TestInsert(t *testing.T) {
 	}
 	if err := factory.New(func(*factory.F) *struct{} { return &struct{}{} }).Insert(ctx); err == nil {
 		t.Fatal("insert without Meta")
+	}
+}
+
+func TestAfterMakingError(t *testing.T) {
+	ctx, _ := setup(t)
+	boom := errors.New("boom")
+	f := userFactory.AfterMaking(func(context.Context, *fUser) error { return boom })
+	if _, err := f.Make(ctx); !errors.Is(err, boom) {
+		t.Errorf("Make err = %v", err)
+	}
+	if _, err := f.Create(ctx); !errors.Is(err, boom) {
+		t.Errorf("Create err = %v", err)
 	}
 }

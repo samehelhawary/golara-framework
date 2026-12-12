@@ -546,7 +546,7 @@ func (n channelsNotice) Via(context.Context, any) []string { return n.ch }
 // NotificationFake (testFaking, assertSentTo, assertSentOnDemand, …).
 func TestFake(t *testing.T) {
 	newEnv(t)
-	f := NewFake(t)
+	f := Fake(t, nil)
 	ctx := context.Background()
 	user, other := &testUser{ID: 1}, &testUser{ID: 2}
 	check(t, Send(ctx, user, invoicePaid{Channels: []string{Mail}, Amount: 1}))

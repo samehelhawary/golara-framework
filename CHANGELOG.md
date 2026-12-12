@@ -92,6 +92,35 @@ Renamed for consistency:
 - `resource.ForceWrapping` is `resource.ForceWrap`, as the method is.
 - `vite.FromContext` is `vite.From`.
 
+Test fakes share one shape, `Fake(t, target, opts...)`, where a nil
+target is the package default:
+
+- `mail.Fake(t, nil)` and `notify.Fake(t, nil)` replace `NewFake(t)`.
+- `events.Only` and `events.Except` are `events.FakeOnly` and
+  `events.FakeExcept`, as in `bus` and `queue`.
+- `queue.Fake(t, nil)` fails the test with a message instead of
+  panicking (the package has no default manager).
+- `vite.Fake(t)` installs the fake as the default until the test ends;
+  the constructor that only returns one is `vite.NewFake()`.
+- New `filesystem.Fake(t, m, name, cfg...)` fakes a disk until the test
+  ends, then restores it and removes the fake's directory.
+  `Manager.Fake` is unchanged.
+- `bus.TB`, `errors.TB`, `events.TB`, `mail.TB`, `notify.TB` and
+  `queue.TB` are aliases of `support.TB`.
+
+Options are named `With…`:
+
+- `translation`: `WithFallback`, `WithMissingKeyHandler`,
+  `WithLocaleResolver` and `WithLoadErrorHandler` (they were `Fallback`,
+  `HandleMissingKeysUsing`, `DetermineLocalesUsing` and `OnLoadError`;
+  the `Translator` methods keep their names).
+- `broadcast.ReportTo` is `broadcast.WithReporter`.
+- `schedule.WithEvents(func)` is `schedule.WithEventsResolver(func)`.
+- `queue.WithClock` takes a `chrono.Clock`, as `log` and `schedule` do.
+
+`factory.Factory.AfterMaking` takes `func(ctx, m) error`, as
+`AfterCreating` does; an error stops `Make` or `Create`.
+
 Exported fields and getters that exposed state:
 
 - `client.Batch`: `TotalRequests`, `PendingRequests` and `FailedRequests`

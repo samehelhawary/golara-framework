@@ -242,7 +242,7 @@ func TestFacade(t *testing.T) {
 }
 
 func BenchmarkGetHit(b *testing.B) {
-	tr := MustNew(NewFileLoader(DefaultLang()), "en", Fallback("en"))
+	tr := MustNew(NewFileLoader(DefaultLang()), "en", WithFallback("en"))
 	_ = tr.Get(ctx, "validation.required", nil)
 	b.ReportAllocs()
 	for b.Loop() {
@@ -251,7 +251,7 @@ func BenchmarkGetHit(b *testing.B) {
 }
 
 func BenchmarkGetReplace(b *testing.B) {
-	tr := MustNew(NewFileLoader(DefaultLang()), "en", Fallback("en"))
+	tr := MustNew(NewFileLoader(DefaultLang()), "en", WithFallback("en"))
 	args := Args{"attribute": "title", "max": 255}
 	b.ReportAllocs()
 	for b.Loop() {
@@ -260,7 +260,7 @@ func BenchmarkGetReplace(b *testing.B) {
 }
 
 func BenchmarkChoice(b *testing.B) {
-	tr := MustNew(NewMapLoader().AddMessages("en", "m", map[string]any{"apples": "{0} none|{1} one apple|[2,*] :count apples"}), "en", Fallback("en"))
+	tr := MustNew(NewMapLoader().AddMessages("en", "m", map[string]any{"apples": "{0} none|{1} one apple|[2,*] :count apples"}), "en", WithFallback("en"))
 	b.ReportAllocs()
 	for b.Loop() {
 		_ = tr.Choice(ctx, "m.apples", 7, nil)

@@ -568,3 +568,31 @@ func TestConfigFromRepositoryAndDefault(t *testing.T) {
 		t.Error("Use(nil) did not reset")
 	}
 }
+
+func TestFake(t *testing.T) {
+	ctx := context.Background()
+	storage := t.TempDir()
+	m := filesystem.NewManager(filesystem.Config{StoragePath: storage, Default: "local", Disks: map[string]map[string]any{
+		"local": {"driver": "local", "root": filepath.Join(storage, "real")},
+	}})
+	orig, err := m.Disk("local")
+	must(t, err)
+
+	t.Run("faked", func(t *testing.T) {
+		fake := filesystem.Fake(t, m, "")
+		must(t, fake.PutString(ctx, "a.txt", "a"))
+		if d, _ := m.Disk("local"); d != fake {
+			t.Error("the fake did not replace the default disk")
+		}
+		if ok, _ := orig.Exists(ctx, "a.txt"); ok {
+			t.Error("the fake wrote to the real disk")
+		}
+	})
+
+	if d, _ := m.Disk("local"); d != orig {
+		t.Error("the disk was not put back when the test ended")
+	}
+	if _, err := os.Stat(m.FakeRoot("local")); !os.IsNotExist(err) {
+		t.Errorf("the fake's directory was not removed: %v", err)
+	}
+}

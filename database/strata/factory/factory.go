@@ -21,7 +21,7 @@ type Factory[T any] struct {
 	named         map[string]state[T]
 	has           []Child[T]
 	parents       []Owner[T]
-	afterMaking   []func(m T)
+	afterMaking   []func(ctx context.Context, m T) error
 	afterCreating []func(ctx context.Context, m T) error
 	recycle       []any
 	connection    string
@@ -207,8 +207,9 @@ func (f *Factory[T]) CrossJoinSequence(groups ...[]any) *Factory[T] {
 }
 
 // AfterMaking adds a callback run on every made model (the source's
-// afterMaking); Create runs it before saving.
-func (f *Factory[T]) AfterMaking(fn func(m T)) *Factory[T] {
+// afterMaking); Create runs it before saving. An error it returns stops
+// Make or Create, which returns it.
+func (f *Factory[T]) AfterMaking(fn func(ctx context.Context, m T) error) *Factory[T] {
 	c := f.clone()
 	c.afterMaking = append(c.afterMaking, fn)
 	return c

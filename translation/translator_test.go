@@ -99,7 +99,7 @@ func TestHas(t *testing.T) {
 		t.Error("empty JSON line")
 	}
 	// Fallback is used by Has, not by HasForLocale.
-	tr4 := newT(t, newFake().set("lv", "foo", "*", map[string]any{"x": "y"}), "en", Fallback("lv"))
+	tr4 := newT(t, newFake().set("lv", "foo", "*", map[string]any{"x": "y"}), "en", WithFallback("lv"))
 	if !tr4.Has(ctx, "foo.x") || tr4.HasForLocale(ctx, "foo.x") {
 		t.Error("fallback handling")
 	}
@@ -259,7 +259,7 @@ func TestFallbackAndLocales(t *testing.T) {
 
 	// Source: testGetDoesNotCallGetLineTwiceForMissingKeyWhenLocaleMatchesFallback
 	f2 := newFake()
-	tr2 := newT(t, f2, "en", Fallback("en"))
+	tr2 := newT(t, f2, "en", WithFallback("en"))
 	tr2.Get(ctx, "messages.test", nil, "en")
 	if !slices.Equal(f2.calls, []string{"en|*|*", "en|messages|*"}) {
 		t.Errorf("loads = %v", f2.calls)
@@ -312,7 +312,7 @@ func TestChoice(t *testing.T) {
 	f := newFake().
 		set("en", "m", "*", map[string]any{"apples": "{0} none|{1} one apple|[2,*] :count apples", "foos": "{1} :count foos|[2,*] :count foos"}).
 		set("fr", "m", "*", map[string]any{"pommes": "pomme|pommes"})
-	tr := newT(t, f, "en", Fallback("en"))
+	tr := newT(t, f, "en", WithFallback("en"))
 	// Source: testChoiceMethodProperlyLoadsAndRetrievesItemForAnInt / AFloat
 	if got := tr.Choice(ctx, "m.apples", 10, nil); got != "10 apples" {
 		t.Error(got)
@@ -333,12 +333,12 @@ func TestChoice(t *testing.T) {
 	}
 	// Source: testChoiceMethodProperlySelectsLocaleForChoose: cs has no line, so the
 	// fallback's plural rules apply.
-	cs := newT(t, f, "cs", Fallback("en"))
+	cs := newT(t, f, "cs", WithFallback("en"))
 	if got := cs.Choice(ctx, "m.apples", 0, nil); got != "none" {
 		t.Error(got)
 	}
 	// Source: testChoiceMethodUsesLocalesFromDetermineLocalesUsing
-	frCA := newT(t, f, "fr_CA", Fallback("en"), DetermineLocalesUsing(func(l []string) []string { return append(l, "fr") }))
+	frCA := newT(t, f, "fr_CA", WithFallback("en"), WithLocaleResolver(func(l []string) []string { return append(l, "fr") }))
 	if got := frCA.Choice(ctx, "m.pommes", 0, nil); got != "pomme" { // French: 0 is singular
 		t.Errorf("fr choice = %q", got)
 	}
@@ -354,7 +354,7 @@ func (l lenner) Len() int { return int(l) }
 func TestMissingKeyHandler(t *testing.T) {
 	var calls int
 	var tr *Translator
-	tr = newT(t, newFake(), "en", HandleMissingKeysUsing(func(c context.Context, key string, _ Args, locale string, fallback bool) string {
+	tr = newT(t, newFake(), "en", WithMissingKeyHandler(func(c context.Context, key string, _ Args, locale string, fallback bool) string {
 		calls++
 		_ = tr.Get(c, "nested.missing", nil) // must not recurse
 		if key == "keep" {
@@ -402,7 +402,7 @@ func TestAddLinesAndLoad(t *testing.T) {
 	}
 	f.err = errors.New("broken")
 	var reported error
-	tr2 := newT(t, f, "en", OnLoadError(func(err error) { reported = err }))
+	tr2 := newT(t, f, "en", WithLoadErrorHandler(func(err error) { reported = err }))
 	if err := tr2.Load("*", "messages", "en"); err == nil || reported == nil {
 		t.Error("load errors are returned and reported")
 	}

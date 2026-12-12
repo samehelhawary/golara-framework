@@ -5,14 +5,11 @@ import (
 	"sync"
 
 	"github.com/samehelhawary/golara-framework/bus"
+	"github.com/samehelhawary/golara-framework/support"
 )
 
-// TB is the part of testing.TB the fake and the assertions use.
-type TB interface {
-	Helper()
-	Errorf(format string, args ...any)
-	Cleanup(func())
-}
+// TB is the part of testing.TB the fakes and assertions use.
+type TB = support.TB
 
 // MailFake records the mail sent and queued through a manager instead of
 // sending it (the source framework's MailFake).
@@ -37,25 +34,23 @@ type FakeMail struct {
 func (f *FakeMail) Mailable() Mailable { return f.Mail.Source() }
 
 // Fake makes m record mail instead of sending them until the test ends,
-// like bus.Fake, events.Fake and queue.Fake. NewFake does the same for
-// the default manager.
+// like bus.Fake, events.Fake and queue.Fake. A nil m is the default
+// manager (a new one with an array transport when there is none), the
+// source framework's Mail::fake().
 func Fake(t TB, m *Manager) *MailFake {
+	t.Helper()
+	if m == nil {
+		if m = Default(); m == nil {
+			m = NewManager(nil)
+			SetDefault(m)
+			created := m
+			t.Cleanup(func() { def.CompareAndSwap(created, nil) })
+		}
+	}
 	f := &MailFake{}
 	prev := m.fake.Swap(f)
 	t.Cleanup(func() { m.fake.Store(prev) })
 	return f
-}
-
-// NewFake fakes the default manager (a new one with an array transport
-// when there is none) until the test ends (Mail::fake()).
-func NewFake(t TB) *MailFake {
-	m := Default()
-	if m == nil {
-		m = NewManager(nil)
-		SetDefault(m)
-		t.Cleanup(func() { def.CompareAndSwap(m, nil) })
-	}
-	return Fake(t, m)
 }
 
 func (f *MailFake) record(p *Mail, mailer string, queued bool, opts []bus.Option) {

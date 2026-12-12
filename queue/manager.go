@@ -11,6 +11,7 @@ import (
 
 	"github.com/samehelhawary/golara-framework/container"
 	"github.com/samehelhawary/golara-framework/events"
+	"github.com/samehelhawary/golara-framework/support/chrono"
 	"github.com/samehelhawary/golara-framework/support/manager"
 )
 
@@ -110,7 +111,7 @@ func WithReporter(fn func(ctx context.Context, err error)) Option {
 }
 
 // WithClock sets the clock for createdAt, retryUntil and delays.
-func WithClock(now func() time.Time) Option { return func(m *Manager) { m.now = now } }
+func WithClock(c chrono.Clock) Option { return func(m *Manager) { m.now = c.Now } }
 
 // NewManager returns a manager for cfg with the built-in drivers: sync,
 // null, background, deferred and memory.

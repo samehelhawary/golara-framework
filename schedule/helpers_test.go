@@ -45,7 +45,7 @@ func newHarness(t *testing.T, now time.Time, opts ...Option) *harness {
 		WithEnvironment(func() string { return h.env }),
 		WithMaintenance(func(context.Context) bool { return h.down }),
 		WithCache(func(string) (cache.LockStore, error) { return h.store, nil }),
-		WithEvents(func() *events.Dispatcher { return h.events }),
+		WithEventsResolver(func() *events.Dispatcher { return h.events }),
 		WithReporter(func(_ context.Context, err error) {
 			h.mu.Lock()
 			h.errs = append(h.errs, err)
