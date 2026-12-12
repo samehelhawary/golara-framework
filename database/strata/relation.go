@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"unicode"
+	"unsafe"
 
 	"github.com/samehelhawary/golara-framework/database"
 	"github.com/samehelhawary/golara-framework/database/query"
@@ -666,9 +667,18 @@ func matchKey(v any) (norm, bind any, ok bool) {
 	return normalizeKey(v), v, true
 }
 
-// valuerValue calls Value, treating a panic (a nil pointer receiver) as
-// NULL.
+// valuerValue calls Value: a nil pointer is NULL, and so is a panic in
+// Value.
+//
+// The nil check must come first. Calling Value on a nil pointer faults
+// in hardware, and on Windows the OS handles the fault on the
+// goroutine's own stack: a large exception record can overrun a small
+// goroutine stack and abort the process ("exception dispatched below
+// goroutine stack bottom"), which recover cannot catch.
 func valuerValue(v driver.Valuer) (out driver.Value, err error) {
+	if nilData(v) {
+		return nil, nil
+	}
 	defer func() {
 		if recover() != nil {
 			out, err = nil, nil
@@ -721,4 +731,11 @@ func compareKeys(a, b any) int {
 		}
 	}
 	return 0
+}
+
+// nilData reports whether the dynamic value of the non-nil interface v is
+// a nil pointer (or another nil pointer-shaped value: a map, channel or
+// func), from the interface's data word.
+func nilData(v driver.Valuer) bool {
+	return (*[2]unsafe.Pointer)(unsafe.Pointer(&v))[1] == nil
 }
