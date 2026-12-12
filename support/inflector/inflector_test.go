@@ -1,7 +1,6 @@
 package inflector
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"sync/atomic"
@@ -139,16 +138,6 @@ func TestUncountable(t *testing.T) {
 }
 
 var uncountableRuns atomic.Int64
-
-func TestUseLanguage(t *testing.T) {
-	if err := UseLanguage("English"); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := UseLanguage("french"); !errors.Is(err, ErrUnsupportedLanguage) {
-		t.Fatalf("want ErrUnsupportedLanguage, got %v", err)
-	}
-}
 
 func TestMatchCase(t *testing.T) {
 	eq(t, "Foo bars", matchCase("foo bars", "Foo Bar"))

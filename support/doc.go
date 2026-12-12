@@ -1,7 +1,7 @@
 // Package support holds small general-purpose helpers: [Retry] with backoff,
-// [Rescue], [Tap], [With], [Transform], [Blank] and [Filled], the [Option]
-// type, memoization ([Once], [OnceErr], [Memo]), weighted random outcomes
-// ([Lottery]), a fakeable [Sleep] and timing helpers ([Measure]).
+// [Rescue], [Tap], [With], [Transform], [Blank] and [Filled], per-key
+// memoization ([Memo]), weighted random outcomes ([Lottery]), a fakeable
+// [Sleep] and timing helpers ([Measure]).
 //
 // Sleeping goes through a package-level sleeper so tests can record sleeps
 // instead of waiting:

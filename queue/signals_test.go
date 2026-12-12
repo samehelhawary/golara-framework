@@ -555,8 +555,8 @@ func TestRestartSignal(t *testing.T) {
 }
 
 func TestRestartDisabled(t *testing.T) {
-	Restartable.Store(false)
-	t.Cleanup(func() { Restartable.Store(true) })
+	SetRestartable(false)
+	t.Cleanup(func() { SetRestartable(true) })
 	m, _ := cachedManager(t)
 	c, _ := m.Connection("memory")
 	_, _ = c.Push(context.Background(), script(t, func(ctx context.Context) error { return m.Restart(ctx) }), "")
@@ -643,8 +643,8 @@ func TestPauseAllAndPauseFor(t *testing.T) {
 		t.Error("b:0; is a pause")
 	}
 	// Disabled pausing: the worker ignores pauses.
-	Pausable.Store(false)
-	t.Cleanup(func() { Pausable.Store(true) })
+	SetPausable(false)
+	t.Cleanup(func() { SetPausable(true) })
 	c, _ := m.Connection("memory")
 	_, _ = c.Push(ctx, recordJob{Value: "a"}, "a")
 	w := NewWorker(m, WorkerOptions{Connection: "memory", Queues: []string{"a"}, Sleep: time.Nanosecond})

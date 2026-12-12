@@ -35,7 +35,7 @@ func (*queueRestartCommand) Description() string {
 }
 
 func (c *queueRestartCommand) Handle(ctx context.Context, io *console.IO) error {
-	if !queue.Restartable.Load() {
+	if !queue.Restartable() {
 		io.Components().Error("Queue restarting is currently disabled.")
 		return console.Exit(1)
 	}
@@ -74,7 +74,7 @@ func (*queuePauseCommand) Signature() string {
 func (*queuePauseCommand) Description() string { return "Pause job processing for a specific queue" }
 
 func (c *queuePauseCommand) Handle(ctx context.Context, io *console.IO) error {
-	if !queue.Pausable.Load() {
+	if !queue.Pausable() {
 		io.Components().Error("Queue pausing is currently disabled.")
 		return console.Exit(1)
 	}

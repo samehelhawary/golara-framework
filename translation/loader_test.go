@@ -168,7 +168,7 @@ func TestDefaultLang(t *testing.T) {
 	// 138 leaf lines in validation, 3 in auth, 2 in pagination, 5 in
 	// passwords.
 	for group, want := range map[string]int{"validation": 138, "auth": 3, "pagination": 2, "passwords": 5} {
-		data, err := fs.ReadFile(DefaultLang, "en/"+group+".json")
+		data, err := fs.ReadFile(DefaultLang(), "en/"+group+".json")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -180,7 +180,7 @@ func TestDefaultLang(t *testing.T) {
 			t.Errorf("%s has %d lines, want %d", group, n, want)
 		}
 	}
-	tr := newT(t, NewFileLoader(DefaultLang), "en")
+	tr := newT(t, NewFileLoader(DefaultLang()), "en")
 	if got := tr.Get(ctx, "validation.required", Args{"attribute": "title"}); got != "The title field is required." {
 		t.Error(got)
 	}
@@ -242,7 +242,7 @@ func TestFacade(t *testing.T) {
 }
 
 func BenchmarkGetHit(b *testing.B) {
-	tr := MustNew(NewFileLoader(DefaultLang), "en", Fallback("en"))
+	tr := MustNew(NewFileLoader(DefaultLang()), "en", Fallback("en"))
 	_ = tr.Get(ctx, "validation.required", nil)
 	b.ReportAllocs()
 	for b.Loop() {
@@ -251,7 +251,7 @@ func BenchmarkGetHit(b *testing.B) {
 }
 
 func BenchmarkGetReplace(b *testing.B) {
-	tr := MustNew(NewFileLoader(DefaultLang), "en", Fallback("en"))
+	tr := MustNew(NewFileLoader(DefaultLang()), "en", Fallback("en"))
 	args := Args{"attribute": "title", "max": 255}
 	b.ReportAllocs()
 	for b.Loop() {

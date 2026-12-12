@@ -22,7 +22,7 @@ func sameTime(t *testing.T, name string, got, want time.Time) {
 // Source: SupportCarbonTest::testSetTestNowWillPersistBetweenImmutableAndMutableInstance
 func TestSetDefaultAndContextClock(t *testing.T) {
 	frozen := date(2017, 6, 27, 13, 14, 15, 0)
-	if Default() != System {
+	if Default() != System() {
 		t.Fatal("default clock is not System")
 	}
 	t.Run("default", func(t *testing.T) {
@@ -30,17 +30,17 @@ func TestSetDefaultAndContextClock(t *testing.T) {
 		sameTime(t, "Now(nil ctx)", Now(context.TODO()), frozen)
 		sameTime(t, "Now(background)", Now(context.Background()), frozen)
 	})
-	if Default() != System {
+	if Default() != System() {
 		t.Fatal("SetDefault was not restored")
 	}
 	other := date(2020, 1, 1, 0, 0, 0, 0)
 	ctx := WithClock(context.Background(), NewFake(other))
 	sameTime(t, "ctx clock", Now(ctx), other)
 	//nolint:staticcheck // a nil context must fall back to the default clock
-	if ClockFrom(nil) != System {
+	if ClockFrom(nil) != System() {
 		t.Error("ClockFrom(nil) is not System")
 	}
-	if d := time.Since(System.Now()); d < 0 || d > time.Second {
+	if d := time.Since(System().Now()); d < 0 || d > time.Second {
 		t.Errorf("System clock is off by %v", d)
 	}
 }

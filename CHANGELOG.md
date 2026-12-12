@@ -49,10 +49,33 @@ deprecated name is reported (SA1019) with its replacement. Then:
   `strata` and `strata/factory` now compile; and doc comments no longer
   name removed or missing functions.
 
+### Changed
+
+Exported package variables that any code could reassign or modify for the
+whole process are now functions. Add `()` to each use:
+
+- Slices and maps, now returning a copy: `routing.DefaultPriority()`,
+  `errors.DefaultDontFlash()`, `middleware.DefaultTrimExcept()`,
+  `console.GlobalOptions()`, `gate.DefaultResourceAbilities()`,
+  `cachesession.Drivers()`, `mail.DefaultComponentPaths()`.
+- Values: `filesystem.DefaultPermissions()`, `chrono.System()`,
+  `translation.DefaultLang()`, `migrate.Default()`.
+- Options: `container.Lazy()` and `container.IfMissing()`.
+- `queue.Restartable` and `queue.Pausable` were `atomic.Bool` variables.
+  Read them with `queue.Restartable()` and `queue.Pausable()`, and change
+  them with `queue.SetRestartable(on)` and `queue.SetPausable(on)`, which
+  return the previous setting.
+
 ### Removed
 
 - `auth/gate`, `broadcast`, `bus`, `events`, `filesystem`, `mail`,
   `notify`: `Use` (use `SetDefault`).
+- `support`: `Option[T]` with `Some`, `None`, `OptionOf`, `FromPtr` and
+  `MapOption` (return `(T, bool)`), and `Once` and `OnceErr` (use
+  `sync.OnceValue` and `sync.OnceValues`; `Memo` stays).
+- `inflector`: `UseLanguage` and `ErrUnsupportedLanguage`. Only English
+  was ever accepted, so the call did nothing.
+- `strata`: `RelSelect(rel, cols...)` (use `rel.With().Select(cols...)`).
 - `mail`, `notify`: `FakeOn` (use `Fake`).
 - `queue`: `JobReleasedAfterException` (use `JobReleasedAfterError`).
 - `foundation`: `BasePath` (use `UseBasePath`), `Middleware.Web` and

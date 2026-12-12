@@ -2,13 +2,17 @@ package console
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
 
-// GlobalOptions are added to every command definition by Bind, matching the
-// options the source framework's console application accepts everywhere.
-var GlobalOptions = []Option{
+// GlobalOptions returns the options Bind adds to every command
+// definition, matching the options the source framework's console
+// application accepts everywhere. It is a new slice on every call.
+func GlobalOptions() []Option { return slices.Clone(globalOptions) }
+
+var globalOptions = []Option{
 	{Name: "help", Shortcut: "h", Description: "Display help for the given command. When no command is given display help for the <info>list</info> command"},
 	{Name: "quiet", Shortcut: "q", Description: "Do not output any message"},
 	{Name: "version", Shortcut: "V", Description: "Display this application version"},
@@ -68,9 +72,9 @@ func missingError(missing []string) error {
 // withGlobals returns a copy of d that includes GlobalOptions.
 func (d Definition) withGlobals() Definition {
 	out := Definition{Name: d.Name, Arguments: d.Arguments}
-	out.Options = make([]Option, 0, len(d.Options)+len(GlobalOptions))
+	out.Options = make([]Option, 0, len(d.Options)+len(globalOptions))
 	out.Options = append(out.Options, d.Options...)
-	for _, g := range GlobalOptions {
+	for _, g := range globalOptions {
 		out.AddOption(g)
 	}
 	return out
@@ -476,7 +480,7 @@ func (in *Input) value(key string) string {
 }
 
 func isGlobal(name string) bool {
-	for _, g := range GlobalOptions {
+	for _, g := range globalOptions {
 		if g.Name == name {
 			return true
 		}

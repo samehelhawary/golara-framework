@@ -36,8 +36,8 @@ func TestQueueRestartCommand(t *testing.T) {
 	if _, ok, _ := store.Get(context.Background(), queue.RestartKey); !ok {
 		t.Error("no restart signal")
 	}
-	queue.Restartable.Store(false)
-	t.Cleanup(func() { queue.Restartable.Store(true) })
+	queue.SetRestartable(false)
+	t.Cleanup(func() { queue.SetRestartable(true) })
 	out, code = call(t, app, "queue:restart")
 	if code != 1 || !strings.Contains(out, "Queue restarting is currently disabled.") {
 		t.Errorf("disabled: %d %s", code, out)
@@ -89,8 +89,8 @@ func TestQueuePauseAndResumeCommands(t *testing.T) {
 			t.Errorf("%s without a queue: %d %s", cmd, code, out)
 		}
 	}
-	queue.Pausable.Store(false)
-	t.Cleanup(func() { queue.Pausable.Store(true) })
+	queue.SetPausable(false)
+	t.Cleanup(func() { queue.SetPausable(true) })
 	if out, code = call(t, app, "queue:pause x"); code != 1 || !strings.Contains(out, "Queue pausing is currently disabled.") {
 		t.Errorf("disabled: %d %s", code, out)
 	}

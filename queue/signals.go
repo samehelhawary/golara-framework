@@ -22,20 +22,31 @@ const (
 	pausedPrefix = "illuminate:queue:paused:"
 )
 
-// Restartable reports whether workers watch the restart signal and
-// queue:restart may send it, the source framework's Worker::$restartable.
-// It is process-wide: not for parallel tests.
-var Restartable atomic.Bool
-
-// Pausable reports whether workers skip paused queues and queue:pause may
-// pause them, the source framework's Worker::$pausable. It is
-// process-wide: not for parallel tests.
-var Pausable atomic.Bool
+var restartable, pausable atomic.Bool
 
 func init() {
-	Restartable.Store(true)
-	Pausable.Store(true)
+	restartable.Store(true)
+	pausable.Store(true)
 }
+
+// Restartable reports whether workers watch the restart signal and
+// queue:restart may send it, the source framework's Worker::$restartable.
+// It is true unless SetRestartable turned it off.
+func Restartable() bool { return restartable.Load() }
+
+// SetRestartable turns the restart signal on or off for the process and
+// returns the previous setting. It is process-wide: not for parallel
+// tests.
+func SetRestartable(on bool) bool { return restartable.Swap(on) }
+
+// Pausable reports whether workers skip paused queues and queue:pause may
+// pause them, the source framework's Worker::$pausable. It is true unless
+// SetPausable turned it off.
+func Pausable() bool { return pausable.Load() }
+
+// SetPausable turns queue pausing on or off for the process and returns
+// the previous setting. It is process-wide: not for parallel tests.
+func SetPausable(on bool) bool { return pausable.Swap(on) }
 
 // ErrNoCache is returned by the signals and unique jobs when the manager
 // has no cache store (WithCache).
@@ -95,7 +106,7 @@ func (m *Manager) Restart(ctx context.Context) error {
 
 // lastRestart returns the restart signal's value ("" when none).
 func (m *Manager) lastRestart(ctx context.Context) string {
-	if !Restartable.Load() {
+	if !Restartable() {
 		return ""
 	}
 	c, err := m.Cache()

@@ -139,7 +139,7 @@ func New(cfg Config) (*Disk, error) {
 		cfg.MaxTries = 4
 	}
 	if cfg.Permissions == (filesystem.Permissions{}) {
-		cfg.Permissions = filesystem.DefaultPermissions
+		cfg.Permissions = filesystem.DefaultPermissions()
 	}
 	if cfg.Visibility == "" {
 		cfg.Visibility = filesystem.Public

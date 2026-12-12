@@ -40,7 +40,7 @@ type formatter struct {
 type dotLine struct{ key, line string }
 
 var defaultTranslator = sync.OnceValue(func() *translation.Translator {
-	return translation.MustNew(translation.NewFileLoader(translation.DefaultLang), "en")
+	return translation.MustNew(translation.NewFileLoader(translation.DefaultLang()), "en")
 })
 
 func (r *Result) formatter() *formatter {

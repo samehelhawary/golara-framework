@@ -74,13 +74,14 @@ func (h *Handler) Exists(ctx context.Context, id string) (bool, error) {
 // (SessionManager::createCacheHandler); driver is the session driver.
 type Resolver func(cfg session.Config, driver, store string) (Store, error)
 
-// Drivers are the session drivers that keep sessions in a cache store.
-var Drivers = []string{"redis", "memcached", "dynamodb", "apc"}
+// Drivers returns the session drivers that keep sessions in a cache
+// store, a new slice on every call.
+func Drivers() []string { return []string{"redis", "memcached", "dynamodb", "apc"} }
 
 // Register adds the cache-based drivers (Drivers) to m. Each resolves its
 // store on first use.
 func Register(m *session.Manager, resolve Resolver) {
-	for _, d := range Drivers {
+	for _, d := range Drivers() {
 		m.Extend(d, func(cfg session.Config) (session.Handler, error) {
 			name := cfg.Store
 			if name == "" {

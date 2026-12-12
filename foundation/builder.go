@@ -363,7 +363,7 @@ func (b *Builder) loadConfiguration(_ context.Context, a *App) error {
 
 	base := b.clock
 	if base == nil {
-		base = chrono.System
+		base = chrono.System()
 	}
 	tz := config.Get[string](a.config, "app.timezone")
 	if tz == "" {

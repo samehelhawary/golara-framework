@@ -10,8 +10,11 @@ import (
 	"github.com/samehelhawary/golara-framework/http"
 )
 
-// DefaultTrimExcept lists the input keys TrimStrings never trims.
-var DefaultTrimExcept = []string{"current_password", "password", "password_confirmation"}
+// DefaultTrimExcept returns the input keys TrimStrings never trims, a
+// new slice on every call.
+func DefaultTrimExcept() []string {
+	return []string{"current_password", "password", "password_confirmation"}
+}
 
 // TrimOptions configures TrimStrings.
 type TrimOptions struct {
@@ -27,7 +30,7 @@ type TrimOptions struct {
 // o.Except. The trimming happens lazily, when the input is first read.
 func TrimStrings(o TrimOptions) http.Middleware {
 	// Clipped, so appending to it per request always copies.
-	except := slices.Clip(slices.Concat(DefaultTrimExcept, o.Except))
+	except := slices.Clip(slices.Concat(DefaultTrimExcept(), o.Except))
 	skips := slices.Clone(o.Skip)
 	return func(next http.Handler) http.Handler {
 		return func(c *http.Ctx) error {

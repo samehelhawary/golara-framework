@@ -150,7 +150,7 @@ func (p *lazyProvider) Register(_ context.Context, app *App) error {
 	container.Singleton(app.Container(), func(container.Resolver) (*service, error) {
 		*p.built++
 		return &service{}, nil
-	}, container.Lazy)
+	}, container.Lazy())
 	return nil
 }
 

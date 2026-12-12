@@ -285,62 +285,11 @@ func TestRescue(t *testing.T) {
 	}
 }
 
-// Source: SupportOptionalTest::testGetExistItemOnObject, SupportOptionalTest::testIssetExistItemOnNull,
-// SupportHelpersTest::testOptional, SupportHelpersTest::testOptionalWithCallback
-func TestOption(t *testing.T) {
-	s := Some(3)
-	if v, ok := s.Get(); !ok || v != 3 || !s.IsSome() || s.IsNone() {
-		t.Error("Some broken")
-	}
-	n := None[int]()
-	if _, ok := n.Get(); ok || n.IsSome() || !n.IsNone() {
-		t.Error("None broken")
-	}
-	if n.OrElse(7) != 7 || s.OrElse(7) != 3 {
-		t.Error("OrElse broken")
-	}
-	if n.OrElseGet(func() int { return 8 }) != 8 || s.OrElseGet(func() int { return 8 }) != 3 {
-		t.Error("OrElseGet broken")
-	}
-	if MapOption(s, func(v int) string { return fmt.Sprint(v * 2) }).OrElse("") != "6" {
-		t.Error("MapOption Some broken")
-	}
-	if MapOption(n, func(v int) string { return "x" }).IsSome() {
-		t.Error("MapOption None broken")
-	}
-	if !OptionOf(1, true).IsSome() || OptionOf(1, false).IsSome() {
-		t.Error("OptionOf broken")
-	}
-	v := 9
-	if FromPtr(&v).OrElse(0) != 9 || FromPtr[int](nil).IsSome() {
-		t.Error("FromPtr broken")
-	}
-	var zero Option[string]
-	if zero.IsSome() {
-		t.Error("zero Option is Some")
-	}
-}
-
 // Source: OnceTest::testResultMemoization, OnceTest::testCallableIsCalledOnce, OnceTest::testFlush,
 // OnceTest::testDisable, OnceTest::testMemoizationNullValues
-func TestOnce(t *testing.T) {
+func TestMemo(t *testing.T) {
 	var calls atomic.Int32
-	f := Once(func() int { return int(calls.Add(1)) })
-	first, second := f(), f()
-	if first != 1 || second != 1 || calls.Load() != 1 {
-		t.Errorf("Once called %d times", calls.Load())
-	}
-	g := OnceErr(func() (int, error) { calls.Add(1); return 0, errBoom })
-	if _, err := g(); !errors.Is(err, errBoom) {
-		t.Error("OnceErr lost error")
-	}
-	_, _ = g()
-	if calls.Load() != 2 {
-		t.Errorf("OnceErr called %d times", calls.Load()-1)
-	}
-
 	var m Memo[string, *int]
-	calls.Store(0)
 	compute := func() *int { calls.Add(1); return nil }
 	first2, second2 := m.Get("a", compute), m.Get("a", compute)
 	if first2 != nil || second2 != nil || calls.Load() != 1 {

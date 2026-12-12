@@ -155,7 +155,7 @@ func (e *Error) Render(c *http.Ctx) error {
 	if name, ok := c.Input("_error_bag").(string); ok {
 		bag = name
 	}
-	dontFlash := errors.DefaultDontFlash
+	dontFlash := errors.DefaultDontFlash()
 	if h := http.ErrorHandler(c); h != nil {
 		dontFlash = h.DontFlashKeys()
 	}

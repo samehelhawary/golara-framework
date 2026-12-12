@@ -5,14 +5,6 @@ import (
 	"sync/atomic"
 )
 
-// Once returns a function that calls fn the first time and returns the same
-// result afterwards. It is sync.OnceValue: if fn panics, every call panics
-// with the same value.
-func Once[T any](fn func() T) func() T { return sync.OnceValue(fn) }
-
-// OnceErr is [Once] for functions that also return an error.
-func OnceErr[T any](fn func() (T, error)) func() (T, error) { return sync.OnceValues(fn) }
-
 // Memo memoizes values per key: the first [Memo.Get] for a key computes the
 // value and later calls return it. Concurrent calls for one key wait for a
 // single computation. The zero value is ready to use and must not be copied

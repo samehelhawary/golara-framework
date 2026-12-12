@@ -230,14 +230,14 @@ func TestIfMissing(t *testing.T) {
 	// testSingletonIfDoesntRegisterIfBindingAlreadyRegistered, testSingletonIfDoesRegisterIfBindingNotRegisteredYet, testScopedIf
 	c := New()
 	Bind(c, newImpl("first"))
-	Bind(c, newImpl("second"), IfMissing)
-	Singleton(c, newImpl("third"), IfMissing)
-	Scoped(c, newImpl("fourth"), IfMissing)
-	Instance(c, &Impl{name: "fifth"}, IfMissing)
+	Bind(c, newImpl("second"), IfMissing())
+	Singleton(c, newImpl("third"), IfMissing())
+	Scoped(c, newImpl("fourth"), IfMissing())
+	Instance(c, &Impl{name: "fifth"}, IfMissing())
 	if MustMake[*Impl](c).name != "first" {
 		t.Error("IfMissing overrode an existing binding")
 	}
-	Singleton(c, func(Resolver) (*ImplTwo, error) { return &ImplTwo{}, nil }, IfMissing)
+	Singleton(c, func(Resolver) (*ImplTwo, error) { return &ImplTwo{}, nil }, IfMissing())
 	if !Has[*ImplTwo](c) {
 		t.Error("IfMissing did not register a new binding")
 	}
@@ -562,7 +562,7 @@ func TestSealBuildsSingletonsEagerly(t *testing.T) {
 	c := New()
 	var eager, lazy int
 	Singleton(c, func(Resolver) (*Impl, error) { eager++; return &Impl{}, nil })
-	Singleton(c, func(Resolver) (*ImplTwo, error) { lazy++; return &ImplTwo{}, nil }, Lazy)
+	Singleton(c, func(Resolver) (*ImplTwo, error) { lazy++; return &ImplTwo{}, nil }, Lazy())
 	mustSeal(t, c)
 	if eager != 1 || lazy != 0 {
 		t.Errorf("eager=%d lazy=%d", eager, lazy)

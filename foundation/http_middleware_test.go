@@ -260,7 +260,7 @@ func TestMiddlewareConfigurator(t *testing.T) {
 			EncryptCookies("plain").ValidateCSRFTokens("webhooks/*").TrimStrings("raw").
 			CORS(middleware.CORSOptions{}).
 			PreventRequestForgery(func(cfg *middleware.CSRFConfig) { cfg.AllowSameSite = true }).
-			ThrottleAPI().Priority(routing.DefaultPriority...)
+			ThrottleAPI().Priority(routing.DefaultPriority()...)
 		m.WebAppend()
 	})
 	app.RateLimiter().For("api", nil)
