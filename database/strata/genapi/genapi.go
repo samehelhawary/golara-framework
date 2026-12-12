@@ -1,7 +1,10 @@
 // Package genapi holds the helpers that code written by "golara gen
 // models" calls. Applications do not call them; they are exported only so
-// generated files in other packages can reach them, and may change with
-// the generator.
+// generated files in other packages can reach them.
+//
+// The package is outside the compatibility promise of the 1.x API: a
+// minor release may change it together with the generator. Run "golara
+// gen models" again after upgrading the framework.
 package genapi
 
 import (

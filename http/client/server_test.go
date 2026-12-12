@@ -343,14 +343,14 @@ func TestBatch(t *testing.T) {
 		_, _ = p.As("a").Get(ctx, "https://ok.com/")
 		_, _ = p.As("b").Get(ctx, "https://bad.com/")
 	}).Concurrency(1).
-		Before(func(b *Batch) { events = append(events, fmt.Sprintf("before:%d", b.TotalRequests)) }).
+		Before(func(b *Batch) { events = append(events, fmt.Sprintf("before:%d", b.TotalRequests())) }).
 		Progress(func(_ *Batch, key string, _ *Response) { events = append(events, "progress:"+key) }).
 		Catch(func(_ *Batch, key string, r *Response, _ error) {
 			events = append(events, fmt.Sprintf("catch:%s:%d", key, r.Status()))
 		}).
 		Then(func(*Batch, *PoolResults) { events = append(events, "then") }).
 		Finally(func(b *Batch, _ *PoolResults) {
-			events = append(events, fmt.Sprintf("finally:%d:%d", b.ProcessedRequests(), b.FailedRequests))
+			events = append(events, fmt.Sprintf("finally:%d:%d", b.ProcessedRequests(), b.FailedRequests()))
 		})
 	res := b.Send(ctx)
 	if res.Len() != 2 || !b.HasFailures() {

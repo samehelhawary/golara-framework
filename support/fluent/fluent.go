@@ -103,7 +103,7 @@ func toAttrs(v any) map[string]any {
 // dotted keys given (missing keys are set to nil).
 func (f *Fluent) All(keys ...string) map[string]any {
 	if len(keys) == 0 {
-		return f.data()
+		return maps.Clone(f.data())
 	}
 	out := make(map[string]any, len(keys))
 	for _, k := range keys {
@@ -112,11 +112,12 @@ func (f *Fluent) All(keys ...string) map[string]any {
 	return out
 }
 
-// Attributes returns the underlying attribute map.
+// Attributes returns the underlying attribute map, not a copy: writing
+// to it changes the Fluent. All and ToArray return copies.
 func (f *Fluent) Attributes() map[string]any { return f.data() }
 
-// ToArray returns the underlying attribute map.
-func (f *Fluent) ToArray() map[string]any { return f.data() }
+// ToArray returns a copy of the attributes.
+func (f *Fluent) ToArray() map[string]any { return maps.Clone(f.data()) }
 
 // Len returns the number of top-level attributes.
 func (f *Fluent) Len() int { return len(f.attrs) }
@@ -283,7 +284,7 @@ func (f *Fluent) Except(keys ...string) map[string]any {
 func (f *Fluent) Array(keys ...string) any {
 	switch len(keys) {
 	case 0:
-		return f.data()
+		return maps.Clone(f.data())
 	case 1:
 		v := f.Get(keys[0])
 		if arr.Accessible(v) {

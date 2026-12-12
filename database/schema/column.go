@@ -44,38 +44,38 @@ type ColumnDefinition struct {
 	Definition string   // raw column definition
 
 	// Modifiers.
-	AutoIncrementValue bool
-	UnsignedValue      bool
-	NullableValue      *bool // nil: not given
-	DefaultValue       any   // nil: no default
-	UseCurrentValue    bool
-	UseCurrentOnUpd    bool
-	CollationValue     string
-	CharsetValue       string
-	CommentValue       *string
-	AfterColumn        string
-	FirstValue         bool
-	StartingValueValue *int
-	VirtualAsValue     any
-	VirtualAsSet       bool
-	StoredAsValue      any
-	StoredAsSet        bool
-	VirtualAsJSONValue string
-	StoredAsJSONValue  string
-	GeneratedAsValue   any // nil: none; true: plain identity; string/Expression: sequence options
-	AlwaysValue        bool
-	InvisibleValue     bool
-	PersistedValue     bool
-	InstantValue       bool
-	LockValue          string
-	ChangeValue        bool
-	UsingValue         any
-	RenameToValue      string
+	AutoIncrementValue      bool
+	UnsignedValue           bool
+	NullableValue           *bool // nil: not given
+	DefaultValue            any   // nil: no default
+	UseCurrentValue         bool
+	UseCurrentOnUpdateValue bool
+	CollationValue          string
+	CharsetValue            string
+	CommentValue            *string
+	AfterColumn             string
+	FirstValue              bool
+	StartingValueValue      *int
+	VirtualAsValue          any
+	VirtualAsSet            bool
+	StoredAsValue           any
+	StoredAsSet             bool
+	VirtualAsJSONValue      string
+	StoredAsJSONValue       string
+	GeneratedAsValue        any // nil: none; true: plain identity; string/Expression: sequence options
+	AlwaysValue             bool
+	InvisibleValue          bool
+	PersistedValue          bool
+	InstantValue            bool
+	LockValue               string
+	ChangeValue             bool
+	UsingValue              any
+	RenameToValue           string
 
 	// Fluent indexes.
 	PrimaryFlag      IndexFlag
 	UniqueFlag       IndexFlag
-	IndexFlagValue   IndexFlag
+	IndexFlag        IndexFlag
 	FulltextFlag     IndexFlag
 	SpatialIndexFlag IndexFlag
 	VectorIndexFlag  IndexFlag
@@ -125,7 +125,7 @@ func (c *ColumnDefinition) UseCurrent() *ColumnDefinition { c.UseCurrentValue = 
 
 // UseCurrentOnUpdate sets the column to the current time on update (MySQL).
 func (c *ColumnDefinition) UseCurrentOnUpdate() *ColumnDefinition {
-	c.UseCurrentOnUpd = true
+	c.UseCurrentOnUpdateValue = true
 	return c
 }
 
@@ -229,7 +229,7 @@ func (c *ColumnDefinition) Unique(nameOrEnabled ...any) *ColumnDefinition {
 
 // Index adds an index on the column (a vector index on vector columns).
 func (c *ColumnDefinition) Index(nameOrEnabled ...any) *ColumnDefinition {
-	c.IndexFlagValue = flag(nameOrEnabled)
+	c.IndexFlag = flag(nameOrEnabled)
 	return c
 }
 

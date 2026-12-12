@@ -1073,10 +1073,10 @@ func compileUnions(c *Compiler, b *Builder) string {
 	if len(b.q.UnionOrders) > 0 {
 		sb.WriteString(" " + c.G.CompileOrders(c, b, b.q.UnionOrders))
 	}
-	if b.q.HasUnionLim {
+	if b.q.HasUnionLimit {
 		sb.WriteString(" " + c.G.CompileLimit(c, b, b.q.UnionLimit))
 	}
-	if b.q.HasUnionOff {
+	if b.q.HasUnionOffset {
 		sb.WriteString(" " + c.G.CompileOffset(c, b, b.q.UnionOffset))
 	}
 	return strings.TrimLeft(sb.String(), " \t\n\r\x00\x0B")

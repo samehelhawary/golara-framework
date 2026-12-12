@@ -171,10 +171,17 @@ type Batch struct {
 	then     func(b *Batch, results *PoolResults)
 	finally  func(b *Batch, results *PoolResults)
 
-	// TotalRequests, PendingRequests and FailedRequests count the
-	// batch's requests while it runs.
-	TotalRequests, PendingRequests, FailedRequests int
+	total, pending, failed int
 }
+
+// TotalRequests returns how many requests the batch has.
+func (b *Batch) TotalRequests() int { return b.total }
+
+// PendingRequests returns how many requests have not finished yet.
+func (b *Batch) PendingRequests() int { return b.pending }
+
+// FailedRequests returns how many requests failed.
+func (b *Batch) FailedRequests() int { return b.failed }
 
 // Batch returns a batch of the requests fn queues.
 func (f *Factory) Batch(fn func(p *Pool)) *Batch { return &Batch{f: f, fn: fn} }
@@ -204,30 +211,30 @@ func (b *Batch) Finally(fn func(b *Batch, results *PoolResults)) *Batch { b.fina
 func (b *Batch) Concurrency(n int) *Batch { b.conc = n; return b }
 
 // ProcessedRequests returns how many requests finished.
-func (b *Batch) ProcessedRequests() int { return b.TotalRequests - b.PendingRequests }
+func (b *Batch) ProcessedRequests() int { return b.total - b.pending }
 
 // HasFailures reports whether a request failed.
-func (b *Batch) HasFailures() bool { return b.FailedRequests > 0 }
+func (b *Batch) HasFailures() bool { return b.failed > 0 }
 
 // Send sends the batch and returns the results.
 func (b *Batch) Send(ctx context.Context) *PoolResults {
 	p := &Pool{f: b.f}
 	b.fn(p)
-	b.TotalRequests = len(p.jobs)
-	b.PendingRequests = b.TotalRequests
+	b.total = len(p.jobs)
+	b.pending = b.total
 	if b.before != nil {
 		b.before(b)
 	}
 	res := p.run(ctx, Concurrency(b.conc), func(o *poolOptions) {
 		o.onResult = func(key string, r *Response, err error) {
-			b.PendingRequests--
+			b.pending--
 			if err == nil && r != nil && !r.Failed() {
 				if b.progress != nil {
 					b.progress(b, key, r)
 				}
 				return
 			}
-			b.FailedRequests++
+			b.failed++
 			if b.catch != nil {
 				b.catch(b, key, r, err)
 			}

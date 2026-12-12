@@ -304,7 +304,7 @@ func (b *Builder) Skip(n int) *Builder { return b.Offset(n) }
 func (b *Builder) Offset(n int) *Builder {
 	n = max(0, n)
 	if len(b.q.Unions) > 0 {
-		b.q.UnionOffset, b.q.HasUnionOff = n, true
+		b.q.UnionOffset, b.q.HasUnionOffset = n, true
 	} else {
 		b.q.Offset, b.q.HasOffset = n, true
 	}
@@ -320,7 +320,7 @@ func (b *Builder) Limit(n int) *Builder {
 		return b
 	}
 	if len(b.q.Unions) > 0 {
-		b.q.UnionLimit, b.q.HasUnionLim = n, true
+		b.q.UnionLimit, b.q.HasUnionLimit = n, true
 	} else {
 		b.q.Limit, b.q.HasLimit = n, true
 	}

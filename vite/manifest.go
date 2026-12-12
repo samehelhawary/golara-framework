@@ -142,7 +142,9 @@ func (v *Vite) manifestPath(buildDir string) string {
 }
 
 // Manifest returns the parsed build manifest of buildDirectory (the
-// configured one when omitted), cached after the first read.
+// configured one when omitted), cached after the first read. The
+// manifest is shared by every caller and every render: read it, do not
+// change its chunks.
 func (v *Vite) Manifest(buildDirectory ...string) (*Manifest, error) {
 	path := v.manifestPath(v.buildDir(buildDirectory))
 	if m, ok := v.manifests.Load(path); ok {

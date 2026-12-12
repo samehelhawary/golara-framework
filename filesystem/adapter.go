@@ -15,6 +15,7 @@ import (
 	"hash/crc32"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -96,8 +97,8 @@ func (a *Adapter) Name() string { return a.name }
 // Driver returns the disk the driver built, before the decorators.
 func (a *Adapter) Driver() Disk { return a.driver }
 
-// Config returns the disk configuration.
-func (a *Adapter) Config() map[string]any { return a.cfg }
+// Config returns a copy of the disk configuration.
+func (a *Adapter) Config() map[string]any { return maps.Clone(a.cfg) }
 
 // ServeSignedURLs makes TemporaryURL and TemporaryUploadURL of a local
 // disk build signed URLs to the "storage.<disk>" routes: the source's

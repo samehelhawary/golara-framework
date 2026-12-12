@@ -87,7 +87,7 @@ func (m *Manager) DefaultDisk() string { return m.cfg.Default }
 
 // DiskConfig returns the configuration of a named disk (nil when it has
 // none).
-func (m *Manager) DiskConfig(name string) map[string]any { return m.cfg.Disks[name] }
+func (m *Manager) DiskConfig(name string) map[string]any { return maps.Clone(m.cfg.Disks[name]) }
 
 // ServeSignedURLsUsing gives served local disks the URL generator of
 // their signed temporary URLs; the application sets it at boot.

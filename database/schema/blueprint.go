@@ -266,7 +266,7 @@ func (bp *Blueprint) addFluentIndexes(c *Compiler) {
 		}{
 			{CmdPrimary, &col.PrimaryFlag},
 			{CmdUnique, &col.UniqueFlag},
-			{CmdIndex, &col.IndexFlagValue},
+			{CmdIndex, &col.IndexFlag},
 			{CmdFulltext, &col.FulltextFlag},
 			{CmdSpatialIndex, &col.SpatialIndexFlag},
 			{CmdVectorIndex, &col.VectorIndexFlag},
