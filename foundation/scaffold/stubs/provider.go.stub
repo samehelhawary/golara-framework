@@ -12,7 +12,7 @@ import (
 type {{ class }} struct{}
 
 // Register registers services.
-func ({{ class }}) Register(app *foundation.App) error {
+func ({{ class }}) Register(ctx context.Context, app *foundation.App) error {
 	return nil
 }
 

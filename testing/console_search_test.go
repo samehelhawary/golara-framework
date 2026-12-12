@@ -48,7 +48,7 @@ func searchApp(t *stdtesting.T) *App {
 		}),
 	}
 	return NewApp(t, func() *foundation.Builder {
-		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).WithCommands(cmds...)
+		return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv).WithCommands(cmds...)
 	})
 }
 

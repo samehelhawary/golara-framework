@@ -97,7 +97,7 @@ func authApp(t *testing.T, provider string) (*App, string) {
 	if err := os.WriteFile(filepath.Join(dir, "db.sqlite"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	app := mustCreate(t, Configure(BasePath(dir)).
+	app := mustCreate(t, Configure(UseBasePath(dir)).
 		WithEnvLookup(lookupOf(map[string]string{"APP_ENV": "testing", "APP_KEY": testAppKey, "BCRYPT_ROUNDS": "4"})).
 		WithConfig(func(r *config.Repository) error {
 			users := map[string]any{"driver": "database", "table": "users"}

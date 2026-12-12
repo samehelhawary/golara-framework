@@ -17,7 +17,7 @@ type User struct {
 }
 
 func App() *foundation.Builder {
-	return foundation.Configure(foundation.BasePath(".")).
+	return foundation.Configure(foundation.UseBasePath(".")).
 		Booted(func(app *foundation.App) error {
 			foundation.AuthModel[*User](app, "User")
 			return nil

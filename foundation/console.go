@@ -15,9 +15,9 @@ import (
 	"github.com/samehelhawary/golara-framework/foundation/scaffold"
 )
 
-// ShutdownTimeout bounds how long Builder.RunConsole waits for deferred work
-// and terminating callbacks after a command finishes.
-var ShutdownTimeout = 5 * time.Second
+// defaultShutdownTimeout is the graceful shutdown bound when
+// Builder.WithShutdownTimeout is not set.
+const defaultShutdownTimeout = 10 * time.Second
 
 // WithCommands registers console commands, in addition to the framework
 // commands (about, down, up, key:generate, storage:link, config:show, env).
@@ -40,7 +40,7 @@ func (b *Builder) runConsole(ctx context.Context, args []string, stdin io.Reader
 	if name, ok := envOption(args); ok {
 		b.WithEnvironment(name)
 	}
-	b.InConsole()
+	b.inConsole()
 	app, err := b.CreateContext(ctx)
 	if err != nil {
 		fmt.Fprintf(stderr, "%v\n", err)
@@ -48,7 +48,7 @@ func (b *Builder) runConsole(ctx context.Context, args []string, stdin io.Reader
 	}
 	code := app.RunWith(ctx, args, stdin, stdout, stderr)
 
-	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), ShutdownTimeout)
+	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), app.shutdownTimeout)
 	defer cancel()
 	if err := app.Shutdown(sctx); err != nil {
 		fmt.Fprintf(stderr, "%v\n", err)

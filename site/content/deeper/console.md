@@ -40,7 +40,7 @@ Register it in the builder. Dependencies are passed when the command is built, s
 
 ```go group=cmd
 func App() *foundation.Builder {
-	return foundation.Configure(foundation.BasePath(".")).
+	return foundation.Configure(foundation.UseBasePath(".")).
 		WithCommands(&SendEmails{})
 }
 ```

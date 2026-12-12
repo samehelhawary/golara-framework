@@ -2,6 +2,7 @@ package foundation
 
 import (
 	"context"
+	"fmt"
 	stdhttp "net/http"
 	"net/http/httptest"
 	"net/url"
@@ -21,7 +22,7 @@ const testAppKey = "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 func webApp(t *testing.T, vars map[string]string, fn func(r *routing.Router), mw ...func(m *Middleware)) (*App, *recordingLogger) {
 	t.Helper()
 	rec := &recordingLogger{}
-	app := mustCreate(t, Configure(BasePath(t.TempDir())).WithEnvLookup(lookupOf(vars)).
+	app := mustCreate(t, Configure(UseBasePath(t.TempDir())).WithEnvLookup(lookupOf(vars)).
 		WithRouting(fn).
 		WithMiddleware(mw...).
 		WithExceptions(func(h *errors.Handler) { h.SetLogger(rec) }))
@@ -260,7 +261,7 @@ func TestMiddlewareConfigurator(t *testing.T) {
 			CORS(middleware.CORSOptions{}).
 			PreventRequestForgery(func(cfg *middleware.CSRFConfig) { cfg.AllowSameSite = true }).
 			ThrottleAPI().Priority(routing.DefaultPriority...)
-		m.Web(nil)
+		m.WebAppend()
 	})
 	app.RateLimiter().For("api", nil)
 	w := do(app, "GET", "http://localhost/")
@@ -281,5 +282,17 @@ func TestMiddlewareConfigurator(t *testing.T) {
 	}, func(m *Middleware) { m.TrustHosts(true) })
 	if w := do(local, "GET", "http://evil.test/"); w.Code != 200 {
 		t.Errorf("hosts are not checked locally, got %d", w.Code)
+	}
+}
+
+func TestMiddlewareGroupAppendPrepend(t *testing.T) {
+	m := newMiddleware()
+	m.WebAppend("a1", "a2").WebPrepend("p1").APIAppend("x").APIPrepend("y", "z")
+	m.Web([]any{"a3"}, "p2") // deprecated form still adds to both ends
+	if got := fmt.Sprint(m.groupAppend["web"], m.groupPrepend["web"]); got != "[a1 a2 a3] [p1 p2]" {
+		t.Errorf("web = %s", got)
+	}
+	if got := fmt.Sprint(m.groupAppend["api"], m.groupPrepend["api"]); got != "[x] [y z]" {
+		t.Errorf("api = %s", got)
 	}
 }

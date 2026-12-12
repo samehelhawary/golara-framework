@@ -25,7 +25,7 @@ func TestDefaultLoggerFromConfig(t *testing.T) {
 	clock := chrono.NewFake(time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC))
 	logDir := filepath.Join(base, "storage", "logs")
 
-	app := mustCreate(t, Configure(BasePath(base)).WithEnvLookup(noEnv).WithClock(clock).
+	app := mustCreate(t, Configure(UseBasePath(base)).WithEnvLookup(noEnv).WithClock(clock).
 		WithConfig(func(r *config.Repository) error {
 			return r.Set("logging", map[string]any{
 				"default": env.String("LOG_CHANNEL", "stack"),

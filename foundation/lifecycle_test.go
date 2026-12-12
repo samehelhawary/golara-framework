@@ -58,7 +58,7 @@ func TestDeferRunsWithDetachedContext(t *testing.T) {
 func TestDeferCollectionAndFlush(t *testing.T) {
 	// Source: DeferredCallbackCollection behaviour (named replace, forget, always).
 	app := mustCreate(t, newBuilder(t).WithDeferWorkers(1))
-	ctx, d := app.WithDeferred(context.Background())
+	ctx, d := app.withDeferred(context.Background())
 
 	var mu sync.Mutex
 	var ran []string
@@ -74,11 +74,11 @@ func TestDeferCollectionAndFlush(t *testing.T) {
 	app.Defer(ctx, rec("named-old"), DeferName("n"))
 	app.Defer(ctx, rec("named-new"), DeferName("n"))
 	app.Defer(ctx, rec("forgotten"), DeferName("gone"))
-	app.Defer(ctx, rec("always"), DeferAlways)
-	d.Forget("gone")
+	app.Defer(ctx, rec("always"), DeferAlways())
+	d.forget("gone")
 
-	if d.Len() != 3 {
-		t.Fatalf("Len = %d, want 3", d.Len())
+	if d.len() != 3 {
+		t.Fatalf("Len = %d, want 3", d.len())
 	}
 	mu.Lock()
 	if len(ran) != 0 {
@@ -86,7 +86,7 @@ func TestDeferCollectionAndFlush(t *testing.T) {
 	}
 	mu.Unlock()
 
-	app.Flush(d, false)
+	app.flush(d, false)
 	if err := app.WaitDeferred(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -94,18 +94,18 @@ func TestDeferCollectionAndFlush(t *testing.T) {
 	if strings.Join(ran, ",") != "always,named-new,plain" {
 		t.Errorf("ran = %v", ran)
 	}
-	if d.Len() != 0 {
+	if d.len() != 0 {
 		t.Error("Flush should empty the collection")
 	}
 }
 
 func TestFlushFailedRunsOnlyAlways(t *testing.T) {
 	app := mustCreate(t, newBuilder(t))
-	ctx, d := app.WithDeferred(context.Background())
+	ctx, d := app.withDeferred(context.Background())
 	var n atomic.Int32
 	app.Defer(ctx, func(context.Context) error { n.Add(1); return nil })
-	app.Defer(ctx, func(context.Context) error { n.Add(10); return nil }, DeferAlways)
-	app.Flush(d, true)
+	app.Defer(ctx, func(context.Context) error { n.Add(10); return nil }, DeferAlways())
+	app.flush(d, true)
 	if err := app.WaitDeferred(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestFlushFailedRunsOnlyAlways(t *testing.T) {
 func TestNestedDefer(t *testing.T) {
 	// Source: DeferredCallbackTest::test_callbacks_deferred_within_a_deferred_callback_are_invoked
 	app := mustCreate(t, newBuilder(t))
-	ctx, d := app.WithDeferred(context.Background())
+	ctx, d := app.withDeferred(context.Background())
 	var mu sync.Mutex
 	var result []string
 	done := make(chan struct{})
@@ -134,7 +134,7 @@ func TestNestedDefer(t *testing.T) {
 		})
 		return nil
 	})
-	app.Flush(d, false)
+	app.flush(d, false)
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
@@ -269,4 +269,30 @@ func (r *syncRec) messages() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return slices.Clone(r.msgs)
+}
+
+func TestForgetDeferred(t *testing.T) {
+	app := mustCreate(t, newBuilder(t).WithDeferWorkers(1))
+	ctx, d := app.withDeferred(context.Background())
+	var ran atomic.Int32
+	app.Defer(ctx, func(context.Context) error { ran.Add(1); return nil }, DeferName("report"))
+	app.Defer(ctx, func(context.Context) error { ran.Add(10); return nil })
+	app.ForgetDeferred(ctx, "report")
+	app.ForgetDeferred(context.Background(), "report") // outside a request: no-op
+	app.flush(d, false)
+	if err := app.WaitDeferred(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := ran.Load(); got != 10 {
+		t.Errorf("ran = %d, want only the unnamed callback (10)", got)
+	}
+}
+
+func TestShutdownTimeoutOption(t *testing.T) {
+	if got := mustCreate(t, newBuilder(t)).shutdownTimeout; got != defaultShutdownTimeout {
+		t.Errorf("default = %v, want %v", got, defaultShutdownTimeout)
+	}
+	if got := mustCreate(t, newBuilder(t).WithShutdownTimeout(3*time.Second)).shutdownTimeout; got != 3*time.Second {
+		t.Errorf("WithShutdownTimeout(3s) = %v", got)
+	}
 }

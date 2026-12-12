@@ -54,6 +54,8 @@ err := app.Serve(ctx, foundation.ServeOptions{
 })
 ```
 
+The shutdown timeout defaults to 10 seconds. Set it for the whole application, console commands included, with `Builder.WithShutdownTimeout`; `ServeOptions.ShutdownTimeout` overrides it for one server.
+
 ## Static files
 
 Files in `public/` are not served automatically. Serve them with a route, or (better in production) from a reverse proxy or CDN:

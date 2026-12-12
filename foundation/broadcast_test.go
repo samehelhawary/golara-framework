@@ -30,7 +30,7 @@ type tenant struct{ ID string }
 // config/broadcasting.php.
 func TestBroadcastWiring(t *testing.T) {
 	env := map[string]string{"BROADCAST_CONNECTION": "log", "QUEUE_CONNECTION": "sync"}
-	app := mustCreate(t, Configure(BasePath(t.TempDir())).
+	app := mustCreate(t, Configure(UseBasePath(t.TempDir())).
 		WithEnvLookup(func(k string) (string, bool) { v, ok := env[k]; return v, ok }).
 		WithRouting(func(r *routing.Router) {
 			routing.Bind(r, "tenant", func(_ *http.Ctx, b routing.Binding) (*tenant, error) {
@@ -89,7 +89,7 @@ func TestBroadcastWiring(t *testing.T) {
 }
 
 func TestBroadcastDefaultConfig(t *testing.T) {
-	app := mustCreate(t, Configure(BasePath(t.TempDir())).WithEnvLookup(noEnv))
+	app := mustCreate(t, Configure(UseBasePath(t.TempDir())).WithEnvLookup(noEnv))
 	if app.Broadcast().DefaultDriver() != "null" {
 		t.Errorf("default = %q", app.Broadcast().DefaultDriver())
 	}

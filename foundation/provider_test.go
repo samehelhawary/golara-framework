@@ -22,7 +22,7 @@ type orderedProvider struct {
 	tr   *trace
 }
 
-func (p *orderedProvider) Register(*App) error {
+func (p *orderedProvider) Register(context.Context, *App) error {
 	p.tr.add("register:" + p.name)
 	return nil
 }
@@ -59,7 +59,7 @@ func TestProviderOrderAndCallbacks(t *testing.T) {
 	if err := app.Booted(func(*App) error { ran = true; return nil }); err != nil || !ran {
 		t.Error("Booted after boot should run immediately")
 	}
-	if err := app.Register(&providerA{}); !stderrors.Is(err, ErrBooted) {
+	if err := app.Register(context.Background(), &providerA{}); !stderrors.Is(err, ErrBooted) {
 		t.Errorf("Register after boot = %v, want ErrBooted", err)
 	}
 }
@@ -78,8 +78,8 @@ func TestProviderRegisteredOncePerType(t *testing.T) {
 
 func TestProviderFuncsAreDistinct(t *testing.T) {
 	n := 0
-	f1 := ProviderFunc(func(*App) error { n++; return nil })
-	f2 := ProviderFunc(func(*App) error { n++; return nil })
+	f1 := ProviderFunc(func(context.Context, *App) error { n++; return nil })
+	f2 := ProviderFunc(func(context.Context, *App) error { n++; return nil })
 	mustCreate(t, newBuilder(t).WithProviders(f1, f2))
 	if n != 2 {
 		t.Errorf("ran %d provider funcs, want 2", n)
@@ -90,13 +90,15 @@ func TestProviderFuncsAreDistinct(t *testing.T) {
 // adds callbacks from inside a provider.
 type nestedProvider struct{ tr *trace }
 
-func (p *nestedProvider) Register(app *App) error {
+func (p *nestedProvider) Register(ctx context.Context, app *App) error {
 	p.tr.add("register:outer")
-	app.Booting(func(*App) error { p.tr.add("booting:outer"); return nil })
+	if err := app.Booting(func(*App) error { p.tr.add("booting:outer"); return nil }); err != nil {
+		return err
+	}
 	if err := app.Booted(func(*App) error { p.tr.add("booted:outer"); return nil }); err != nil {
 		return err
 	}
-	return app.Register(&providerB{orderedProvider{"inner", p.tr}})
+	return app.Register(ctx, &providerB{orderedProvider{"inner", p.tr}})
 }
 
 func TestNestedProviderRegistration(t *testing.T) {
@@ -111,7 +113,7 @@ func TestNestedProviderRegistration(t *testing.T) {
 // singletonProvider registers a singleton that boot resolves.
 type singletonProvider struct{ built *int }
 
-func (p *singletonProvider) Register(app *App) error {
+func (p *singletonProvider) Register(_ context.Context, app *App) error {
 	container.Singleton(app.Container(), func(container.Resolver) (*service, error) {
 		*p.built++
 		return &service{}, nil
@@ -141,7 +143,7 @@ type lazyProvider struct {
 	skip  bool
 }
 
-func (p *lazyProvider) Register(app *App) error {
+func (p *lazyProvider) Register(_ context.Context, app *App) error {
 	if p.skip {
 		return nil
 	}
@@ -176,8 +178,8 @@ func TestDeferredProviderIsLazy(t *testing.T) {
 
 type bootFail struct{ err error }
 
-func (p *bootFail) Register(*App) error              { return nil }
-func (p *bootFail) Boot(context.Context, *App) error { return p.err }
+func (p *bootFail) Register(context.Context, *App) error { return nil }
+func (p *bootFail) Boot(context.Context, *App) error     { return p.err }
 
 func TestBootErrorNamesProvider(t *testing.T) {
 	_, err := newBuilder(t).WithProviders(&bootFail{err: stderrors.New("db down")}).Create()
@@ -192,7 +194,7 @@ type benchProvider struct{ i int }
 type benchSvcA struct{ n int }
 type benchSvcB struct{ a *benchSvcA }
 
-func (p benchProvider) Register(app *App) error {
+func (p benchProvider) Register(_ context.Context, app *App) error {
 	name := fmt.Sprint(p.i)
 	c := app.Container()
 	container.Singleton(c, func(container.Resolver) (*benchSvcA, error) {
@@ -263,9 +265,31 @@ func BenchmarkBoot20Providers(b *testing.B) {
 	base := b.TempDir()
 	providers := twentyProviders()
 	for b.Loop() {
-		_, err := Configure(BasePath(base)).WithEnvLookup(noEnv).WithProviders(providers...).Create()
+		_, err := Configure(UseBasePath(base)).WithEnvLookup(noEnv).WithProviders(providers...).Create()
 		if err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func TestBootingAfterBootIsRefused(t *testing.T) {
+	app := mustCreate(t, newBuilder(t))
+	if err := app.Booting(func(*App) error { return nil }); !stderrors.Is(err, ErrBooted) {
+		t.Errorf("Booting after boot = %v, want ErrBooted", err)
+	}
+}
+
+func TestProviderGetsCreateContext(t *testing.T) {
+	type key struct{}
+	var got any
+	_, err := newBuilder(t).WithProviders(ProviderFunc(func(ctx context.Context, _ *App) error {
+		got = ctx.Value(key{})
+		return nil
+	})).CreateContext(context.WithValue(context.Background(), key{}, "v"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "v" {
+		t.Errorf("provider ctx value = %v, want the CreateContext value", got)
 	}
 }

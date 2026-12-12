@@ -11,7 +11,7 @@ import (
 
 func TestMailWiring(t *testing.T) {
 	env := map[string]string{"MAIL_MAILER": "array", "MAIL_FROM_ADDRESS": "app@example.com", "MAIL_FROM_NAME": "App", "APP_NAME": "Shop", "APP_URL": "https://shop.test"}
-	app := mustCreate(t, Configure(BasePath(t.TempDir())).
+	app := mustCreate(t, Configure(UseBasePath(t.TempDir())).
 		WithEnvLookup(func(k string) (string, bool) { v, ok := env[k]; return v, ok }))
 	t.Cleanup(func() { _ = app.Shutdown(context.Background()) })
 

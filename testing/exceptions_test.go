@@ -26,7 +26,7 @@ func exceptionRoutes(r *routing.Router) {
 // (withoutExceptionHandling rethrows; withExceptionHandling restores).
 func TestWithoutExceptionHandling(t *stdtesting.T) {
 	app := NewApp(t, func() *foundation.Builder {
-		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(exceptionRoutes)
+		return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(exceptionRoutes)
 	})
 	f := record(t)
 	app.t = f

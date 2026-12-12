@@ -26,7 +26,7 @@ import (
 // App returns the application builder. RunConsole, Create and the
 // testing package's NewApp boot it.
 func App() *foundation.Builder {
-	return foundation.Configure(foundation.BasePath(BasePath())).
+	return foundation.Configure(foundation.UseBasePath(BasePath())).
 		WithProviders(Providers()...).
 		WithConfig(config.Configure).
 		WithRouting(func(r *routing.Router) {

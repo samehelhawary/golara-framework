@@ -22,7 +22,7 @@ func GlobalHeader() http.Middleware {
 func middlewareApp(t *stdtesting.T) *App {
 	t.Helper()
 	return NewApp(t, func() *foundation.Builder {
-		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).
+		return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv).
 			WithMiddleware(func(m *foundation.Middleware) {
 				m.Prepend(GlobalHeader())
 				m.Alias("guard", routing.Simple(func(http.Handler) http.Handler {

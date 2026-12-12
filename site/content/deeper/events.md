@@ -28,7 +28,7 @@ Register listeners on the application's dispatcher, typically in a provider's `B
 ```go group=events
 type EventServiceProvider struct{}
 
-func (EventServiceProvider) Register(app *foundation.App) error { return nil }
+func (EventServiceProvider) Register(ctx context.Context, app *foundation.App) error { return nil }
 
 func (EventServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
 	d := app.Events()

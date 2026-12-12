@@ -95,7 +95,7 @@ func serve(args []string) error {
 			return err
 		}
 		defer os.RemoveAll(dir)
-		app, err := foundation.Configure(foundation.BasePath(dir)).
+		app, err := foundation.Configure(foundation.UseBasePath(dir)).
 			WithRouting(func(r *routing.Router) {
 				r.Get("/", func(c *http.Ctx) error { return c.String(200, body) })
 			}).Create()

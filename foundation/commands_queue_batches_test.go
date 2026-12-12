@@ -60,9 +60,9 @@ func batchesApp(t *testing.T) *App {
 	if err := os.WriteFile(db, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	b := Configure(BasePath(dir)).WithEnvLookup(lookupOf(map[string]string{
+	b := Configure(UseBasePath(dir)).WithEnvLookup(lookupOf(map[string]string{
 		"DB_DATABASE": db, "QUEUE_BATCHING_DRIVER": "database",
-	})).InConsole()
+	})).inConsole()
 	withMemoryQueue(b)
 	app := mustCreate(t, b)
 	t.Cleanup(func() { _ = app.DB().Close() })

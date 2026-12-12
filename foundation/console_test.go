@@ -21,7 +21,7 @@ import (
 // consoleApp boots an application in t.TempDir() with no process env.
 func consoleApp(t *testing.T, configure ...func(b *Builder)) *App {
 	t.Helper()
-	b := Configure(BasePath(t.TempDir())).WithEnvLookup(noEnv).InConsole()
+	b := Configure(UseBasePath(t.TempDir())).WithEnvLookup(noEnv).inConsole()
 	for _, fn := range configure {
 		fn(b)
 	}
@@ -68,7 +68,7 @@ func TestRunConsole(t *testing.T) {
 	base := t.TempDir()
 	run := func(args ...string) (string, string, int) {
 		var out, errOut bytes.Buffer
-		code := Configure(BasePath(base)).WithEnvLookup(noEnv).
+		code := Configure(UseBasePath(base)).WithEnvLookup(noEnv).
 			runConsole(context.Background(), args, strings.NewReader(""), &out, &errOut)
 		return out.String(), errOut.String(), code
 	}
@@ -88,7 +88,7 @@ func TestRunConsole(t *testing.T) {
 
 	// A boot error is printed and returns 1.
 	var errOut bytes.Buffer
-	code = Configure(BasePath(base)).WithEnvLookup(noEnv).
+	code = Configure(UseBasePath(base)).WithEnvLookup(noEnv).
 		WithConfig(func(*config.Repository) error { return stderrors.New("bad config") }).
 		runConsole(context.Background(), []string{"env"}, strings.NewReader(""), &bytes.Buffer{}, &errOut)
 	if code != 1 || !strings.Contains(errOut.String(), "bad config") {
@@ -98,7 +98,7 @@ func TestRunConsole(t *testing.T) {
 
 func TestRunConsoleReportsShutdownError(t *testing.T) {
 	var errOut bytes.Buffer
-	code := Configure(BasePath(t.TempDir())).WithEnvLookup(noEnv).
+	code := Configure(UseBasePath(t.TempDir())).WithEnvLookup(noEnv).
 		Booted(func(a *App) error {
 			a.Terminating(func(context.Context) error { return stderrors.New("cleanup failed") })
 			return nil
@@ -285,7 +285,7 @@ func TestMaintenanceArrayDriver(t *testing.T) {
 		t.Error("array driver wrote a file")
 	}
 
-	bad := Configure(BasePath(t.TempDir())).WithEnvLookup(noEnv).
+	bad := Configure(UseBasePath(t.TempDir())).WithEnvLookup(noEnv).
 		WithConfig(func(r *config.Repository) error { return r.Set("app.maintenance.driver", "nope") })
 	if _, err := bad.Create(); err == nil {
 		t.Error("unknown maintenance driver did not fail Create")
@@ -328,7 +328,7 @@ func TestKeyGenerate(t *testing.T) {
 	t.Run("writes the env file", func(t *testing.T) {
 		base := t.TempDir()
 		writeFile(t, filepath.Join(base, ".env"), "APP_NAME=Demo\nAPP_KEY=\nAPP_DEBUG=true\n")
-		a := mustCreate(t, Configure(BasePath(base)).WithEnvLookup(noEnv))
+		a := mustCreate(t, Configure(UseBasePath(base)).WithEnvLookup(noEnv))
 		out, code := call(t, a, "key:generate")
 		if code != 0 {
 			t.Fatalf("code %d: %s", code, out)
@@ -343,7 +343,7 @@ func TestKeyGenerate(t *testing.T) {
 	t.Run("no APP_KEY line", func(t *testing.T) {
 		base := t.TempDir()
 		writeFile(t, filepath.Join(base, ".env"), "APP_NAME=Demo\n")
-		a := mustCreate(t, Configure(BasePath(base)).WithEnvLookup(noEnv))
+		a := mustCreate(t, Configure(UseBasePath(base)).WithEnvLookup(noEnv))
 		out, code := call(t, a, "key:generate")
 		if code != 1 {
 			t.Errorf("code = %d", code)
@@ -354,7 +354,7 @@ func TestKeyGenerate(t *testing.T) {
 	t.Run("production needs force", func(t *testing.T) {
 		base := t.TempDir()
 		writeFile(t, filepath.Join(base, ".env"), "APP_ENV=production\nAPP_KEY=base64:old\n")
-		a := mustCreate(t, Configure(BasePath(base)).WithEnvLookup(noEnv))
+		a := mustCreate(t, Configure(UseBasePath(base)).WithEnvLookup(noEnv))
 
 		out, code := call(t, a, "key:generate")
 		if code != 0 {

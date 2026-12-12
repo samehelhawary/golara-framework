@@ -18,7 +18,7 @@ func noEnv(string) (string, bool) { return "", false }
 func newApp(t *stdtesting.T, opts ...gtest.Option) *gtest.App {
 	t.Helper()
 	build := func() *foundation.Builder {
-		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).
+		return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv).
 			WithBindings(func(c *container.Container) {
 				if err := RegisterDI(c); err != nil {
 					t.Fatal(err)
@@ -128,7 +128,7 @@ func (noUsers) RehashPasswordIfRequired(context.Context, auth.Authenticatable, a
 func TestLaterBindingsReplaceGeneratedOnes(t *stdtesting.T) {
 	own := &Clock{N: -1}
 	build := func() *foundation.Builder {
-		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).
+		return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv).
 			WithBindings(func(c *container.Container) {
 				if err := RegisterDI(c); err != nil {
 					t.Fatal(err)
@@ -147,7 +147,7 @@ func TestLaterBindingsReplaceGeneratedOnes(t *stdtesting.T) {
 // through the container, not by calling the generated factory.
 func TestLaterBindingsReachSamePackageDependents(t *stdtesting.T) {
 	build := func() *foundation.Builder {
-		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).
+		return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv).
 			WithBindings(func(c *container.Container) {
 				if err := RegisterDI(c); err != nil {
 					t.Fatal(err)

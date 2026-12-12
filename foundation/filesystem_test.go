@@ -17,7 +17,7 @@ import (
 // local disk and its routes) and config/filesystems.php.
 func TestFilesystemWiring(t *testing.T) {
 	ctx := context.Background()
-	app := mustCreate(t, Configure(BasePath(t.TempDir())).
+	app := mustCreate(t, Configure(UseBasePath(t.TempDir())).
 		WithEnvLookup(lookupOf(map[string]string{"APP_KEY": testAppKey, "APP_URL": "http://app.test"})).
 		WithConfig(func(r *config.Repository) error {
 			return r.Set("cache.stores.disk", map[string]any{"driver": "storage", "disk": "local", "path": "framework/cache"})
@@ -82,7 +82,7 @@ func TestFilesystemWiring(t *testing.T) {
 }
 
 func TestFilesystemServedConflict(t *testing.T) {
-	_, err := Configure(BasePath(t.TempDir())).WithEnvLookup(noEnv).
+	_, err := Configure(UseBasePath(t.TempDir())).WithEnvLookup(noEnv).
 		WithConfig(func(r *config.Repository) error {
 			return r.Set("filesystems.disks.public.serve", true)
 		}).Create()

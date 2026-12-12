@@ -12,13 +12,16 @@ import (
 	"github.com/samehelhawary/golara-framework/schedule"
 )
 
-// WithSchedule adds a function that defines scheduled tasks, the source
-// framework's withSchedule. It runs once the application has booted.
-func (b *Builder) WithSchedule(fn func(s *schedule.Schedule)) *Builder {
-	return b.Booted(func(a *App) error {
-		fn(a.Schedule())
-		return nil
-	})
+// WithSchedule adds functions that define scheduled tasks, the source
+// framework's withSchedule. They run once the application has booted.
+func (b *Builder) WithSchedule(fns ...func(s *schedule.Schedule)) *Builder {
+	for _, fn := range fns {
+		b.Booted(func(a *App) error {
+			fn(a.Schedule())
+			return nil
+		})
+	}
+	return b
 }
 
 // Schedule returns the application's schedule.

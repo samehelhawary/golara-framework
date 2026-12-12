@@ -937,7 +937,7 @@ func TestPolicyMakeModel(t *testing.T) {
 func TestProviderMake(t *testing.T) {
 	e := newEnv(t)
 	e.ok("make:provider", "FooServiceProvider")
-	e.has("app/providers/foo_service_provider.go", "package providers", "Register(app *foundation.App) error",
+	e.has("app/providers/foo_service_provider.go", "package providers", "Register(ctx context.Context, app *foundation.App) error",
 		"Boot(ctx context.Context, app *foundation.App) error")
 	// Without bootstrap/providers.go nothing else is written.
 	if _, err := os.Stat(filepath.Join(e.base, "bootstrap")); err == nil {

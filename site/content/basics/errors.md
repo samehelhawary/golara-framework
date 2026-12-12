@@ -51,7 +51,7 @@ type PaymentDeclinedError struct{ Reason string }
 func (e *PaymentDeclinedError) Error() string { return "payment declined: " + e.Reason }
 
 func App() *foundation.Builder {
-	return foundation.Configure(foundation.BasePath(".")).
+	return foundation.Configure(foundation.UseBasePath(".")).
 		WithExceptions(func(h *errors.Handler) {
 			http.Render(h, func(c *http.Ctx, err *PaymentDeclinedError) error {
 				return c.JSON(402, map[string]string{"message": err.Reason})

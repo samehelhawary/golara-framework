@@ -98,7 +98,7 @@ func authTestApp(t *stdtesting.T) (*App, *memUsers) {
 		auth.NewGenericUser(map[string]any{"id": 2, "email": "abigail@example.com", "password": "other"}),
 	}}
 	app := NewApp(t, func() *foundation.Builder {
-		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(authRoutes)
+		return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(authRoutes)
 	}, Config("app.key", testKey), Config("auth.timebox_duration", 0),
 		Config("auth.providers", map[string]any{"users": map[string]any{"driver": "mem"}}),
 		Config("auth.guards", map[string]any{

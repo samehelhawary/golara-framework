@@ -35,6 +35,7 @@ import (
 	"github.com/samehelhawary/golara-framework/hash"
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/image"
+	"github.com/samehelhawary/golara-framework/internal/appdefault"
 	"github.com/samehelhawary/golara-framework/queue"
 	"github.com/samehelhawary/golara-framework/redis"
 	"github.com/samehelhawary/golara-framework/session"
@@ -42,15 +43,14 @@ import (
 	"github.com/samehelhawary/golara-framework/support/str"
 )
 
-// Version overrides the framework version reported by App.Version and
-// FrameworkVersion, set with
-// -ldflags "-X github.com/samehelhawary/golara-framework/foundation.Version=v1.2.3".
-// Code that shows the version should call FrameworkVersion: Version itself
-// is empty unless it was set at build time.
+// VersionOverride replaces, when it is set, the framework version reported
+// by FrameworkVersion and App.Version. Set it at build time with
+// -ldflags "-X github.com/samehelhawary/golara-framework/foundation.VersionOverride=v1.2.3".
 // When it is empty, the version is the one of the framework module the
 // application was built with, from its build info ("(devel)" when the
-// framework is the main module or replaced by a local directory).
-var Version string
+// framework is the main module or replaced by a local directory). Code that
+// shows the version calls FrameworkVersion.
+var VersionOverride string
 
 // moduleVersion is the framework module's version in the build info.
 var moduleVersion = sync.OnceValue(func() string {
@@ -80,11 +80,11 @@ var moduleVersion = sync.OnceValue(func() string {
 })
 
 // FrameworkVersion returns the framework version, as App.Version does:
-// Version when it is set, otherwise the framework module's version from the
-// build info. Read it instead of Version, which is only the override.
+// VersionOverride when it is set, otherwise the framework module's version
+// from the build info.
 func FrameworkVersion() string {
-	if Version != "" {
-		return Version
+	if VersionOverride != "" {
+		return VersionOverride
 	}
 	return moduleVersion()
 }
@@ -120,8 +120,10 @@ type App struct {
 	terminating []func(context.Context) error
 
 	deferPool *deferPool
-	shutdown  sync.Once
-	shutErr   error
+	// shutdownTimeout bounds RunConsole's and Serve's graceful shutdown.
+	shutdownTimeout time.Duration
+	shutdown        sync.Once
+	shutErr         error
 
 	maintenance maintenance.Mode
 	events      *events.Dispatcher
@@ -249,8 +251,8 @@ func (a *App) RunningUnitTests() bool { return a.envName == "testing" }
 // The console kernel sets it; APP_RUNNING_IN_CONSOLE=true forces it on.
 func (a *App) RunningInConsole() bool { return a.console.Load() }
 
-// SetRunningInConsole marks the application as running a console command.
-func (a *App) SetRunningInConsole(v bool) { a.console.Store(v) }
+// setRunningInConsole marks the application as running a console command.
+func (a *App) setRunningInConsole(v bool) { a.console.Store(v) }
 
 // IsDebug reports whether debug mode is on (config app.debug).
 func (a *App) IsDebug() bool { return config.Get[bool](a.config, "app.debug") }
@@ -315,8 +317,15 @@ var defaultApp atomic.Pointer[App]
 // in parallel when they rely on it.
 func Default() *App { return defaultApp.Load() }
 
-// SetDefault replaces the default application. Create calls it.
-func SetDefault(app *App) { defaultApp.Store(app) }
+// setDefault replaces the default application. Create calls it.
+func setDefault(app *App) { defaultApp.Store(app) }
+
+func init() {
+	appdefault.Set = func(app any) {
+		a, _ := app.(*App)
+		setDefault(a)
+	}
+}
 
 func runningInConsoleFromEnv(e *env.Env) bool {
 	if v, ok := e.Get("APP_RUNNING_IN_CONSOLE"); ok {

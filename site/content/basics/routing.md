@@ -29,7 +29,7 @@ func Web(r *routing.Router) {
 }
 
 func App() *foundation.Builder {
-	return foundation.Configure(foundation.BasePath(".")).WithRouting(Web)
+	return foundation.Configure(foundation.UseBasePath(".")).WithRouting(Web)
 }
 ```
 

@@ -25,7 +25,7 @@ import (
 // right after them, so a route error fails Create. It is the equivalent of
 // the source framework's withRouting and withMiddleware.
 //
-//	foundation.Configure(foundation.BasePath(dir)).
+//	foundation.Configure(foundation.UseBasePath(dir)).
 //		WithRouting(func(r *routing.Router) {
 //			r.Get("/", home).As("home")
 //		})
@@ -85,7 +85,8 @@ type ServeOptions struct {
 	// Addr is the listen address. The default is ":8000", like the source
 	// framework's serve command.
 	Addr string
-	// ShutdownTimeout bounds the graceful shutdown. The default is 10s.
+	// ShutdownTimeout bounds the graceful shutdown. The default is the
+	// application's, set with Builder.WithShutdownTimeout (10 seconds).
 	ShutdownTimeout time.Duration
 	// Server, when set, is used as the base server; its Handler and Addr
 	// are overwritten.
@@ -106,7 +107,10 @@ func (a *App) Serve(ctx context.Context, opts ServeOptions) error {
 		opts.Addr = ":8000"
 	}
 	if opts.ShutdownTimeout <= 0 {
-		opts.ShutdownTimeout = 10 * time.Second
+		opts.ShutdownTimeout = a.shutdownTimeout
+	}
+	if opts.ShutdownTimeout <= 0 {
+		opts.ShutdownTimeout = defaultShutdownTimeout
 	}
 	if len(opts.Signals) == 0 {
 		opts.Signals = []os.Signal{os.Interrupt, syscall.SIGTERM}
