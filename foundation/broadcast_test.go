@@ -2,6 +2,7 @@ package foundation
 
 import (
 	"context"
+	"fmt"
 	stdhttp "net/http"
 	"net/http/httptest"
 	"net/url"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/samehelhawary/golara-framework/broadcast"
 	"github.com/samehelhawary/golara-framework/container"
+	"github.com/samehelhawary/golara-framework/database/strata"
 	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/routing"
@@ -71,6 +73,45 @@ func TestBroadcastWiring(t *testing.T) {
 	}
 	if msgs := rec.Messages(); len(msgs) != 1 || msgs[0].Channels[0] != "private-tenants.1" {
 		t.Errorf("broadcasts = %+v", msgs)
+	}
+
+	// Strata model broadcasts go through the manager too: booting the
+	// application installs the broadcaster, which delivers on the
+	// manager of the application in ctx.
+	installed := strata.SetModelBroadcaster(nil)
+	if installed == nil {
+		t.Fatal("booting the application did not install the model broadcaster")
+	}
+	strata.SetModelBroadcaster(installed)
+	ctx := WithApp(context.Background(), app)
+	type post struct {
+		ID    int    `json:"id"`
+		Title string `json:"title"`
+	}
+	if err := installed(ctx, strata.ModelBroadcast{
+		Event: strata.Created, Name: "PostCreated", Channels: []string{"private-Post.7", "posts"},
+		Model: &post{ID: 7, Title: "Hi"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := installed(ctx, strata.ModelBroadcast{
+		Event: strata.Updated, Name: "post.saved", Channels: []string{"posts"},
+		Payload: map[string]any{"id": 7}, AfterCommit: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	msgs := rec.Messages()
+	if len(msgs) != 3 {
+		t.Fatalf("broadcasts = %+v", msgs)
+	}
+	created, saved := msgs[1], msgs[2]
+	model, _ := created.Payload["model"].(map[string]any)
+	if created.Event != "PostCreated" || strings.Join(created.Channels, ",") != "private-Post.7,posts" ||
+		fmt.Sprint(model["id"]) != "7" || model["title"] != "Hi" {
+		t.Errorf("model broadcast = %+v", created)
+	}
+	if saved.Event != "post.saved" || fmt.Sprint(saved.Payload["id"]) != "7" || saved.Payload["model"] != nil {
+		t.Errorf("custom payload broadcast = %+v", saved)
 	}
 
 	// The auth route binds the channel parameter through the router.

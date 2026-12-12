@@ -82,23 +82,22 @@ func CreateRandomStringsUsing(factory func(length int) string) {
 
 // CreateRandomStringsUsingSequence makes Random return the given sequence
 // in order. Indexes missing from the map, and calls past the end, use
-// whenMissing, or a real random string when whenMissing is nil.
+// whenMissing, or a real random string when whenMissing is nil. Every call
+// moves to the next index, also past a gap filled by whenMissing (the
+// source framework stays at the gap when given a whenMissing).
 func CreateRandomStringsUsingSequence(sequence map[int]string, whenMissing func(length int) string) {
 	var next atomic.Int64
 
 	if whenMissing == nil {
 		whenMissing = func(length int) string {
-			next.Add(1)
-
 			return secureRandom(length)
 		}
 	}
 
 	CreateRandomStringsUsing(func(length int) string {
-		i := int(next.Load())
-		if s, ok := sequence[i]; ok {
-			next.Add(1)
-
+		// Each call claims one index, so concurrent callers never get
+		// the same entry and a gap is passed after one whenMissing.
+		if s, ok := sequence[int(next.Add(1)-1)]; ok {
 			return s
 		}
 
@@ -317,16 +316,12 @@ func CreateUUIDsUsingSequence(sequence map[int]uuid.UUID, whenMissing func() uui
 
 	if whenMissing == nil {
 		whenMissing = func() uuid.UUID {
-			next.Add(1)
-
 			return uuid.New()
 		}
 	}
 
 	CreateUUIDsUsing(func() uuid.UUID {
-		if u, ok := sequence[int(next.Load())]; ok {
-			next.Add(1)
-
+		if u, ok := sequence[int(next.Add(1)-1)]; ok {
 			return u
 		}
 
@@ -414,16 +409,12 @@ func CreateULIDsUsingSequence(sequence map[int]ulid.ULID, whenMissing func() uli
 
 	if whenMissing == nil {
 		whenMissing = func() ulid.ULID {
-			next.Add(1)
-
 			return ulid.Make()
 		}
 	}
 
 	CreateULIDsUsing(func() ulid.ULID {
-		if u, ok := sequence[int(next.Load())]; ok {
-			next.Add(1)
-
+		if u, ok := sequence[int(next.Add(1)-1)]; ok {
 			return u
 		}
 

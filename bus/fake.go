@@ -95,7 +95,7 @@ func Fake(t TB, d *Dispatcher, opts ...FakeOption) *BusFake {
 		o(f)
 	}
 	if d == nil {
-		t.Errorf("bus: no dispatcher to fake (pass one or call bus.Use)")
+		t.Errorf("bus: no dispatcher to fake (pass one or call bus.SetDefault)")
 		return f
 	}
 	prev := d.fake.Swap(f)

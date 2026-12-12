@@ -220,7 +220,7 @@ func (j SendQueuedNotifications) resolveNotifiable(ctx context.Context) (any, er
 
 // ErrNoManager is returned when a queued notification runs without a
 // default manager (see SetDefault).
-var ErrNoManager = errors.New("notify: no notification manager (see notify.Use)")
+var ErrNoManager = errors.New("notify: no notification manager (see notify.SetDefault)")
 
 // Handle sends the notification (the source framework's
 // SendQueuedNotifications::handle, which calls sendNow).

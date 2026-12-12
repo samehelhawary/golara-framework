@@ -77,7 +77,7 @@ A builder holds its clauses, so use `Clone()` to start several queries from one.
 
 ### Typed results
 
-`query.ScanWith` converts each record, and `query.Scan` uses a type's `ScanRecord` method (which `golara gen models` writes for Strata models):
+`query.ScanWith` converts each record with a function. `query.Scan` and `query.ScanOne` use a `ScanRecord(database.Record) error` method that you write on the type. To load Strata models, use `strata.Query` instead.
 
 ```go
 type UserRow struct {

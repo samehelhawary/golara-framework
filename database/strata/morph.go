@@ -58,9 +58,9 @@ type morphModel interface {
 }
 
 // morphTypeLoad is what a MorphTo eager load applies to the query of one
-// type: the nested loads shared by every type, the type's own (from
-// MorphWith), its constraint (from MorphConstrain) and its relation
-// counts (from MorphWithCount).
+// type: the nested loads shared by every type, and the type's own loads,
+// constraint and relation counts (the With, Constrain and Count of
+// MorphTypes).
 type morphTypeLoad struct {
 	nested    []any
 	without   []string

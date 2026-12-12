@@ -59,12 +59,15 @@ type ConnectionConfig struct {
 	Timeout     time.Duration // timeout: the dial timeout, in seconds
 	ReadTimeout time.Duration // read_timeout, in seconds
 	ClientName  string        // name: CLIENT SETNAME
-	MaxRetries  int           // max_retries; 0 keeps the client's default
+	// MaxRetries is how often a failed command is retried: 0 keeps the
+	// client's default and a negative value disables retries. A
+	// configured max_retries of 0 means no retries, as in the source
+	// framework, so ParseConnectionConfig reads it as -1.
+	MaxRetries  int
 	BackoffBase time.Duration // backoff_base, in milliseconds
 	BackoffCap  time.Duration // backoff_cap, in milliseconds
 	PoolSize    int           // pool_size (a Go addition)
 	Options     map[string]any
-	hasRetries  bool
 
 	// Sentinels are the host:port of the Redis Sentinel nodes: the
 	// connection's "sentinels" list, or the predis-style list given as
@@ -200,7 +203,9 @@ func ParseConnectionConfig(name string, raw, shared map[string]any) (ConnectionC
 		if c.MaxRetries, err = toInt(v); err != nil {
 			return ConnectionConfig{}, fmt.Errorf("redis: connection [%s]: max_retries: %w", name, err)
 		}
-		c.hasRetries = true
+		if c.MaxRetries <= 0 {
+			c.MaxRetries = -1
+		}
 	}
 	durs := []struct {
 		key  string

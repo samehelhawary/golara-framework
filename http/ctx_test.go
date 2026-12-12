@@ -237,9 +237,8 @@ func TestUploadEdgeCases(t *testing.T) {
 	}
 
 	// Temp files of large uploads are removed on release.
-	old := DefaultMaxMemory
-	DefaultMaxMemory = 1
-	t.Cleanup(func() { DefaultMaxMemory = old })
+	old := SetDefaultMaxMemory(1)
+	t.Cleanup(func() { SetDefaultMaxMemory(old) })
 	big := multipartReq(t, nil, map[string][]string{"f": {"big.txt"}}, strings.Repeat("x", 4096))
 	bigCtx := acquireCtx(newRecorder(), big)
 	if !bigCtx.HasFile("f") {

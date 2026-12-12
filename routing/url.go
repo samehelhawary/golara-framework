@@ -1001,13 +1001,13 @@ func keepByte(c byte, keepSyntax bool) bool {
 // ----- signed URLs -----
 
 // SignedRoute returns an absolute URL to a named route with a signature
-// query parameter, which HasValidSignature verifies.
+// query parameter, which VerifySignature verifies.
 func (u URL) SignedRoute(name string, params ...any) (string, error) {
 	return u.signed(name, nil, true, params)
 }
 
 // SignedRoutePath is SignedRoute without scheme and host. Verify it with
-// HasValidSignature(c, false).
+// VerifySignature(c, Relative()).
 func (u URL) SignedRoutePath(name string, params ...any) (string, error) {
 	return u.signed(name, nil, false, params)
 }

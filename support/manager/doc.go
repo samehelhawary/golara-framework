@@ -3,9 +3,9 @@
 // base classes.
 //
 // A Manager creates named drivers lazily through registered factories and
-// caches them. Cache, queue, mail, filesystem and the other driver-based
-// packages build on it. It lives in support, not foundation, so those
-// packages do not import the application layer.
+// caches them. The hash, image, queue and session managers and the
+// maintenance mode drivers build on it. It lives in support, not
+// foundation, so those packages do not import the application layer.
 //
 // There are two ways to resolve a name:
 //

@@ -28,3 +28,32 @@ func TestContextScopedGenerators(t *testing.T) {
 		t.Error("a context without factories must use the default generators")
 	}
 }
+
+// A sequence with a gap continues after the gap, also with a custom
+// whenMissing, and concurrent callers never share an entry.
+func TestSequencePassesGapsAndIsRaceFree(t *testing.T) {
+	a, b := uuid.New(), uuid.New()
+	missing := uuid.New()
+	CreateUUIDsUsingSequence(map[int]uuid.UUID{0: a, 2: b}, func() uuid.UUID { return missing })
+	t.Cleanup(CreateUUIDsNormally)
+	if got := []uuid.UUID{UUID(), UUID(), UUID(), UUID()}; got[0] != a || got[1] != missing || got[2] != b || got[3] != missing {
+		t.Errorf("sequence = %v", got)
+	}
+
+	seq := map[int]uuid.UUID{}
+	for i := range 200 {
+		seq[i] = uuid.New()
+	}
+	CreateUUIDsUsingSequence(seq, nil)
+	out := make(chan uuid.UUID, 200)
+	for range 200 {
+		go func() { out <- UUID() }()
+	}
+	seen := map[uuid.UUID]bool{}
+	for range 200 {
+		seen[<-out] = true
+	}
+	if len(seen) != 200 {
+		t.Errorf("%d distinct values from 200 concurrent calls", len(seen))
+	}
+}

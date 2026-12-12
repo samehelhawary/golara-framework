@@ -68,6 +68,26 @@ To leave out the user who caused the event, dispatch with `broadcast.ToOthers(c)
 err := broadcast.OnPrivate("orders.1").As("status").With(map[string]any{"ok": true}).Send(ctx)
 ```
 
+### Model events
+
+A Strata model broadcasts its own `created`, `updated`, `deleted`, `trashed` and `restored` events when it has a `BroadcastOn` method (`strata.BroadcastsEvents`):
+
+```go
+type Post struct {
+	strata.IDModel
+	Title string
+}
+
+func (p *Post) BroadcastOn(event string) []string {
+	if event == "deleted" {
+		return nil // no channels: not broadcast
+	}
+	return []string{"private-" + strata.ModelChannel(p), "posts"}
+}
+```
+
+Channel names are used as given, so a private channel needs its `private-` prefix; `strata.ModelChannel(p)` is the model's own channel, `Post.1`. The event is named `PostCreated`, `PostUpdated` and so on, and its payload is `{"model": ...}` with the model as its JSON. Optional methods change this: `BroadcastAs(event) string`, `BroadcastWith(event) map[string]any`, `BroadcastConnection() string`, `BroadcastQueue() string` and `BroadcastAfterCommit() bool`. A context from `strata.WithoutBroadcasting(ctx)` saves without broadcasting.
+
 ## Channels
 
 - `broadcast.Public("news")`: anyone can listen.

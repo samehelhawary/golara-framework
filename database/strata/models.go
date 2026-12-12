@@ -15,8 +15,9 @@ import (
 // isNil reports whether m, a model pointer, is nil.
 func isNil[T any](m T) bool { return *(*unsafe.Pointer)(unsafe.Pointer(&m)) == nil }
 
-// defaultAllocators sets the nil New, Copy and NewN of m by reflection,
-// for hand-written Metas.
+// defaultAllocators sets the nil New, Copy and NewN of m by reflection.
+// Generated code sets all three; Register calls this for a Meta that
+// leaves one out, as test Metas do.
 func defaultAllocators[T any](m *Meta[T]) {
 	if m.New != nil && m.Copy != nil && m.NewN != nil {
 		return

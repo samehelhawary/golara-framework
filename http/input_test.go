@@ -114,9 +114,8 @@ func TestInputSources(t *testing.T) {
 		}
 	})
 	t.Run("default max body", func(t *testing.T) {
-		old := DefaultMaxBodyBytes
-		DefaultMaxBodyBytes = 5
-		t.Cleanup(func() { DefaultMaxBodyBytes = old })
+		old := SetDefaultMaxBodyBytes(5)
+		t.Cleanup(func() { SetDefaultMaxBodyBytes(old) })
 		c, _ := newCtx(t, jsonReq("POST", "/", `{"a":"long"}`))
 		if err := c.ParseInput(); errors.StatusOf(err) != 413 {
 			t.Errorf("ParseInput = %v", err)
