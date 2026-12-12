@@ -84,7 +84,7 @@ func (a *App) Console() *console.Application {
 		if name == "" {
 			name = "Golara"
 		}
-		c := console.New(name, frameworkVersion())
+		c := console.New(name, FrameworkVersion())
 		c.SetBasePath(a.BasePath())
 		c.SetMutex(newIsolationMutex(a))
 		if err := c.Register(frameworkCommands(a)...); err != nil {

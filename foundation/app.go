@@ -42,8 +42,11 @@ import (
 	"github.com/samehelhawary/golara-framework/support/str"
 )
 
-// Version overrides the framework version reported by App.Version, set
-// with -ldflags "-X github.com/samehelhawary/golara-framework/foundation.Version=v1.2.3".
+// Version overrides the framework version reported by App.Version and
+// FrameworkVersion, set with
+// -ldflags "-X github.com/samehelhawary/golara-framework/foundation.Version=v1.2.3".
+// Code that shows the version should call FrameworkVersion: Version itself
+// is empty unless it was set at build time.
 // When it is empty, the version is the one of the framework module the
 // application was built with, from its build info ("(devel)" when the
 // framework is the main module or replaced by a local directory).
@@ -76,9 +79,10 @@ var moduleVersion = sync.OnceValue(func() string {
 	return "(devel)"
 })
 
-// frameworkVersion returns Version, or the module version when it is
-// empty.
-func frameworkVersion() string {
+// FrameworkVersion returns the framework version, as App.Version does:
+// Version when it is set, otherwise the framework module's version from the
+// build info. Read it instead of Version, which is only the override.
+func FrameworkVersion() string {
 	if Version != "" {
 		return Version
 	}
@@ -255,7 +259,7 @@ func (a *App) IsDebug() bool { return config.Get[bool](a.config, "app.debug") }
 func (a *App) IsBooted() bool { return a.isBooted.Load() }
 
 // Version returns the framework version.
-func (a *App) Version() string { return frameworkVersion() }
+func (a *App) Version() string { return FrameworkVersion() }
 
 // Env returns the loaded environment variables.
 func (a *App) Env() *env.Env { return a.env }
