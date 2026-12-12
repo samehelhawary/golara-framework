@@ -114,8 +114,10 @@ func TestInvalidRoutesFailCreate(t *testing.T) {
 }
 
 func TestServeGracefulShutdown(t *testing.T) {
+	started := make(chan struct{})
 	app, _ := httpApp(t, func(r *routing.Router) {
 		r.Get("/slow", func(c *http.Ctx) error {
+			close(started)
 			time.Sleep(100 * time.Millisecond)
 			return c.String(200, "done")
 		})
@@ -143,7 +145,9 @@ func TestServeGracefulShutdown(t *testing.T) {
 		b, _ := io.ReadAll(resp.Body)
 		got <- string(b)
 	}()
-	time.Sleep(30 * time.Millisecond)
+	// Stop only once the request is in the handler: a connection the
+	// server has accepted but not yet read is idle, and shutdown closes it.
+	<-started
 	cancel()
 
 	if body := <-got; body != "done" {
