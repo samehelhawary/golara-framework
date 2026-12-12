@@ -1049,9 +1049,8 @@ func (pr *pivotRelation[P, R]) touchingParent() bool {
 	inverse := str.Camel(str.PluralStudly(pr.parent.Name))
 	for _, rel := range pr.related.Relations {
 		if rel.RelationName() == inverse {
-			if inv, ok := rel.(*Relation[R, P]); ok {
-				return inv.Touch
-			}
+			// The interface, not rel.(*Relation[R, P]): see relInverseSetter.
+			return rel.relatesTo(any(*new(P))) && rel.touches()
 		}
 	}
 	return false

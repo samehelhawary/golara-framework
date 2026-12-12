@@ -139,6 +139,8 @@ type Relationship[P any] interface {
 	unset(p P)
 	touchRelated(ctx context.Context, p P, seen map[touchKey]bool) error
 	touches() bool
+	relatesTo(zero any) bool
+	inverseSetter(parent any, alias func() (string, error)) func(child P, parent any)
 
 	// Existence queries and aggregates (relation_exists.go,
 	// relation_aggregate.go).
@@ -290,6 +292,13 @@ func (r *Relation[P, R]) RelationKind() RelKind { return r.Kind }
 func (r *Relation[P, R]) relationship(P) {}
 
 func (r *Relation[P, R]) touches() bool { return r.Touch }
+
+// relatesTo reports whether r's related model type is zero's dynamic
+// type (pass a zero model, such as any(*new(Post))).
+func (r *Relation[P, R]) relatesTo(zero any) bool {
+	_, ok := zero.(R)
+	return ok
+}
 
 // Resolve fills the empty key names with their defaults and checks the
 // relation against the two models; the runtime calls it before using the
