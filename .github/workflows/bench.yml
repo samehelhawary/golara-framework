@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       base:
-        description: Branch, tag or commit to compare against
+        description: Branch, tag or full 40-character commit SHA to compare against (a short SHA is read as a branch name)
         default: main
         required: true
 
