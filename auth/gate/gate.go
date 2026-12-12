@@ -3,6 +3,7 @@ package gate
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -154,9 +155,11 @@ func (g *Gate) DefineMethod(name string, p PolicyHandler, method string) *Gate {
 	}, AllowGuests()) // the policy method decides whether guests may call it
 }
 
-// DefaultResourceAbilities are the abilities Resource defines when given
-// none, ability to policy method.
-var DefaultResourceAbilities = map[string]string{
+// DefaultResourceAbilities returns the abilities Resource defines when
+// given none, ability to policy method. It is a new map on every call.
+func DefaultResourceAbilities() map[string]string { return maps.Clone(defaultResourceAbilities) }
+
+var defaultResourceAbilities = map[string]string{
 	"viewAny": "viewAny",
 	"view":    "view",
 	"create":  "create",
@@ -168,7 +171,7 @@ var DefaultResourceAbilities = map[string]string{
 // policy method it maps to (DefaultResourceAbilities when nil).
 func (g *Gate) Resource(name string, p PolicyHandler, abilities map[string]string) *Gate {
 	if len(abilities) == 0 {
-		abilities = DefaultResourceAbilities
+		abilities = defaultResourceAbilities
 	}
 	for _, a := range slices.Sorted(mapKeys(abilities)) {
 		g.DefineMethod(name+"."+a, p, abilities[a])

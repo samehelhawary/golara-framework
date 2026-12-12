@@ -65,7 +65,7 @@ func New(opts ...Option) *Router {
 	r := &Router{
 		aliases:      make(map[string]MiddlewareFactory),
 		groups:       make(map[string][]any),
-		priority:     slices.Clone(DefaultPriority),
+		priority:     DefaultPriority(),
 		patterns:     make(map[string]string),
 		errorHandler: defaultErrorHandler,
 	}

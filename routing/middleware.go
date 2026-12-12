@@ -36,11 +36,14 @@ const (
 	MiddlewareCan           = "can"
 )
 
-// DefaultPriority mirrors the source framework's middleware priority list.
-// Entries separated by "|" share a priority level, which stands in for the
-// source's interface-based matching (Authenticate and
-// AuthenticateWithBasicAuth both implement AuthenticatesRequests).
-var DefaultPriority = []string{
+// DefaultPriority returns the source framework's middleware priority
+// list, a new slice on every call. Entries separated by "|" share a
+// priority level, which stands in for the source's interface-based
+// matching (Authenticate and AuthenticateWithBasicAuth both implement
+// AuthenticatesRequests).
+func DefaultPriority() []string { return slices.Clone(defaultPriority) }
+
+var defaultPriority = []string{
 	MiddlewarePrecognitive,
 	MiddlewareEncryptCookie,
 	MiddlewareQueuedCookies,

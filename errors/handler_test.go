@@ -308,7 +308,7 @@ func TestRenderHooks(t *testing.T) {
 		t.Error("hooks not stored")
 	}
 	h.DontFlash("password", "token")
-	if got := h.DontFlashKeys(); len(got) != len(DefaultDontFlash)+1 {
+	if got := h.DontFlashKeys(); len(got) != len(DefaultDontFlash())+1 {
 		t.Errorf("DontFlashKeys = %v", got)
 	}
 }

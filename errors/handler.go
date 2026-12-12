@@ -68,14 +68,17 @@ type Handler struct {
 // handled the error; a non-nil error is rendered in its place.
 type RenderFunc func(ctx context.Context, err error) (handled bool, rerr error)
 
-// DefaultDontFlash lists the input keys never flashed back to the session
-// after a validation error, as in the source framework.
-var DefaultDontFlash = []string{"current_password", "password", "password_confirmation"}
+// DefaultDontFlash returns the input keys never flashed back to the
+// session after a validation error, as in the source framework. It is a
+// new slice on every call.
+func DefaultDontFlash() []string { return slices.Clone(defaultDontFlash) }
+
+var defaultDontFlash = []string{"current_password", "password", "password_confirmation"}
 
 // NewHandler returns a Handler that logs to logger. A nil logger discards
 // reports until SetLogger is called.
 func NewHandler(logger Logger) *Handler {
-	return &Handler{logger: logger, dontFlash: slices.Clone(DefaultDontFlash)}
+	return &Handler{logger: logger, dontFlash: DefaultDontFlash()}
 }
 
 // SetLogger replaces the logger reports are written to.

@@ -94,11 +94,11 @@ func Tags(tags ...string) Option { return func(o *options) { o.tags = append(o.t
 // Lazy stops Seal from building a singleton eagerly. Use it for expensive
 // singletons that are rarely needed. A lazy singleton's missing dependencies
 // are then only reported on first use.
-var Lazy Option = func(o *options) { o.lazy = true }
+func Lazy() Option { return func(o *options) { o.lazy = true } }
 
 // IfMissing skips the registration when the key is already bound, the
 // equivalent of the source framework's bindIf, singletonIf and scopedIf.
-var IfMissing Option = func(o *options) { o.ifMissing = true }
+func IfMissing() Option { return func(o *options) { o.ifMissing = true } }
 
 func buildOptions(opts []Option) options {
 	var o options

@@ -113,24 +113,26 @@ type Registry struct {
 // NewRegistry returns an empty registry.
 func NewRegistry() *Registry { return &Registry{migrations: map[string]*Migration{}} }
 
-// Default is the registry Register, RegisterSQL and FS add to, and the one
-// the application's migrator uses.
-var Default = NewRegistry()
+// Default returns the registry Register, RegisterSQL and FS add to, and
+// the one the application's migrator uses.
+func Default() *Registry { return defaultRegistry }
+
+var defaultRegistry = NewRegistry()
 
 // Register adds a Go migration to the default registry. It panics when the
 // name is empty or already registered, so a mistake fails at startup.
 func Register(name string, up, down Func, opts ...Option) {
-	Default.add(newMigration(name, up, down, callerFile(), opts))
+	defaultRegistry.add(newMigration(name, up, down, callerFile(), opts))
 }
 
 // RegisterSQL adds a migration whose steps run SQL text to the default
 // registry.
 func RegisterSQL(name, up, down string, opts ...Option) {
-	Default.add(newMigration(name, sqlStep(up), sqlStep(down), callerFile(), opts))
+	defaultRegistry.add(newMigration(name, sqlStep(up), sqlStep(down), callerFile(), opts))
 }
 
 // FS adds the SQL migrations of dir in fsys to the default registry.
-func FS(fsys fs.FS, dir string, opts ...Option) error { return Default.FS(fsys, dir, opts...) }
+func FS(fsys fs.FS, dir string, opts ...Option) error { return defaultRegistry.FS(fsys, dir, opts...) }
 
 // Register adds a Go migration to r; see the package function Register.
 func (r *Registry) Register(name string, up, down Func, opts ...Option) {

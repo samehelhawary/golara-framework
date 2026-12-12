@@ -267,7 +267,7 @@ func (m *Manager) createLocal(name string, cfg map[string]any) (*Adapter, error)
 // permissionsOf reads the "permissions" key: file/dir maps of
 // public/private modes, as numbers or octal strings.
 func permissionsOf(v any) Permissions {
-	p := DefaultPermissions
+	p := DefaultPermissions()
 	raw, ok := v.(map[string]any)
 	if !ok {
 		return p

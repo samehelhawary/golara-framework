@@ -44,7 +44,7 @@ func TestPermissionsHelpers(t *testing.T) {
 		p.Visibility(0o600, false) != Private || p.Visibility(0o640, false) != Public {
 		t.Fatal("Visibility of modes")
 	}
-	if PermissionsFromConfig(nil) != DefaultPermissions {
+	if PermissionsFromConfig(nil) != DefaultPermissions() {
 		t.Fatal("defaults")
 	}
 }

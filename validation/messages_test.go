@@ -29,7 +29,7 @@ func wantMsg(t *testing.T, got, want string) {
 
 func testTranslator(t *testing.T, lines map[string]string) *translation.Translator {
 	t.Helper()
-	tr := translation.MustNew(translation.NewFileLoader(translation.DefaultLang), "en")
+	tr := translation.MustNew(translation.NewFileLoader(translation.DefaultLang()), "en")
 	if lines != nil {
 		// Load the default group first, so the added lines extend it.
 		if err := tr.Load("*", "validation", "en"); err != nil {

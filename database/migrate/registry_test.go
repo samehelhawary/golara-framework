@@ -158,15 +158,15 @@ func TestRegisterSQLAndDefault(t *testing.T) {
 	RegisterSQL("1999_01_01_000001_default_sql", "select 1", "")
 	mustNil(t, FS(fstest.MapFS{"x/1999_01_01_000002_default_fs.up.sql": {Data: []byte("select 1")}}, "x"))
 	t.Cleanup(func() {
-		Default.Remove("1999_01_01_000000_default_go")
-		Default.Remove("1999_01_01_000001_default_sql")
-		Default.Remove("1999_01_01_000002_default_fs")
+		Default().Remove("1999_01_01_000000_default_go")
+		Default().Remove("1999_01_01_000001_default_sql")
+		Default().Remove("1999_01_01_000002_default_fs")
 	})
 	for _, n := range []string{"1999_01_01_000000_default_go", "1999_01_01_000001_default_sql", "1999_01_01_000002_default_fs"} {
-		if _, ok := Default.Get(n); !ok {
+		if _, ok := Default().Get(n); !ok {
 			t.Errorf("%s not in Default", n)
 		}
 	}
-	d, _ := Default.Get("1999_01_01_000001_default_sql")
+	d, _ := Default().Get("1999_01_01_000001_default_sql")
 	eq(t, d.Down == nil, true)
 }

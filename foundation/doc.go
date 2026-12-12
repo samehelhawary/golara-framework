@@ -36,7 +36,7 @@
 //     There is no autowiring; providers register explicit factories.
 //   - Deferred providers are not loaded on demand. A DeferredProvider is
 //     registered with the others, and the services it lists must be
-//     registered with container.Lazy so they are only built when first made.
+//     registered with container.Lazy() so they are only built when first made.
 //   - Providers cannot be registered after boot, because the container is
 //     sealed. Register returns ErrBooted.
 //   - The logger is the log package's Manager built from the "logging"

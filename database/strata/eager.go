@@ -70,13 +70,6 @@ func (r *Relation[P, R]) With(nested ...any) *EagerLoad[P, R] {
 	return &EagerLoad[P, R]{rel: r, nested: slices.Clone(nested)}
 }
 
-// RelSelect returns an eager load of the relation that selects only the
-// columns (the source framework's "posts:id,user_id,title"); include
-// the keys the relation matches on.
-func RelSelect[P, R any](r *Relation[P, R], columns ...any) *EagerLoad[P, R] {
-	return &EagerLoad[P, R]{rel: r, columns: slices.Clone(columns)}
-}
-
 // Constrain returns e with fn as its constraint.
 func (e *EagerLoad[P, R]) Constrain(fn func(*Q[R])) *EagerLoad[P, R] {
 	c := *e

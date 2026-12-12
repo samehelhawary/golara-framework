@@ -29,13 +29,15 @@ type Loader interface {
 //go:embed lang
 var embedded embed.FS
 
-// DefaultLang holds the source framework's default English lines
+// DefaultLang returns the source framework's default English lines
 // (en/validation.json, en/auth.json, en/pagination.json,
 // en/passwords.json), converted verbatim from its lang/en PHP files. Put it
 // first in a FileLoader so the application's files override it:
 //
-//	translation.NewFileLoader(translation.DefaultLang, os.DirFS("lang"))
-var DefaultLang = mustSub(embedded, "lang")
+//	translation.NewFileLoader(translation.DefaultLang(), os.DirFS("lang"))
+func DefaultLang() fs.FS { return defaultLang }
+
+var defaultLang = mustSub(embedded, "lang")
 
 func mustSub(f fs.FS, dir string) fs.FS {
 	sub, err := fs.Sub(f, dir)

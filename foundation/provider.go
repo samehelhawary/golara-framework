@@ -29,7 +29,7 @@ type Booter interface {
 // use: Register still runs at boot, which is cheap because registration only
 // stores factories. What is deferred is construction: Create checks that
 // every listed key is bound, and the provider should register its singletons
-// with container.Lazy so they are built on first Make rather than at Seal.
+// with container.Lazy() so they are built on first Make rather than at Seal.
 type DeferredProvider interface {
 	Provider
 	Provides() []container.Key

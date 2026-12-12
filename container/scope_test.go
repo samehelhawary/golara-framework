@@ -88,7 +88,7 @@ func TestSingletonCannotCaptureScoped(t *testing.T) {
 	Singleton(c, func(r Resolver) (*Dependent, error) {
 		i, err := Make[*Impl](r)
 		return &Dependent{Impl: i}, err
-	}, Lazy)
+	}, Lazy())
 	mustSeal(t, c)
 	if _, err := Make[*Dependent](c.NewScope()); !errors.Is(err, ErrNoScope) {
 		t.Errorf("err = %v", err)

@@ -1,16 +1,11 @@
 package inflector
 
 import (
-	"errors"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"unicode/utf8"
 )
-
-// ErrUnsupportedLanguage is returned by UseLanguage for any language other
-// than English, the only rule set the port ships.
-var ErrUnsupportedLanguage = errors.New("inflector: unsupported language")
 
 var (
 	englishOnce     sync.Once
@@ -61,15 +56,6 @@ func Uncountable(value string) bool {
 	_, ok := (*uncountable.Load())[strings.ToLower(value)]
 
 	return ok
-}
-
-// UseLanguage selects the inflector language. Only "english" is supported.
-func UseLanguage(language string) error {
-	if strings.EqualFold(language, "english") {
-		return nil
-	}
-
-	return ErrUnsupportedLanguage
 }
 
 // Pluralize returns the plural of word using the English rules only, with no

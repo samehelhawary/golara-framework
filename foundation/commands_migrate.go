@@ -21,7 +21,7 @@ import (
 
 // migrationRegistry returns the registry the application's migrator runs;
 // tests swap it.
-var migrationRegistry = func() *migrate.Registry { return migrate.Default }
+var migrationRegistry = func() *migrate.Registry { return migrate.Default() }
 
 // prohibitDestructive is set by ProhibitDestructiveCommands.
 var prohibitDestructive atomic.Bool
@@ -45,7 +45,7 @@ func isProhibited(io *console.IO) bool {
 }
 
 // Migrator returns a migrator for the application: it runs the migrations
-// registered with migrate.Register (the migrate.Default registry) on the
+// registered with migrate.Register (the migrate.Default() registry) on the
 // application's database, recording them in the table configured at
 // database.migrations.table. Each call returns a new migrator.
 func (a *App) Migrator() *migrate.Migrator {

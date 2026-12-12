@@ -12,8 +12,8 @@ type Clock interface {
 	Now() time.Time
 }
 
-// System is the real wall clock.
-var System Clock = systemClock{}
+// System returns the real wall clock.
+func System() Clock { return systemClock{} }
 
 type systemClock struct{}
 
@@ -23,7 +23,7 @@ type clockBox struct{ c Clock }
 
 var defaultClock atomic.Pointer[clockBox]
 
-func init() { defaultClock.Store(&clockBox{System}) }
+func init() { defaultClock.Store(&clockBox{System()}) }
 
 // Default returns the process-wide default clock.
 func Default() Clock { return defaultClock.Load().c }

@@ -141,7 +141,7 @@ func (a *Application) describeApplication(out *Output, namespace string, raw boo
 	for _, r := range visible {
 		width = max(width, Width(r.def.Name))
 	}
-	for _, o := range GlobalOptions {
+	for _, o := range globalOptions {
 		width = max(width, Width(optionSynopsis(o)))
 	}
 
@@ -151,7 +151,7 @@ func (a *Application) describeApplication(out *Output, namespace string, raw boo
 	out.Writeln("  command [options] [arguments]")
 	out.Writeln("")
 	out.Writeln("<comment>Options:</comment>")
-	for _, o := range GlobalOptions {
+	for _, o := range globalOptions {
 		twoColumns(out, width, optionSynopsis(o), o.Description)
 	}
 	out.Writeln("")

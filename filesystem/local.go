@@ -24,9 +24,11 @@ type Permissions struct {
 	DirPublic, DirPrivate   fs.FileMode
 }
 
-// DefaultPermissions are Flysystem's defaults: 0644/0600 for files and
-// 0755/0700 for directories.
-var DefaultPermissions = Permissions{FilePublic: 0o644, FilePrivate: 0o600, DirPublic: 0o755, DirPrivate: 0o700}
+// DefaultPermissions returns Flysystem's defaults: 0644/0600 for files
+// and 0755/0700 for directories.
+func DefaultPermissions() Permissions {
+	return Permissions{FilePublic: 0o644, FilePrivate: 0o600, DirPublic: 0o755, DirPrivate: 0o700}
+}
 
 func (p Permissions) file(v Visibility) fs.FileMode {
 	if v == Private {
@@ -110,7 +112,7 @@ func NewLocal(opts LocalOptions) (*Local, error) {
 		return nil, errors.New("filesystem: a local disk needs a root")
 	}
 	if opts.Permissions == (Permissions{}) {
-		opts.Permissions = DefaultPermissions
+		opts.Permissions = DefaultPermissions()
 	}
 	if opts.DirectoryVisibility == "" {
 		opts.DirectoryVisibility = Private

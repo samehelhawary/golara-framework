@@ -577,7 +577,7 @@ func (w *Worker) failIfAlreadyExceedsMaxExceptions(ctx context.Context, job *Job
 // queueShouldRestart reports whether the restart signal changed since
 // the worker started.
 func (w *Worker) queueShouldRestart(ctx context.Context) bool {
-	if !Restartable.Load() {
+	if !Restartable() {
 		return false
 	}
 	return w.m.lastRestart(ctx) != w.lastRestartStamp
@@ -587,7 +587,7 @@ func (w *Worker) queueShouldRestart(ctx context.Context) bool {
 // WorkerQueuePaused and WorkerQueueResumed for the changes since the last
 // look.
 func (w *Worker) pausedQueues(ctx context.Context, connection string) map[string]bool {
-	if !Pausable.Load() {
+	if !Pausable() {
 		return nil
 	}
 	if _, err := w.m.Cache(); err != nil {

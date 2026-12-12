@@ -25,11 +25,12 @@ var defaultTheme string
 // components (mail::components.html.button, …).
 const ComponentsNamespace = "mail"
 
-// DefaultComponentPaths are the view-name prefixes searched for an
+// DefaultComponentPaths returns the view-name prefixes searched for an
 // application's own mail components before the framework's: a view
 // components.mail.html.button overrides <x-mail::button> in HTML (the
-// source framework's resources/views/vendor/mail).
-var DefaultComponentPaths = []string{"components.mail"}
+// source framework's resources/views/vendor/mail). It is a new slice on
+// every call.
+func DefaultComponentPaths() []string { return []string{"components.mail"} }
 
 // Markdown renders Markdown mail (the source framework's
 // Illuminate\Mail\Markdown): the template is rendered with the HTML
@@ -60,7 +61,7 @@ func NewMarkdown(o MarkdownOptions) *Markdown {
 		o.Theme = "default"
 	}
 	if o.Paths == nil {
-		o.Paths = DefaultComponentPaths
+		o.Paths = DefaultComponentPaths()
 	}
 	return &Markdown{theme: o.Theme, paths: o.Paths, app: o.App, themes: map[string]string{"default": defaultTheme}}
 }

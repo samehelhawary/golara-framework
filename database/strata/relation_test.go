@@ -176,7 +176,7 @@ func TestEagerLoadConstraints(t *testing.T) {
 		t.Errorf("nested columns SQL %q", log.sql[2])
 	}
 	log.reset()
-	_, err = Query[*rlUser](ctx).With(RelSelect(rlUserRel.Posts, "id", "user_id").Constrain(published).With("comments")).Get(ctx)
+	_, err = Query[*rlUser](ctx).With(rlUserRel.Posts.With().Select("id", "user_id").Constrain(published).With("comments")).Get(ctx)
 	must(t, err)
 	if log.count() != 3 || !strings.HasPrefix(log.sql[1], `select "id", "user_id" from "rl_posts"`) {
 		t.Errorf("typed select %q", log.sql)
