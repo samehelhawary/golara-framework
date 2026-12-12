@@ -653,15 +653,23 @@ func (e *jsonEnc) generic(v any) error {
 }
 
 // --- exported helpers for generated code ----------------------------------------
+//
+// Code generated before v0.10.0 calls these; newer code calls the same
+// functions in database/strata/genapi.
 
-// AppendJSONString appends s as a JSON string. Generated AppendJSON
-// functions call it.
+// AppendJSONString appends s as a JSON string.
+//
+// Deprecated: generated code calls the genapi package; regenerate models
+// with golara gen models. AppendJSONString will be removed in 1.0.
 func AppendJSONString(b []byte, s string) []byte { return appendJSONString(b, s) }
 
 // AppendJSONTime appends t as a JSON string in layout ("" for the
 // source's default, ISO-8601 in UTC with microseconds), or null for the
 // zero time. A set layout formats t in its own location, as the source's
 // date format casts do.
+//
+// Deprecated: generated code calls the genapi package; regenerate models
+// with golara gen models. AppendJSONTime will be removed in 1.0.
 func AppendJSONTime(b []byte, t time.Time, layout string) []byte {
 	if t.IsZero() {
 		return append(b, "null"...)
@@ -678,6 +686,9 @@ func AppendJSONTime(b []byte, t time.Time, layout string) []byte {
 // AppendJSONBytes appends bytes as the source framework serializes a
 // binary string: a JSON string when it is valid UTF-8, else base64 (the
 // source would fail to encode it).
+//
+// Deprecated: generated code calls the genapi package; regenerate models
+// with golara gen models. AppendJSONBytes will be removed in 1.0.
 func AppendJSONBytes(b, v []byte) []byte {
 	if v == nil {
 		return append(b, "null"...)
@@ -693,14 +704,19 @@ func AppendJSONBytes(b, v []byte) []byte {
 // AppendJSONFloat appends f as encoding/json writes it; NaN and the
 // infinities, which have no JSON form, are an ErrUnsupportedValue. bits is
 // 32 or 64.
+//
+// Deprecated: generated code calls the genapi package; regenerate models
+// with golara gen models. AppendJSONFloat will be removed in 1.0.
 func AppendJSONFloat(b []byte, f float64, bits int) ([]byte, error) {
 	return appendJSONFloat(b, f, bits)
 }
 
 // AppendJSONValue appends v as MarshalJSON writes a column value: times
 // and strata.Date in layout, json.Marshaler values (the casts) through
-// their method, the rest through encoding/json. Generated AppendJSON
-// functions call it for the field types they do not write directly.
+// their method, the rest through encoding/json.
+//
+// Deprecated: generated code calls the genapi package; regenerate models
+// with golara gen models. AppendJSONValue will be removed in 1.0.
 func AppendJSONValue(b []byte, v any, layout string) ([]byte, error) {
 	e := getEnc()
 	own := e.b

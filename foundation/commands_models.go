@@ -68,14 +68,14 @@ func (c *modelPruneCommand) Handle(ctx context.Context, io *console.IO) error {
 	var errs []string
 	for _, m := range models {
 		started := false
-		total, err := m.Prune(ctx, chunk, func(total int64) {
+		total, err := m.Prune(ctx, strata.PruneOptions{Chunk: chunk, Progress: func(total int64) {
 			if !started {
 				started = true
 				io.NewLine()
 				io.Components().Info(fmt.Sprintf("Pruning [%s] records.", m.Name))
 			}
 			io.Components().TwoColumnDetail(m.Name, fmt.Sprintf("%d records", total))
-		})
+		}})
 		if err != nil {
 			errs = append(errs, err.Error())
 		}

@@ -62,11 +62,11 @@ func TestIntegrationWriteMore(t *testing.T) {
 				t.Errorf("events = %s", got)
 			}
 
-			got, err := Query[*wmCounter](ctx).IncrementOrCreate(ctx, map[string]any{"name": "b"}, "foo", nil, 2, nil)
+			got, err := Query[*wmCounter](ctx).IncrementOrCreate(ctx, map[string]any{"name": "b"}, IncrementOptions{Column: "foo", Step: 2})
 			if err != nil || got.ID != other.ID || got.Foo != 4 {
 				t.Errorf("IncrementOrCreate existing = %+v %v", got, err)
 			}
-			got, err = Query[*wmCounter](ctx).IncrementOrCreate(ctx, map[string]any{"name": "c"}, "foo", 7, nil, nil)
+			got, err = Query[*wmCounter](ctx).IncrementOrCreate(ctx, map[string]any{"name": "c"}, IncrementOptions{Column: "foo", Default: 7})
 			if err != nil || !WasRecentlyCreated(got) || got.Foo != 7 {
 				t.Errorf("IncrementOrCreate new = %+v %v", got, err)
 			}

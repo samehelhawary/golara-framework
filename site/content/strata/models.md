@@ -90,7 +90,7 @@ func recent(ctx context.Context) ([]*Post, error) {
 
 They are values rather than methods to keep build times low: Go compiles every method of a generic type for each model.
 
-Returning the error of `FindOrFail` from a handler answers 404, as the source framework's `ModelNotFoundException` does. Large results are processed with `Chunk(ctx, 100, fn)`, or iterated with `Lazy(ctx)` and `Cursor(ctx)`, which yield `(model, error)` pairs.
+Returning the error of `FindOrFail` from a handler answers 404, as the source framework's `ModelNotFoundException` does. To read which model and keys were missing, use `errors.As` with a `*strata.NotFoundError`. Large results are processed with `Chunk(ctx, 100, fn)`, or iterated with `Lazy(ctx)` and `Cursor(ctx)`, which yield `(model, error)` pairs.
 
 ## Inserting, updating and deleting
 

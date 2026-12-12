@@ -10,18 +10,24 @@ import (
 // WithAttributes adds pending attributes to the query (the source's
 // Builder::withAttributes): models the query makes or creates (Create,
 // FirstOrNew, FirstOrCreate, CreateOrFirst, UpdateOrCreate) start with
-// them, under the mass-assignment rules, and unless asConditions is
-// false each attribute is also a where condition on the query.
+// them, under the mass-assignment rules, and each attribute is also a
+// where condition on the query. WithPendingAttributes adds them without
+// the conditions.
 //
 //	q := strata.Query[*Post](ctx).WithAttributes(map[string]any{"type": "featured"})
 //	featured, err := q.Get(ctx)              // where "posts"."type" = 'featured'
 //	post, err := q.Create(ctx, map[string]any{"title": "Hi"}) // type = featured
-func (q *Q[T]) WithAttributes(attrs map[string]any, asConditions ...bool) *Q[T] {
-	if len(asConditions) == 0 || asConditions[0] {
-		for _, c := range sortedKeys(attrs) {
-			q.b.Where(q.QualifyColumn(c), "=", qArg(q, attrs[c]))
-		}
+func (q *Q[T]) WithAttributes(attrs map[string]any) *Q[T] {
+	for _, c := range sortedKeys(attrs) {
+		q.b.Where(q.QualifyColumn(c), "=", qArg(q, attrs[c]))
 	}
+	return q.WithPendingAttributes(attrs)
+}
+
+// WithPendingAttributes adds attributes that models the query makes or
+// creates start with, like WithAttributes, without adding them as where
+// conditions (the source's withAttributes(..., asConditions: false)).
+func (q *Q[T]) WithPendingAttributes(attrs map[string]any) *Q[T] {
 	next := maps.Clone(q.pending)
 	if next == nil {
 		next = make(map[string]any, len(attrs))
@@ -78,7 +84,7 @@ func relAttributeConditions[P, R any](r *Relation[P, R], q *Q[R], table string) 
 			q.b.Where(table+"."+c, "=", qArg(q, r.Attributes[c]))
 		}
 	}
-	return q.WithAttributes(r.Attributes, false)
+	return q.WithPendingAttributes(r.Attributes)
 }
 
 // applyPending sets the relation's pending attributes on m (the source's

@@ -473,11 +473,24 @@ func qIncDecEach[T any](ctx context.Context, q *Q[T], columns, extra map[string]
 	return b.DecrementEach(ctx, columns, ex)
 }
 
-// IncrementOrCreate increments column by step on the first model matching
-// attrs, writing the extra values, or creates one from attrs, extra and
-// column = def (the source framework's incrementOrCreate). An empty
-// column is "count"; a nil def or step is 1.
-func (q *Q[T]) IncrementOrCreate(ctx context.Context, attrs map[string]any, column string, def, step any, extra map[string]any) (T, error) {
+// IncrementOptions configures IncrementOrCreate. The zero value
+// increments "count" by 1 and creates with 1.
+type IncrementOptions struct {
+	// Column is the counter column; "" is "count".
+	Column string
+	// Default is the counter of a created model; nil is 1.
+	Default any
+	// Step is added to the counter of an existing model; nil is 1.
+	Step any
+	// Extra are other values written in both cases.
+	Extra map[string]any
+}
+
+// IncrementOrCreate increments the counter on the first model matching
+// attrs, or creates one from attrs, the extra values and the default
+// counter (the source framework's incrementOrCreate).
+func (q *Q[T]) IncrementOrCreate(ctx context.Context, attrs map[string]any, opts IncrementOptions) (T, error) {
+	column, def, step, extra := opts.Column, opts.Default, opts.Step, opts.Extra
 	if column == "" {
 		column = "count"
 	}

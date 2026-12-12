@@ -422,7 +422,7 @@ func TestSoftDeleteQueries(t *testing.T) {
 	if got := titles(Query[*testPost](ctx).OnlyTrashed()); !slices.Equal(got, []string{"b"}) {
 		t.Errorf("only trashed = %v", got)
 	}
-	if got := titles(Query[*testPost](ctx).WithTrashed().WithTrashed(false)); !slices.Equal(got, []string{"a", "c"}) {
+	if got := titles(Query[*testPost](ctx).WithTrashed().WithoutTrashed()); !slices.Equal(got, []string{"a", "c"}) {
 		t.Errorf("with trashed false = %v", got)
 	}
 	sql, _ = Query[*testPost](ctx).OnlyTrashed().ToSQL()
@@ -707,7 +707,7 @@ func TestPrune(t *testing.T) {
 		t.Errorf("count = %d, %v", n, err)
 	}
 	var progress []int64
-	total, err := Prune[*testPost](context.Background(), 0, func(n int64) { progress = append(progress, n) })
+	total, err := Prune[*testPost](context.Background(), PruneOptions{Progress: func(n int64) { progress = append(progress, n) }})
 	if total != 3 || !errors.Is(err, errHalt) || pruned != 4 {
 		t.Errorf("prune = %d, %v, pruning hooks %d", total, err, pruned)
 	}
@@ -724,18 +724,18 @@ func TestPrune(t *testing.T) {
 		must(t, Create(ctx, &l))
 	}
 	progress = nil
-	total, err = Prune[*testLog](ctx, 2, func(n int64) { progress = append(progress, n) })
+	total, err = Prune[*testLog](ctx, PruneOptions{Chunk: 2, Progress: func(n int64) { progress = append(progress, n) }})
 	if total != 3 || err != nil || !slices.Equal(progress, []int64{2, 3}) {
 		t.Errorf("mass prune = %d, %v, %v", total, err, progress)
 	}
 	if n, _ := Query[*testLog](ctx).Count(ctx); n != 1 {
 		t.Errorf("logs left = %d", n)
 	}
-	if total, err := Prune[*testLog](ctx, 0, nil); total != 0 || err != nil {
+	if total, err := Prune[*testLog](ctx, PruneOptions{}); total != 0 || err != nil {
 		t.Errorf("mass prune nothing = %d, %v", total, err)
 	}
 
-	if _, err := Prune[*testUser](ctx, 0, nil); err == nil || !strings.Contains(err.Error(), "User is not prunable") {
+	if _, err := Prune[*testUser](ctx, PruneOptions{}); err == nil || !strings.Contains(err.Error(), "User is not prunable") {
 		t.Errorf("prune user = %v", err)
 	}
 	if _, err := PrunableCount[*testUser](ctx); err == nil {
@@ -758,7 +758,7 @@ func TestPrune(t *testing.T) {
 			if n, err := m.Count(ctx); err != nil || n != 0 {
 				t.Errorf("Log count = %d, %v", n, err)
 			}
-			if n, err := m.Prune(ctx, 10, nil); err != nil || n != 0 {
+			if n, err := m.Prune(ctx, PruneOptions{Chunk: 10}); err != nil || n != 0 {
 				t.Errorf("Log prune = %d, %v", n, err)
 			}
 		}

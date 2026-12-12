@@ -313,5 +313,5 @@ func RelIs[P, R any](r *Relation[P, R], p P, m R) bool {
 	return ok && equivalent(a, b)
 }
 
-// RelIsNot is the opposite of Is.
+// RelIsNot is the opposite of RelIs.
 func RelIsNot[P, R any](r *Relation[P, R], p P, m R) bool { return !RelIs(r, p, m) }

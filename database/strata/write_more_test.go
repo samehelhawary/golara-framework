@@ -262,27 +262,27 @@ func TestIncrementOrCreate(t *testing.T) {
 	ctx, _, _ := wmSetup(t)
 	q := func() *Q[*wmCounter] { return Query[*wmCounter](ctx) }
 
-	created, err := q().IncrementOrCreate(ctx, map[string]any{"name": "foo"}, "foo", nil, nil, nil)
+	created, err := q().IncrementOrCreate(ctx, map[string]any{"name": "foo"}, IncrementOptions{Column: "foo"})
 	if err != nil || !WasRecentlyCreated(created) || created.Foo != 1 || created.CreatedAt.IsZero() {
 		t.Fatalf("creates = %+v %v", created, err)
 	}
-	got, err := q().IncrementOrCreate(ctx, map[string]any{"name": "foo"}, "foo", nil, nil, nil)
+	got, err := q().IncrementOrCreate(ctx, map[string]any{"name": "foo"}, IncrementOptions{Column: "foo"})
 	if err != nil || WasRecentlyCreated(got) || got.ID != created.ID || got.Foo != 2 || wmFresh(ctx, t, got).Foo != 2 {
 		t.Fatalf("increments = %+v %v", got, err)
 	}
-	got, err = q().IncrementOrCreate(ctx, map[string]any{"name": "foo"}, "foo", nil, 2, map[string]any{"bar": 9})
+	got, err = q().IncrementOrCreate(ctx, map[string]any{"name": "foo"}, IncrementOptions{Column: "foo", Step: 2, Extra: map[string]any{"bar": 9}})
 	if err != nil || got.Foo != 4 || got.Bar != 9 || wmFresh(ctx, t, got).Bar != 9 {
 		t.Fatalf("parameters = %+v %v", got, err)
 	}
-	extra, err := q().IncrementOrCreate(ctx, map[string]any{"name": "bar"}, "foo", 1, 2, map[string]any{"bar": 7})
+	extra, err := q().IncrementOrCreate(ctx, map[string]any{"name": "bar"}, IncrementOptions{Column: "foo", Default: 1, Step: 2, Extra: map[string]any{"bar": 7}})
 	if err != nil || !WasRecentlyCreated(extra) || extra.Foo != 1 || extra.Bar != 7 {
 		t.Fatalf("extra when creating = %+v %v", extra, err)
 	}
 	// An empty column is "count", which counters do not have.
-	if _, err := q().IncrementOrCreate(ctx, map[string]any{"name": "baz"}, "", nil, nil, nil); err == nil {
+	if _, err := q().IncrementOrCreate(ctx, map[string]any{"name": "baz"}, IncrementOptions{}); err == nil {
 		t.Error("default column count")
 	}
-	if _, err := Query[*unregistered](ctx).IncrementOrCreate(ctx, nil, "x", nil, nil, nil); err == nil {
+	if _, err := Query[*unregistered](ctx).IncrementOrCreate(ctx, nil, IncrementOptions{Column: "x"}); err == nil {
 		t.Error("unregistered")
 	}
 }
@@ -318,7 +318,7 @@ func TestIncrementOrCreateReadsTheWriter(t *testing.T) {
 	}
 	err = conn.Insert(ctx, "insert into wm_counters (name, foo, created_at, updated_at) values ('foo', 1, '2026-01-01 00:00:00', '2026-01-01 00:00:00')")
 	must(t, err)
-	got, err := Query[*wmCounter](ctx).IncrementOrCreate(ctx, map[string]any{"name": "foo"}, "foo", nil, nil, nil)
+	got, err := Query[*wmCounter](ctx).IncrementOrCreate(ctx, map[string]any{"name": "foo"}, IncrementOptions{Column: "foo"})
 	if err != nil || WasRecentlyCreated(got) || got.ID != 1 || got.Foo != 2 {
 		t.Fatalf("got %+v %v", got, err)
 	}

@@ -247,7 +247,7 @@ func (b *binding[T]) resolve(c *http.Ctx, bd routing.Binding) (T, error) {
 // keyValue converts the parameter text for an integer primary key; text
 // that is not an integer matches no row.
 func keyValue[T any](meta *strata.Meta[T], field, value string) (any, bool) {
-	if field != meta.PrimaryKey || meta.KeyType != "int" {
+	if field != meta.PrimaryKey || meta.KeyType != strata.KeyInt {
 		return value, true
 	}
 	n, err := strconv.ParseInt(value, 10, 64)

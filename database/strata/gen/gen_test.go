@@ -119,7 +119,7 @@ type M struct {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`Table:        "x"`, `Connection:   "c"`, `PrimaryKey:   "uuid"`, `KeyType:      "string"`,
+	for _, want := range []string{`Table:        "x"`, `Connection:   "c"`, `PrimaryKey:   "uuid"`, "KeyType:      strata.KeyString",
 		"Incrementing: false", `CreatedAt:    "made"`, `UpdatedAt:    ""`, "Track:        false"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("output lacks %q:\n%s", want, src)
@@ -218,8 +218,8 @@ func TestLifecycleOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`KeyType:         "string"`, "Incrementing:    false", "SoftDelete:      MColDeletedAt",
-		`UniqueIDs:       "uuid"`, "UniqueIDColumns: []string{MColID}", "Fillable:        []string{MColName}",
+	for _, want := range []string{"KeyType:         strata.KeyString", "Incrementing:    false", "SoftDelete:      MColDeletedAt",
+		"UniqueIDs:       strata.UniqueIDUUID", "UniqueIDColumns: []string{MColID}", "Fillable:        []string{MColName}",
 		`Guarded:         []string{"*"}`, "return (*strataNullString)(&m.UUIDModel.ID)", "return &m.SoftDeletes.DeletedAt"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("output lacks %q:\n%s", want, src)
@@ -230,7 +230,7 @@ func TestLifecycleOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`KeyType:         "int"`, "Incrementing:    true", `UniqueIDs:       "ulid"`, "UniqueIDColumns: []string{MColRef}"} {
+	for _, want := range []string{"KeyType:         strata.KeyInt", "Incrementing:    true", "UniqueIDs:       strata.UniqueIDULID", "UniqueIDColumns: []string{MColRef}"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("output lacks %q:\n%s", want, src)
 		}

@@ -363,7 +363,7 @@ func relBelongsToManyEager[P, R any](ctx context.Context, r *Relation[P, R], par
 // different Go types (int64, int, "1") compare equal, by the parent's
 // key type.
 func (pr *pivotRelation[P, R]) keyNormalizer() func(any) any {
-	if pr.parent.KeyType == "int" {
+	if pr.parent.KeyType == KeyInt {
 		return func(v any) any {
 			if n, err := asInt(v); err == nil {
 				return n
@@ -619,7 +619,7 @@ func (pr *pivotRelation[P, R]) records(ids any, attrs map[string]any) ([]PivotRe
 // castKey normalizes a related key by the related key type (the source's
 // castKey), so keys from models, strings and integers compare equal.
 func (pr *pivotRelation[P, R]) castKey(v any) any {
-	if pr.related.KeyType == "int" {
+	if pr.related.KeyType == KeyInt {
 		if n, err := asInt(v); err == nil {
 			return n
 		}
