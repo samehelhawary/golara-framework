@@ -502,11 +502,6 @@ func SetDefault(m *Manager) {
 	def.Store(m)
 }
 
-// Use is SetDefault.
-//
-// Deprecated: use SetDefault, as in log/slog. Use will be removed in 1.0.
-func Use(m *Manager) { SetDefault(m) }
-
 // Default returns the manager of the package functions.
 func Default() *Manager { return def.Load() }
 

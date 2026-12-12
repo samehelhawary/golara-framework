@@ -259,7 +259,7 @@ type handlerProbe struct{ got *errors.Handler }
 func (p *handlerProbe) Error() string { return "probe" }
 func (p *handlerProbe) Render(c *Ctx) error {
 	p.got = ErrorHandler(c)
-	if WantsJSON(c, p) {
+	if ErrorWantsJSON(c, p) {
 		return c.String(200, "json")
 	}
 	return c.String(200, "html")

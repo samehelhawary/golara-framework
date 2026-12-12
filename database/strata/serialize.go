@@ -2,12 +2,9 @@ package strata
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
-	"math"
 	"slices"
 	"strconv"
 	"sync"
@@ -16,6 +13,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/samehelhawary/golara-framework/support/omap"
+
+	"github.com/samehelhawary/golara-framework/database/strata/internal/genkit"
 )
 
 // Serialization: the source framework's toArray/toJson (HasAttributes,
@@ -164,7 +163,7 @@ func (v *view) showKey(meta keyFilter, key string) bool {
 
 // ErrUnsupportedValue is returned when a value has no JSON form (NaN or
 // an infinite float), as encoding/json's UnsupportedValueError.
-var ErrUnsupportedValue = errors.New("strata: unsupported JSON value")
+var ErrUnsupportedValue = genkit.ErrUnsupportedValue
 
 // jsonEnc writes JSON into b. stack holds the models being written, for
 // the recursion check; enc encodes the values strata does not write
@@ -517,23 +516,23 @@ func (e *jsonEnc) value(v any, layout string) error {
 	case float32:
 		e.b, err = appendJSONFloat(e.b, float64(x), 32)
 	case time.Time:
-		e.b = AppendJSONTime(e.b, x, layout)
+		e.b = appendJSONTime(e.b, x, layout)
 	case *time.Time:
 		if x == nil {
 			e.b = append(e.b, "null"...)
 		} else {
-			e.b = AppendJSONTime(e.b, *x, layout)
+			e.b = appendJSONTime(e.b, *x, layout)
 		}
 	case Date:
-		e.b = AppendJSONTime(e.b, x.Time, layout)
+		e.b = appendJSONTime(e.b, x.Time, layout)
 	case *Date:
 		if x == nil {
 			e.b = append(e.b, "null"...)
 		} else {
-			e.b = AppendJSONTime(e.b, x.Time, layout)
+			e.b = appendJSONTime(e.b, x.Time, layout)
 		}
 	case []byte:
-		e.b = AppendJSONBytes(e.b, x)
+		e.b = appendJSONBytes(e.b, x)
 	case *string:
 		if x == nil {
 			e.b = append(e.b, "null"...)
@@ -652,72 +651,34 @@ func (e *jsonEnc) generic(v any) error {
 	return nil
 }
 
-// --- exported helpers for generated code ----------------------------------------
+// --- helpers for generated code -----------------------------------------------
 //
-// Code generated before v0.10.0 calls these; newer code calls the same
-// functions in database/strata/genapi.
+// Generated code calls these through database/strata/genapi. The
+// encoders live in internal/genkit; appendJSONValue needs the model
+// encoder, so strata installs it there.
 
-// AppendJSONString appends s as a JSON string.
-//
-// Deprecated: generated code calls the genapi package; regenerate models
-// with golara gen models. AppendJSONString will be removed in 1.0.
-func AppendJSONString(b []byte, s string) []byte { return appendJSONString(b, s) }
-
-// AppendJSONTime appends t as a JSON string in layout ("" for the
-// source's default, ISO-8601 in UTC with microseconds), or null for the
-// zero time. A set layout formats t in its own location, as the source's
-// date format casts do.
-//
-// Deprecated: generated code calls the genapi package; regenerate models
-// with golara gen models. AppendJSONTime will be removed in 1.0.
-func AppendJSONTime(b []byte, t time.Time, layout string) []byte {
-	if t.IsZero() {
-		return append(b, "null"...)
-	}
-	b = append(b, '"')
-	if layout == "" {
-		b = t.UTC().AppendFormat(b, jsonTimeLayout)
-	} else {
-		b = t.AppendFormat(b, layout)
-	}
-	return append(b, '"')
+func init() {
+	genkit.InstallValue(appendJSONValue)
 }
 
-// AppendJSONBytes appends bytes as the source framework serializes a
-// binary string: a JSON string when it is valid UTF-8, else base64 (the
-// source would fail to encode it).
-//
-// Deprecated: generated code calls the genapi package; regenerate models
-// with golara gen models. AppendJSONBytes will be removed in 1.0.
-func AppendJSONBytes(b, v []byte) []byte {
-	if v == nil {
-		return append(b, "null"...)
-	}
-	if utf8.Valid(v) {
-		return appendJSONString(b, string(v))
-	}
-	b = append(b, '"')
-	b = base64.StdEncoding.AppendEncode(b, v)
-	return append(b, '"')
+// appendJSONString, appendJSONTime, appendJSONBytes and appendJSONFloat
+// are genkit's, which generated code reaches through genapi.
+func appendJSONString(b []byte, s string) []byte { return genkit.AppendString(b, s) }
+
+func appendJSONTime(b []byte, t time.Time, layout string) []byte {
+	return genkit.AppendTime(b, t, layout)
 }
 
-// AppendJSONFloat appends f as encoding/json writes it; NaN and the
-// infinities, which have no JSON form, are an ErrUnsupportedValue. bits is
-// 32 or 64.
-//
-// Deprecated: generated code calls the genapi package; regenerate models
-// with golara gen models. AppendJSONFloat will be removed in 1.0.
-func AppendJSONFloat(b []byte, f float64, bits int) ([]byte, error) {
-	return appendJSONFloat(b, f, bits)
+func appendJSONBytes(b, v []byte) []byte { return genkit.AppendBytes(b, v) }
+
+func appendJSONFloat(b []byte, f float64, bits int) ([]byte, error) {
+	return genkit.AppendFloat(b, f, bits)
 }
 
-// AppendJSONValue appends v as MarshalJSON writes a column value: times
+// appendJSONValue appends v as MarshalJSON writes a column value: times
 // and strata.Date in layout, json.Marshaler values (the casts) through
 // their method, the rest through encoding/json.
-//
-// Deprecated: generated code calls the genapi package; regenerate models
-// with golara gen models. AppendJSONValue will be removed in 1.0.
-func AppendJSONValue(b []byte, v any, layout string) ([]byte, error) {
+func appendJSONValue(b []byte, v any, layout string) ([]byte, error) {
 	e := getEnc()
 	own := e.b
 	e.b = b
@@ -725,87 +686,6 @@ func AppendJSONValue(b []byte, v any, layout string) ([]byte, error) {
 	b, e.b = e.b, own
 	putEnc(e)
 	return b, err
-}
-
-// appendJSONFloat is encoding/json's float encoder.
-func appendJSONFloat(b []byte, f float64, bits int) ([]byte, error) {
-	if math.IsInf(f, 0) || math.IsNaN(f) {
-		return b, fmt.Errorf("%w: %v", ErrUnsupportedValue, f)
-	}
-	abs := math.Abs(f)
-	format := byte('f')
-	if abs != 0 {
-		if bits == 64 && (abs < 1e-6 || abs >= 1e21) || bits == 32 && (float32(abs) < 1e-6 || float32(abs) >= 1e21) {
-			format = 'e'
-		}
-	}
-	b = strconv.AppendFloat(b, f, format, -1, bits)
-	if format == 'e' {
-		// clean up e-09 to e-9
-		n := len(b)
-		if n >= 4 && b[n-4] == 'e' && b[n-3] == '-' && b[n-2] == '0' {
-			b[n-2] = b[n-1]
-			b = b[:n-1]
-		}
-	}
-	return b, nil
-}
-
-const hexDigits = "0123456789abcdef"
-
-// appendJSONString appends s as a JSON string, escaping as encoding/json
-// does without HTML escaping (json.Marshal applies its own when it embeds
-// the output): quotes, backslashes, control characters, U+2028, U+2029,
-// and invalid UTF-8 as U+FFFD.
-func appendJSONString(b []byte, s string) []byte {
-	b = append(b, '"')
-	start := 0
-	for i := 0; i < len(s); {
-		if c := s[i]; c < utf8.RuneSelf {
-			if c >= 0x20 && c != '"' && c != '\\' {
-				i++
-				continue
-			}
-			b = append(b, s[start:i]...)
-			switch c {
-			case '"', '\\':
-				b = append(b, '\\', c)
-			case '\n':
-				b = append(b, '\\', 'n')
-			case '\r':
-				b = append(b, '\\', 'r')
-			case '\t':
-				b = append(b, '\\', 't')
-			case '\b':
-				b = append(b, '\\', 'b')
-			case '\f':
-				b = append(b, '\\', 'f')
-			default:
-				b = append(b, '\\', 'u', '0', '0', hexDigits[c>>4], hexDigits[c&0xF])
-			}
-			i++
-			start = i
-			continue
-		}
-		r, size := utf8.DecodeRuneInString(s[i:])
-		if r == utf8.RuneError && size == 1 {
-			b = append(b, s[start:i]...)
-			b = append(b, `�`...)
-			i += size
-			start = i
-			continue
-		}
-		if r == ' ' || r == ' ' {
-			b = append(b, s[start:i]...)
-			b = append(b, '\\', 'u', '2', '0', '2', hexDigits[r&0xF])
-			i += size
-			start = i
-			continue
-		}
-		i += size
-	}
-	b = append(b, s[start:]...)
-	return append(b, '"')
 }
 
 // --- ToMap -----------------------------------------------------------------------

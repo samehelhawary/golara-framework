@@ -227,8 +227,3 @@ func AssertNotOutgoing[T Mailable](t TB, f *MailFake, pred ...func(T, *Mail) boo
 	AssertNotSent(t, f, pred...)
 	AssertNotQueued(t, f, pred...)
 }
-
-// FakeOn is Fake.
-//
-// Deprecated: use Fake. FakeOn will be removed in 1.0.
-func FakeOn(t TB, m *Manager) *MailFake { return Fake(t, m) }

@@ -20,11 +20,6 @@ func SetDefault(g *Gate) {
 	def.Store(g)
 }
 
-// Use is SetDefault.
-//
-// Deprecated: use SetDefault, as in log/slog. Use will be removed in 1.0.
-func Use(g *Gate) { SetDefault(g) }
-
 // Default returns the default gate.
 func Default() *Gate { return def.Load() }
 

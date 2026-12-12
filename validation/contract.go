@@ -103,11 +103,6 @@ type Params struct {
 // Rule value instead.
 type StringRuleFunc func(v *Value, p *Params) bool
 
-// RuleFunc is StringRuleFunc.
-//
-// Deprecated: use StringRuleFunc. RuleFunc will be removed in 1.0.
-type RuleFunc = StringRuleFunc
-
 // ruleDef describes a built-in (string) rule.
 type ruleDef struct {
 	// Name is the snake_case rule name, for example "required_if".

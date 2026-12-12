@@ -18,8 +18,8 @@ func TestGroupMerging(t *testing.T) {
 		r.Group(func(r *Router) {
 			inner = r.Get("baz", text("")).As("baz")
 			plain = r.Get("plain", text(""))
-		}, Prefix("/bar/"), Name("bar."), Domain("api.test"), Where("x", "1"))
-	}, Prefix("foo"), Name("foo."), Domain("old.test"), Where("y", "2"), ScopeBindings())
+		}, Prefix("/bar/"), As("bar."), Domain("api.test"), Where("x", "1"))
+	}, Prefix("foo"), As("foo."), Domain("old.test"), Where("y", "2"), ScopeBindings())
 
 	if outer.Name() != "foo.bar" || outer.URI() != "/foo/bar" || outer.DomainPattern() != "old.test" {
 		t.Errorf("outer = %s %s %s", outer.Name(), outer.URI(), outer.DomainPattern())
@@ -146,48 +146,52 @@ func TestResourceRouting(t *testing.T) {
 		reg  func(r *Router)
 		want []string
 	}{
-		{"only", func(r *Router) { r.Resource("foo", fullController{}, Only("show", "destroy")) },
+		{"only", func(r *Router) { r.Resource("foo", fullController{}).Only("show", "destroy") },
 			[]string{"GET /foo/{foo} foo.show", "DELETE /foo/{foo} foo.destroy"}},
 		{"except", func(r *Router) {
 			r.Resource("foo", fullController{}).Except("show", "destroy", "create", "edit", "update")
 		},
 			[]string{"GET /foo foo.index", "POST /foo foo.store"}},
-		{"nested", func(r *Router) { r.Resource("foo-bars.foo-bazs", fullController{}, Only("show")) },
+		{"nested", func(r *Router) { r.Resource("foo-bars.foo-bazs", fullController{}).Only("show") },
 			[]string{"GET /foo-bars/{foo_bar}/foo-bazs/{foo_baz} foo-bars.foo-bazs.show"}},
 		{"parameters", func(r *Router) {
-			r.Resource("foos.bars", fullController{}, Only("show"), Parameters(map[string]string{"foos": "oof", "bars": "rab"}))
+			r.Resource("foos.bars", fullController{}).Only("show").Parameters(map[string]string{"foos": "oof", "bars": "rab"})
 		}, []string{"GET /foos/{oof}/bars/{rab} foos.bars.show"}},
 		{"router parameters", func(r *Router) {
 			r.ResourceParameters(map[string]string{"foos": "oof"})
-			r.Resource("foos", fullController{}, Only("show"))
+			r.Resource("foos", fullController{}).Only("show")
 		}, []string{"GET /foos/{oof} foos.show"}},
 		{"verbs", func(r *Router) {
 			r.ResourceVerbs(map[string]string{"create": "ajouter", "edit": "modifier"})
-			r.Resource("foo", fullController{}, Only("create", "edit"))
+			r.Resource("foo", fullController{}).Only("create", "edit")
 		}, []string{"GET /foo/ajouter foo.create", "GET /foo/{foo}/modifier foo.edit"}},
 		{"names", func(r *Router) {
-			r.Resource("foo", fullController{}, Only("index", "show"), Names(map[string]string{"index": "foo"}))
+			r.Resource("foo", fullController{}).Only("index", "show").Names(map[string]string{"index": "foo"})
 		}, []string{"GET /foo foo", "GET /foo/{foo} foo.show"}},
 		{"base name and as", func(r *Router) {
-			r.Resource("foo", fullController{}, Only("index")).BaseName("bar").As("admin")
+			r.Resource("foo", fullController{}).Only("index").BaseName("bar").As("admin")
 		}, []string{"GET /foo admin.bar.index"}},
 		{"single name", func(r *Router) {
-			r.Resource("foo", fullController{}, Only("show")).Name("show", "x").Parameter("foo", "f")
+			r.Resource("foo", fullController{}).Only("show").Name("show", "x").Parameter("foo", "f")
 		}, []string{"GET /foo/{f} x"}},
 		{"controller subset", func(r *Router) { r.Resource("foo", readOnly{}) },
 			[]string{"GET /foo foo.index", "GET /foo/{foo} foo.show"}},
 		{"api", func(r *Router) { r.APIResource("foo", fullController{}) },
 			[]string{"GET /foo foo.index", "POST /foo foo.store", "GET /foo/{foo} foo.show", "PUT /foo/{foo} foo.update", "DELETE /foo/{foo} foo.destroy"}},
-		{"api only", func(r *Router) { r.APIResource("foo", fullController{}, Only("create", "index")) },
+		{"api only", func(r *Router) { r.APIResource("foo", fullController{}).Only("create", "index") },
 			[]string{"GET /foo foo.index", "GET /foo/create foo.create"}},
 		{"resources", func(r *Router) {
-			r.Resources(map[string]any{"b": fullController{}, "a": fullController{}}, Only("index"))
+			for _, p := range r.Resources(map[string]any{"b": fullController{}, "a": fullController{}}) {
+				p.Only("index")
+			}
 		}, []string{"GET /a a.index", "GET /b b.index"}},
 		{"api resources", func(r *Router) {
-			r.APIResources(map[string]any{"b": fullController{}, "a": fullController{}}, Only("index"))
+			for _, p := range r.APIResources(map[string]any{"b": fullController{}, "a": fullController{}}) {
+				p.Only("index")
+			}
 		}, []string{"GET /a a.index", "GET /b b.index"}},
 		{"group prefix", func(r *Router) {
-			r.Group(func(r *Router) { r.Resource("foo", fullController{}, Only("show")) }, Prefix("admin"), Name("admin."))
+			r.Group(func(r *Router) { r.Resource("foo", fullController{}).Only("show") }, Prefix("admin"), As("admin."))
 		}, []string{"GET /admin/foo/{foo} admin.foo.show"}},
 	}
 	for _, tt := range tests {
@@ -203,7 +207,7 @@ func TestResourceRouting(t *testing.T) {
 
 	// "prefix/foo.bar": the prefix applies to the URI only.
 	p := New()
-	p.Resource("prefix/foo.bar", fullController{}, Only("index"))
+	p.Resource("prefix/foo.bar", fullController{}).Only("index")
 	if got := routeTable(p); fmt.Sprint(got) != "[GET /prefix/foo/{foo}/bar foo.bar.index]" {
 		t.Errorf("prefixed = %v", got)
 	}
@@ -212,7 +216,7 @@ func TestResourceRouting(t *testing.T) {
 func TestShallowResourceRouting(t *testing.T) {
 	// Source: RoutingRouteTest::testShallowResourceRouting
 	r := New()
-	r.Resource("foo.bar", fullController{}, Shallow())
+	r.Resource("foo.bar", fullController{}).Shallow()
 	want := []string{
 		"GET /foo/{foo}/bar foo.bar.index",
 		"GET /foo/{foo}/bar/create foo.bar.create",
@@ -236,18 +240,18 @@ func TestSingletonRouting(t *testing.T) {
 	}{
 		{"singleton", func(r *Router) { r.Singleton("avatar", fullController{}) },
 			[]string{"GET /avatar avatar.show", "GET /avatar/edit avatar.edit", "PUT /avatar avatar.update"}},
-		{"creatable", func(r *Router) { r.Singleton("avatar", fullController{}, Creatable()) },
+		{"creatable", func(r *Router) { r.Singleton("avatar", fullController{}).Creatable() },
 			[]string{"GET /avatar avatar.show", "GET /avatar/edit avatar.edit", "PUT /avatar avatar.update",
 				"GET /avatar/create avatar.create", "POST /avatar avatar.store", "DELETE /avatar avatar.destroy"}},
-		{"destroyable", func(r *Router) { r.Singleton("avatar", fullController{}, Destroyable()) },
+		{"destroyable", func(r *Router) { r.Singleton("avatar", fullController{}).Destroyable() },
 			[]string{"GET /avatar avatar.show", "GET /avatar/edit avatar.edit", "PUT /avatar avatar.update", "DELETE /avatar avatar.destroy"}},
 		{"api", func(r *Router) { r.APISingleton("avatar", fullController{}) },
 			[]string{"GET /avatar avatar.show", "PUT /avatar avatar.update"}},
 		{"api creatable", func(r *Router) { r.APISingleton("avatar", fullController{}).Creatable() },
 			[]string{"GET /avatar avatar.show", "PUT /avatar avatar.update", "POST /avatar avatar.store", "DELETE /avatar avatar.destroy"}},
-		{"nested", func(r *Router) { r.Singleton("videos.thumbnail", fullController{}, Only("show")) },
+		{"nested", func(r *Router) { r.Singleton("videos.thumbnail", fullController{}).Only("show") },
 			[]string{"GET /videos/{video}/thumbnail videos.thumbnail.show"}},
-		{"nested shallow", func(r *Router) { r.Singleton("videos.thumbnail", fullController{}, Only("show", "update"), Shallow()) },
+		{"nested shallow", func(r *Router) { r.Singleton("videos.thumbnail", fullController{}).Only("show", "update").Shallow() },
 			[]string{"GET /videos/{video}/thumbnail videos.thumbnail.show", "PUT /thumbnail thumbnail.update"}},
 		{"destroyable chained", func(r *Router) { r.Singleton("avatar", fullController{}).Destroyable().Except("edit") },
 			[]string{"GET /avatar avatar.show", "PUT /avatar avatar.update", "DELETE /avatar avatar.destroy"}},
@@ -272,7 +276,7 @@ func TestResourceOptionsAndDispatch(t *testing.T) {
 	r.Resource("users.posts", readOnly{}).
 		Middleware("extra").WithoutMiddleware("log").Where("post", "[0-9]+").
 		Scoped(map[string]string{"post": "slug"}).WithTrashed()
-	r.Resource("photos", fullController{}, Only("show", "update")).WithTrashed("update")
+	r.Resource("photos", fullController{}).Only("show", "update").WithTrashed("update")
 
 	if w := serve(t, r, "GET", "/users/1/posts/2"); w.Body.String() != "show" {
 		t.Errorf("show = %q", w.Body.String())

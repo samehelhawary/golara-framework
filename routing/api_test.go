@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/support/chrono"
 )
 
@@ -44,53 +43,9 @@ func TestVerifySignature(t *testing.T) {
 	}
 }
 
-func TestDeprecatedRoutingAliases(t *testing.T) {
-	r := New()
-	r.Group(func(g *Router) {
-		g.Get("users", echoParams).As("users")
-	}, Prefix("admin"), Name("admin."))
-	r.Group(func(g *Router) {
-		g.Get("posts", echoParams).As("posts")
-	}, As("blog."))
-	r.Get("o/{id}", echoParams).WhereUuid("id")
-	r.Redirect("old", "/new")
-	r.PermanentRedirect("gone", "/new")
-	Bind(r, "thing", func(_ *http.Ctx, b Binding) (string, error) { return b.Value, nil })
-	if !r.HasBinding("thing") {
-		t.Error("Bind did not register")
-	}
-	if _, ok := r.ByName("admin.users"); !ok {
-		t.Error("Name group option")
-	}
-	if _, ok := r.ByName("blog.posts"); !ok {
-		t.Error("As group option")
-	}
-	if rec := serve(t, r, "GET", "/old"); rec.Code != 302 {
-		t.Errorf("Redirect: %d", rec.Code)
-	}
-	if rec := serve(t, r, "GET", "/gone"); rec.Code != 301 {
-		t.Errorf("PermanentRedirect: %d", rec.Code)
-	}
-	if rec := serve(t, r, "GET", "/o/not-a-uuid"); rec.Code != 404 {
-		t.Errorf("WhereUuid: %d", rec.Code)
-	}
-
-	var name string
-	var is bool
-	r2 := New()
-	r2.Get("p", func(c *http.Ctx) error {
-		name, is = CurrentRouteName(c), Is(c, "posts.*")
-		return nil
-	}).As("posts.index")
-	serve(t, r2, "GET", "/p")
-	if name != "posts.index" || !is {
-		t.Errorf("CurrentRouteName/Is = %q %v", name, is)
-	}
-}
-
 func TestResourceOptionsStillApply(t *testing.T) {
 	r := New()
-	r.Resource("photos", fullController{}, Only("index", "show"))
+	r.Resource("photos", fullController{}).Only("index", "show")
 	var names []string
 	for _, rt := range r.Routes() {
 		names = append(names, rt.Name())

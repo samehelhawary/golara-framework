@@ -41,7 +41,7 @@ func TestErrorSummary(t *testing.T) {
 		t.Error("passing run has an error")
 	}
 	empty := &Error{}
-	if empty.Error() != "The given data was invalid." || empty.StatusCode() != 422 || len(empty.Errors()) != 0 || empty.Bag().Any() {
+	if empty.Error() != "The given data was invalid." || empty.StatusCode() != 422 || len(empty.Messages()) != 0 || empty.Bag().Any() {
 		t.Error("empty error")
 	}
 	if (&Error{Result: &Result{}}).Error() != "The given data was invalid." {
@@ -56,7 +56,7 @@ func TestErrorSummary(t *testing.T) {
 func TestNewError(t *testing.T) {
 	// Source: ValidationExceptionTest::testWithMessages
 	e := NewError(map[string][]string{"email": {"Bad :attribute."}, "name": {"Taken.", "Short."}})
-	if got := e.Errors(); len(got) != 2 || got["email"][0] != "Bad :attribute." || len(got["name"]) != 2 {
+	if got := e.Messages(); len(got) != 2 || got["email"][0] != "Bad :attribute." || len(got["name"]) != 2 {
 		t.Errorf("errors = %v", got)
 	}
 	if e.Error() != "Bad :attribute. (and 2 more errors)" || !e.Result.Fails() || e.StatusCode() != 422 {

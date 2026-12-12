@@ -66,12 +66,6 @@ func sortedStringKeys(m map[string]string) []string {
 	return keys
 }
 
-// Errors is Bag.
-//
-// Deprecated: use Bag; Error.Errors returns a map, which Messages gives on
-// both types. Errors will be removed in 1.0.
-func (r *Result) Errors() *messagebag.Bag { return r.Bag() }
-
 // Bag returns the messages of the failures as a bag, in failure order,
 // the source framework's errors(). It is built once; failures added later
 // are added to it.

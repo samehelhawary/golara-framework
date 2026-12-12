@@ -51,13 +51,6 @@ func RegisterBinding[T any](r *Router, param string, resolve func(c *http.Ctx, b
 	r.binders[param] = func(c *http.Ctx, b Binding) (any, error) { return resolve(c, b) }
 }
 
-// Bind is RegisterBinding.
-//
-// Deprecated: use RegisterBinding. Bind will be removed in 1.0.
-func Bind[T any](r *Router, param string, resolve func(c *http.Ctx, b Binding) (T, error)) {
-	RegisterBinding(r, param, resolve)
-}
-
 // HasBinding reports whether a resolver is registered for the parameter.
 func (r *Router) HasBinding(param string) bool {
 	_, ok := r.binders[param]

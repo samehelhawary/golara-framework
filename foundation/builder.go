@@ -33,12 +33,6 @@ func UseBasePath(dir string) PathOption {
 	}
 }
 
-// BasePath is UseBasePath.
-//
-// Deprecated: use UseBasePath, named like the other path options. BasePath
-// will be removed in 1.0.
-func BasePath(dir string) PathOption { return UseBasePath(dir) }
-
 // withBase moves every path that still has its default value under base.
 func withBase(p paths, base string) paths {
 	old := defaultPaths(p.base)

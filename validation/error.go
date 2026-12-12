@@ -106,12 +106,6 @@ func (e *Error) Messages() map[string][]string {
 	return e.Result.Messages()
 }
 
-// Errors is Messages.
-//
-// Deprecated: use Messages; Result.Errors returns a bag, which Bag gives
-// on both types. Errors will be removed in 1.0.
-func (e *Error) Errors() map[string][]string { return e.Messages() }
-
 // Bag returns the messages as a bag, in failure order.
 func (e *Error) Bag() *messagebag.Bag {
 	if e.Result == nil {
@@ -119,11 +113,6 @@ func (e *Error) Bag() *messagebag.Bag {
 	}
 	return e.Result.Bag()
 }
-
-// WithMessagesError is NewError.
-//
-// Deprecated: use NewError. WithMessagesError will be removed in 1.0.
-func WithMessagesError(messages map[string][]string) *Error { return NewError(messages) }
 
 // NewError returns an error with the given messages, the source
 // framework's ValidationException::withMessages. Attributes are added in

@@ -243,8 +243,3 @@ func typeOf[N any]() string {
 	}
 	return name
 }
-
-// FakeOn is Fake.
-//
-// Deprecated: use Fake. FakeOn will be removed in 1.0.
-func FakeOn(t TB, m *Manager) *NotificationFake { return Fake(t, m) }

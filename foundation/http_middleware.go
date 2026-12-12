@@ -90,21 +90,6 @@ func (m *Middleware) APIAppend(entries ...any) *Middleware { return m.group("api
 // APIPrepend adds entries to the "api" group, before its defaults.
 func (m *Middleware) APIPrepend(entries ...any) *Middleware { return m.group("api", nil, entries) }
 
-// Web adds entries to the "web" group: append after the defaults, prepend
-// before them.
-//
-// Deprecated: use WebAppend and WebPrepend. Web will be removed in 1.0.
-func (m *Middleware) Web(appendEntries []any, prependEntries ...any) *Middleware {
-	return m.group("web", appendEntries, prependEntries)
-}
-
-// API adds entries to the "api" group, as Web does for "web".
-//
-// Deprecated: use APIAppend and APIPrepend. API will be removed in 1.0.
-func (m *Middleware) API(appendEntries []any, prependEntries ...any) *Middleware {
-	return m.group("api", appendEntries, prependEntries)
-}
-
 func (m *Middleware) group(name string, app, pre []any) *Middleware {
 	m.groupAppend[name] = append(m.groupAppend[name], app...)
 	m.groupPrepend[name] = append(m.groupPrepend[name], pre...)

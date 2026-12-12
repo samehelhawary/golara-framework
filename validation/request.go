@@ -58,18 +58,16 @@ type RequestRuleListProvider interface {
 // carry its own status and message; return ErrUnauthorized for the
 // default 403 "This action is unauthorized.".
 //
-// Until 1.0, an Authorize method that returns bool still works, with
-// false meaning ErrUnauthorized; it is deprecated.
+// An Authorize method that returns bool, the form before v0.10, is not an
+// Authorizer: Validated refuses such a request with an error that says to
+// return error instead.
 type Authorizer interface {
 	Authorize(c *http.Ctx) error
 }
 
-// AuthorizerErr is Authorizer.
-//
-// Deprecated: use Authorizer. AuthorizerErr will be removed in 1.0.
-type AuthorizerErr = Authorizer
-
-// boolAuthorizer is the deprecated form of Authorizer.
+// boolAuthorizer is the form of Authorizer before v0.10. It is still
+// detected so that such a request is refused with an error instead of
+// passing as one without an authorizer.
 type boolAuthorizer interface {
 	Authorize(c *http.Ctx) bool
 }
@@ -114,18 +112,6 @@ type PassedValidator interface {
 type FailedValidator interface {
 	FailedValidation(c *http.Ctx, err *Error) error
 }
-
-// PassedValidationHook is PassedValidator.
-//
-// Deprecated: use PassedValidator. PassedValidationHook will be removed in
-// 1.0.
-type PassedValidationHook = PassedValidator
-
-// FailedValidationHook is FailedValidator.
-//
-// Deprecated: use FailedValidator. FailedValidationHook will be removed in
-// 1.0.
-type FailedValidationHook = FailedValidator
 
 // FirstFailureStopper stops at the first failing attribute when it returns
 // true ($stopOnFirstFailure).
@@ -317,9 +303,7 @@ func authorize(c *http.Ctx, req any) error {
 	case Authorizer:
 		return a.Authorize(c)
 	case boolAuthorizer:
-		if !a.Authorize(c) {
-			return ErrUnauthorized
-		}
+		return fmt.Errorf("validation: %T has Authorize(*http.Ctx) bool; since 1.0 it must return error (nil to allow, validation.ErrUnauthorized to refuse)", a)
 	}
 	return nil
 }

@@ -21,7 +21,7 @@ func bindingRouter(t *testing.T) (*Router, *[]Binding) {
 	var seen []Binding
 	r := New()
 	r.AliasMiddleware(MiddlewareBindings, Simple(SubstituteBindings(r)))
-	Bind(r, "user", func(_ *http.Ctx, b Binding) (*user, error) {
+	RegisterBinding(r, "user", func(_ *http.Ctx, b Binding) (*user, error) {
 		seen = append(seen, b)
 		switch b.Value {
 		case "missing":
@@ -33,7 +33,7 @@ func bindingRouter(t *testing.T) (*Router, *[]Binding) {
 		}
 		return &user{id: b.Value}, nil
 	})
-	Bind(r, "post", func(_ *http.Ctx, b Binding) (*post, error) {
+	RegisterBinding(r, "post", func(_ *http.Ctx, b Binding) (*post, error) {
 		seen = append(seen, b)
 		p := &post{slug: b.Value}
 		if b.Scoped {
