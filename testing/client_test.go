@@ -49,7 +49,7 @@ func echoRoutes(r *routing.Router) {
 
 func echoApp(t *stdtesting.T) *App {
 	return NewApp(t, func() *foundation.Builder {
-		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(echoRoutes)
+		return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(echoRoutes)
 	}, Config("app.key", testKey))
 }
 
@@ -171,7 +171,7 @@ func TestClientFailures(t *stdtesting.T) {
 
 	// Without an app key cookies go as they are.
 	bare := NewApp(t, func() *foundation.Builder {
-		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(echoRoutes)
+		return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(echoRoutes)
 	}, Config("app.url", "https://example.test/"))
 	bare.WithCookie("a", "plain").Get("/echo").AssertJSONPath("cookies", "a").AssertJSONPath("scheme", "https")
 	if _, ok := decryptCookie(nil, "a", "x"); ok {

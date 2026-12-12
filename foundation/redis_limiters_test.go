@@ -22,7 +22,7 @@ type sharedStore struct{ *cache.Memory }
 // default store without it), as the source's RateLimiter binding; the
 // array store counts in the in-process MemoryStore.
 func TestRateLimiterStore(t *testing.T) {
-	app := mustCreate(t, Configure(BasePath(t.TempDir())))
+	app := mustCreate(t, Configure(UseBasePath(t.TempDir())))
 	lazy, ok := app.RateLimiter().Store().(*ratelimit.LazyStore)
 	if !ok {
 		t.Fatalf("limiter store = %T", app.RateLimiter().Store())
@@ -34,7 +34,7 @@ func TestRateLimiterStore(t *testing.T) {
 	}
 
 	shared := sharedStore{cache.NewMemory()}
-	app2 := mustCreate(t, Configure(BasePath(t.TempDir())).
+	app2 := mustCreate(t, Configure(UseBasePath(t.TempDir())).
 		WithConfig(func(r *config.Repository) error { return r.Set("cache.limiter", "shared") }))
 	app2.Cache().Set("shared", shared)
 	ctx := context.Background()
@@ -48,7 +48,7 @@ func TestRateLimiterStore(t *testing.T) {
 		t.Error("timer missing from the cache store")
 	}
 
-	app3 := mustCreate(t, Configure(BasePath(t.TempDir())).
+	app3 := mustCreate(t, Configure(UseBasePath(t.TempDir())).
 		WithConfig(func(r *config.Repository) error { return r.Set("cache.limiter", "nope") }))
 	if _, err := app3.RateLimiter().Hit(ctx, "k", time.Minute); err == nil {
 		t.Error("undefined limiter store accepted")
@@ -58,7 +58,7 @@ func TestRateLimiterStore(t *testing.T) {
 // The cache-based session drivers resolve their cache stores; redis
 // sessions use session.connection and session.prefix.
 func TestSessionDrivers(t *testing.T) {
-	app := mustCreate(t, Configure(BasePath(t.TempDir())).WithConfig(func(r *config.Repository) error {
+	app := mustCreate(t, Configure(UseBasePath(t.TempDir())).WithConfig(func(r *config.Repository) error {
 		if err := r.Set("session.connection", "cache"); err != nil {
 			return err
 		}
@@ -81,7 +81,7 @@ func TestSessionDrivers(t *testing.T) {
 		t.Error("memcached without a memcached store")
 	}
 
-	arr := mustCreate(t, Configure(BasePath(t.TempDir())).
+	arr := mustCreate(t, Configure(UseBasePath(t.TempDir())).
 		WithConfig(func(r *config.Repository) error { return r.Set("session.store", "array") }))
 	h, err = arr.Sessions().Handler("dynamodb")
 	if err != nil {
@@ -99,7 +99,7 @@ func TestSessionDrivers(t *testing.T) {
 		t.Errorf("redis driver on the array store = %T", h.(*cachesession.Handler).Store())
 	}
 
-	bad := mustCreate(t, Configure(BasePath(t.TempDir())).
+	bad := mustCreate(t, Configure(UseBasePath(t.TempDir())).
 		WithConfig(func(r *config.Repository) error { return r.Set("session.connection", "missing") }))
 	if _, err := bad.Sessions().Handler("redis"); err == nil {
 		t.Error("missing redis connection accepted")
@@ -119,7 +119,7 @@ func TestRedisLimitersIntegration(t *testing.T) {
 	}
 	prefix := fmt.Sprintf("golara-foundation-%d:", time.Now().UnixNano())
 	env := map[string]string{"REDIS_URL": url, "REDIS_PREFIX": prefix}
-	app := mustCreate(t, Configure(BasePath(t.TempDir())).WithEnvLookup(lookupOf(env)).
+	app := mustCreate(t, Configure(UseBasePath(t.TempDir())).WithEnvLookup(lookupOf(env)).
 		WithRouting(func(r *routing.Router) {
 			r.Get("/", func(c *http.Ctx) error { return c.String(200, "ok") }).Middleware("throttle:1,1")
 		}).

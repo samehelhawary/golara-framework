@@ -34,7 +34,7 @@ func Bindings(c *container.Container) {
 }
 
 func App() *foundation.Builder {
-	return foundation.Configure(foundation.BasePath(".")).WithBindings(Bindings)
+	return foundation.Configure(foundation.UseBasePath(".")).WithBindings(Bindings)
 }
 ```
 
@@ -118,7 +118,7 @@ The generator writes `wire_gen.go` with:
 Call `RegisterDI` from a provider:
 
 ```go ignore
-func (AppServiceProvider) Register(app *foundation.App) error {
+func (AppServiceProvider) Register(ctx context.Context, app *foundation.App) error {
 	return services.RegisterDI(app.Container())
 }
 ```
@@ -156,7 +156,7 @@ A provider groups the registration of related services. `golara make:provider Bi
 type BillingServiceProvider struct{}
 
 // Register only registers bindings; nothing may be resolved yet.
-func (BillingServiceProvider) Register(app *foundation.App) error {
+func (BillingServiceProvider) Register(ctx context.Context, app *foundation.App) error {
 	container.Singleton(app.Container(), func(r container.Resolver) (*Mailer, error) {
 		return &Mailer{From: "billing@example.com"}, nil
 	})

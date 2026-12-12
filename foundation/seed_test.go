@@ -29,7 +29,7 @@ func seedApp(t *testing.T, vars ...map[string]string) (*App, string) {
 			env[k] = val
 		}
 	}
-	b := Configure(BasePath(base)).WithEnvLookup(lookupOf(env)).InConsole().
+	b := Configure(UseBasePath(base)).WithEnvLookup(lookupOf(env)).inConsole().
 		WithConfig(func(r *config.Repository) error {
 			return r.Set("database.connections.other", map[string]any{"driver": "sqlite", "database": ":memory:"})
 		})
@@ -319,4 +319,13 @@ func TestSeedCommandsAreListed(t *testing.T) {
 		t.Fatalf("exit %d", code)
 	}
 	wantContains(t, out, "Seed the database with records", "Create a new seeder class", "Dump the given database schema")
+}
+
+func TestProhibitDefaultsToTrue(t *testing.T) {
+	t.Cleanup(func() { ProhibitSeeding(false); ProhibitSchemaDump(false) })
+	ProhibitSeeding()
+	ProhibitSchemaDump()
+	if !seedProhibited.Load() || !schemaDumpProhibited.Load() {
+		t.Error("ProhibitSeeding() and ProhibitSchemaDump() should prohibit")
+	}
 }

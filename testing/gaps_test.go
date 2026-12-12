@@ -42,7 +42,7 @@ func gapApp(t *stdtesting.T) *App {
 	t.Helper()
 	registerTypedView()
 	return NewApp(t, func() *foundation.Builder {
-		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(gapRoutes)
+		return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(gapRoutes)
 	}, Config("app.key", testKey), Config("session.driver", "array"))
 }
 

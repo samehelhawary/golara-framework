@@ -8,6 +8,7 @@ import (
 	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/container"
 	"github.com/samehelhawary/golara-framework/foundation"
+	"github.com/samehelhawary/golara-framework/internal/appdefault"
 	"github.com/samehelhawary/golara-framework/support/chrono"
 )
 
@@ -108,7 +109,7 @@ func NewApp(t TB, build func() *foundation.Builder, opts ...Option) *App {
 		b = build()
 	}
 	if b == nil {
-		b = foundation.Configure(foundation.BasePath(tempDir(t)))
+		b = foundation.Configure(foundation.UseBasePath(tempDir(t)))
 	}
 	clock := chrono.NewFake(time.Now())
 	clock.Resume()
@@ -131,7 +132,7 @@ func NewApp(t TB, build func() *foundation.Builder, opts ...Option) *App {
 			t.Errorf("testing: shut the application down: %v", err)
 		}
 		if foundation.Default() == fa {
-			foundation.SetDefault(prev)
+			appdefault.Set(prev)
 		}
 	})
 	a := &App{App: fa, t: t, clock: clock}

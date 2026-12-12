@@ -12,7 +12,7 @@ import (
 type viewService struct{ name string }
 
 func TestViewHooks(t *testing.T) {
-	app := mustCreate(t, Configure(BasePath(t.TempDir())).WithEnvLookup(noEnv).
+	app := mustCreate(t, Configure(UseBasePath(t.TempDir())).WithEnvLookup(noEnv).
 		WithEnvironment("staging").
 		WithBindings(func(c *container.Container) {
 			container.Singleton(c, func(container.Resolver) (*viewService, error) { return &viewService{"app"}, nil })

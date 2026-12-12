@@ -19,7 +19,7 @@ func TestQueueDurableDrivers(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := map[string]string{"DB_CONNECTION": "sqlite", "DB_DATABASE": file, "REDIS_URL": os.Getenv("GOLARA_REDIS_URL"), "REDIS_PREFIX": "golara-test-app-queue:"}
-	app := mustCreate(t, Configure(BasePath(dir)).
+	app := mustCreate(t, Configure(UseBasePath(dir)).
 		WithEnvLookup(func(k string) (string, bool) { v, ok := env[k]; return v, ok && v != "" }))
 	ctx := context.Background()
 	t.Cleanup(func() { _ = app.Shutdown(ctx) })

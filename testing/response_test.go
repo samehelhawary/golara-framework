@@ -151,7 +151,7 @@ func newTestApp(t *stdtesting.T, opts ...Option) *App {
 	t.Helper()
 	registerViews()
 	build := func() *foundation.Builder {
-		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(routes)
+		return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(routes)
 	}
 	return NewApp(t, build, append([]Option{Config("app.key", testKey)}, opts...)...)
 }
@@ -406,7 +406,7 @@ func (frenchGreeter) Greet() string { return "bonjour" }
 func TestAppHarness(t *stdtesting.T) {
 	var booted bool
 	app := NewApp(t, func() *foundation.Builder {
-		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).
+		return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv).
 			WithBindings(func(c *container.Container) {
 				container.Instance[greeter](c, englishGreeter{})
 			})

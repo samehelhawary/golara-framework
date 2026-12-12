@@ -104,7 +104,7 @@ func dbApp(t *stdtesting.T, path string, opts ...Option) *App {
 	t.Helper()
 	registerDB()
 	build := func() *foundation.Builder {
-		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(dbRoutes)
+		return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(dbRoutes)
 	}
 	base := []Option{Config("database.default", "sqlite"), Config("database.connections.sqlite.database", path)}
 	return NewApp(t, build, append(base, opts...)...)
@@ -187,7 +187,7 @@ func TestDatabasePerTestServers(t *stdtesting.T) {
 			url := urls[driver]
 			registerDB()
 			app := NewApp(t, func() *foundation.Builder {
-				return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(dbRoutes)
+				return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(dbRoutes)
 			}, Config("database.default", driver), Config("database.connections."+driver+".url", url),
 				DatabasePerTest())
 			c, _ := app.DB().Connection()

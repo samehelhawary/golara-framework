@@ -20,7 +20,7 @@ func configShowApp(t *stdtesting.T, opts ...Option) *App {
 	t.Helper()
 	t.Setenv("COLUMNS", "64")
 	return NewApp(t, func() *foundation.Builder {
-		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv)
+		return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv)
 	}, opts...)
 }
 
@@ -88,7 +88,7 @@ func routeListApp(t *stdtesting.T, width int, fn func(r *routing.Router)) *App {
 	t.Helper()
 	t.Setenv("COLUMNS", strconv.Itoa(width))
 	return NewApp(t, func() *foundation.Builder {
-		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(fn)
+		return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(fn)
 	}, Config("filesystems.disks.local.serve", false))
 }
 

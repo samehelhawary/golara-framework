@@ -61,7 +61,7 @@ The starter's `main.go` also accepts `serve [--host=127.0.0.1] [--port=8000]`, s
 
 ```go group=main
 func App() *foundation.Builder {
-	return foundation.Configure(foundation.BasePath(".")).
+	return foundation.Configure(foundation.UseBasePath(".")).
 		WithRouting(func(r *routing.Router) {
 			r.Get("/", func(c *http.Ctx) error { return c.String(200, "Hello") })
 		}).

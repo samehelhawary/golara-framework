@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-// foundation.Version is only the -ldflags override and is empty in a normal
-// build; templates must show foundation.FrameworkVersion() instead.
-var versionVarRe = regexp.MustCompile(`foundation\.Version\b[^(]`)
+// foundation.VersionOverride is empty in a normal build; templates must
+// show foundation.FrameworkVersion() instead.
+var versionVarRe = regexp.MustCompile(`foundation\.Version(Override)?\b[^(]`)
 
 // The version already starts with "v" (v0.9.1) or is "(devel)", so a
 // template must not print a "v" of its own before it.
@@ -24,7 +24,7 @@ func TestSkeletonShowsFrameworkVersion(t *testing.T) {
 			return err
 		}
 		if versionVarRe.Match(b) {
-			t.Errorf("%s reads foundation.Version; use foundation.FrameworkVersion()", path)
+			t.Errorf("%s reads the version override; use foundation.FrameworkVersion()", path)
 		}
 		if vPrefixRe.Match(b) {
 			t.Errorf("%s prints a \"v\" before version(), which already has one", path)

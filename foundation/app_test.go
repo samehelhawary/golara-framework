@@ -31,7 +31,7 @@ func lookupOf(vars map[string]string) func(string) (string, bool) {
 
 func newBuilder(t testing.TB, opts ...PathOption) *Builder {
 	t.Helper()
-	return Configure(append([]PathOption{BasePath(t.TempDir())}, opts...)...).WithEnvLookup(noEnv)
+	return Configure(append([]PathOption{UseBasePath(t.TempDir())}, opts...)...).WithEnvLookup(noEnv)
 }
 
 func mustCreate(t testing.TB, b *Builder) *App {
@@ -55,7 +55,7 @@ func writeFile(t *testing.T, path, content string) {
 
 func TestPaths(t *testing.T) {
 	base := t.TempDir()
-	app := mustCreate(t, Configure(BasePath(base)).WithEnvLookup(noEnv))
+	app := mustCreate(t, Configure(UseBasePath(base)).WithEnvLookup(noEnv))
 	tests := []struct {
 		name string
 		got  string
@@ -86,7 +86,7 @@ func TestCustomPaths(t *testing.T) {
 	base := t.TempDir()
 	abs := filepath.Join(t.TempDir(), "elsewhere")
 	app := mustCreate(t, Configure(
-		BasePath(base),
+		UseBasePath(base),
 		UseConfigPath("settings"),
 		UseStoragePath(abs),
 		UseBootstrapPath("boot"),
@@ -117,7 +117,7 @@ func TestCustomPaths(t *testing.T) {
 
 func TestBasePathAfterCustomPathKeepsCustom(t *testing.T) {
 	base := t.TempDir()
-	b := Configure(UseStoragePath("/var/storage"), BasePath(base))
+	b := Configure(UseStoragePath("/var/storage"), UseBasePath(base))
 	if b.paths.storage != filepath.Join(absolute(""), "/var/storage") && b.paths.storage != "/var/storage" {
 		t.Errorf("custom storage path was overwritten: %q", b.paths.storage)
 	}
@@ -190,9 +190,9 @@ func TestDebugAndConsole(t *testing.T) {
 	if app.IsDebug() || app.RunningInConsole() {
 		t.Error("debug and console should default to false")
 	}
-	app.SetRunningInConsole(true)
+	app.setRunningInConsole(true)
 	if !app.RunningInConsole() {
-		t.Error("SetRunningInConsole(true) not applied")
+		t.Error("setRunningInConsole(true) not applied")
 	}
 
 	app = mustCreate(t, newBuilder(t).WithEnvLookup(lookupOf(map[string]string{
@@ -201,7 +201,7 @@ func TestDebugAndConsole(t *testing.T) {
 	if !app.IsDebug() || !app.RunningInConsole() {
 		t.Error("APP_DEBUG / APP_RUNNING_IN_CONSOLE not applied")
 	}
-	if !mustCreate(t, newBuilder(t).InConsole()).RunningInConsole() {
+	if !mustCreate(t, newBuilder(t).inConsole()).RunningInConsole() {
 		t.Error("InConsole not applied")
 	}
 }
@@ -211,7 +211,7 @@ func TestEnvFileAndConfig(t *testing.T) {
 	writeFile(t, filepath.Join(base, ".env"), "APP_NAME=Shop\nAPP_ENV=local\nAPP_DEBUG=true\nAPP_TIMEZONE=Europe/Paris\nAPP_PREVIOUS_KEYS=a,b\n")
 	writeFile(t, filepath.Join(base, ".env.staging"), "APP_NAME=StagingShop\n")
 
-	app := mustCreate(t, Configure(BasePath(base)).WithEnvLookup(noEnv).
+	app := mustCreate(t, Configure(UseBasePath(base)).WithEnvLookup(noEnv).
 		WithConfig(func(r *config.Repository) error { return r.Set("shop.currency", "EUR") }))
 	cfg := app.Config()
 	if got := config.Get[string](cfg, "app.name"); got != "Shop" {
@@ -237,7 +237,7 @@ func TestEnvFileAndConfig(t *testing.T) {
 	}
 
 	// --env selects .env.{name} instead of .env.
-	staging := mustCreate(t, Configure(BasePath(base)).WithEnvLookup(noEnv).WithEnvironment("staging"))
+	staging := mustCreate(t, Configure(UseBasePath(base)).WithEnvLookup(noEnv).WithEnvironment("staging"))
 	if got := config.Get[string](staging.Config(), "app.name"); got != "StagingShop" {
 		t.Errorf("staging app.name = %q", got)
 	}
@@ -252,7 +252,7 @@ func TestCreateErrors(t *testing.T) {
 		{"bad env file", func(t *testing.T) *Builder {
 			base := t.TempDir()
 			writeFile(t, filepath.Join(base, ".env"), "KEY=\"unterminated\n")
-			return Configure(BasePath(base)).WithEnvLookup(noEnv)
+			return Configure(UseBasePath(base)).WithEnvLookup(noEnv)
 		}},
 		{"config hook", func(t *testing.T) *Builder {
 			return newBuilder(t).WithConfig(func(*config.Repository) error { return boom })
@@ -264,7 +264,7 @@ func TestCreateErrors(t *testing.T) {
 			return newBuilder(t).WithLogger(func(*App) (*slog.Logger, io.Closer, error) { return nil, nil, boom })
 		}},
 		{"provider register", func(t *testing.T) *Builder {
-			return newBuilder(t).WithProviders(ProviderFunc(func(*App) error { return boom }))
+			return newBuilder(t).WithProviders(ProviderFunc(func(context.Context, *App) error { return boom }))
 		}},
 		{"provider boot", func(t *testing.T) *Builder {
 			return newBuilder(t).WithProviders(&bootFail{err: boom})
@@ -300,7 +300,7 @@ func TestCreateErrorClosesLogger(t *testing.T) {
 	closer := &countCloser{}
 	_, err := newBuilder(t).
 		WithLogger(func(*App) (*slog.Logger, io.Closer, error) { return slog.New(slog.DiscardHandler), closer, nil }).
-		WithProviders(ProviderFunc(func(*App) error { return stderrors.New("fail") })).
+		WithProviders(ProviderFunc(func(context.Context, *App) error { return stderrors.New("fail") })).
 		Create()
 	if err == nil || closer.n != 1 {
 		t.Errorf("err=%v closes=%d, want error and 1 close", err, closer.n)
@@ -357,8 +357,8 @@ func TestBaseBindings(t *testing.T) {
 	if v := FrameworkVersion(); v != "(devel)" {
 		t.Errorf("FrameworkVersion() = %q, want (devel)", v)
 	}
-	Version = "v1.2.3"
-	defer func() { Version = "" }()
+	VersionOverride = "v1.2.3"
+	defer func() { VersionOverride = "" }()
 	if v := app.Version(); v != "v1.2.3" {
 		t.Errorf("Version() with -X = %q", v)
 	}

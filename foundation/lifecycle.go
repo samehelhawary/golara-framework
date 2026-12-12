@@ -70,11 +70,11 @@ func (a *App) Shutdown(ctx context.Context) error {
 type DeferOption func(*deferred)
 
 // DeferName names a deferred callback. A later callback with the same name
-// replaces the earlier one, and Deferred.Forget removes it by name.
+// replaces the earlier one, and App.ForgetDeferred removes it by name.
 func DeferName(name string) DeferOption { return func(d *deferred) { d.name = name } }
 
 // DeferAlways runs the callback even when the request or command failed.
-var DeferAlways DeferOption = func(d *deferred) { d.always = true }
+func DeferAlways() DeferOption { return func(d *deferred) { d.always = true } }
 
 type deferred struct {
 	fn     func(ctx context.Context) error
@@ -83,29 +83,29 @@ type deferred struct {
 	always bool
 }
 
-// Deferred collects the callbacks deferred while one request or command
+// deferredSet collects the callbacks deferred while one request or command
 // runs, the equivalent of the source framework's DeferredCallbackCollection.
-// Create one with App.WithDeferred and run it with App.Flush.
-type Deferred struct {
+// Create one with App.withDeferred and run it with App.flush.
+type deferredSet struct {
 	mu    sync.Mutex
 	items []*deferred
 }
 
-// Forget removes the callbacks with the given name.
-func (d *Deferred) Forget(name string) {
+// forget removes the callbacks with the given name.
+func (d *deferredSet) forget(name string) {
 	d.mu.Lock()
 	d.items = slices.DeleteFunc(d.items, func(x *deferred) bool { return x.name == name })
 	d.mu.Unlock()
 }
 
-// Len returns the number of collected callbacks.
-func (d *Deferred) Len() int {
+// len returns the number of collected callbacks.
+func (d *deferredSet) len() int {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return len(d.items)
 }
 
-func (d *Deferred) add(x *deferred) {
+func (d *deferredSet) add(x *deferred) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if x.name != "" {
@@ -116,7 +116,7 @@ func (d *Deferred) add(x *deferred) {
 	d.items = append(d.items, x)
 }
 
-func (d *Deferred) take() []*deferred {
+func (d *deferredSet) take() []*deferred {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	items := d.items
@@ -126,18 +126,18 @@ func (d *Deferred) take() []*deferred {
 
 type deferredKey struct{}
 
-// WithDeferred returns a ctx that collects deferred callbacks instead of
-// running them, and the collection. The HTTP and console kernels call it at
-// the start of a request or command and App.Flush at the end.
-func (a *App) WithDeferred(ctx context.Context) (context.Context, *Deferred) {
-	d := &Deferred{}
+// withDeferred returns a ctx that collects deferred callbacks instead of
+// running them, and the collection. A request or command calls it at the
+// start and App.flush at the end.
+func (a *App) withDeferred(ctx context.Context) (context.Context, *deferredSet) {
+	d := &deferredSet{}
 	return context.WithValue(ctx, deferredKey{}, d), d
 }
 
 // Defer schedules fn to run after the current request or command, the
 // equivalent of the source framework's defer() helper.
 //
-// When ctx carries a collection (see WithDeferred) fn is added to it and runs
+// When ctx carries a collection (see withDeferred) fn is added to it and runs
 // when the collection is flushed. Otherwise fn is queued right away. Either
 // way fn runs on the application's bounded worker pool with a ctx that keeps
 // the values of ctx but is never cancelled. A returned error or a panic is
@@ -147,17 +147,26 @@ func (a *App) Defer(ctx context.Context, fn func(ctx context.Context) error, opt
 	for _, o := range opts {
 		o(x)
 	}
-	if d, ok := ctx.Value(deferredKey{}).(*Deferred); ok && d != nil {
+	if d, ok := ctx.Value(deferredKey{}).(*deferredSet); ok && d != nil {
 		d.add(x)
 		return
 	}
 	a.deferPool.submit(x)
 }
 
-// Flush runs the callbacks collected in d. When failed is true (the request
+// ForgetDeferred removes the callbacks named name (see DeferName) that the
+// current request or command has deferred and not yet run. Outside a
+// request or command it does nothing: those callbacks are already queued.
+func (a *App) ForgetDeferred(ctx context.Context, name string) {
+	if d, ok := ctx.Value(deferredKey{}).(*deferredSet); ok && d != nil {
+		d.forget(name)
+	}
+}
+
+// flush runs the callbacks collected in d. When failed is true (the request
 // or command failed) only the callbacks marked DeferAlways run, as in the
-// source framework. Flush does not wait for the callbacks to finish.
-func (a *App) Flush(d *Deferred, failed bool) {
+// source framework. flush does not wait for the callbacks to finish.
+func (a *App) flush(d *deferredSet, failed bool) {
 	for _, x := range d.take() {
 		if failed && !x.always {
 			continue
@@ -208,7 +217,7 @@ func (p *deferPool) submit(x *deferred) {
 func (p *deferPool) run(x *deferred) {
 	// Callbacks deferred from inside a deferred callback are queued directly,
 	// not into the request's collection, which has already been flushed.
-	ctx := context.WithValue(x.ctx, deferredKey{}, (*Deferred)(nil))
+	ctx := context.WithValue(x.ctx, deferredKey{}, (*deferredSet)(nil))
 	err := func() (err error) {
 		defer errors.Recover(&err)
 		return x.fn(ctx)

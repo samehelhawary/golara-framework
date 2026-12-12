@@ -60,7 +60,7 @@ func migrateApp(t *testing.T, reg *migrate.Registry, env map[string]string, conf
 		t.Fatal(err)
 	}
 	var seeds []string
-	b := Configure(BasePath(dir)).WithEnvLookup(lookupOf(vars)).InConsole().
+	b := Configure(UseBasePath(dir)).WithEnvLookup(lookupOf(vars)).inConsole().
 		WithConfig(func(r *config.Repository) error {
 			return r.Set("database.connections.other", map[string]any{"driver": "sqlite", "database": other})
 		}).

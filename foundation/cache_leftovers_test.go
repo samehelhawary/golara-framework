@@ -20,7 +20,7 @@ func envOf(env map[string]string) func(string) (string, bool) {
 // commands go through the cache store named by app.maintenance.store.
 func TestMaintenanceCacheDriver(t *testing.T) {
 	ctx := context.Background()
-	a := mustCreate(t, Configure(BasePath(t.TempDir())).InConsole().
+	a := mustCreate(t, Configure(UseBasePath(t.TempDir())).inConsole().
 		WithEnvLookup(envOf(map[string]string{"APP_MAINTENANCE_DRIVER": "cache", "APP_MAINTENANCE_STORE": "array"})))
 	if _, ok := a.MaintenanceMode().(*maintenance.Cache); !ok {
 		t.Fatalf("driver = %T", a.MaintenanceMode())
@@ -47,7 +47,7 @@ func TestMaintenanceCacheDriver(t *testing.T) {
 
 	// An empty app.maintenance.store means the default cache store; an
 	// unknown store is an error.
-	b := mustCreate(t, Configure(BasePath(t.TempDir())).InConsole().WithEnvLookup(noEnv).
+	b := mustCreate(t, Configure(UseBasePath(t.TempDir())).inConsole().WithEnvLookup(noEnv).
 		WithConfig(func(r *config.Repository) error {
 			return r.SetMany(map[string]any{"app.maintenance.driver": "cache", "app.maintenance.store": ""})
 		}))
@@ -58,7 +58,7 @@ func TestMaintenanceCacheDriver(t *testing.T) {
 	if _, ok, _ := def.Get(ctx, maintenance.CacheKey); !ok {
 		t.Fatal("payload not in the default store")
 	}
-	c := mustCreate(t, Configure(BasePath(t.TempDir())).InConsole().
+	c := mustCreate(t, Configure(UseBasePath(t.TempDir())).inConsole().
 		WithEnvLookup(envOf(map[string]string{"APP_MAINTENANCE_DRIVER": "cache", "APP_MAINTENANCE_STORE": "nope"})))
 	if _, err := c.MaintenanceMode().Active(ctx); err == nil {
 		t.Fatal("unknown store: want an error")
@@ -171,7 +171,7 @@ func TestIsolationMutexRedis(t *testing.T) {
 // errors.ThrottleUsing rate limits count in the application's rate limiter.
 func TestExceptionThrottleUsesRateLimiter(t *testing.T) {
 	ctx := context.Background()
-	a := mustCreate(t, Configure(BasePath(t.TempDir())).WithEnvLookup(noEnv).
+	a := mustCreate(t, Configure(UseBasePath(t.TempDir())).WithEnvLookup(noEnv).
 		WithExceptions(func(h *errors.Handler) {
 			h.HashThrottleKeys(false)
 			errors.ThrottleUsing(h, func(context.Context, error) errors.Throttle { return errors.PerMinute(1).By("errs") })

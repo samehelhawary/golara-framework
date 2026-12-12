@@ -30,12 +30,16 @@ var (
 )
 
 // ProhibitSeeding stops db:seed from running, the source framework's
-// SeedCommand::prohibit(). Call it from a provider in production.
-func ProhibitSeeding(prohibit bool) { seedProhibited.Store(prohibit) }
+// SeedCommand::prohibit(). Call it from a provider in production. With no
+// argument it prohibits; ProhibitSeeding(false) allows seeding again.
+func ProhibitSeeding(prohibit ...bool) { seedProhibited.Store(len(prohibit) == 0 || prohibit[0]) }
 
 // ProhibitSchemaDump stops schema:dump from running, the source framework's
-// DumpCommand::prohibit().
-func ProhibitSchemaDump(prohibit bool) { schemaDumpProhibited.Store(prohibit) }
+// DumpCommand::prohibit(). With no argument it prohibits;
+// ProhibitSchemaDump(false) allows the dump again.
+func ProhibitSchemaDump(prohibit ...bool) {
+	schemaDumpProhibited.Store(len(prohibit) == 0 || prohibit[0])
+}
 
 // prohibited prints the source framework's Prohibitable warning and returns
 // the failure exit.

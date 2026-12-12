@@ -85,7 +85,7 @@ type User struct {
 }
 
 func App() *foundation.Builder {
-	return foundation.Configure(foundation.BasePath(".")).
+	return foundation.Configure(foundation.UseBasePath(".")).
 		WithBroadcasting(func(m *broadcast.Manager) {
 			m.Channel("orders.{order}", broadcast.For(func(ctx context.Context, u *User, p broadcast.Params) (any, error) {
 				return u != nil && userOwnsOrder(u, p.String("order")), nil

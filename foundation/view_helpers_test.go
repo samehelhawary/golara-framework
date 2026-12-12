@@ -27,7 +27,7 @@ const appKey = "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 // Source: the url(), route(), asset() and config() helpers in views.
 func TestViewHelpersUseTheApplication(t *testing.T) {
 	app := gtest.NewApp(t, func() *foundation.Builder {
-		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(func(r *routing.Router) {
+		return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv).WithRouting(func(r *routing.Router) {
 			r.Get("/posts/{post}", func(c *http.Ctx) error { return c.String(200, "post") }).As("posts.show")
 			r.Get("/page", func(c *http.Ctx) error { return http.RenderView(c, 200, helperPage, struct{}{}) })
 		})

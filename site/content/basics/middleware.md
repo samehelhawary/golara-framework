@@ -44,7 +44,7 @@ Global middleware run for every request, before routing. Configure them in the b
 
 ```go
 func App() *foundation.Builder {
-	return foundation.Configure(foundation.BasePath(".")).
+	return foundation.Configure(foundation.UseBasePath(".")).
 		WithMiddleware(func(m *foundation.Middleware) {
 			m.Append(AddTiming)
 			m.Prepend(EnsureTokenIsValid)
@@ -126,8 +126,8 @@ func update(c *http.Ctx) error                  { return nil }
 
 ```go
 func Configure(m *foundation.Middleware, r *routing.Router) {
-	m.Web([]any{AddTiming})            // appended to "web"
-	m.API(nil, EnsureTokenIsValid)       // prepended to "api"
+	m.WebAppend(AddTiming)           // appended to "web"
+	m.APIPrepend(EnsureTokenIsValid) // prepended to "api"
 	r.MiddlewareGroup("admin", "auth", "verified", "can:admin")
 }
 ```

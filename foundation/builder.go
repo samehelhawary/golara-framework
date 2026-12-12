@@ -25,13 +25,19 @@ import (
 // PathOption customizes an application path. Pass it to Configure.
 type PathOption func(*paths)
 
-// BasePath sets the application root. Relative paths are made absolute.
+// UseBasePath sets the application root. Relative paths are made absolute.
 // When it is not given, the working directory is used.
-func BasePath(dir string) PathOption {
+func UseBasePath(dir string) PathOption {
 	return func(p *paths) {
 		*p = withBase(*p, absolute(dir))
 	}
 }
+
+// BasePath is UseBasePath.
+//
+// Deprecated: use UseBasePath, named like the other path options. BasePath
+// will be removed in 1.0.
+func BasePath(dir string) PathOption { return UseBasePath(dir) }
 
 // withBase moves every path that still has its default value under base.
 func withBase(p paths, base string) paths {
@@ -119,6 +125,7 @@ type Builder struct {
 	booting      []func(*App) error
 	booted       []func(*App) error
 	deferWorkers int
+	shutdown     time.Duration
 	clock        chrono.Clock
 	commands     []console.Command
 	routing      []func(r *routing.Router)
@@ -142,30 +149,31 @@ func (b *Builder) WithProviders(ps ...Provider) *Builder {
 	return b
 }
 
-// WithBindings adds a hook that registers bindings directly on the container.
+// WithBindings adds hooks that register bindings directly on the container.
 // Hooks run after the base bindings and before the providers, the
 // equivalent of the source framework's withBindings and withSingletons.
-func (b *Builder) WithBindings(fn func(c *container.Container)) *Builder {
-	b.bindings = append(b.bindings, fn)
+func (b *Builder) WithBindings(fns ...func(c *container.Container)) *Builder {
+	b.bindings = append(b.bindings, fns...)
 	return b
 }
 
-// WithConfig adds a hook that adjusts configuration after the "app" section
+// WithConfig adds hooks that adjust configuration after the "app" section
 // is loaded from the environment.
-func (b *Builder) WithConfig(fn func(r *config.Repository) error) *Builder {
-	b.configs = append(b.configs, fn)
+func (b *Builder) WithConfig(fns ...func(r *config.Repository) error) *Builder {
+	b.configs = append(b.configs, fns...)
 	return b
 }
 
-// WithExceptions adds a hook that configures the error handler, the
+// WithExceptions adds hooks that configure the error handler, the
 // equivalent of the source framework's withExceptions.
-func (b *Builder) WithExceptions(fn func(h *errors.Handler)) *Builder {
-	b.exceptions = append(b.exceptions, fn)
+func (b *Builder) WithExceptions(fns ...func(h *errors.Handler)) *Builder {
+	b.exceptions = append(b.exceptions, fns...)
 	return b
 }
 
 // WithLogger sets the factory for the application logger. Without it the
-// logger is slog.Default().
+// logger is a log.Manager configured from the "logging" section, with a
+// stderr channel when that section is missing.
 func (b *Builder) WithLogger(f LoggerFactory) *Builder {
 	b.logger = f
 	return b
@@ -192,9 +200,19 @@ func (b *Builder) WithClock(c chrono.Clock) *Builder {
 	return b
 }
 
-// InConsole marks the application as running a console command.
-func (b *Builder) InConsole() *Builder {
+// inConsole marks the application as running a console command.
+func (b *Builder) inConsole() *Builder {
 	b.console = true
+	return b
+}
+
+// WithShutdownTimeout bounds the graceful shutdown: how long RunConsole
+// waits for deferred work and terminating callbacks after a command, and
+// how long Serve waits for in-flight requests and then for the same work.
+// The default is 10 seconds; ServeOptions.ShutdownTimeout overrides it for
+// one server.
+func (b *Builder) WithShutdownTimeout(d time.Duration) *Builder {
+	b.shutdown = d
 	return b
 }
 
@@ -205,15 +223,15 @@ func (b *Builder) WithDeferWorkers(n int) *Builder {
 	return b
 }
 
-// Booting adds a callback that runs before providers are booted.
-func (b *Builder) Booting(fn func(app *App) error) *Builder {
-	b.booting = append(b.booting, fn)
+// Booting adds callbacks that run before providers are booted.
+func (b *Builder) Booting(fns ...func(app *App) error) *Builder {
+	b.booting = append(b.booting, fns...)
 	return b
 }
 
-// Booted adds a callback that runs after providers are booted.
-func (b *Builder) Booted(fn func(app *App) error) *Builder {
-	b.booted = append(b.booted, fn)
+// Booted adds callbacks that run after providers are booted.
+func (b *Builder) Booted(fns ...func(app *App) error) *Builder {
+	b.booted = append(b.booted, fns...)
 	return b
 }
 
@@ -242,6 +260,10 @@ func (b *Builder) CreateContext(ctx context.Context) (*App, error) {
 		commands:   append([]console.Command(nil), b.commands...),
 	}
 	a.deferPool = newDeferPool(b.deferWorkers, a)
+	a.shutdownTimeout = b.shutdown
+	if a.shutdownTimeout <= 0 {
+		a.shutdownTimeout = defaultShutdownTimeout
+	}
 
 	steps := []func(context.Context, *App) error{
 		b.loadEnvironment,
@@ -260,7 +282,7 @@ func (b *Builder) CreateContext(ctx context.Context) (*App, error) {
 			return nil, err
 		}
 	}
-	SetDefault(a)
+	setDefault(a)
 	return a, nil
 }
 
@@ -403,7 +425,7 @@ func (b *Builder) handleExceptions(_ context.Context, a *App) error {
 	return nil
 }
 
-func (b *Builder) registerProviders(_ context.Context, a *App) error {
+func (b *Builder) registerProviders(ctx context.Context, a *App) error {
 	c := a.container
 	a.router = routing.New(routing.WithErrorHandler(a.renderError))
 	container.Instance(c, a.router)
@@ -449,7 +471,7 @@ func (b *Builder) registerProviders(_ context.Context, a *App) error {
 		fn(c)
 	}
 	for _, p := range b.providers {
-		if err := a.Register(p); err != nil {
+		if err := a.Register(ctx, p); err != nil {
 			return err
 		}
 	}

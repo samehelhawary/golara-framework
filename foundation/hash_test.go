@@ -11,7 +11,7 @@ import (
 
 func TestHashWiring(t *testing.T) {
 	env := map[string]string{"HASH_DRIVER": "argon2id", "ARGON_MEMORY": "1024", "ARGON_TIME": "1", "BCRYPT_ROUNDS": "4"}
-	app := mustCreate(t, Configure(BasePath(t.TempDir())).
+	app := mustCreate(t, Configure(UseBasePath(t.TempDir())).
 		WithEnvLookup(func(k string) (string, bool) { v, ok := env[k]; return v, ok }))
 	t.Cleanup(func() { _ = app.Shutdown(context.Background()) })
 

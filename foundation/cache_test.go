@@ -13,7 +13,7 @@ import (
 
 func TestCacheAndRedisWiring(t *testing.T) {
 	env := map[string]string{"APP_NAME": "Shop App", "REDIS_PREFIX": "shop:", "REDIS_CACHE_DB": "3"}
-	app := mustCreate(t, Configure(BasePath(t.TempDir())).
+	app := mustCreate(t, Configure(UseBasePath(t.TempDir())).
 		WithEnvLookup(func(k string) (string, bool) { v, ok := env[k]; return v, ok }))
 	ctx := context.Background()
 	t.Cleanup(func() { _ = app.Shutdown(ctx) })
@@ -61,7 +61,7 @@ func TestCacheAndRedisWiring(t *testing.T) {
 }
 
 func TestCacheWiringErrors(t *testing.T) {
-	_, err := Configure(BasePath(t.TempDir())).WithEnvLookup(noEnv).
+	_, err := Configure(UseBasePath(t.TempDir())).WithEnvLookup(noEnv).
 		WithConfig(func(r *config.Repository) error { return r.Set("database.redis.default", 5) }).Create()
 	if err == nil {
 		t.Error("a malformed redis connection was accepted")

@@ -78,7 +78,7 @@ func TestStickyWritesThroughKernel(t *testing.T) {
 		}
 		return fmt.Sprint(v)
 	}
-	app := mustCreate(t, Configure(BasePath(dir)).WithEnvLookup(noEnv).
+	app := mustCreate(t, Configure(UseBasePath(dir)).WithEnvLookup(noEnv).
 		WithConfig(func(r *config.Repository) error {
 			return r.Set("database.connections.sqlite", map[string]any{
 				"driver": "sqlite", "sticky": true,

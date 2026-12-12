@@ -4,7 +4,7 @@
 //
 // An application is configured once and then booted:
 //
-//	app, err := foundation.Configure(foundation.BasePath(dir)).
+//	app, err := foundation.Configure(foundation.UseBasePath(dir)).
 //		WithProviders(&billing.Provider{}, &search.Provider{}).
 //		WithConfig(func(r *config.Repository) error {
 //			return r.Set("billing.currency", "EUR")

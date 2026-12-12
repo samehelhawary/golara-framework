@@ -27,7 +27,7 @@ func (l *recordingLogger) LogAttrs(_ context.Context, _ slog.Level, msg string, 
 func httpApp(t *testing.T, fn func(r *routing.Router)) (*App, *recordingLogger) {
 	t.Helper()
 	rec := &recordingLogger{}
-	app := mustCreate(t, Configure(BasePath(t.TempDir())).WithEnvLookup(noEnv).
+	app := mustCreate(t, Configure(UseBasePath(t.TempDir())).WithEnvLookup(noEnv).
 		WithRouting(fn).
 		WithExceptions(func(h *errors.Handler) { h.SetLogger(rec) }))
 	return app, rec
@@ -90,8 +90,8 @@ func TestKernelJSONErrors(t *testing.T) {
 }
 
 func TestRouterBoundAndRoutesFromProviders(t *testing.T) {
-	app := mustCreate(t, Configure(BasePath(t.TempDir())).WithEnvLookup(noEnv).
-		WithProviders(ProviderFunc(func(a *App) error { return nil })).
+	app := mustCreate(t, Configure(UseBasePath(t.TempDir())).WithEnvLookup(noEnv).
+		WithProviders(ProviderFunc(func(_ context.Context, a *App) error { return nil })).
 		Booted(func(a *App) error { return nil }).
 		WithRouting(func(r *routing.Router) {
 			r.Get("/a", func(c *http.Ctx) error { return c.String(200, "a") })
@@ -102,7 +102,7 @@ func TestRouterBoundAndRoutesFromProviders(t *testing.T) {
 }
 
 func TestInvalidRoutesFailCreate(t *testing.T) {
-	_, err := Configure(BasePath(t.TempDir())).WithEnvLookup(noEnv).
+	_, err := Configure(UseBasePath(t.TempDir())).WithEnvLookup(noEnv).
 		WithRouting(func(r *routing.Router) {
 			h := func(c *http.Ctx) error { return nil }
 			r.Get("/a", h).As("dup")
@@ -267,7 +267,7 @@ func TestRouteListFiltersAndJSON(t *testing.T) {
 // middleware-free route: Ctx pooling, routing and a string response.
 func BenchmarkHelloWorldKernel(b *testing.B) {
 	b.ReportAllocs()
-	app := mustCreate(b, Configure(BasePath(b.TempDir())).WithEnvLookup(noEnv).
+	app := mustCreate(b, Configure(UseBasePath(b.TempDir())).WithEnvLookup(noEnv).
 		WithRouting(func(r *routing.Router) {
 			r.Get("/", func(c *http.Ctx) error { return c.String(200, "Hello, World!") })
 		}))
@@ -288,7 +288,7 @@ func (d *discardWriter) WriteHeader(int)                   {}
 func (d *discardWriter) WriteString(s string) (int, error) { return len(s), nil }
 
 func TestKernelDebugRendering(t *testing.T) {
-	app := mustCreate(t, Configure(BasePath(t.TempDir())).WithEnvLookup(lookupOf(map[string]string{"APP_DEBUG": "true"})).
+	app := mustCreate(t, Configure(UseBasePath(t.TempDir())).WithEnvLookup(lookupOf(map[string]string{"APP_DEBUG": "true"})).
 		WithRouting(func(r *routing.Router) {
 			r.Get("/boom", func(*http.Ctx) error { return errors.New("database down") })
 		}).

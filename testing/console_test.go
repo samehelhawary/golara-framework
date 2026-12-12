@@ -86,7 +86,7 @@ func consoleCommands() []console.Command {
 func consoleApp(t *stdtesting.T) *App {
 	t.Helper()
 	return NewApp(t, func() *foundation.Builder {
-		return foundation.Configure(foundation.BasePath(t.TempDir())).WithEnvLookup(noEnv).WithCommands(consoleCommands()...)
+		return foundation.Configure(foundation.UseBasePath(t.TempDir())).WithEnvLookup(noEnv).WithCommands(consoleCommands()...)
 	})
 }
 
