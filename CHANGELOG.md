@@ -4,7 +4,48 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
-## Unreleased
+## v0.10.0 (unreleased)
+
+The API changes accepted in the review before 1.0. Renamed identifiers keep
+a deprecated alias until 1.0 where Go allows one.
+
+### Changed (breaking)
+
+- `foundation.Provider.Register` takes the context the application is
+  created with: `Register(ctx context.Context, app *foundation.App) error`.
+  `App.Register(ctx, p)` and `ProviderFunc` change the same way. Add a
+  `ctx context.Context` parameter to your providers'
+  `Register` methods (in a new app, `app/providers/app_service_provider.go`).
+- `App.Booting` returns an error, `ErrBooted`, once the application has
+  booted.
+- `foundation.Version` is renamed `VersionOverride`. Builds that set it with
+  `-ldflags "-X ...foundation.Version=..."` must use
+  `foundation.VersionOverride`. Code that shows the version calls
+  `foundation.FrameworkVersion()`.
+- The `foundation.ShutdownTimeout` variable is removed. Use
+  `Builder.WithShutdownTimeout(d)`; the default is now 10 seconds for
+  console commands as well as `Serve`.
+- `foundation.DeferAlways` is a function: write `DeferAlways()`.
+- Kernel internals are unexported: `foundation.SetDefault`,
+  `App.SetRunningInConsole`, `Builder.InConsole`, `App.WithDeferred`,
+  `App.Flush` and `Deferred`. To drop a named deferred callback, call
+  `App.ForgetDeferred(ctx, name)`.
+
+### Deprecated
+
+- `foundation.BasePath`: use `foundation.UseBasePath`.
+- `Middleware.Web` and `Middleware.API`: use `WebAppend`, `WebPrepend`,
+  `APIAppend` and `APIPrepend`.
+
+### Added
+
+- `Builder.WithShutdownTimeout`, `App.ForgetDeferred`,
+  `foundation.UseBasePath`, `Middleware.WebAppend`/`WebPrepend`/
+  `APIAppend`/`APIPrepend`.
+- `Builder.WithBindings`, `WithConfig`, `WithExceptions`, `WithSchedule`,
+  `Booting` and `Booted` accept several hooks, and `ProhibitSeeding` and
+  `ProhibitSchemaDump` can be called without an argument, like the other
+  `Prohibit*` functions.
 
 ### Fixed
 
