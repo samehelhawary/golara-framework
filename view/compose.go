@@ -65,7 +65,7 @@ func matching(ls []listener, name string) []listener {
 // Match reports whether the view name matches pattern, where * matches
 // any run of characters, dots included (the source framework's Str::is).
 func Match(pattern, name string) bool {
-	pattern, name = Normalize(pattern), Normalize(name)
+	pattern, name = normalizeName(pattern), normalizeName(name)
 	parts := strings.Split(pattern, "*")
 	if len(parts) == 1 {
 		return pattern == name
@@ -95,7 +95,7 @@ func addListeners(creator bool, patterns []string, l listener) {
 	}
 	for _, p := range patterns {
 		l := l
-		l.pattern = Normalize(p)
+		l.pattern = normalizeName(p)
 		l.wildcard = strings.Contains(p, "*")
 		if creator {
 			next.creators = append(next.creators, l)
@@ -183,14 +183,14 @@ func untyped(fn func(ctx context.Context, name string, data any)) listener {
 	}}
 }
 
-// HasComposers reports whether creators or composers are registered for
+// hasComposers reports whether creators or composers are registered for
 // the view name.
-func HasComposers(name string) bool {
+func hasComposers(name string) bool {
 	e := evs.Load()
 	if e == nil {
 		return false
 	}
-	m := e.match(Normalize(name))
+	m := e.match(normalizeName(name))
 	return len(m.creators)+len(m.composers) > 0
 }
 
@@ -213,7 +213,7 @@ func Compose[D any](w *katana.Writer, name string, d D) D {
 // fast path allocation-free.
 func compose[D any](w *katana.Writer, name string, d D) D {
 	e := evs.Load()
-	name = Normalize(name)
+	name = normalizeName(name)
 	m := e.match(name)
 	if len(m.creators)+len(m.composers) == 0 {
 		return d

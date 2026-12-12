@@ -19,7 +19,7 @@ func init() { Register() }
 // placeholder style when they are created.
 func Register() {
 	database.RegisterConnector(DriverName, Connector)
-	database.RegisterPlaceholders(DriverName, Placeholders)
+	database.RegisterPlaceholders(DriverName, placeholders)
 	query.RegisterGrammar(DriverName, Grammar{}, Processor{})
 	schema.Register(DriverName, SchemaGrammar{}, SchemaDialect{})
 }

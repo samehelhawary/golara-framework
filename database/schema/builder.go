@@ -722,17 +722,17 @@ func (BaseDialect) GetColumns(ctx context.Context, b *Builder, schema, table str
 
 // DropAllTables is unsupported.
 func (BaseDialect) DropAllTables(context.Context, *Builder) error {
-	return Unsupported("dropping all tables")
+	return errUnsupported("dropping all tables")
 }
 
 // DropAllViews is unsupported.
 func (BaseDialect) DropAllViews(context.Context, *Builder) error {
-	return Unsupported("dropping all views")
+	return errUnsupported("dropping all views")
 }
 
 // DropAllTypes is unsupported.
 func (BaseDialect) DropAllTypes(context.Context, *Builder) error {
-	return Unsupported("dropping all types")
+	return errUnsupported("dropping all types")
 }
 
 // CurrentSchemaListing returns nil.

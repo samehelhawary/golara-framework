@@ -240,7 +240,7 @@ func (m *Manager) Queue(ctx context.Context, event any) error {
 	if c, ok := ev.(Conditional); ok && !c.BroadcastWhen() {
 		return nil
 	}
-	job, err := NewJob(ev, p.socket, p.connections)
+	job, err := newJob(ev, p.socket, p.connections)
 	if err == nil {
 		err = m.push(ctx, ev, job)
 	}

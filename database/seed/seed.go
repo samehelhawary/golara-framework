@@ -260,7 +260,7 @@ func resolve(seeders []any) ([]resolved, error) {
 			}
 			out = append(out, more...)
 		case Seeder:
-			out = append(out, resolved{NameOf(x), x})
+			out = append(out, resolved{nameOf(x), x})
 		default:
 			return nil, fmt.Errorf("seed: cannot call %T: want a seeder name or a Seeder", s)
 		}
@@ -268,9 +268,9 @@ func resolve(seeders []any) ([]resolved, error) {
 	return out, nil
 }
 
-// NameOf returns the display name of a seeder value: its SeederName, or
+// nameOf returns the display name of a seeder value: its SeederName, or
 // its Go type.
-func NameOf(s Seeder) string {
+func nameOf(s Seeder) string {
 	if n, ok := s.(Named); ok {
 		return n.SeederName()
 	}
@@ -304,7 +304,7 @@ func (r *Runner) call(ctx context.Context, silent, once bool, seeders []any) err
 			return err
 		}
 		if show {
-			r.io.Components().TwoColumnDetail(s.name, "<fg=gray>"+FormatMillis(time.Since(start))+" ms</> <fg=green;options=bold>DONE</>")
+			r.io.Components().TwoColumnDetail(s.name, "<fg=gray>"+formatMillis(time.Since(start))+" ms</> <fg=green;options=bold>DONE</>")
 			r.io.NewLine()
 		}
 		r.mu.Lock()
@@ -320,9 +320,9 @@ func (r *Runner) wasCalled(name string) bool {
 	return slices.Contains(r.called, name)
 }
 
-// FormatMillis renders d in whole milliseconds with thousands separators,
+// formatMillis renders d in whole milliseconds with thousands separators,
 // like the source framework's number_format(ms).
-func FormatMillis(d time.Duration) string {
+func formatMillis(d time.Duration) string {
 	ms := strconv.FormatInt(d.Round(time.Millisecond).Milliseconds(), 10)
 	var b strings.Builder
 	for i, c := range ms {

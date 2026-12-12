@@ -97,12 +97,12 @@ func TestValidatePostSize(t *testing.T) {
 func TestParseSize(t *testing.T) {
 	cases := map[string]int64{"8M": 8 << 20, "512k": 512 << 10, "2G": 2 << 30, "100": 100, " 1 m ": 1 << 20}
 	for in, want := range cases {
-		if got, err := ParseSize(in); err != nil || got != want {
+		if got, err := parseSize(in); err != nil || got != want {
 			t.Errorf("%q = %d, %v", in, got, err)
 		}
 	}
 	for _, bad := range []string{"", "M", "x1K"} {
-		if _, err := ParseSize(bad); err == nil {
+		if _, err := parseSize(bad); err == nil {
 			t.Errorf("%q accepted", bad)
 		}
 	}

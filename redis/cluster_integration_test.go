@@ -94,7 +94,7 @@ func TestClusterIntegration(t *testing.T) {
 	if err := c.MSet(ctx, tagged[0], "a", tagged[1], "b").Err(); err != nil {
 		t.Fatalf("hash-tagged mset: %v", err)
 	}
-	if !HasHashTag(tagged[0]) {
+	if !hasHashTag(tagged[0]) {
 		t.Error("hash tag not detected")
 	}
 	if _, err := c.TxPipelined(ctx, func(p goredis.Pipeliner) error {

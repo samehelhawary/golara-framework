@@ -435,8 +435,8 @@ func (b *Builder) Explain(ctx context.Context) ([]database.Record, error) {
 
 // --- inserts ----------------------------------------------------------------
 
-// MapRow converts a map to a row with its columns sorted.
-func MapRow(m map[string]any) Row {
+// mapRow converts a map to a row with its columns sorted.
+func mapRow(m map[string]any) Row {
 	row := make(Row, 0, len(m))
 	for _, k := range sortedKeys(m) {
 		row = append(row, Pair{Column: k, Value: m[k]})
@@ -447,7 +447,7 @@ func MapRow(m map[string]any) Row {
 func mapRows(values []map[string]any) []Row {
 	rows := make([]Row, len(values))
 	for i, m := range values {
-		rows[i] = MapRow(m)
+		rows[i] = mapRow(m)
 	}
 	return rows
 }
@@ -544,7 +544,7 @@ func (b *Builder) InsertGetID(ctx context.Context, values map[string]any, sequen
 // InsertGetKey inserts one row and returns its id as the driver returned
 // it (numeric ids as int64).
 func (b *Builder) InsertGetKey(ctx context.Context, values map[string]any, sequence ...string) (any, error) {
-	row := MapRow(values)
+	row := mapRow(values)
 	seq := firstString(sequence, "")
 	b.ApplyBeforeQueryCallbacks()
 	sql, err := b.compile(func(c *Compiler) string { return b.grammar.CompileInsertGetID(c, b, row, seq) })
@@ -580,7 +580,7 @@ func (b *Builder) insertUsing(ctx context.Context, columns []any, q any, ignore 
 	if err != nil {
 		return 0, err
 	}
-	return b.conn.AffectingStatement(ctx, sql, CleanBindings(bindings)...)
+	return b.conn.AffectingStatement(ctx, sql, cleanBindings(bindings)...)
 }
 
 // --- updates ----------------------------------------------------------------
@@ -588,7 +588,7 @@ func (b *Builder) insertUsing(ctx context.Context, columns []any, q any, ignore 
 // Update updates the matching rows (columns sorted by name) and returns
 // the number affected. A value may be a subquery builder.
 func (b *Builder) Update(ctx context.Context, values map[string]any) (int64, error) {
-	return b.UpdatePairs(ctx, MapRow(values)...)
+	return b.UpdatePairs(ctx, mapRow(values)...)
 }
 
 // UpdatePairs updates the matching rows with the columns in the given
@@ -617,13 +617,13 @@ func (b *Builder) UpdatePairs(ctx context.Context, values ...Pair) (int64, error
 	if err != nil {
 		return 0, err
 	}
-	return b.conn.Update(ctx, sql, CleanBindings(bindings)...)
+	return b.conn.Update(ctx, sql, cleanBindings(bindings)...)
 }
 
 // UpdateFrom updates the matching rows using the joins as a from clause
 // (Postgres).
 func (b *Builder) UpdateFrom(ctx context.Context, values map[string]any) (int64, error) {
-	pairs := MapRow(values)
+	pairs := mapRow(values)
 	b.ApplyBeforeQueryCallbacks()
 	var bindings []any
 	sql, err := b.compile(func(c *Compiler) string {
@@ -634,7 +634,7 @@ func (b *Builder) UpdateFrom(ctx context.Context, values map[string]any) (int64,
 	if err != nil {
 		return 0, err
 	}
-	return b.conn.Update(ctx, sql, CleanBindings(bindings)...)
+	return b.conn.Update(ctx, sql, cleanBindings(bindings)...)
 }
 
 // UpdateOrInsert updates the row matching attributes with values, or
@@ -703,7 +703,7 @@ func (b *Builder) Upsert(ctx context.Context, values []map[string]any, uniqueBy 
 			case Pair:
 				set = append(set, x)
 			case map[string]any:
-				set = append(set, MapRow(x)...)
+				set = append(set, mapRow(x)...)
 			default:
 				return 0, fmt.Errorf("query: upsert update entries must be column names, Pairs or maps, got %T", u)
 			}
@@ -810,7 +810,7 @@ func (b *Builder) Delete(ctx context.Context, id ...any) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	return b.conn.Delete(ctx, sql, CleanBindings(bindings)...)
+	return b.conn.Delete(ctx, sql, cleanBindings(bindings)...)
 }
 
 // Truncate empties the table.

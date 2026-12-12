@@ -70,10 +70,10 @@ var parentSalt = sync.OnceValue(func() string {
 	return hex.EncodeToString(b[:])
 })
 
-// ParentPlaceholder returns the marker @parent leaves in the section
+// parentPlaceholder returns the marker @parent leaves in the section
 // name, replaced by the parent's content when the section is extended
 // (the source framework's Factory::parentPlaceholder).
-func ParentPlaceholder(name string) string {
+func parentPlaceholder(name string) string {
 	h := fnv.New128a()
 	h.Write([]byte(parentSalt()))
 	h.Write([]byte(name))
@@ -115,7 +115,7 @@ func (s *renderState) extendSection(name, content string) {
 		s.sections = map[string]string{}
 	}
 	if have, ok := s.sections[name]; ok {
-		content = strings.ReplaceAll(have, ParentPlaceholder(name), content)
+		content = strings.ReplaceAll(have, parentPlaceholder(name), content)
 	}
 	s.sections[name] = content
 }
@@ -193,7 +193,7 @@ func (w *Writer) yieldContent(name string, def []any) string {
 		return content
 	}
 	content = strings.ReplaceAll(content, "@@parent", "--parent--holder--")
-	content = strings.ReplaceAll(content, ParentPlaceholder(name), "")
+	content = strings.ReplaceAll(content, parentPlaceholder(name), "")
 	return strings.ReplaceAll(content, "--parent--holder--", "@parent")
 }
 
@@ -217,7 +217,7 @@ func (w *Writer) Parent() {
 	if w.state != nil {
 		name = w.state.lastSection
 	}
-	w.buf = append(w.buf, ParentPlaceholder(name)...)
+	w.buf = append(w.buf, parentPlaceholder(name)...)
 }
 
 // HasSection reports whether the section name is defined (the source

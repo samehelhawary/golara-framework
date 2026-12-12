@@ -150,9 +150,9 @@ type Binder interface {
 // $request->user($guard).
 type UserResolver func(c *http.Ctx, guard string) (any, error)
 
-// AuthUser is the default UserResolver: the auth package's guards. It
+// authUser is the default UserResolver: the auth package's guards. It
 // returns nil when the auth package is not set up.
-func AuthUser(c *http.Ctx, guard string) (any, error) {
+func authUser(c *http.Ctx, guard string) (any, error) {
 	if auth.Default() == nil {
 		return nil, nil
 	}
@@ -234,7 +234,7 @@ type Channels struct {
 }
 
 // NewChannels returns an empty registry that finds users with AuthUser.
-func NewChannels() *Channels { return &Channels{users: AuthUser} }
+func NewChannels() *Channels { return &Channels{users: authUser} }
 
 // SetBinder sets the binder for channel parameters.
 func (r *Channels) SetBinder(b Binder) {
@@ -291,8 +291,8 @@ func (r *Channels) Patterns() []string {
 	return out
 }
 
-// MatchesPattern reports whether a channel name matches a pattern.
-func MatchesPattern(channel, pattern string) bool {
+// matchesPattern reports whether a channel name matches a pattern.
+func matchesPattern(channel, pattern string) bool {
 	m, _, _ := compilePattern(pattern)
 	return m.MatchString(channel)
 }

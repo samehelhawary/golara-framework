@@ -12,8 +12,8 @@ import (
 )
 
 func init() {
-	RegisterState("mysql", func(opts StateOptions) State { return MySQLSchemaState{baseState: baseState{opts}} })
-	RegisterState("mariadb", func(opts StateOptions) State { return MySQLSchemaState{baseState: baseState{opts}, MariaDB: true} })
+	RegisterState("mysql", func(opts StateOptions) State { return mysqlSchemaState{baseState: baseState{opts}} })
+	RegisterState("mariadb", func(opts StateOptions) State { return mysqlSchemaState{baseState: baseState{opts}, MariaDB: true} })
 }
 
 // ErrDumpDepth is returned when a mysqldump run keeps failing on options
@@ -27,10 +27,10 @@ type ClientVersion struct {
 	MariaDB bool
 }
 
-// MySQLSchemaState dumps with mysqldump (mariadb-dump) and loads with mysql
+// mysqlSchemaState dumps with mysqldump (mariadb-dump) and loads with mysql
 // (mariadb), the source framework's MySqlSchemaState and
 // MariaDbSchemaState.
-type MySQLSchemaState struct {
+type mysqlSchemaState struct {
 	baseState
 	// MariaDB uses the mariadb-dump and mariadb clients.
 	MariaDB bool
@@ -40,7 +40,7 @@ var autoIncrementRe = regexp.MustCompile(`(?i)\s+AUTO_INCREMENT=[0-9]+`)
 
 // Dump writes the schema (without AUTO_INCREMENT counters), then the
 // migrations table rows, to path.
-func (s MySQLSchemaState) Dump(ctx context.Context, conn *database.Connection, path string) error {
+func (s mysqlSchemaState) Dump(ctx context.Context, conn *database.Connection, path string) error {
 	cfg := conn.Config()
 	version := s.DetectClientVersion(ctx)
 	p := s.BaseDumpProcess(cfg, version)
@@ -70,14 +70,14 @@ func (s MySQLSchemaState) Dump(ctx context.Context, conn *database.Connection, p
 }
 
 // Load feeds the dump at path to the mysql (mariadb) client.
-func (s MySQLSchemaState) Load(ctx context.Context, conn *database.Connection, path string) error {
+func (s mysqlSchemaState) Load(ctx context.Context, conn *database.Connection, path string) error {
 	cfg := conn.Config()
 	_, err := s.runWithPassword(ctx, s.LoadProcess(cfg, path, s.DetectClientVersion(ctx)), cfg.Password)
 	return err
 }
 
 // LoadProcess returns the process Load runs.
-func (s MySQLSchemaState) LoadProcess(cfg database.ConnectionConfig, path string, v ClientVersion) Process {
+func (s mysqlSchemaState) LoadProcess(cfg database.ConnectionConfig, path string, v ClientVersion) Process {
 	name := "mysql"
 	if s.MariaDB {
 		name = "mariadb"
@@ -88,7 +88,7 @@ func (s MySQLSchemaState) LoadProcess(cfg database.ConnectionConfig, path string
 
 // BaseDumpProcess is the source's baseDumpCommand: the dump tool with the
 // connection and the options every dump uses, ending with the database.
-func (s MySQLSchemaState) BaseDumpProcess(cfg database.ConnectionConfig, v ClientVersion) Process {
+func (s mysqlSchemaState) BaseDumpProcess(cfg database.ConnectionConfig, v ClientVersion) Process {
 	name := "mysqldump"
 	if s.MariaDB {
 		name = "mariadb-dump"
@@ -105,7 +105,7 @@ func (s MySQLSchemaState) BaseDumpProcess(cfg database.ConnectionConfig, v Clien
 // or host and port, and the SSL options. Unlike the source, the password is
 // not an argument (where any user could read it from the process list): each
 // run passes it in a temporary option file, see runWithPassword.
-func (s MySQLSchemaState) ConnectionArgs(cfg database.ConnectionConfig, v ClientVersion) []string {
+func (s mysqlSchemaState) ConnectionArgs(cfg database.ConnectionConfig, v ClientVersion) []string {
 	args := []string{"--user=" + cfg.Username}
 	if cfg.Socket != "" {
 		args = append(args, "--socket="+cfg.Socket)
@@ -122,7 +122,7 @@ func (s MySQLSchemaState) ConnectionArgs(cfg database.ConnectionConfig, v Client
 		args = append(args, "--ssl-key="+key)
 	}
 	if verify, ok := cfg.Options["ssl_verify_server_cert"].(bool); ok && !verify {
-		if !v.MariaDB && CompareVersions(v.Version, "5.7.11") >= 0 {
+		if !v.MariaDB && compareVersions(v.Version, "5.7.11") >= 0 {
 			args = append(args, "--ssl-mode=DISABLED")
 		} else {
 			args = append(args, "--ssl=off")
@@ -135,7 +135,7 @@ var versionRe = regexp.MustCompile(`(\d+\.\d+\.\d+)`)
 
 // DetectClientVersion runs "mysql --version" ("mariadb --version"). It
 // falls back to 8.0.0 (MySQL) or 10.5.2 (MariaDB) when that fails.
-func (s MySQLSchemaState) DetectClientVersion(ctx context.Context) ClientVersion {
+func (s mysqlSchemaState) DetectClientVersion(ctx context.Context) ClientVersion {
 	v := ClientVersion{Version: "8.0.0"}
 	name := "mysql"
 	if s.MariaDB {
@@ -156,7 +156,7 @@ func (s MySQLSchemaState) DetectClientVersion(ctx context.Context) ClientVersion
 
 // executeDump runs a dump, dropping --column-statistics=0 or
 // --set-gtid-purged=OFF and retrying when the tool rejects them.
-func (s MySQLSchemaState) executeDump(ctx context.Context, p Process, password string, depth int) ([]byte, error) {
+func (s mysqlSchemaState) executeDump(ctx context.Context, p Process, password string, depth int) ([]byte, error) {
 	if depth > 30 {
 		return nil, ErrDumpDepth
 	}
@@ -179,7 +179,7 @@ func (s MySQLSchemaState) executeDump(ctx context.Context, p Process, password s
 // runWithPassword runs p with the password in a temporary option file
 // (mode 0600, removed afterwards) passed as the first argument,
 // --defaults-extra-file, as the MySQL and MariaDB clients require.
-func (s MySQLSchemaState) runWithPassword(ctx context.Context, p Process, password string) ([]byte, error) {
+func (s mysqlSchemaState) runWithPassword(ctx context.Context, p Process, password string) ([]byte, error) {
 	f, err := os.CreateTemp("", "golara-mysql-*.cnf")
 	if err != nil {
 		return nil, err

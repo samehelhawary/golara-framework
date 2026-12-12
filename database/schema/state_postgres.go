@@ -8,15 +8,15 @@ import (
 )
 
 func init() {
-	RegisterState("pgsql", func(opts StateOptions) State { return PostgresSchemaState{baseState{opts}} })
+	RegisterState("pgsql", func(opts StateOptions) State { return postgresSchemaState{baseState{opts}} })
 }
 
-// PostgresSchemaState dumps with pg_dump and loads with psql (".sql" files) or
-// pg_restore (archives), the source framework's PostgresSchemaState.
-type PostgresSchemaState struct{ baseState }
+// postgresSchemaState dumps with pg_dump and loads with psql (".sql" files) or
+// pg_restore (archives), the source framework's postgresSchemaState.
+type postgresSchemaState struct{ baseState }
 
 // Dump writes the schema, then the migrations table rows, to path.
-func (s PostgresSchemaState) Dump(ctx context.Context, conn *database.Connection, path string) error {
+func (s postgresSchemaState) Dump(ctx context.Context, conn *database.Connection, path string) error {
 	env := s.Variables(conn.Config())
 	schemaOnly := s.dumpProcess(conn.Config(), "--schema-only")
 	schemaOnly.Stdout, schemaOnly.Env = path, env
@@ -38,13 +38,13 @@ func (s PostgresSchemaState) Dump(ctx context.Context, conn *database.Connection
 }
 
 // Load runs the dump at path: psql for ".sql" files, pg_restore otherwise.
-func (s PostgresSchemaState) Load(ctx context.Context, conn *database.Connection, path string) error {
+func (s postgresSchemaState) Load(ctx context.Context, conn *database.Connection, path string) error {
 	_, err := s.run(ctx, s.LoadProcess(conn.Config(), path))
 	return err
 }
 
 // LoadProcess returns the process Load runs.
-func (s PostgresSchemaState) LoadProcess(cfg database.ConnectionConfig, path string) Process {
+func (s postgresSchemaState) LoadProcess(cfg database.ConnectionConfig, path string) Process {
 	conn := []string{
 		"--host=" + firstHost(cfg), "--port=" + portString(cfg),
 		"--username=" + cfg.Username, "--dbname=" + cfg.Database,
@@ -61,7 +61,7 @@ func (s PostgresSchemaState) LoadProcess(cfg database.ConnectionConfig, path str
 }
 
 // dumpProcess is the source's baseDumpCommand plus extra arguments.
-func (s PostgresSchemaState) dumpProcess(cfg database.ConnectionConfig, extra ...string) Process {
+func (s postgresSchemaState) dumpProcess(cfg database.ConnectionConfig, extra ...string) Process {
 	return Process{Name: "pg_dump", Args: append([]string{
 		"--no-owner", "--no-acl",
 		"--host=" + firstHost(cfg), "--port=" + portString(cfg),
@@ -72,7 +72,7 @@ func (s PostgresSchemaState) dumpProcess(cfg database.ConnectionConfig, extra ..
 // Variables returns the environment of the tools: the password and, when
 // configured, the SSL mode. The source's other LARAVEL_LOAD_* variables are
 // passed as arguments instead.
-func (s PostgresSchemaState) Variables(cfg database.ConnectionConfig) map[string]string {
+func (s postgresSchemaState) Variables(cfg database.ConnectionConfig) map[string]string {
 	env := map[string]string{"PGPASSWORD": cfg.Password}
 	if mode := cfg.String("sslmode"); mode != "" {
 		env["PGSSLMODE"] = mode
@@ -82,7 +82,7 @@ func (s PostgresSchemaState) Variables(cfg database.ConnectionConfig) map[string
 
 // qualifiedMigrationTable is "schema.prefix_table", with the current
 // schema when the configured table names none.
-func (s PostgresSchemaState) qualifiedMigrationTable(ctx context.Context, conn *database.Connection) (string, error) {
+func (s postgresSchemaState) qualifiedMigrationTable(ctx context.Context, conn *database.Connection) (string, error) {
 	schema, table, err := For(conn).ParseSchemaAndTableCurrent(ctx, s.opts.MigrationTable)
 	if err != nil {
 		return "", err

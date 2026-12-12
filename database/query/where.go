@@ -559,7 +559,7 @@ func (b *Builder) whereIn(column, values any, boolean string, not bool) *Builder
 		}
 	}
 	b.q.Wheres = append(b.q.Wheres, Where{Type: typ, Column: column, Values: list, Boolean: boolean})
-	b.addBindings(BindingWhere, CleanBindings(list))
+	b.addBindings(BindingWhere, cleanBindings(list))
 	return b
 }
 
@@ -762,7 +762,7 @@ func (b *Builder) whereBetween(column, values any, boolean string, not bool) *Bu
 		return b.fail(err)
 	}
 	b.q.Wheres = append(b.q.Wheres, Where{Type: WhereTypeBetween, Column: column, Values: vs, Boolean: boolean, Not: not})
-	b.addBindings(BindingWhere, firstTwo(CleanBindings(flattenBindings(vs))))
+	b.addBindings(BindingWhere, firstTwo(cleanBindings(flattenBindings(vs))))
 	return b
 }
 
@@ -1201,7 +1201,7 @@ func (b *Builder) whereRowValues(columns []any, operator string, values []any, b
 		return b.failf("invalid operator passed to whereRowValues method")
 	}
 	b.q.Wheres = append(b.q.Wheres, Where{Type: WhereTypeRowValues, Columns: columns, Operator: operator, Values: values, Boolean: boolean})
-	b.addBindings(BindingWhere, CleanBindings(values))
+	b.addBindings(BindingWhere, cleanBindings(values))
 	return b
 }
 

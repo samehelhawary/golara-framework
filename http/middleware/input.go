@@ -85,10 +85,10 @@ func ValidatePostSize(limit int64) http.Middleware {
 	}
 }
 
-// ParseSize parses a size in the php.ini shorthand the source framework
+// parseSize parses a size in the php.ini shorthand the source framework
 // reads post_max_size in: a number of bytes with an optional K, M or G
 // suffix, such as "8M".
-func ParseSize(s string) (int64, error) {
+func parseSize(s string) (int64, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return 0, fmt.Errorf("middleware: empty size")

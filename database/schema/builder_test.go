@@ -23,7 +23,7 @@ func (g liteGrammar) CompileTableExists(_ *Compiler, _, table string) string {
 	if !g.tableExists {
 		return ""
 	}
-	return "select exists (select 1 from sqlite_master where type = 'table' and name = " + QuoteString(table) + ")"
+	return "select exists (select 1 from sqlite_master where type = 'table' and name = " + quoteString(table) + ")"
 }
 
 func (liteGrammar) CompileSchemas(*Compiler) string {
@@ -32,7 +32,7 @@ func (liteGrammar) CompileSchemas(*Compiler) string {
 
 func (liteGrammar) CompileTables(_ *Compiler, schemas []string) string {
 	return "select name, 'main' as schema from sqlite_master where type = 'table' and name not like 'sqlite_%' and 'main' in (" +
-		QuoteStrings(append([]string{"main"}, schemas...)) + ") order by name"
+		quoteStrings(append([]string{"main"}, schemas...)) + ") order by name"
 }
 
 func (liteGrammar) CompileViews(*Compiler, []string) string {
@@ -46,17 +46,17 @@ func (liteGrammar) CompileTypes(*Compiler, []string) string {
 }
 
 func (liteGrammar) CompileColumns(_ *Compiler, _, table string) string {
-	return "select name, lower(type) as type_name, lower(type) as type, not \"notnull\" as nullable from pragma_table_info(" + QuoteString(table) + ") order by cid"
+	return "select name, lower(type) as type_name, lower(type) as type, not \"notnull\" as nullable from pragma_table_info(" + quoteString(table) + ") order by cid"
 }
 
 func (liteGrammar) CompileIndexes(_ *Compiler, _, table string) string {
 	return "select il.name as name, group_concat(ii.name, ',') as columns, 'btree' as type, il.\"unique\" as \"unique\", il.origin = 'pk' as \"primary\" " +
-		"from pragma_index_list(" + QuoteString(table) + ") il, pragma_index_info(il.name) ii group by il.name order by il.name"
+		"from pragma_index_list(" + quoteString(table) + ") il, pragma_index_info(il.name) ii group by il.name order by il.name"
 }
 
 func (liteGrammar) CompileForeignKeys(_ *Compiler, _, table string) string {
 	return "select 'fk_' || id as name, group_concat(\"from\", ',') as columns, \"table\" as foreign_table, group_concat(\"to\", ',') as foreign_columns, on_update, on_delete " +
-		"from pragma_foreign_key_list(" + QuoteString(table) + ") group by id"
+		"from pragma_foreign_key_list(" + quoteString(table) + ") group by id"
 }
 
 func (liteGrammar) CompileEnableForeignKeyConstraints(*Compiler) string {
@@ -702,10 +702,10 @@ func TestCompilerHelpers(t *testing.T) {
 	if c.WrapTable(b.Blueprint("users")) != `"p_users"` || c.Wrap(&ColumnDefinition{Name: "a"}) != `"a"` {
 		t.Error("wrapping")
 	}
-	if got := PrefixArray("drop", []string{"a", "b"}); !slices.Equal(got, []string{"drop a", "drop b"}) {
+	if got := prefixArray("drop", []string{"a", "b"}); !slices.Equal(got, []string{"drop a", "drop b"}) {
 		t.Error(got)
 	}
-	if QuoteStrings([]string{"a", "b"}) != "'a', 'b'" || EscapeString("o'k") != "'o''k'" {
+	if quoteStrings([]string{"a", "b"}) != "'a', 'b'" || escapeString("o'k") != "'o''k'" {
 		t.Error("quoting")
 	}
 	c.Fail(errors.New("first"))
@@ -726,11 +726,11 @@ func TestCompilerHelpers(t *testing.T) {
 	}{
 		{"9.0", "9.1", -1}, {"12", "12.0", 0}, {"17.2 (Debian)", "12.0", 1}, {"10.11.6-MariaDB", "10.11.6", 0}, {"", "1", -1}, {"x", "", 0},
 	} {
-		if got := CompareVersions(tc.a, tc.b); got != tc.want {
+		if got := compareVersions(tc.a, tc.b); got != tc.want {
 			t.Errorf("CompareVersions(%q, %q) = %d", tc.a, tc.b, got)
 		}
 	}
-	if VersionLess("", "12") || !VersionLess("11.9", "12") {
+	if versionLess("", "12") || !versionLess("11.9", "12") {
 		t.Error("VersionLess")
 	}
 	for v, want := range map[any]bool{nil: false, true: true, "": false, "0": false, "false": false, "yes": true, 1: true, int64(0): false, 0.0: false, struct{}{}: true} {

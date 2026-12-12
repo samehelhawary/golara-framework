@@ -53,7 +53,7 @@ func myIsMaria(c *Compiler) bool {
 // such as (CURDATE()): MariaDB, MySQL 8.0.13 and later, or an unknown
 // version.
 func myCurrentDefaults(c *Compiler) bool {
-	return myIsMaria(c) || !VersionLess(c.ServerVersion(), "8.0.13")
+	return myIsMaria(c) || !versionLess(c.ServerVersion(), "8.0.13")
 }
 
 // QueryGrammar returns query.MySQLGrammar.
@@ -88,15 +88,15 @@ func mySchemaWhere(schemas []string, column string) string {
 	case 0:
 		return column + " not in ('information_schema', 'mysql', 'ndbinfo', 'performance_schema', 'sys')"
 	case 1:
-		return column + " = " + QuoteString(schemas[0])
+		return column + " = " + quoteString(schemas[0])
 	default:
-		return column + " in (" + QuoteStrings(schemas) + ")"
+		return column + " in (" + quoteStrings(schemas) + ")"
 	}
 }
 
 func mySchemaOrCurrent(schema string) string {
 	if schema != "" {
-		return QuoteString(schema)
+		return quoteString(schema)
 	}
 	return "schema()"
 }
@@ -111,7 +111,7 @@ func (MySQLGrammar) CompileSchemas(*Compiler) string {
 func (MySQLGrammar) CompileTableExists(_ *Compiler, schema, table string) string {
 	return fmt.Sprintf("select exists (select 1 from information_schema.tables where "+
 		"table_schema = %s and table_name = %s and table_type in ('BASE TABLE', 'SYSTEM VERSIONED')) as `exists`",
-		mySchemaOrCurrent(schema), QuoteString(table))
+		mySchemaOrCurrent(schema), quoteString(table))
 }
 
 // CompileTables lists the tables.
@@ -138,7 +138,7 @@ func (MySQLGrammar) CompileColumns(_ *Compiler, schema, table string) string {
 		"column_default as `default`, column_comment as `comment`, "+
 		"generation_expression as `expression`, extra as `extra` "+
 		"from information_schema.columns where table_schema = %s and table_name = %s "+
-		"order by ordinal_position asc", mySchemaOrCurrent(schema), QuoteString(table))
+		"order by ordinal_position asc", mySchemaOrCurrent(schema), quoteString(table))
 }
 
 // CompileIndexes lists the indexes of a table.
@@ -146,12 +146,12 @@ func (MySQLGrammar) CompileIndexes(_ *Compiler, schema, table string) string {
 	return fmt.Sprintf("select index_name as `name`, group_concat(column_name order by seq_in_index) as `columns`, "+
 		"index_type as `type`, not non_unique as `unique` "+
 		"from information_schema.statistics where table_schema = %s and table_name = %s "+
-		"group by index_name, index_type, non_unique", mySchemaOrCurrent(schema), QuoteString(table))
+		"group by index_name, index_type, non_unique", mySchemaOrCurrent(schema), quoteString(table))
 }
 
 // CompileForeignKeys lists the foreign keys of a table.
 func (MySQLGrammar) CompileForeignKeys(_ *Compiler, schema, table string) string {
-	s, t := mySchemaOrCurrent(schema), QuoteString(table)
+	s, t := mySchemaOrCurrent(schema), quoteString(table)
 	return "select kc.constraint_name as `name`, " +
 		"group_concat(kc.column_name order by kc.ordinal_position) as `columns`, " +
 		"kc.referenced_table_schema as `foreign_schema`, " +
@@ -264,7 +264,7 @@ func (g MySQLGrammar) CompileCommand(c *Compiler, bp *Blueprint, cmd *Command) [
 		return one("drop table if exists " + c.WrapTable(bp))
 	case CmdDropColumn:
 		instant, _ := cmd.Get("instant").(bool)
-		return one("alter table " + c.WrapTable(bp) + " " + strings.Join(PrefixArray("drop", c.WrapArray(cmd.Columns)), ", ") +
+		return one("alter table " + c.WrapTable(bp) + " " + strings.Join(prefixArray("drop", c.WrapArray(cmd.Columns)), ", ") +
 			myInstantLock(instant, cmd.LockMode))
 	case CmdDropPrimary:
 		return one("alter table " + c.WrapTable(bp) + " drop primary key")
@@ -279,7 +279,7 @@ func (g MySQLGrammar) CompileCommand(c *Compiler, bp *Blueprint, cmd *Command) [
 	case CmdRenameIndex:
 		return one("alter table " + c.WrapTable(bp) + " rename index " + c.Wrap(cmd.From) + " to " + c.Wrap(cmd.To))
 	case CmdTableComment:
-		return one("alter table " + c.WrapTable(bp) + " comment = " + EscapeString(cmd.Comment))
+		return one("alter table " + c.WrapTable(bp) + " comment = " + escapeString(cmd.Comment))
 	}
 	return g.BaseGrammar.CompileCommand(c, bp, cmd)
 }
@@ -337,14 +337,14 @@ func (MySQLGrammar) compileChange(c *Compiler, bp *Blueprint, col *ColumnDefinit
 		verb, rename = "change", " "+c.Wrap(col.RenameToValue)
 	}
 	sql := "alter table " + c.WrapTable(bp) + " " + verb + " " + c.Wrap(col) + rename + " " + c.G.ColumnType(c, col)
-	return AddModifiers(c, bp, col, sql) + myInstantLock(col.InstantValue, col.LockValue)
+	return addModifiers(c, bp, col, sql) + myInstantLock(col.InstantValue, col.LockValue)
 }
 
 // compileRenameColumn uses "rename column" on MySQL 8.0.3+ and MariaDB
 // 10.5.2+, and "change" with the column's current definition before.
 func (g MySQLGrammar) compileRenameColumn(c *Compiler, bp *Blueprint, cmd *Command) string {
 	v := c.ServerVersion()
-	if maria := myIsMaria(c); maria && VersionLess(v, "10.5.2") || !maria && VersionLess(v, "8.0.3") {
+	if maria := myIsMaria(c); maria && versionLess(v, "10.5.2") || !maria && versionLess(v, "8.0.3") {
 		return g.compileLegacyRenameColumn(c, bp, cmd)
 	}
 	return g.CompileRenameColumn(c, bp, cmd)
@@ -400,7 +400,7 @@ func (MySQLGrammar) compileLegacyRenameColumn(c *Compiler, bp *Blueprint, cmd *C
 		}
 	}
 	return "alter table " + c.WrapTable(bp) + " change " + c.Wrap(cmd.From) + " " + c.Wrap(cmd.To) + " " +
-		AddModifiers(c, bp, col, info.Type)
+		addModifiers(c, bp, col, info.Type)
 }
 
 // myPrecision returns the fractional-seconds precision of a column (0 when
@@ -476,9 +476,9 @@ func (g MySQLGrammar) ColumnType(c *Compiler, col *ColumnDefinition) string {
 	case "boolean":
 		return "tinyint(1)"
 	case "enum":
-		return "enum(" + QuoteStrings(col.Allowed) + ")"
+		return "enum(" + quoteStrings(col.Allowed) + ")"
 	case "set":
-		return "set(" + QuoteStrings(col.Allowed) + ")"
+		return "set(" + quoteStrings(col.Allowed) + ")"
 	case "json", "jsonb":
 		return "json"
 	case "date":

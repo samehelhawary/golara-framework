@@ -330,14 +330,14 @@ func TestAppearsEncrypted(t *testing.T) {
 }
 
 func TestPHPSerializedStrings(t *testing.T) {
-	if got := PHPSerializeString("foo"); got != `s:3:"foo";` {
+	if got := phpSerializeString("foo"); got != `s:3:"foo";` {
 		t.Errorf("serialize = %q", got)
 	}
-	if got := PHPSerializeString("é"); got != `s:2:"é";` {
+	if got := phpSerializeString("é"); got != `s:2:"é";` {
 		t.Errorf("byte length: %q", got)
 	}
 	for _, bad := range []string{"i:1;", `s:x:"a";`, `s:5:"a";`, `s:1"a";`, `s:-1:"";`} {
-		if _, err := PHPUnserializeString(bad); err == nil {
+		if _, err := phpUnserializeString(bad); err == nil {
 			t.Errorf("unserialize(%q) should fail", bad)
 		}
 	}

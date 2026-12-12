@@ -114,7 +114,7 @@ func ParseConfig(raw map[string]any) (Config, error) {
 			if l, ok := v.([]any); ok && len(l) == 0 {
 				continue // an empty list declares no cluster
 			}
-			cc, err := ParseClusterConfig(name, v, cfg.Options, clusterOpts)
+			cc, err := parseClusterConfig(name, v, cfg.Options, clusterOpts)
 			if err != nil {
 				return Config{}, err
 			}
@@ -138,7 +138,7 @@ func ParseConfig(raw map[string]any) (Config, error) {
 		default:
 			return Config{}, fmt.Errorf("redis: connection [%s] must be a map, %T given", name, v)
 		}
-		cc, err := ParseConnectionConfig(name, m, cfg.Options)
+		cc, err := parseConnectionConfig(name, m, cfg.Options)
 		if err != nil {
 			return Config{}, err
 		}
@@ -147,10 +147,10 @@ func ParseConfig(raw map[string]any) (Config, error) {
 	return cfg, nil
 }
 
-// ParseConnectionConfig resolves one connection: its "url" is merged over
+// parseConnectionConfig resolves one connection: its "url" is merged over
 // its keys, then the shared options, the connection's options and its
 // prefix are applied in the source framework's order.
-func ParseConnectionConfig(name string, raw, shared map[string]any) (ConnectionConfig, error) {
+func parseConnectionConfig(name string, raw, shared map[string]any) (ConnectionConfig, error) {
 	m := maps.Clone(raw)
 	if m == nil {
 		m = map[string]any{}
@@ -271,11 +271,11 @@ func parseSentinels(c *ConnectionConfig, m, merged map[string]any) error {
 	return nil
 }
 
-// ParseClusterConfig resolves one entry of the "clusters" key: a list of
+// parseClusterConfig resolves one entry of the "clusters" key: a list of
 // nodes (maps or URLs), or a map of them that may hold the cluster's own
 // "options". shared are the top-level options, clusterOpts the
 // clusters.options.
-func ParseClusterConfig(name string, raw any, shared, clusterOpts map[string]any) (ClusterConfig, error) {
+func parseClusterConfig(name string, raw any, shared, clusterOpts map[string]any) (ClusterConfig, error) {
 	var nodes []any
 	var own map[string]any
 	switch x := raw.(type) {
@@ -314,7 +314,7 @@ func ParseClusterConfig(name string, raw any, shared, clusterOpts map[string]any
 		default:
 			return ClusterConfig{}, fmt.Errorf("redis: cluster [%s] node %d must be a map, %T given", name, i, n)
 		}
-		node, err := ParseConnectionConfig(name, m, nil)
+		node, err := parseConnectionConfig(name, m, nil)
 		if err != nil {
 			return ClusterConfig{}, err
 		}
@@ -333,7 +333,7 @@ func ParseClusterConfig(name string, raw any, shared, clusterOpts map[string]any
 	}
 	maps.Copy(opts, clusterOpts)
 	maps.Copy(opts, own)
-	client, err := ParseConnectionConfig(name, first, opts)
+	client, err := parseConnectionConfig(name, first, opts)
 	if err != nil {
 		return ClusterConfig{}, err
 	}

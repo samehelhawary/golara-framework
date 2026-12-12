@@ -760,8 +760,8 @@ func (b *Builder) MergeBindings(q *Builder) *Builder {
 	return b
 }
 
-// CleanBindings drops expressions from bindings.
-func CleanBindings(bindings []any) []any {
+// cleanBindings drops expressions from bindings.
+func cleanBindings(bindings []any) []any {
 	out := make([]any, 0, len(bindings))
 	for _, v := range bindings {
 		if !isExpression(v) {

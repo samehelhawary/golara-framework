@@ -16,7 +16,7 @@ func init() {
 
 // SQLiteGrammar is the SQLite schema grammar. SQLite cannot alter most of
 // a table in place, so changing columns, primary keys and foreign keys
-// recreates the table (see AlterCommands and SQLiteState).
+// recreates the table (see AlterCommands and sqliteState).
 type SQLiteGrammar struct{ BaseGrammar }
 
 var (
@@ -28,8 +28,8 @@ var (
 	sqliteModifiers = []string{"Increment", "Nullable", "Default", "Collate", "VirtualAs", "StoredAs"}
 	sqliteSerials   = []string{"bigInteger", "integer", "mediumInteger", "smallInteger", "tinyInteger"}
 
-	errSQLiteSpatialIndexes   = Unsupported("spatial indexes")
-	errSQLiteDropForeignNamed = Unsupported("dropping foreign keys by name")
+	errSQLiteSpatialIndexes   = errUnsupported("spatial indexes")
+	errSQLiteDropForeignNamed = errUnsupported("dropping foreign keys by name")
 	errSQLiteAlterPrimary     = errors.New("schema: SQLite does not support altering primary keys")
 	errSQLiteComputed         = errors.New("schema: this database driver requires a type, see the VirtualAs / StoredAs modifiers")
 )
@@ -45,7 +45,7 @@ func (SQLiteGrammar) Modifiers() []string { return sqliteModifiers }
 // 3.35.
 func (SQLiteGrammar) AlterCommands(c *Compiler) []string {
 	cmds := []string{CmdChange, CmdPrimary, CmdDropPrimary, CmdForeign, CmdDropForeign}
-	if VersionLess(c.ServerVersion(), "3.35") {
+	if versionLess(c.ServerVersion(), "3.35") {
 		cmds = append(cmds, CmdDropColumn)
 	}
 	return cmds
@@ -54,7 +54,7 @@ func (SQLiteGrammar) AlterCommands(c *Compiler) []string {
 // NewBlueprintState reads the table's current columns, indexes and
 // foreign keys.
 func (SQLiteGrammar) NewBlueprintState(c *Compiler, bp *Blueprint) (BlueprintState, error) {
-	return NewSQLiteState(c, bp)
+	return newSQLiteState(c, bp)
 }
 
 // --- inspection ------------------------------------------------------------------
@@ -70,7 +70,7 @@ func sqliteSchema(schema string) string {
 // "table", "view", "index"...).
 func (SQLiteGrammar) CompileSQLCreateStatement(c *Compiler, schema, name, typ string) string {
 	return fmt.Sprintf(`select "sql" from %s.sqlite_master where type = %s and name = %s`,
-		c.WrapValue(sqliteSchema(schema)), QuoteString(typ), QuoteString(name))
+		c.WrapValue(sqliteSchema(schema)), quoteString(typ), quoteString(name))
 }
 
 // CompileDbstatExists checks whether the dbstat virtual table is
@@ -87,7 +87,7 @@ func (SQLiteGrammar) CompileSchemas(*Compiler) string {
 // CompileTableExists checks sqlite_master for the table.
 func (SQLiteGrammar) CompileTableExists(c *Compiler, schema, table string) string {
 	return fmt.Sprintf(`select exists (select 1 from %s.sqlite_master where name = %s and type = 'table') as "exists"`,
-		c.WrapValue(sqliteSchema(schema)), QuoteString(table))
+		c.WrapValue(sqliteSchema(schema)), quoteString(table))
 }
 
 // CompileTables lists the tables without their sizes.
@@ -109,9 +109,9 @@ func (SQLiteGrammar) CompileTablesWithSize(_ *Compiler, schemas []string, withSi
 	switch len(schemas) {
 	case 0:
 	case 1:
-		sb.WriteString(" tl.schema = " + QuoteString(schemas[0]) + " and")
+		sb.WriteString(" tl.schema = " + quoteString(schemas[0]) + " and")
 	default:
-		sb.WriteString(" tl.schema in (" + QuoteStrings(schemas) + ") and")
+		sb.WriteString(" tl.schema in (" + quoteStrings(schemas) + ") and")
 	}
 	sb.WriteString(` tl.type in ('table', 'virtual') and tl.name not like 'sqlite\_%' escape '\' order by tl.schema, tl.name`)
 	return sb.String()
@@ -125,11 +125,11 @@ func (SQLiteGrammar) CompileLegacyTables(c *Compiler, schema string, withSize bo
 			"join dbstat(%s) as s on s.name = m.name "+
 			`where m.type in ('table', 'index') and m.tbl_name not like 'sqlite\_%%' escape '\' `+
 			"group by m.tbl_name order by m.tbl_name",
-			QuoteString(schema), c.WrapValue(schema), QuoteString(schema))
+			quoteString(schema), c.WrapValue(schema), quoteString(schema))
 	}
 	return fmt.Sprintf("select name, %s as schema from %s.sqlite_master "+
 		`where type = 'table' and name not like 'sqlite\_%%' escape '\' order by name`,
-		QuoteString(schema), c.WrapValue(schema))
+		quoteString(schema), c.WrapValue(schema))
 }
 
 // CompileViews lists the views of the first schema (main when none is
@@ -141,18 +141,18 @@ func (g SQLiteGrammar) CompileViews(c *Compiler, schemas []string) string {
 // CompileSchemaViews lists the views of one schema.
 func (SQLiteGrammar) CompileSchemaViews(c *Compiler, schema string) string {
 	return fmt.Sprintf("select name, %s as schema, sql as definition from %s.sqlite_master where type = 'view' order by name",
-		QuoteString(schema), c.WrapValue(schema))
+		quoteString(schema), c.WrapValue(schema))
 }
 
 // CompileColumns lists the columns of a table through pragma_table_xinfo.
 func (SQLiteGrammar) CompileColumns(_ *Compiler, schema, table string) string {
 	return fmt.Sprintf(`select name, type, not "notnull" as "nullable", dflt_value as "default", pk as "primary", hidden as "extra" `+
-		"from pragma_table_xinfo(%s, %s) order by cid asc", QuoteString(table), QuoteString(sqliteSchema(schema)))
+		"from pragma_table_xinfo(%s, %s) order by cid asc", quoteString(table), quoteString(sqliteSchema(schema)))
 }
 
 // CompileIndexes lists the indexes of a table, including its primary key.
 func (SQLiteGrammar) CompileIndexes(_ *Compiler, schema, table string) string {
-	t, s := QuoteString(table), QuoteString(sqliteSchema(schema))
+	t, s := quoteString(table), quoteString(sqliteSchema(schema))
 	return fmt.Sprintf(`select 'primary' as name, group_concat(col) as columns, 1 as "unique", 1 as "primary" `+
 		"from (select name as col from pragma_table_xinfo(%s, %s) where pk > 0 order by pk, cid) group by name "+
 		`union select name, group_concat(col) as columns, "unique", origin = 'pk' as "primary" `+
@@ -162,11 +162,11 @@ func (SQLiteGrammar) CompileIndexes(_ *Compiler, schema, table string) string {
 
 // CompileForeignKeys lists the foreign keys of a table.
 func (SQLiteGrammar) CompileForeignKeys(_ *Compiler, schema, table string) string {
-	s := QuoteString(sqliteSchema(schema))
+	s := quoteString(sqliteSchema(schema))
 	return fmt.Sprintf(`select group_concat("from") as columns, %s as foreign_schema, "table" as foreign_table, `+
 		`group_concat("to") as foreign_columns, on_update, on_delete `+
 		"from (select * from pragma_foreign_key_list(%s, %s) order by id desc, seq) "+
-		`group by id, "table", on_update, on_delete`, s, QuoteString(table), s)
+		`group by id, "table", on_update, on_delete`, s, quoteString(table), s)
 }
 
 // CompileEnableForeignKeyConstraints compiles "pragma foreign_keys = 1".
@@ -231,11 +231,11 @@ func (g SQLiteGrammar) CompileCommand(c *Compiler, bp *Blueprint, cmd *Command) 
 	case CmdDropIfExists:
 		return one("drop table if exists " + c.WrapTable(bp))
 	case CmdDropColumn:
-		if VersionLess(c.ServerVersion(), "3.35") {
+		if versionLess(c.ServerVersion(), "3.35") {
 			return nil // part of the table recreation
 		}
 		table := c.WrapTable(bp)
-		cols := PrefixArray("drop column", c.WrapArray(cmd.Columns))
+		cols := prefixArray("drop column", c.WrapArray(cmd.Columns))
 		out := make([]string, len(cols))
 		for i, col := range cols {
 			out[i] = "alter table " + table + " " + col
@@ -354,7 +354,7 @@ func (g SQLiteGrammar) compileRenameIndex(c *Compiler, bp *Blueprint, cmd *Comma
 // dropped and the new one renamed, then the indexes created again. Foreign
 // key checks are suspended around it when they are enabled.
 func (g SQLiteGrammar) compileAlter(c *Compiler, bp *Blueprint) []string {
-	st, ok := bp.State().(*SQLiteState)
+	st, ok := bp.State().(*sqliteState)
 	if !ok || st == nil {
 		c.Fail(errors.New("schema: altering a SQLite table needs the blueprint state"))
 		return nil
@@ -375,7 +375,7 @@ func (g SQLiteGrammar) compileAlter(c *Compiler, bp *Blueprint) []string {
 		if typ == "" {
 			typ = c.G.ColumnType(c, col)
 		}
-		columns = append(columns, AddModifiers(c, bp, col, name+" "+typ))
+		columns = append(columns, addModifiers(c, bp, col, name+" "+typ))
 	}
 	var indexes []string
 	for _, idx := range st.Indexes {
@@ -442,7 +442,7 @@ func (g SQLiteGrammar) ColumnType(c *Compiler, col *ColumnDefinition) string {
 	case "boolean":
 		return "tinyint(1)"
 	case "enum":
-		return fmt.Sprintf(`varchar check ("%s" in (%s))`, col.Name, QuoteStrings(col.Allowed))
+		return fmt.Sprintf(`varchar check ("%s" in (%s))`, col.Name, quoteStrings(col.Allowed))
 	case "json":
 		if truthy(c.ConfigValue("use_native_json")) {
 			return "json"

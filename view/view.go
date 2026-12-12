@@ -95,8 +95,8 @@ var (
 	registry atomic.Pointer[map[string]View]
 )
 
-// Normalize returns name in dotted form ("posts/show" → "posts.show").
-func Normalize(name string) string { return strings.ReplaceAll(name, "/", ".") }
+// normalizeName returns name in dotted form ("posts/show" → "posts.show").
+func normalizeName(name string) string { return strings.ReplaceAll(name, "/", ".") }
 
 // Register adds views to the registry; generated init functions call it.
 // It panics when a name is registered twice.
@@ -108,7 +108,7 @@ func Register(views ...View) {
 		next = maps.Clone(*cur)
 	}
 	for _, v := range views {
-		name := Normalize(v.Name())
+		name := normalizeName(v.Name())
 		if _, dup := next[name]; dup {
 			panic("view: " + name + " registered twice")
 		}
@@ -123,7 +123,7 @@ func Lookup(name string) (View, bool) {
 	if cur == nil {
 		return nil, false
 	}
-	v, ok := (*cur)[Normalize(name)]
+	v, ok := (*cur)[normalizeName(name)]
 	return v, ok
 }
 

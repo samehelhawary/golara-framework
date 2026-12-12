@@ -319,10 +319,10 @@ func TestSchemaGeneratedColumn(t *testing.T) {
 
 // Source: DatabaseSqlServerSchemaGrammarTest::testQuoteString, testQuoteStringOnArray
 func TestSchemaQuoteString(t *testing.T) {
-	if got := QuoteString("中文測試"); got != "N'中文測試'" {
+	if got := quoteString("中文測試"); got != "N'中文測試'" {
 		t.Errorf("QuoteString = %q", got)
 	}
-	if got := QuoteStrings([]string{"中文", "測試"}); got != "N'中文', N'測試'" {
+	if got := quoteStrings([]string{"中文", "測試"}); got != "N'中文', N'測試'" {
 		t.Errorf("QuoteStrings = %q", got)
 	}
 }

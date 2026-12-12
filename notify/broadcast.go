@@ -157,7 +157,7 @@ func (e BroadcastNotificationCreated) BroadcastType() string {
 	if t, ok := e.Notification.(BroadcastTyper); ok {
 		return t.BroadcastType()
 	}
-	return TypeName(e.Notification)
+	return typeName(e.Notification)
 }
 
 // BroadcastAs is the event name.
@@ -204,7 +204,7 @@ func (c *BroadcastChannel) Send(ctx context.Context, d Delivery) (any, error) {
 		}
 		ev.Data = data
 	default:
-		return nil, fmt.Errorf("%w: %s is missing ToBroadcast / ToArray", ErrMissingMethod, TypeName(d.Notification))
+		return nil, fmt.Errorf("%w: %s is missing ToBroadcast / ToArray", ErrMissingMethod, typeName(d.Notification))
 	}
 	var m *Manager
 	if c != nil {

@@ -51,7 +51,7 @@ func TestParseConfig(t *testing.T) {
 		t.Errorf("queue = %+v", q)
 	}
 	// A connection "prefix" key wins too (PhpRedisConnector::connect).
-	cc, err := ParseConnectionConfig("x", map[string]any{"prefix": "direct-", "options": map[string]any{"prefix": "opt-"}}, map[string]any{"prefix": "shared-"})
+	cc, err := parseConnectionConfig("x", map[string]any{"prefix": "direct-", "options": map[string]any{"prefix": "opt-"}}, map[string]any{"prefix": "shared-"})
 	if err != nil || cc.Prefix != "direct-" {
 		t.Errorf("prefix = %q %v", cc.Prefix, err)
 	}
@@ -179,11 +179,11 @@ func TestMaxRetriesSemantics(t *testing.T) {
 			t.Errorf("retries(%d) = %d, want %d", in, got, want)
 		}
 	}
-	c, err := ParseConnectionConfig("default", map[string]any{"host": "h", "max_retries": 0}, nil)
+	c, err := parseConnectionConfig("default", map[string]any{"host": "h", "max_retries": 0}, nil)
 	if err != nil || c.MaxRetries != -1 {
 		t.Errorf("parsed max_retries 0 = %d, %v; want -1", c.MaxRetries, err)
 	}
-	c, err = ParseConnectionConfig("default", map[string]any{"host": "h"}, nil)
+	c, err = parseConnectionConfig("default", map[string]any{"host": "h"}, nil)
 	if err != nil || c.MaxRetries != 0 {
 		t.Errorf("unset max_retries = %d, %v; want 0", c.MaxRetries, err)
 	}

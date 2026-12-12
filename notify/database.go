@@ -85,7 +85,7 @@ func (DatabaseChannel) Send(ctx context.Context, d Delivery) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	typ := TypeName(d.Notification)
+	typ := typeName(d.Notification)
 	if t, ok := d.Notification.(DatabaseTyper); ok {
 		typ = t.DatabaseType(d.Notifiable)
 	}
@@ -131,7 +131,7 @@ func databaseData(ctx context.Context, d Delivery) (map[string]any, error) {
 	if n, ok := d.Notification.(ArrayNotification); ok {
 		return n.ToArray(ctx, d.Notifiable)
 	}
-	return nil, fmt.Errorf("%w: %s is missing ToDatabase / ToArray", ErrMissingMethod, TypeName(d.Notification))
+	return nil, fmt.Errorf("%w: %s is missing ToDatabase / ToArray", ErrMissingMethod, typeName(d.Notification))
 }
 
 // DatabaseNotification is a stored notification (the source framework's

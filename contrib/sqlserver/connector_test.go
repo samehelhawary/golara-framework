@@ -148,7 +148,7 @@ func TestPlaceholders(t *testing.T) {
 		"select a - ?, b / ?":                                       "select a - @p1, b / @p2",
 	}
 	for in, want := range cases {
-		if got := Placeholders(in); got != want {
+		if got := placeholders(in); got != want {
 			t.Errorf("Placeholders(%q)\n got: %q\nwant: %q", in, got, want)
 		}
 	}

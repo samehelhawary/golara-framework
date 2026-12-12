@@ -173,7 +173,7 @@ func (b *Builder) havingBetween(column, values any, boolean string, not bool) *B
 		return b.fail(err)
 	}
 	b.q.Havings = append(b.q.Havings, Having{Type: HavingTypeBetween, Column: column, Values: vs, Boolean: boolean, Not: not})
-	b.addBindings(BindingHaving, firstTwo(CleanBindings(flattenBindings(vs))))
+	b.addBindings(BindingHaving, firstTwo(cleanBindings(flattenBindings(vs))))
 	return b
 }
 
@@ -285,7 +285,7 @@ func (b *Builder) InOrderOf(column, values any) *Builder {
 	}
 	target, bt := b.orderTarget()
 	*target = append(*target, Order{Column: column, InOrderOf: true, Values: vs})
-	b.addBindings(bt, CleanBindings(vs))
+	b.addBindings(bt, cleanBindings(vs))
 	return b
 }
 

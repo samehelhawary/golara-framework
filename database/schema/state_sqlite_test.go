@@ -232,7 +232,7 @@ func TestSQLiteDumpAndLoadRoundTripWithoutTheShell(t *testing.T) {
 func TestSQLiteMigrationTableNeedingQuotes(t *testing.T) {
 	conn := liteStateConn(t, true)
 	liteStatements(t, conn, `create table "my migrations" ("id" integer, "migration" varchar)`, `insert into "my migrations" values (1, null)`)
-	lines, err := SQLiteSchemaState{baseState{StateOptions{MigrationTable: "my migrations"}}}.migrationInserts(context.Background(), conn)
+	lines, err := sqliteSchemaState{baseState{StateOptions{MigrationTable: "my migrations"}}}.migrationInserts(context.Background(), conn)
 	if err != nil || len(lines) != 1 || lines[0] != `INSERT INTO "my migrations" VALUES(1,NULL);` {
 		t.Errorf("lines = %q, %v", lines, err)
 	}

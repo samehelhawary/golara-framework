@@ -145,16 +145,16 @@ var ErrMissingMethod = errors.New("notify: the notification is missing a method 
 // InvalidArgumentException).
 var ErrOnDemandDatabase = errors.New("The database channel does not support on-demand notifications.") //nolint:revive,staticcheck // the source framework's message
 
-// TypeName returns the name of n's type ("notifications.InvoicePaid"),
+// typeName returns the name of n's type ("notifications.InvoicePaid"),
 // the Go counterpart of the source framework's class name: the default
 // database type, broadcast type and mail subject come from it.
-func TypeName(v any) string {
+func typeName(v any) string {
 	return strings.TrimPrefix(fmt.Sprintf("%T", v), "*")
 }
 
 // baseName is the type name without its package (class_basename).
 func baseName(v any) string {
-	name := TypeName(v)
+	name := typeName(v)
 	if i := strings.LastIndexByte(name, '.'); i >= 0 {
 		name = name[i+1:]
 	}

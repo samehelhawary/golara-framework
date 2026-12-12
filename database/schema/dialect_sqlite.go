@@ -23,20 +23,20 @@ const (
 	sqliteOnExpression = "on_expression"
 )
 
-// SQLiteState is the blueprint state of a SQLite table being recreated: its
+// sqliteState is the blueprint state of a SQLite table being recreated: its
 // columns, primary key, indexes and foreign keys, read from the database
 // and then updated by each command of the blueprint.
-type SQLiteState struct {
+type sqliteState struct {
 	Columns     []*ColumnDefinition
 	PrimaryKey  *Command
 	Indexes     []*Command
 	ForeignKeys []*Command
 }
 
-var _ BlueprintState = (*SQLiteState)(nil)
+var _ BlueprintState = (*sqliteState)(nil)
 
-// NewSQLiteState reads the current definition of the blueprint's table.
-func NewSQLiteState(c *Compiler, bp *Blueprint) (*SQLiteState, error) {
+// newSQLiteState reads the current definition of the blueprint's table.
+func newSQLiteState(c *Compiler, bp *Blueprint) (*sqliteState, error) {
 	b, ctx := c.Builder, c.Ctx
 	cols, err := b.GetColumns(ctx, bp.table)
 	if err != nil {
@@ -50,7 +50,7 @@ func NewSQLiteState(c *Compiler, bp *Blueprint) (*SQLiteState, error) {
 	if err != nil {
 		return nil, err
 	}
-	st := &SQLiteState{}
+	st := &sqliteState{}
 	for _, ci := range cols {
 		nullable := ci.Nullable
 		col := &ColumnDefinition{Name: ci.Name, Type: ci.TypeName, NullableValue: &nullable, AutoIncrementValue: ci.AutoIncrement}
@@ -101,7 +101,7 @@ func NewSQLiteState(c *Compiler, bp *Blueprint) (*SQLiteState, error) {
 }
 
 // Update applies one blueprint command to the state.
-func (s *SQLiteState) Update(cmd *Command) {
+func (s *sqliteState) Update(cmd *Command) {
 	switch cmd.Name {
 	case CmdAdd:
 		s.Columns = append(s.Columns, cmd.Column)
@@ -197,7 +197,7 @@ func (SQLiteDialect) GetTables(ctx context.Context, b *Builder, schemas []string
 	if v, err := b.conn.Scalar(ctx, g.CompileDbstatExists(nil)); err == nil {
 		withSize = truthy(v)
 	}
-	if VersionLess(b.ServerVersion(ctx), "3.37.0") {
+	if versionLess(b.ServerVersion(ctx), "3.37.0") {
 		if len(schemas) == 0 {
 			all, err := b.GetSchemas(ctx)
 			if err != nil {

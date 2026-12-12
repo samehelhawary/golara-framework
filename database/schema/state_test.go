@@ -85,7 +85,7 @@ func TestStateFor(t *testing.T) {
 		!strings.Contains(err.Error(), `no schema state for driver "sqlsrv"`) {
 		t.Errorf("sqlsrv = %v", err)
 	}
-	s := mustState(t, noDBConn("sqlite", "", nil), StateOptions{}).(SQLiteSchemaState)
+	s := mustState(t, noDBConn("sqlite", "", nil), StateOptions{}).(sqliteSchemaState)
 	if s.opts.MigrationTable != "migrations" {
 		t.Errorf("default migration table = %q", s.opts.MigrationTable)
 	}
@@ -133,7 +133,7 @@ func TestMySQLConnectionArgs(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.cfg["driver"] = "mysql"
 			cfg := stateConn(t, tc.cfg).Config()
-			got := MySQLSchemaState{}.ConnectionArgs(cfg, ClientVersion{Version: "8.0.0"})
+			got := mysqlSchemaState{}.ConnectionArgs(cfg, ClientVersion{Version: "8.0.0"})
 			if !slices.Equal(got, tc.mysql) {
 				t.Errorf("mysql = %q, want %q", got, tc.mysql)
 			}
@@ -141,13 +141,13 @@ func TestMySQLConnectionArgs(t *testing.T) {
 			if want == nil {
 				want = tc.mysql
 			}
-			got = MySQLSchemaState{MariaDB: true}.ConnectionArgs(cfg, ClientVersion{Version: "11.8.3", MariaDB: true})
+			got = mysqlSchemaState{MariaDB: true}.ConnectionArgs(cfg, ClientVersion{Version: "11.8.3", MariaDB: true})
 			if !slices.Equal(got, want) {
 				t.Errorf("mariadb = %q, want %q", got, want)
 			}
 		})
 	}
-	old := MySQLSchemaState{}.ConnectionArgs(stateConn(t, map[string]any{"driver": "mysql", "ssl_verify_server_cert": false}).Config(), ClientVersion{Version: "5.7.10"})
+	old := mysqlSchemaState{}.ConnectionArgs(stateConn(t, map[string]any{"driver": "mysql", "ssl_verify_server_cert": false}).Config(), ClientVersion{Version: "5.7.10"})
 	if old[len(old)-1] != "--ssl=off" {
 		t.Errorf("old client = %q", old)
 	}
@@ -156,7 +156,7 @@ func TestMySQLConnectionArgs(t *testing.T) {
 // Source: DatabaseMySqlSchemaStateTest::testExecuteDumpProcessForDepth
 func TestMySQLDumpRetriesAndDepth(t *testing.T) {
 	r := &fakeRunner{answer: func(Process) ([]byte, error) { return nil, errors.New("unknown variable 'column-statistics=0'") }}
-	s := MySQLSchemaState{baseState: baseState{StateOptions{Runner: r}}}
+	s := mysqlSchemaState{baseState: baseState{StateOptions{Runner: r}}}
 	if _, err := s.executeDump(context.Background(), Process{Name: "mysqldump"}, "", 31); !errors.Is(err, ErrDumpDepth) {
 		t.Fatalf("depth = %v", err)
 	}
@@ -187,7 +187,7 @@ func TestMySQLDumpRetriesAndDepth(t *testing.T) {
 
 func TestMySQLProcesses(t *testing.T) {
 	cfg := stateConn(t, map[string]any{"driver": "mysql", "host": "db", "port": 3306, "username": "u", "password": "p", "database": "app"}).Config()
-	s := MySQLSchemaState{}
+	s := mysqlSchemaState{}
 	v := ClientVersion{Version: "8.0.0"}
 	if got := s.BaseDumpProcess(cfg, v).String(); got != "mysqldump --user=u --host=db --port=3306 --no-tablespaces --skip-add-locks --skip-comments --skip-set-charset --tz-utc --column-statistics=0 --set-gtid-purged=OFF app" {
 		t.Errorf("mysql dump = %s", got)
@@ -195,7 +195,7 @@ func TestMySQLProcesses(t *testing.T) {
 	if got := s.LoadProcess(cfg, "schema.sql", v).String(); got != "mysql --user=u --host=db --port=3306 --database=app < schema.sql" {
 		t.Errorf("mysql load = %s", got)
 	}
-	m := MySQLSchemaState{MariaDB: true}
+	m := mysqlSchemaState{MariaDB: true}
 	if got := m.BaseDumpProcess(cfg, v).String(); got != "mariadb-dump --user=u --host=db --port=3306 --no-tablespaces --skip-add-locks --skip-comments --skip-set-charset --tz-utc app" {
 		t.Errorf("mariadb dump = %s", got)
 	}
@@ -206,7 +206,7 @@ func TestMySQLProcesses(t *testing.T) {
 
 func TestMySQLDetectClientVersion(t *testing.T) {
 	r := &fakeRunner{}
-	s := MySQLSchemaState{baseState: baseState{StateOptions{Runner: r}}}
+	s := mysqlSchemaState{baseState: baseState{StateOptions{Runner: r}}}
 	r.answer = func(Process) ([]byte, error) { return nil, errors.New("not found") }
 	if v := s.DetectClientVersion(context.Background()); v != (ClientVersion{Version: "8.0.0"}) {
 		t.Errorf("fallback = %+v", v)
@@ -217,7 +217,7 @@ func TestMySQLDetectClientVersion(t *testing.T) {
 	if v := s.DetectClientVersion(context.Background()); v != (ClientVersion{Version: "10.11.6", MariaDB: true}) {
 		t.Errorf("mariadb client = %+v", v)
 	}
-	m := MySQLSchemaState{baseState: baseState{StateOptions{Runner: r}}, MariaDB: true}
+	m := mysqlSchemaState{baseState: baseState{StateOptions{Runner: r}}, MariaDB: true}
 	r.answer = func(Process) ([]byte, error) { return nil, errors.New("nope") }
 	if v := m.DetectClientVersion(context.Background()); v != (ClientVersion{Version: "10.5.2", MariaDB: true}) {
 		t.Errorf("mariadb fallback = %+v", v)
@@ -232,7 +232,7 @@ func TestMySQLDetectClientVersion(t *testing.T) {
 func TestPostgresVariables(t *testing.T) {
 	cfg := stateConn(t, map[string]any{"driver": "pgsql", "host": "pooler-host", "port": "6432", "username": "root",
 		"password": "secret", "database": "laravel", "sslmode": "prefer"}).Config()
-	s := PostgresSchemaState{}
+	s := postgresSchemaState{}
 	if got := s.Variables(cfg); len(got) != 2 || got["PGPASSWORD"] != "secret" || got["PGSSLMODE"] != "prefer" {
 		t.Errorf("variables = %v", got)
 	}

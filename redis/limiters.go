@@ -279,15 +279,15 @@ type ConcurrencyLimiter struct {
 // hash slot.
 func NewConcurrencyLimiter(conn *Conn, name string, maxLocks int, releaseAfter time.Duration) *ConcurrencyLimiter {
 	prefix := name
-	if conn.IsCluster() && !HasHashTag(name) {
+	if conn.IsCluster() && !hasHashTag(name) {
 		prefix = "{" + name + "}"
 	}
 	return &ConcurrencyLimiter{conn: conn, name: name, maxLocks: maxLocks, releaseAfter: releaseAfter, prefix: prefix}
 }
 
-// HasHashTag reports whether key has a non-empty {hash tag}, the source
+// hasHashTag reports whether key has a non-empty {hash tag}, the source
 // framework's Connection::hasHashTag.
-func HasHashTag(key string) bool {
+func hasHashTag(key string) bool {
 	open := strings.IndexByte(key, '{')
 	if open < 0 {
 		return false

@@ -449,7 +449,7 @@ type DefaultMailRouter interface {
 func (c *MailChannel) Send(ctx context.Context, d Delivery) (any, error) {
 	n, ok := d.Notification.(MailNotification)
 	if !ok {
-		return nil, fmt.Errorf("%w: %s has no ToMail", ErrMissingMethod, TypeName(d.Notification))
+		return nil, fmt.Errorf("%w: %s has no ToMail", ErrMissingMethod, typeName(d.Notification))
 	}
 	content, err := n.ToMail(ctx, d.Notifiable)
 	if err != nil {
@@ -486,7 +486,7 @@ func (c *MailChannel) Send(ctx context.Context, d Delivery) (any, error) {
 	}
 	extra := map[string]any{
 		"__laravel_notification_id":     d.ID,
-		"__laravel_notification":        TypeName(d.Notification),
+		"__laravel_notification":        typeName(d.Notification),
 		"__laravel_notification_queued": d.Queued,
 	}
 	built := msg.Build(recipients, extra, str.Title(str.Snake(baseName(d.Notification), " ")))

@@ -241,10 +241,6 @@ func (BaseGrammar) Wrap(c *Compiler, value any) string {
 	return wrapSegments(c, strings.Split(v, "."))
 }
 
-// WrapSegments wraps dot-separated segments; the first of several is a
-// table and gets the prefix.
-func WrapSegments(c *Compiler, segments []string) string { return wrapSegments(c, segments) }
-
 func wrapSegments(c *Compiler, segments []string) string {
 	if len(segments) == 1 {
 		return c.G.WrapValue(segments[0])
@@ -335,8 +331,8 @@ func splitAs(v string) []string {
 // IsJSONSelector reports whether value is a JSON selector (has "->").
 func IsJSONSelector(value string) bool { return strings.Contains(value, "->") }
 
-// QuoteString quotes a string literal.
-func QuoteString(value string) string { return "'" + value + "'" }
+// quoteString quotes a string literal.
+func quoteString(value string) string { return "'" + value + "'" }
 
 // Escape quotes a value for embedding in SQL (for ToRawSQL).
 func (g BaseGrammar) Escape(value any, binary bool) (string, error) {
@@ -655,11 +651,11 @@ func (BaseGrammar) CompileWheres(c *Compiler, b *Builder) string {
 	if b.join != nil {
 		conj = "on "
 	}
-	return conj + RemoveLeadingBoolean(sb.String())
+	return conj + removeLeadingBoolean(sb.String())
 }
 
-// RemoveLeadingBoolean removes the first "and " or "or " (any case).
-func RemoveLeadingBoolean(s string) string {
+// removeLeadingBoolean removes the first "and " or "or " (any case).
+func removeLeadingBoolean(s string) string {
 	for i := 0; i < len(s); i++ {
 		if i+4 <= len(s) && strings.EqualFold(s[i:i+4], "and ") {
 			return s[:i] + s[i+4:]
@@ -948,7 +944,7 @@ func (BaseGrammar) CompileHavings(c *Compiler, b *Builder) string {
 		sb.WriteByte(' ')
 		sb.WriteString(c.G.CompileHaving(c, b, h))
 	}
-	return "having " + RemoveLeadingBoolean(sb.String())
+	return "having " + removeLeadingBoolean(sb.String())
 }
 
 // CompileHaving compiles one having clause.
@@ -1313,15 +1309,15 @@ func WrapJSONFieldAndPath(c *Compiler, column string) (field, path string) {
 	parts := strings.SplitN(column, "->", 2)
 	field = c.Wrap(parts[0])
 	if len(parts) > 1 {
-		path = ", " + WrapJSONPath(parts[1], "->")
+		path = ", " + wrapJSONPath(parts[1], "->")
 	}
 	return field, path
 }
 
 var jsonQuoteEscape = regexp.MustCompile(`(\\+)?'`)
 
-// WrapJSONPath compiles a JSON path ('$."a"."b"[0]').
-func WrapJSONPath(value, delimiter string) string {
+// wrapJSONPath compiles a JSON path ('$."a"."b"[0]').
+func wrapJSONPath(value, delimiter string) string {
 	value = jsonQuoteEscape.ReplaceAllString(value, "''")
 	segs := strings.Split(value, delimiter)
 	for i, s := range segs {

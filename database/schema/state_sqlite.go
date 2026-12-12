@@ -10,10 +10,10 @@ import (
 )
 
 func init() {
-	RegisterState("sqlite", func(opts StateOptions) State { return SQLiteSchemaState{baseState{opts}} })
+	RegisterState("sqlite", func(opts StateOptions) State { return sqliteSchemaState{baseState{opts}} })
 }
 
-// SQLiteSchemaState dumps with the sqlite3 shell (".schema --indent" and
+// sqliteSchemaState dumps with the sqlite3 shell (".schema --indent" and
 // ".dump") and loads by feeding the file to it, the source framework's
 // SqliteSchemaState.
 //
@@ -22,7 +22,7 @@ func init() {
 // schema from sqlite_master and Load runs the file on the connection
 // itself, so dumps work with the pure-Go driver alone. The source does the
 // latter for in-memory databases only.
-type SQLiteSchemaState struct{ baseState }
+type sqliteSchemaState struct{ baseState }
 
 var (
 	sqliteInternalTableRe = regexp.MustCompile(`(?is)CREATE TABLE sqlite_.+?\);[\r\n]+`)
@@ -32,7 +32,7 @@ var (
 
 // Dump writes the schema, without SQLite's internal and shadow tables,
 // then the migrations table rows, to path.
-func (s SQLiteSchemaState) Dump(ctx context.Context, conn *database.Connection, path string) error {
+func (s sqliteSchemaState) Dump(ctx context.Context, conn *database.Connection, path string) error {
 	schema, useCLI, err := s.schemaText(ctx, conn)
 	if err != nil {
 		return err
@@ -67,7 +67,7 @@ func (s SQLiteSchemaState) Dump(ctx context.Context, conn *database.Connection, 
 }
 
 // Load runs the SQL file at path against the database.
-func (s SQLiteSchemaState) Load(ctx context.Context, conn *database.Connection, path string) error {
+func (s sqliteSchemaState) Load(ctx context.Context, conn *database.Connection, path string) error {
 	if !isMemoryDatabase(conn.DatabaseName()) {
 		p := s.Process(conn.Config(), "")
 		p.Args, p.Stdin = p.Args[:1], path
@@ -85,12 +85,12 @@ func (s SQLiteSchemaState) Load(ctx context.Context, conn *database.Connection, 
 
 // Process is the sqlite3 shell on the connection's database, running the
 // dot-command (or reading standard input when it is "").
-func (s SQLiteSchemaState) Process(cfg database.ConnectionConfig, command string) Process {
+func (s sqliteSchemaState) Process(cfg database.ConnectionConfig, command string) Process {
 	return Process{Name: "sqlite3", Args: []string{cfg.Database, command}}
 }
 
 // schemaText returns ".schema --indent", and whether the shell produced it.
-func (s SQLiteSchemaState) schemaText(ctx context.Context, conn *database.Connection) (string, bool, error) {
+func (s sqliteSchemaState) schemaText(ctx context.Context, conn *database.Connection) (string, bool, error) {
 	if !isMemoryDatabase(conn.DatabaseName()) {
 		out, err := s.run(ctx, s.Process(conn.Config(), ".schema --indent"))
 		if err == nil {
@@ -114,7 +114,7 @@ func (s SQLiteSchemaState) schemaText(ctx context.Context, conn *database.Connec
 
 // removeShadowTables drops the CREATE TABLE statements of virtual tables'
 // shadow tables (fts5 data, index...), which the virtual table recreates.
-func (s SQLiteSchemaState) removeShadowTables(ctx context.Context, conn *database.Connection, schema string) (string, error) {
+func (s sqliteSchemaState) removeShadowTables(ctx context.Context, conn *database.Connection, schema string) (string, error) {
 	rows, err := conn.SelectFromWriteConnection(ctx, "pragma main.table_list")
 	if err != nil {
 		return "", err
@@ -131,7 +131,7 @@ func (s SQLiteSchemaState) removeShadowTables(ctx context.Context, conn *databas
 }
 
 // migrationInserts renders the migrations table rows like ".dump" does.
-func (s SQLiteSchemaState) migrationInserts(ctx context.Context, conn *database.Connection) ([]string, error) {
+func (s sqliteSchemaState) migrationInserts(ctx context.Context, conn *database.Connection) ([]string, error) {
 	table := s.migrationTable(conn)
 	quoted := table
 	if !plainIdentRe.MatchString(table) {

@@ -83,6 +83,22 @@ whole process are now functions. Add `()` to each use:
   option to the call instead.
 - `messagebag`: `ViewErrorBag` and `NewViewErrorBag`. Named error bags
   are `middleware.ErrorBags`.
+- Helpers that only their own package used are no longer exported:
+  - `database/schema`: `QuoteString`, `QuoteStrings`, `EscapeString`,
+    `PrefixArray`, `Unsupported`, `AddModifiers`, `CompareVersions`,
+    `VersionLess`, `NewSQLiteState` and the types `SQLiteState`,
+    `MySQLSchemaState`, `PostgresSchemaState` and `SQLiteSchemaState`.
+  - `database/query`: `QuoteString`, `WrapSegments`,
+    `RemoveLeadingBoolean`, `WrapJSONPath`, `CleanBindings`, `MapRow`.
+  - `contrib/sqlserver`: `QuoteString`, `QuoteStrings`, `Placeholders`.
+  - `broadcast`: `Render`, `NewJob`, `Payload`, `EventName`,
+    `MatchesPattern`, `Names`, `WriteResponse`, `AuthUser`.
+  - `redis`: `ParseConnectionConfig`, `ParseClusterConfig`, `HasHashTag`.
+  - `crypt`: `PHPSerializeString`, `PHPUnserializeString`.
+  - `database/seed`: `FormatMillis`, `NameOf`.
+  - `view`: `Normalize`, `HasComposers`.
+  - `auth.NormalizeID`, `notify.TypeName`, `katana.ParentPlaceholder`,
+    `middleware.ParseSize`.
 - `mail`, `notify`: `FakeOn` (use `Fake`).
 - `queue`: `JobReleasedAfterException` (use `JobReleasedAfterError`).
 - `foundation`: `BasePath` (use `UseBasePath`), `Middleware.Web` and

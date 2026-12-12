@@ -80,7 +80,7 @@ func TestMatchesPattern(t *testing.T) {
 		{"TestChannel", "Test.{id}", false},
 	}
 	for _, tc := range cases {
-		if got := MatchesPattern(tc.channel, tc.pattern); got != tc.want {
+		if got := matchesPattern(tc.channel, tc.pattern); got != tc.want {
 			t.Errorf("MatchesPattern(%q, %q) = %v", tc.channel, tc.pattern, got)
 		}
 	}
@@ -379,7 +379,7 @@ func TestForAndIdentifier(t *testing.T) {
 		t.Error("IdentifierOf")
 	}
 	// AuthUser without an auth manager is a guest.
-	if u, err := AuthUser(c, "web"); u != nil || err != nil {
+	if u, err := authUser(c, "web"); u != nil || err != nil {
 		t.Errorf("AuthUser = %v %v", u, err)
 	}
 }
@@ -389,7 +389,7 @@ func TestChannels(t *testing.T) {
 	m := modelChannel{"App.Models.User.1"}
 	got := []Channel{Public("a"), Private("a"), Presence("a"), EncryptedPrivate("a"), PublicOf(m), PrivateOf(m), EncryptedPrivateOf(m)}
 	want := []string{"a", "private-a", "presence-a", "private-encrypted-a", "App.Models.User.1", "private-App.Models.User.1", "private-encrypted-App.Models.User.1"}
-	if names := Names(got); !reflect.DeepEqual(names, want) {
+	if names := channelNames(got); !reflect.DeepEqual(names, want) {
 		t.Errorf("names = %v", names)
 	}
 	if Private("x").String() != "private-x" {
