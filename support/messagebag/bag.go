@@ -1,7 +1,6 @@
 // Package messagebag provides Bag, an ordered collection of messages keyed
-// by field, and ViewErrorBag, a set of named bags. They are the equivalents
-// of the source framework's MessageBag and ViewErrorBag, used for validation
-// errors.
+// by field: the equivalent of the source framework's MessageBag, used for
+// validation errors.
 package messagebag
 
 import (
@@ -309,88 +308,4 @@ func transform(msgs []string, format, key string) []string {
 		out[i] = strings.ReplaceAll(strings.ReplaceAll(format, ":message", m), ":key", key)
 	}
 	return out
-}
-
-// ViewErrorBag holds named bags, the source framework's ViewErrorBag. The
-// methods that read messages forward to the "default" bag.
-type ViewErrorBag struct {
-	bags map[string]*Bag
-	keys []string
-}
-
-// NewViewErrorBag returns an empty set of bags.
-func NewViewErrorBag() *ViewErrorBag { return &ViewErrorBag{} }
-
-// HasBag reports whether the named bag ("default" when empty) exists.
-func (v *ViewErrorBag) HasBag(name ...string) bool {
-	if v == nil {
-		return false
-	}
-	_, ok := v.bags[bagName(name)]
-	return ok
-}
-
-// Bag returns the named bag, or an empty bag.
-func (v *ViewErrorBag) Bag(name string) *Bag {
-	if v != nil {
-		if b, ok := v.bags[name]; ok {
-			return b
-		}
-	}
-	return &Bag{}
-}
-
-// Bags returns the bag names in the order they were put.
-func (v *ViewErrorBag) Bags() []string {
-	if v == nil {
-		return nil
-	}
-	return slices.Clone(v.keys)
-}
-
-// Put stores a bag under name.
-func (v *ViewErrorBag) Put(name string, b *Bag) *ViewErrorBag {
-	if v.bags == nil {
-		v.bags = map[string]*Bag{}
-	}
-	if _, ok := v.bags[name]; !ok {
-		v.keys = append(v.keys, name)
-	}
-	v.bags[name] = b
-	return v
-}
-
-// Default returns the "default" bag.
-func (v *ViewErrorBag) Default() *Bag { return v.Bag("default") }
-
-// Any reports whether the default bag has messages.
-func (v *ViewErrorBag) Any() bool { return v.Count() > 0 }
-
-// Count returns the number of messages in the default bag.
-func (v *ViewErrorBag) Count() int { return v.Default().Count() }
-
-// Has forwards to the default bag.
-func (v *ViewErrorBag) Has(keys ...string) bool { return v.Default().Has(keys...) }
-
-// First forwards to the default bag.
-func (v *ViewErrorBag) First(key string, format ...string) string {
-	return v.Default().First(key, format...)
-}
-
-// Get forwards to the default bag.
-func (v *ViewErrorBag) Get(key string, format ...string) []string {
-	return v.Default().Get(key, format...)
-}
-
-// All forwards to the default bag.
-func (v *ViewErrorBag) All(format ...string) []string { return v.Default().All(format...) }
-
-// String returns the default bag's JSON.
-func (v *ViewErrorBag) String() string { return v.Default().String() }
-
-func bagName(name []string) string {
-	if len(name) > 0 && name[0] != "" {
-		return name[0]
-	}
-	return "default"
 }

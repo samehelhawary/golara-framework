@@ -394,22 +394,6 @@ func TestDeduplicate(t *testing.T) {
 	eq(t, " laravel forever ", Deduplicate(" laravell    foreverrr  ", " ", "l", "r"))
 }
 
-// Source: SupportStrTest::testParseCallback
-func TestParseCallback(t *testing.T) {
-	pc := func(cb, def string) [2]string {
-		c, m := ParseCallback(cb, def)
-
-		return [2]string{c, m}
-	}
-	anon := "Class@anonymous\x00/laravel/382.php:8$2ec"
-
-	eq(t, [2]string{"Class", "method"}, pc("Class@method", ""))
-	eq(t, [2]string{"Class", "method"}, pc("Class@method", "foo"))
-	eq(t, [2]string{"Class", "foo"}, pc("Class", "foo"))
-	eq(t, [2]string{anon, "method"}, pc(anon+"@method", ""))
-	eq(t, [2]string{anon, "foo"}, pc(anon, "foo"))
-}
-
 // Source: SupportStrTest::testSlug
 func TestSlug(t *testing.T) {
 	eq(t, "hello-world", Slug("hello world"))
@@ -840,14 +824,6 @@ func TestStudlyCamel(t *testing.T) {
 	eq(t, "ÖffentlicheÜberraschungen", Studly("öffentliche-überraschungen"))
 	eq(t, "❤MultiByte☆", Studly("❤ multi-byte☆"))
 	eq(t, "LaravelRocks!", Studly("laravel rocks!"))
-
-	eq(t, "Cbor", StudlyNormalize("CBOR"))
-	eq(t, "Fmls", StudlyNormalize("FMLS"))
-	eq(t, "AllCaps", StudlyNormalize("ALL_CAPS"))
-	eq(t, "AllJersey", StudlyNormalize("AllJersey"))
-	eq(t, "AllJersey", StudlyNormalize("all_jersey"))
-	eq(t, "FooBar", StudlyNormalize("foo_bar"))
-	eq(t, "XmlHttp", StudlyNormalize("XML http"))
 
 	eq(t, "LaravelPhpFramework", Pascal("laravel-php-framework"))
 

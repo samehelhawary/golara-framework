@@ -128,23 +128,6 @@ func UseLocale(locale string) { defaultLocale.Store(&locale) }
 // UseCurrency sets the process-wide default currency.
 func UseCurrency(code string) { defaultCurrency.Store(&code) }
 
-// WithLocale runs fn with the default locale temporarily set to locale. It
-// changes process-wide state, so it must not race with other formatting that
-// relies on the default; prefer the [Locale] option in concurrent code.
-func WithLocale(locale string, fn func()) {
-	prev := defaultLocale.Swap(&locale)
-	defer defaultLocale.Store(prev)
-	fn()
-}
-
-// WithCurrency runs fn with the default currency temporarily set to code. The
-// same caveat as [WithLocale] applies.
-func WithCurrency(code string, fn func()) {
-	prev := defaultCurrency.Swap(&code)
-	defer defaultCurrency.Store(prev)
-	fn()
-}
-
 // isInteger reports whether T is an integer type.
 func isInteger[T Real]() bool {
 	var one T = 1
