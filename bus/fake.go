@@ -149,11 +149,11 @@ func (f *BusFake) recordChain(c *PendingChain, first queue.Handler, o options) e
 		if !f.serialize {
 			return h, nil
 		}
-		name, cmd, err := f.d.queues.EncodeCommand(h)
+		name, cmd, err := kit.EncodeCommand(f.d.queues, h)
 		if err != nil {
 			return nil, err
 		}
-		return f.d.queues.DecodeCommand(name, cmd)
+		return kit.DecodeCommand(f.d.queues, name, cmd)
 	}
 	job, err := restore(first)
 	if err != nil {
@@ -214,17 +214,17 @@ const (
 // a PendingChain put in ctx.
 func (f *BusFake) record(ctx context.Context, job queue.Handler, o options, kind dispatchKind) error {
 	if f.serialize {
-		name, cmd, err := f.d.queues.EncodeCommand(job)
+		name, cmd, err := kit.EncodeCommand(f.d.queues, job)
 		if err != nil {
 			return err
 		}
-		if job, err = f.d.queues.DecodeCommand(name, cmd); err != nil {
+		if job, err = kit.DecodeCommand(f.d.queues, name, cmd); err != nil {
 			return err
 		}
 	}
 	rec := DispatchRecord{Job: job, Connection: o.connection, Queue: o.queue, Delay: o.delay}
 	p := &queue.Payload{}
-	queue.ApplyPayloadEdit(ctx, p)
+	kit.ApplyPayloadEdit(ctx, p)
 	st, err := readChain(p)
 	if err != nil {
 		return err
@@ -667,7 +667,7 @@ func jobMatchesErr(got, want queue.Handler, d *Dispatcher) (bool, error) {
 	if m, ok := want.(matcher); ok {
 		return m.match(got, d)
 	}
-	return queue.SameJob(got, want), nil
+	return kit.SameJob(got, want), nil
 }
 
 func chainMatches(got, want []queue.Handler, d *Dispatcher) bool {

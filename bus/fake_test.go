@@ -444,11 +444,11 @@ func TestBusFakeRestoredAndErrors(t *testing.T) {
 
 	// A chain whose stored jobs do not decode fails the faked dispatch.
 	f := Fake(t, d)
-	bad := queue.WithPayloadEdit(ctx, func(p *queue.Payload) { p.Set("chained", []byte(`[{"commandName":"Nope","command":"{}"}]`)) })
+	bad := kit.WithPayloadEdit(ctx, func(p *queue.Payload) { p.Set("chained", []byte(`[{"commandName":"Nope","command":"{}"}]`)) })
 	if err := d.Dispatch(bad, note{}); err == nil {
 		t.Errorf("an undecodable chain should fail")
 	}
-	notJSON := queue.WithPayloadEdit(ctx, func(p *queue.Payload) { p.Set("chained", []byte(`"x"`)) })
+	notJSON := kit.WithPayloadEdit(ctx, func(p *queue.Payload) { p.Set("chained", []byte(`"x"`)) })
 	if err := d.Dispatch(notJSON, note{}); err == nil {
 		t.Errorf("a malformed chain should fail")
 	}

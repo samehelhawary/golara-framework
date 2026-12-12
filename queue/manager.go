@@ -80,7 +80,7 @@ type Manager struct {
 	// signals: the cache and encrypter (signals.go).
 	sig signalState
 	// jobHooks: chains and batches (hooks.go).
-	jobHooks atomic.Pointer[JobHooks]
+	jobHooks atomic.Pointer[jobHooks]
 	// fake, when set, records pushes instead (fake.go).
 	fake atomic.Pointer[QueueFake]
 }

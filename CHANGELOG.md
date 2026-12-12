@@ -113,6 +113,12 @@ whole process are now functions. Add `()` to each use:
   `WasRecentlyCreated` and `Changes` methods. Use `strata.Exists(m)`,
   `strata.WasRecentlyCreated(m)` and `strata.Changes(m)`.
   `Meta.State` is replaced by `Meta.Model`, which generated code sets.
+- `queue`: the plumbing only the bus used, now reached through an
+  internal package: `WithPayloadEdit`, `ApplyPayloadEdit`, `Emit`,
+  `JobHooks`, `UniqueLock`, `WithUniqueLock`, `SameJob`, and the
+  `Manager` methods `UseJobHooks`, `JobHooks`, `EncodeCommand`,
+  `DecodeCommand`, `AcquireUniqueLock` and `ReleaseUniqueLock`.
+  `Manager.Report` stays: job middleware uses it.
 - The framework's own generated views are internal packages now:
   `mail/views`, `notify/views` and `pagination/views`. Applications
   render and override them by view name (`mail::message`,

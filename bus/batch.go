@@ -177,7 +177,7 @@ func (b *Batch) add(ctx context.Context, items []batchItem) (*Batch, error) {
 			return err
 		}
 		for _, p := range pushes {
-			if _, err := conn.PushJob(queue.WithPayloadEdit(ctx, p.edit), p.job, queue.PushOptions{Queue: p.q}); err != nil {
+			if _, err := conn.PushJob(kit.WithPayloadEdit(ctx, p.edit), p.job, queue.PushOptions{Queue: p.q}); err != nil {
 				return err
 			}
 		}
@@ -224,7 +224,7 @@ func (b *Batch) RecordSuccessfulJob(ctx context.Context, jobID string) error {
 		return err
 	}
 	if b.isFirstJobProcessed(counts) {
-		queue.Emit(ctx, b.d.queues, BatchStarted{Batch: b})
+		emit(ctx, b.d.queues, BatchStarted{Batch: b})
 	}
 	if b.HasProgressCallbacks() {
 		b.invokeCallbacks(ctx, b.Options.Progress, nil)
@@ -233,7 +233,7 @@ func (b *Batch) RecordSuccessfulJob(ctx context.Context, jobID string) error {
 		if err := b.repo.MarkAsFinished(ctx, b.ID); err != nil {
 			return err
 		}
-		queue.Emit(ctx, b.d.queues, BatchFinished{Batch: b.freshOrSelf(ctx)})
+		emit(ctx, b.d.queues, BatchFinished{Batch: b.freshOrSelf(ctx)})
 	}
 	if counts.PendingJobs == 0 && b.HasThenCallbacks() {
 		b.invokeCallbacks(ctx, b.Options.Then, nil)
@@ -258,7 +258,7 @@ func (b *Batch) RecordFailedJob(ctx context.Context, jobID string, cause error) 
 		return err
 	}
 	if b.isFirstJobProcessed(counts) {
-		queue.Emit(ctx, b.d.queues, BatchStarted{Batch: b})
+		emit(ctx, b.d.queues, BatchStarted{Batch: b})
 	}
 	if counts.FailedJobs == 1 && !b.AllowsFailures() {
 		if err := b.Cancel(ctx, cause); err != nil {
@@ -327,7 +327,7 @@ func (b *Batch) Cancel(ctx context.Context, cause error) error {
 	if err := b.repo.Cancel(ctx, b.ID); err != nil {
 		return err
 	}
-	queue.Emit(ctx, b.d.queues, BatchCanceled{Batch: b.freshOrSelf(ctx), Err: cause})
+	emit(ctx, b.d.queues, BatchCanceled{Batch: b.freshOrSelf(ctx), Err: cause})
 	return nil
 }
 
@@ -549,7 +549,7 @@ func (pb *PendingBatch) Dispatch(ctx context.Context) (*Batch, error) {
 		}
 		return nil, err
 	}
-	queue.Emit(ctx, d.queues, BatchDispatched{Batch: added})
+	emit(ctx, d.queues, BatchDispatched{Batch: added})
 	return added, nil
 }
 
@@ -590,7 +590,7 @@ func (pb *PendingBatch) DispatchAfterResponse(ctx context.Context) (*Batch, erro
 			d.report(ctx, err)
 			return
 		}
-		queue.Emit(ctx, d.queues, BatchDispatched{Batch: added})
+		emit(ctx, d.queues, BatchDispatched{Batch: added})
 	})
 	return b, nil
 }
@@ -643,7 +643,7 @@ type callbackKey struct{}
 // runCallback runs a stored callback in place with batch and cause in its
 // ctx; errors and panics are reported.
 func (d *Dispatcher) runCallback(ctx context.Context, r jobRef, batch *Batch, cause error) {
-	h, err := d.queues.DecodeCommand(r.CommandName, r.Command)
+	h, err := kit.DecodeCommand(d.queues, r.CommandName, r.Command)
 	if err != nil {
 		d.queues.Report(ctx, fmt.Errorf("bus: callback %q: %w", r.CommandName, err))
 		return

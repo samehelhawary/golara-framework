@@ -106,7 +106,7 @@ func cachedManager(t *testing.T, opts ...Option) (*Manager, *cache.Memory) {
 func dispatchUnique(t *testing.T, m *Manager, conn string, job Handler) bool {
 	t.Helper()
 	ctx := context.Background()
-	l, ok, err := m.AcquireUniqueLock(ctx, job)
+	l, ok, err := m.acquireUniqueLock(ctx, job)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func dispatchUnique(t *testing.T, m *Manager, conn string, job Handler) bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.PushJob(WithUniqueLock(ctx, l), job, PushOptions{}); err != nil {
+	if _, err := c.PushJob(withUniqueLock(ctx, l), job, PushOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	return true
@@ -287,10 +287,10 @@ func TestUniqueWithoutOwnerIsForceReleased(t *testing.T) {
 		t.Error("lock kept")
 	}
 	// Not unique: nothing to acquire or release.
-	if l, ok, err := m.AcquireUniqueLock(context.Background(), recordJob{}); l != nil || !ok || err != nil {
+	if l, ok, err := m.acquireUniqueLock(context.Background(), recordJob{}); l != nil || !ok || err != nil {
 		t.Errorf("%v %v %v", l, ok, err)
 	}
-	if err := m.ReleaseUniqueLock(context.Background(), recordJob{}, nil); err != nil {
+	if err := m.releaseUniqueLock(context.Background(), recordJob{}, nil); err != nil {
 		t.Error(err)
 	}
 }
@@ -312,10 +312,10 @@ func TestUniqueLockReleasedWhenModelsAreMissing(t *testing.T) {
 
 func TestUniqueWithoutCache(t *testing.T) {
 	m, _ := newTestManager(t)
-	if _, _, err := m.AcquireUniqueLock(context.Background(), uniqueJob{}); !errors.Is(err, ErrNoCache) {
+	if _, _, err := m.acquireUniqueLock(context.Background(), uniqueJob{}); !errors.Is(err, ErrNoCache) {
 		t.Errorf("acquire: %v", err)
 	}
-	if err := m.ReleaseUniqueLock(context.Background(), uniqueJob{}, nil); !errors.Is(err, ErrNoCache) {
+	if err := m.releaseUniqueLock(context.Background(), uniqueJob{}, nil); !errors.Is(err, ErrNoCache) {
 		t.Errorf("release: %v", err)
 	}
 }

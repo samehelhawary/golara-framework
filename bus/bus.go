@@ -114,13 +114,13 @@ func (d *Dispatcher) dispatch(ctx context.Context, job queue.Handler, o options)
 	}
 	// A ShouldBeUnique job takes its lock first and is skipped while
 	// another holds it; the lock travels in the payload to the worker.
-	l, acquired, err := d.queues.AcquireUniqueLock(ctx, job)
+	l, acquired, err := kit.AcquireUniqueLock(ctx, d.queues, job)
 	if err != nil || !acquired {
 		return err
 	}
-	if err := d.push(queue.WithUniqueLock(ctx, l), job, o); err != nil {
+	if err := d.push(kit.WithUniqueLock(ctx, l), job, o); err != nil {
 		if l != nil {
-			if rerr := d.queues.ReleaseUniqueLock(ctx, job, l); rerr != nil {
+			if rerr := kit.ReleaseUniqueLock(ctx, d.queues, job, l); rerr != nil {
 				d.report(ctx, rerr)
 			}
 		}
@@ -220,13 +220,13 @@ func (d *Dispatcher) DispatchAfterResponse(ctx context.Context, job queue.Handle
 		return
 	}
 	// A unique job takes its lock now, as the source's PendingDispatch.
-	l, acquired, err := d.queues.AcquireUniqueLock(ctx, job)
+	l, acquired, err := kit.AcquireUniqueLock(ctx, d.queues, job)
 	if err != nil || !acquired {
 		d.report(ctx, err)
 		return
 	}
 	run := func(ctx context.Context) {
-		d.report(ctx, d.DispatchSync(queue.WithUniqueLock(ctx, l), job, opts...))
+		d.report(ctx, d.DispatchSync(kit.WithUniqueLock(ctx, l), job, opts...))
 	}
 	if d.noAfterResult.Load() {
 		run(ctx)
