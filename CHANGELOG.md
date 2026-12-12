@@ -102,7 +102,9 @@ whole process are now functions. Add `()` to each use:
   - `database/seed`: `FormatMillis`, `NameOf`.
   - `view`: `Normalize`, `HasComposers`.
   - `auth.NormalizeID`, `notify.TypeName`, `katana.ParentPlaceholder`,
-    `middleware.ParseSize`.
+    `middleware.ParseSize`, `broadcast.IsBroadcast`, and the interface
+    names `katana.Lener` and `dbsession.RequestInfo` (values with those
+    methods still work).
 - Plumbing between framework packages moved to internal packages:
   `session.Hooks`, `WithHooks`, `HooksFrom`, `ApplyStart` and
   `ApplySaved` (the test client's session hooks), `http.ViewErrorsKey`

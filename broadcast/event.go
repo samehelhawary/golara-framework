@@ -80,10 +80,10 @@ type (
 	}
 )
 
-// IsBroadcast reports whether an event is broadcast: it implements
+// isBroadcast reports whether an event is broadcast: it implements
 // ShouldBroadcast. It is the match function Install gives the events
 // package.
-func IsBroadcast(event any) bool {
+func isBroadcast(event any) bool {
 	_, ok := event.(ShouldBroadcast)
 	return ok
 }
