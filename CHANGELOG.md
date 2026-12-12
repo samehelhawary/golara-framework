@@ -113,6 +113,12 @@ whole process are now functions. Add `()` to each use:
   `WasRecentlyCreated` and `Changes` methods. Use `strata.Exists(m)`,
   `strata.WasRecentlyCreated(m)` and `strata.Changes(m)`.
   `Meta.State` is replaced by `Meta.Model`, which generated code sets.
+- The framework's own generated views are internal packages now:
+  `mail/views`, `notify/views` and `pagination/views`. Applications
+  render and override them by view name (`mail::message`,
+  `pagination::tailwind`, `components.mail.html.button`), as before.
+  `mail.App` names the type `mail.ManagerApp` and `MarkdownOptions.App`
+  take; `pagination.PageURL` and `pagination.Element` are unchanged.
 - The code generators are internal packages now; run them through the
   `golara` command (`golara gen ...`, `golara make:...`), as before.
   Moved under `internal/`: `katana/compiler`, `katana/convert`,

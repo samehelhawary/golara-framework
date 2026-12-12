@@ -9,8 +9,8 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/samehelhawary/golara-framework/internal/pagination/views"
 	"github.com/samehelhawary/golara-framework/katana"
-	"github.com/samehelhawary/golara-framework/pagination/views"
 )
 
 // ViewData is what a pagination view renders: the source framework's
@@ -52,8 +52,7 @@ type View interface {
 	Render(w io.Writer, data *ViewData) error
 }
 
-// katanaView is a built-in view: a generated Katana template of package
-// pagination/views.
+// katanaView is a built-in view: a generated Katana template.
 type katanaView func(*katana.Writer, views.Links) error
 
 // Render renders the template with data.

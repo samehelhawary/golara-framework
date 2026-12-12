@@ -20,8 +20,8 @@
 // under mail.* (see Manager). MessageSending (cancellable with
 // events.Respond) and MessageSent are dispatched around each send.
 //
-// Markdown mail uses the framework's <x-mail::…> components (package
-// mail/views), which an application overrides with its own views named
+// Markdown mail uses the framework's <x-mail::…> components, which an
+// application overrides with its own views named
 // components.mail.html.<name> and components.mail.text.<name>; the HTML
 // is given the theme's CSS inline (InlineCSS).
 //

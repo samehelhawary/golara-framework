@@ -18,12 +18,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/samehelhawary/golara-framework/internal/mail/markdown"
 	"github.com/samehelhawary/golara-framework/katana"
-	"github.com/samehelhawary/golara-framework/mail/internal/markdown"
 	"github.com/samehelhawary/golara-framework/translation"
 )
 
-//go:generate go run ../../cmd/golara gen views --namespace mail .
+//go:generate go run ../../../cmd/golara gen views --namespace mail .
 
 // Sources are the component templates (components/html/*.katana.html
 // and components/text/*.katana.html), to copy into an application that

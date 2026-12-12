@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"strconv"
 
-	"github.com/samehelhawary/golara-framework/pagination/views"
+	"github.com/samehelhawary/golara-framework/internal/pagination/views"
 )
 
 // PageURL is a page number and its URL.

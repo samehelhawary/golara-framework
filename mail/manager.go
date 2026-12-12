@@ -15,7 +15,6 @@ import (
 	"github.com/samehelhawary/golara-framework/bus"
 	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/events"
-	"github.com/samehelhawary/golara-framework/mail/views"
 )
 
 // TransportFactory builds a transport from a mailer's configuration
@@ -67,7 +66,7 @@ func ManagerStorage(fn func(name string) (StorageDisk, error)) ManagerOption {
 }
 
 // ManagerApp sets what the mail components show of the application.
-func ManagerApp(app views.App) ManagerOption {
+func ManagerApp(app App) ManagerOption {
 	return func(m *Manager) { m.markdown.app = app }
 }
 

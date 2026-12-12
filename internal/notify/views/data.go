@@ -12,11 +12,11 @@ package views
 import (
 	"embed"
 
+	mailviews "github.com/samehelhawary/golara-framework/internal/mail/views"
 	"github.com/samehelhawary/golara-framework/katana"
-	mailviews "github.com/samehelhawary/golara-framework/mail/views"
 )
 
-//go:generate go run ../../cmd/golara gen views --namespace notifications .
+//go:generate go run ../../../cmd/golara gen views --namespace notifications .
 
 // Sources is the email template (email.katana.html), to copy into an
 // application that overrides it.
