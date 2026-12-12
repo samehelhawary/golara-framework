@@ -96,8 +96,8 @@ func paginateUsing[T any](ctx context.Context, b *Builder, o PageOptions, scan f
 			return nil, err
 		}
 	}
-	return pagination.NewLengthAware(items, total, perPage, page, pagination.Options{
-		Path: pagination.ResolveCurrentPath(ctx), PageName: pageName, Context: ctx,
+	return pagination.NewLengthAware(ctx, items, total, perPage, page, pagination.Options{
+		Path: pagination.ResolveCurrentPath(ctx), PageName: pageName,
 	}), nil
 }
 
@@ -136,8 +136,8 @@ func simplePaginateUsing[T any](ctx context.Context, b *Builder, o PageOptions, 
 	if err != nil {
 		return nil, err
 	}
-	return pagination.NewSimple(items, perPage, page, pagination.Options{
-		Path: pagination.ResolveCurrentPath(ctx), PageName: pageName, Context: ctx,
+	return pagination.NewSimple(ctx, items, perPage, page, pagination.Options{
+		Path: pagination.ResolveCurrentPath(ctx), PageName: pageName,
 	}), nil
 }
 
@@ -195,9 +195,9 @@ func cursorPaginateUsing[T any](ctx context.Context, b *Builder, o CursorOptions
 	for i, ord := range orders {
 		params[i] = b.orderColumnName(ord)
 	}
-	return pagination.NewCursorPaginator(items, perPage, cursor, pagination.Options{
+	return pagination.NewCursorPaginator(ctx, items, perPage, cursor, pagination.Options{
 		Path: pagination.ResolveCurrentPath(ctx), CursorName: cursorName, Parameters: params,
-		CursorParameter: param, Context: ctx,
+		CursorParameter: param,
 	}), nil
 }
 

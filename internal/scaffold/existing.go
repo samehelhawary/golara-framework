@@ -258,7 +258,7 @@ func makeMigration(r *run) error {
 		}
 	}
 	creator := &migrate.Creator{CustomStubPath: r.t.Path("stubs"), Now: r.t.Now}
-	file, err := creator.Create(name, dir, table, create)
+	file, err := creator.Create(name, dir, migrate.CreateOptions{Table: table, Create: create})
 	if err != nil {
 		return console.Fail("%s", err.Error())
 	}

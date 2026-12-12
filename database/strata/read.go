@@ -401,8 +401,8 @@ func (q *Q[T]) PaginateWith(ctx context.Context, o query.PageOptions) (*paginati
 			return nil, err
 		}
 	}
-	return pagination.NewLengthAware(items, total, perPage, page, pagination.Options{
-		Path: pagination.ResolveCurrentPath(ctx), PageName: pageName, Context: ctx,
+	return pagination.NewLengthAware(ctx, items, total, perPage, page, pagination.Options{
+		Path: pagination.ResolveCurrentPath(ctx), PageName: pageName,
 	}), nil
 }
 
@@ -439,8 +439,8 @@ func (q *Q[T]) SimplePaginateWith(ctx context.Context, o query.PageOptions) (*pa
 	if err != nil {
 		return nil, err
 	}
-	return pagination.NewSimple(items, perPage, page, pagination.Options{
-		Path: pagination.ResolveCurrentPath(ctx), PageName: pageName, Context: ctx,
+	return pagination.NewSimple(ctx, items, perPage, page, pagination.Options{
+		Path: pagination.ResolveCurrentPath(ctx), PageName: pageName,
 	}), nil
 }
 

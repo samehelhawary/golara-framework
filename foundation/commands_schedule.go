@@ -45,7 +45,7 @@ func (*scheduleRunCommand) Signature() string {
 func (*scheduleRunCommand) Description() string { return "Run the scheduled commands" }
 
 func (c *scheduleRunCommand) Handle(ctx context.Context, io *console.IO) error {
-	return c.app.Schedule().RunDue(ctx, io, io.OptionBool("whisper"))
+	return c.app.Schedule().RunDue(ctx, io, schedule.RunDueOptions{Whisper: io.OptionBool("whisper")})
 }
 
 // --- schedule:work ---

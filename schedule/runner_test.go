@@ -17,7 +17,7 @@ import (
 func (h *harness) run(t *testing.T, whisper bool) string {
 	t.Helper()
 	out, err := withIO(h.ctx(), t, func(ctx context.Context, io *console.IO) error {
-		return h.s.RunDue(ctx, io, whisper)
+		return h.s.RunDue(ctx, io, RunDueOptions{Whisper: whisper})
 	})
 	if err != nil {
 		t.Fatalf("RunDue: %v", err)
@@ -112,7 +112,9 @@ func TestRunDuePausedAndOneServer(t *testing.T) {
 	// A second server sharing the cache in the same minute skips it.
 	other := New(WithClock(one.clock), WithLocation(time.UTC), WithCache(one.s.caches), WithEvents(one.s.dispatcher))
 	other.Call(func(context.Context) error { runs.Add(100); return nil }).Name("single").OnOneServer()
-	out, _ := withIO(one.ctx(), t, func(ctx context.Context, io *console.IO) error { return other.RunDue(ctx, io, true) })
+	out, _ := withIO(one.ctx(), t, func(ctx context.Context, io *console.IO) error {
+		return other.RunDue(ctx, io, RunDueOptions{Whisper: true})
+	})
 	if runs.Load() != 100 || !strings.Contains(out, "Skipping [single] because the command already ran on another server.") {
 		t.Errorf("one server: runs %d\n%s", runs.Load(), out)
 	}

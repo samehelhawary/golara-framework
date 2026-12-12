@@ -77,14 +77,14 @@ func TestForwardedPrefix(t *testing.T) {
 }
 
 func TestTrustHosts(t *testing.T) {
-	pattern := HostPattern("https://example.com:8443/path", true)
+	pattern := HostPatternWithSubdomains("https://example.com:8443/path")
 	if pattern != `^(.+\.)?example\.com$` {
 		t.Fatalf("pattern = %q", pattern)
 	}
-	if p := HostPattern("https://example.com", false); p != `^example\.com$` {
+	if p := HostPattern("https://example.com"); p != `^example\.com$` {
 		t.Errorf("no subdomains = %q", p)
 	}
-	if HostPattern("::bad", true) != "" || HostPattern("/relative", true) != "" {
+	if HostPatternWithSubdomains("::bad") != "" || HostPatternWithSubdomains("/relative") != "" {
 		t.Error("hostless URL should give no pattern")
 	}
 	m := must(TrustHosts(pattern, ""))

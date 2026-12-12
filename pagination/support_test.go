@@ -37,10 +37,10 @@ func TestDefaultResolversWithRequest(t *testing.T) {
 	}
 
 	// Paginators read the request from Options.Context.
-	p := NewLengthAware(items(2), 10, 2, 0, Options{Context: ctx}).WithQueryString()
+	p := NewLengthAware(ctx, items(2), 10, 2, 0).WithQueryString()
 	eq(t, "current", p.CurrentPage(), 3)
 	eq(t, "url", p.URL(4), "/?cursor="+idCursor(7, true)+"&q=a%20b&tags%5B%5D=x&page=4")
-	s := NewSimple(items(3), 2, 0, Options{Context: ctx}).WithQueryString()
+	s := NewSimple(ctx, items(3), 2, 0).WithQueryString()
 	eq(t, "simple page", s.CurrentPage(), 3)
 	eq(t, "simple name", s.PageName(), "page")
 
@@ -170,7 +170,7 @@ func TestPHPJSON(t *testing.T) {
 
 func TestSetTranslator(t *testing.T) {
 	SetTranslator(func(_ context.Context, key string, _ map[string]any) string { return "[" + key + "]" })
-	p := NewLengthAware(items(1), 1, 1, 1)
+	p := NewLengthAware(context.Background(), items(1), 1, 1, 1)
 	eq(t, "label", p.LinkCollection()[0].Label, "[pagination.previous]")
 	SetTranslator(nil)
 	eq(t, "label", p.LinkCollection()[0].Label, "&laquo; Previous")
@@ -181,7 +181,7 @@ func TestSetTranslator(t *testing.T) {
 
 func TestViews(t *testing.T) {
 	t.Cleanup(UseTailwind)
-	p := NewLengthAware(items(1), 20, 1, 10, Options{Path: "/u"})
+	p := NewLengthAware(context.Background(), items(1), 20, 1, 10, Options{Path: "/u"})
 	html := string(p.Links())
 	for _, want := range []string{`href="/u?page=9" rel="prev"`, `aria-current="page"`, `>10</span>`, `href="/u?page=11" rel="next"`,
 		`&laquo; Previous`, `aria-label="Go to page 12"`, `...`, `<span class="font-medium">10</span>`} {
@@ -189,7 +189,7 @@ func TestViews(t *testing.T) {
 			t.Errorf("tailwind lacks %q", want)
 		}
 	}
-	empty := NewLengthAware(items(0), 0, 1, 1)
+	empty := NewLengthAware(context.Background(), items(0), 0, 1, 1)
 	eq(t, "no pages", string(empty.Links()), "")
 
 	for _, use := range []func(){UseBootstrap, UseBootstrapThree, UseBootstrapFour, UseBootstrapFive, UseTailwind} {
@@ -197,16 +197,16 @@ func TestViews(t *testing.T) {
 		if h := p.Links(); !strings.Contains(string(h), `/u?page=11`) {
 			t.Errorf("%s lacks the next link: %s", DefaultView(), h)
 		}
-		s := NewSimple(items(3), 2, 2, Options{Path: "/s"})
+		s := NewSimple(context.Background(), items(3), 2, 2, Options{Path: "/s"})
 		if h := s.Links(); !strings.Contains(string(h), `/s?page=1`) || !strings.Contains(string(h), `/s?page=3`) {
 			t.Errorf("%s: %s", DefaultSimpleView(), h)
 		}
-		c := NewCursorPaginator(idItems(1, 2, 3), 2, nil, Options{Path: "/c", Parameters: []string{"id"}})
+		c := NewCursorPaginator(context.Background(), idItems(1, 2, 3), 2, nil, Options{Path: "/c", Parameters: []string{"id"}})
 		if h := c.Links(); !strings.Contains(string(h), "/c?cursor="+idCursor(2, true)) {
 			t.Errorf("%s: %s", DefaultSimpleView(), h)
 		}
 	}
-	first := NewSimple(items(1), 2, 1)
+	first := NewSimple(context.Background(), items(1), 2, 1)
 	eq(t, "single simple page", string(first.Links()), "")
 	if h := p.Links("pagination::semantic-ui"); !strings.Contains(string(h), `class="item active"`) {
 		t.Errorf("semantic: %s", h)
@@ -229,8 +229,12 @@ func TestViews(t *testing.T) {
 	}
 	eq(t, "custom", b.String(), "Next &raquo;|&laquo; Previous|Go to page 2|extra")
 	for _, render := range []func() error{
-		func() error { return NewSimple(items(1), 1, 1).Render(io.Discard, "custom", data) },
-		func() error { return NewCursorPaginator(idItems(1), 1, nil).Render(io.Discard, "custom", data) },
+		func() error {
+			return NewSimple(context.Background(), items(1), 1, 1).Render(io.Discard, "custom", data)
+		},
+		func() error {
+			return NewCursorPaginator(context.Background(), idItems(1), 1, nil).Render(io.Discard, "custom", data)
+		},
 		func() error { return p.Render(io.Discard, "", nil) },
 	} {
 		if err := render(); err != nil {
@@ -253,7 +257,7 @@ func (f viewFunc) Render(w io.Writer, d *ViewData) error { return f(w, d) }
 func TestPaginatorInHandler(t *testing.T) {
 	h := stdhttp.HandlerFunc(func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 		ctx := WithRequest(r.Context(), r)
-		p := NewLengthAware(items(2), 6, 2, 0, Options{Path: ResolveCurrentPath(ctx), Context: ctx})
+		p := NewLengthAware(ctx, items(2), 6, 2, 0, Options{Path: ResolveCurrentPath(ctx)})
 		enc := json.NewEncoder(w)
 		enc.SetEscapeHTML(false)
 		_ = enc.Encode(p)
@@ -279,7 +283,7 @@ func BenchmarkLengthAwareJSON(b *testing.B) {
 	for i := range rows {
 		rows[i] = map[string]any{"id": i + 1, "name": "user", "email": "user@example.test"}
 	}
-	p := NewLengthAware(rows, 1000, 15, 7, Options{Path: "http://example.test/users"})
+	p := NewLengthAware(context.Background(), rows, 1000, 15, 7, Options{Path: "http://example.test/users"})
 	b.ReportAllocs()
 	for b.Loop() {
 		if _, err := p.MarshalJSON(); err != nil {
@@ -290,7 +294,7 @@ func BenchmarkLengthAwareJSON(b *testing.B) {
 
 // Links is trusted HTML: echoed in a Katana view it is not escaped.
 func TestLinksInKatanaView(t *testing.T) {
-	p := NewLengthAware(items(1), 20, 1, 2, Options{Path: "/u"})
+	p := NewLengthAware(context.Background(), items(1), 20, 1, 2, Options{Path: "/u"})
 	w := katana.NewWriter(context.Background())
 	katana.Escape(w, p.Links())
 	if got := w.String(); got != string(p.Links()) || !strings.Contains(got, `href="/u?page=3" rel="next"`) {

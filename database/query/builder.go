@@ -710,9 +710,6 @@ func (b *Builder) Bindings() []any {
 	return out
 }
 
-// RawBindings returns the binding lists, indexed by BindingType.
-func (b *Builder) RawBindings() [bindingTypes][]any { return b.bindings }
-
 // BindingsOf returns one binding list.
 func (b *Builder) BindingsOf(t BindingType) []any {
 	if t < 0 || t >= bindingTypes {

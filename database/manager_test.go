@@ -135,18 +135,18 @@ func TestManagerExtendDisconnectReconnect(t *testing.T) {
 
 func TestManagerConnectUsing(t *testing.T) {
 	m := testManager(t)
-	c, err := m.ConnectUsing("dyn", map[string]any{"driver": "sqlite", "database": ":memory:"}, false)
+	c, err := m.ConnectUsing("dyn", map[string]any{"driver": "sqlite", "database": ":memory:"})
 	if err != nil || c.Name() != "dyn" {
 		t.Fatal(err)
 	}
-	if _, err := m.ConnectUsing("dyn", map[string]any{"driver": "sqlite", "database": ":memory:"}, false); err == nil {
+	if _, err := m.ConnectUsing("dyn", map[string]any{"driver": "sqlite", "database": ":memory:"}); err == nil {
 		t.Fatal("duplicate accepted")
 	}
-	c2, err := m.ConnectUsing("dyn", map[string]any{"driver": "sqlite", "database": ":memory:"}, true)
+	c2, err := m.ConnectUsing("dyn", map[string]any{"driver": "sqlite", "database": ":memory:"}, Replace())
 	if err != nil || c2 == c {
 		t.Fatal("force must replace")
 	}
-	if _, err := m.ConnectUsing("bad", map[string]any{}, false); err == nil {
+	if _, err := m.ConnectUsing("bad", map[string]any{}); err == nil {
 		t.Fatal("bad config")
 	}
 }

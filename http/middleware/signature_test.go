@@ -20,7 +20,7 @@ func signedRouter(t *testing.T) (*routing.Router, routing.URL) {
 	r.Get("/abs", ok).As("abs").Middleware("signed")
 	r.Get("/rel", ok).As("rel").Middleware("signed:relative")
 	r.Get("/utm", ok).As("utm").Middleware("signed:utm")
-	r.Get("/direct", ok).As("direct").Middleware(ValidateSignature(g, false))
+	r.Get("/direct", ok).As("direct").Middleware(ValidateSignature(g))
 	return r, g.For(nil)
 }
 

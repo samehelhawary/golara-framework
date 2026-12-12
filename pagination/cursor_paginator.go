@@ -2,6 +2,7 @@ package pagination
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"slices"
 	"strconv"
@@ -25,9 +26,9 @@ type CursorPaginator[T any] struct {
 // items and is dropped. cursor is the cursor of the current page (nil on
 // the first page). opts.Parameters names the order columns read from the
 // items to build the next and previous cursors.
-func NewCursorPaginator[T any](items []T, perPage int, cursor *Cursor, opts ...Options) *CursorPaginator[T] {
+func NewCursorPaginator[T any](ctx context.Context, items []T, perPage int, cursor *Cursor, opts ...Options) *CursorPaginator[T] {
 	o := firstOptions(opts)
-	p := &CursorPaginator[T]{core: newCore(items, perPage, o), cursor: cursor, cursorName: "cursor", parameters: o.Parameters, param: o.CursorParameter}
+	p := &CursorPaginator[T]{core: newCore(ctx, items, perPage, o), cursor: cursor, cursorName: "cursor", parameters: o.Parameters, param: o.CursorParameter}
 	if o.CursorName != "" {
 		p.cursorName = o.CursorName
 	}

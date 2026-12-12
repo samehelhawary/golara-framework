@@ -41,9 +41,12 @@ type Session interface {
 	Token() string
 	// RegenerateToken replaces the CSRF token.
 	RegenerateToken()
-	// Regenerate gives the session a new ID, keeping its data, and destroys
-	// the old record when destroy is true.
-	Regenerate(destroy bool) error
+	// Regenerate gives the session a new ID, keeping its data, and
+	// replaces the CSRF token. Call it after login.
+	Regenerate() error
+	// RegenerateAndDestroy is Regenerate, removing the old session
+	// record first.
+	RegenerateAndDestroy() error
 	// Invalidate removes all data and regenerates the ID.
 	Invalidate() error
 

@@ -123,9 +123,16 @@ func (m *Manager) AfterResolving(fn func(*Connection)) {
 	m.resolved = append(m.resolved, fn)
 }
 
-// AddConnection adds or replaces the configuration of a connection. With
-// force, an already resolved connection of that name is purged.
-func (m *Manager) AddConnection(cfg ConnectionConfig, force bool) error {
+// AddConnection adds the configuration of a connection. It is an error
+// when a connection of that name is already resolved; ReplaceConnection
+// replaces it.
+func (m *Manager) AddConnection(cfg ConnectionConfig) error { return m.addConnection(cfg, false) }
+
+// ReplaceConnection adds or replaces the configuration of a connection
+// and purges an already resolved connection of that name.
+func (m *Manager) ReplaceConnection(cfg ConnectionConfig) error { return m.addConnection(cfg, true) }
+
+func (m *Manager) addConnection(cfg ConnectionConfig, force bool) error {
 	m.mu.Lock()
 	if _, exists := m.conns[cfg.Name]; exists && !force {
 		m.mu.Unlock()
@@ -137,16 +144,31 @@ func (m *Manager) AddConnection(cfg ConnectionConfig, force bool) error {
 }
 
 // ConnectUsing adds a connection from raw configuration and returns it.
-func (m *Manager) ConnectUsing(name string, raw map[string]any, force bool) (*Connection, error) {
+// It is an error when a connection of that name is already resolved,
+// unless opts has Replace.
+func (m *Manager) ConnectUsing(name string, raw map[string]any, opts ...ConnectOption) (*Connection, error) {
 	cfg, err := ParseConnectionConfig(name, raw)
 	if err != nil {
 		return nil, err
 	}
-	if err := m.AddConnection(cfg, force); err != nil {
+	var o connectOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
+	if err := m.addConnection(cfg, o.replace); err != nil {
 		return nil, err
 	}
 	return m.Connection(name)
 }
+
+// ConnectOption configures ConnectUsing.
+type ConnectOption func(*connectOptions)
+
+type connectOptions struct{ replace bool }
+
+// Replace lets ConnectUsing replace a connection that is already
+// resolved (the source framework's $force).
+func Replace() ConnectOption { return func(o *connectOptions) { o.replace = true } }
 
 // Purge disconnects connections and forgets them, so the next Connection
 // call builds them again from configuration.

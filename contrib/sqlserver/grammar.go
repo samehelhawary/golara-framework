@@ -353,9 +353,8 @@ func (Grammar) PrepareBindingsForUpdate(_ *query.Compiler, b *query.Builder, val
 	for _, p := range values {
 		out = query.AppendFlat(out, p.Value)
 	}
-	raw := b.RawBindings()
-	for t := query.BindingFrom; int(t) < len(raw); t++ {
-		out = append(out, raw[t]...)
+	for t := query.BindingFrom; t <= query.BindingUnionOrder; t++ {
+		out = append(out, b.BindingsOf(t)...)
 	}
 	return out
 }

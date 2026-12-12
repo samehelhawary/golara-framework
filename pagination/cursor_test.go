@@ -1,6 +1,7 @@
 package pagination
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"slices"
@@ -102,7 +103,7 @@ func TestCursorParameters(t *testing.T) {
 
 // Source: CursorPaginatorTest::testReturnsRelevantContextInformation
 func TestCursorPaginatorContextInformation(t *testing.T) {
-	p := NewCursorPaginator(idItems(1, 2, 3), 2, nil, Options{Parameters: []string{"id"}})
+	p := NewCursorPaginator(context.Background(), idItems(1, 2, 3), 2, nil, Options{Parameters: []string{"id"}})
 	eq(t, "has pages", p.HasPages(), true)
 	eq(t, "has more", p.HasMorePages(), true)
 	eq(t, "items", jsonOf(t, p.Items()), `[{"id":1},{"id":2}]`)
@@ -115,7 +116,7 @@ func TestCursorPaginatorContextInformation(t *testing.T) {
 // testItRetrievesThePaginatorOptions
 func TestCursorPaginatorPaths(t *testing.T) {
 	for _, path := range []string{"http://website.com/test/", "http://website.com/test"} {
-		p := NewCursorPaginator(idItems(4, 5, 6), 2, nil, Options{Path: path, Parameters: []string{"id"}})
+		p := NewCursorPaginator(context.Background(), idItems(4, 5, 6), 2, nil, Options{Path: path, Parameters: []string{"id"}})
 		eq(t, "next", p.NextPageURL(), "http://website.com/test?cursor="+idCursor(5, true))
 		eq(t, "path", p.Path(), "http://website.com/test")
 		eq(t, "options", p.Options().Path, path)
@@ -124,17 +125,17 @@ func TestCursorPaginatorPaths(t *testing.T) {
 
 // Source: CursorPaginatorTest::testCanTransformPaginatorItems
 func TestCursorPaginatorThrough(t *testing.T) {
-	p := NewCursorPaginator(idItems(4, 5, 6), 2, nil, Options{Parameters: []string{"id"}})
+	p := NewCursorPaginator(context.Background(), idItems(4, 5, 6), 2, nil, Options{Parameters: []string{"id"}})
 	p.Through(func(m map[string]any) map[string]any { return map[string]any{"id": m["id"].(int) + 2} })
 	eq(t, "items", jsonOf(t, p.Items()), `[{"id":6},{"id":7}]`)
 }
 
 // Source: CursorPaginatorTest::testCursorPaginatorOnFirstAndLastPage
 func TestCursorPaginatorFirstAndLast(t *testing.T) {
-	p := NewCursorPaginator(idItems(1, 2, 3, 4), 2, nil, Options{Parameters: []string{"id"}})
+	p := NewCursorPaginator(context.Background(), idItems(1, 2, 3, 4), 2, nil, Options{Parameters: []string{"id"}})
 	eq(t, "first", p.OnFirstPage(), true)
 	eq(t, "last", p.OnLastPage(), false)
-	p = NewCursorPaginator(idItems(3, 4), 2, CursorFromMap(map[string]any{"id": 3}, true), Options{Parameters: []string{"id"}})
+	p = NewCursorPaginator(context.Background(), idItems(3, 4), 2, CursorFromMap(map[string]any{"id": 3}, true), Options{Parameters: []string{"id"}})
 	eq(t, "first", p.OnFirstPage(), false)
 	eq(t, "last", p.OnLastPage(), true)
 }
@@ -142,7 +143,7 @@ func TestCursorPaginatorFirstAndLast(t *testing.T) {
 // Source: CursorPaginatorTest::testItemsAreConsistentlyReindexedForNextAndPreviousPages
 func TestCursorPaginatorPreviousReverses(t *testing.T) {
 	src := idItems(4, 3, 2)
-	prev := NewCursorPaginator(src, 2, NewCursor([]Param{{"id", 5}}, false), Options{Parameters: []string{"id"}})
+	prev := NewCursorPaginator(context.Background(), src, 2, NewCursor([]Param{{"id", 5}}, false), Options{Parameters: []string{"id"}})
 	eq(t, "items", jsonOf(t, prev.Items()), `[{"id":3},{"id":4}]`)
 	eq(t, "source untouched", jsonOf(t, src), `[{"id":4},{"id":3},{"id":2}]`)
 	eq(t, "has more", prev.HasMorePages(), true)
@@ -152,14 +153,14 @@ func TestCursorPaginatorPreviousReverses(t *testing.T) {
 
 // Source: CursorPaginatorTest::testReturnEmptyCursorWhenItemsAreEmpty
 func TestCursorPaginatorEmpty(t *testing.T) {
-	p := NewCursorPaginator([]map[string]any{}, 25, NewCursor([]Param{{"id", 25}}, true), Options{Path: "http://website.com/test", CursorName: "cursor", Parameters: []string{"id"}})
+	p := NewCursorPaginator(context.Background(), []map[string]any{}, 25, NewCursor([]Param{{"id", 25}}, true), Options{Path: "http://website.com/test", CursorName: "cursor", Parameters: []string{"id"}})
 	eq(t, "json", jsonOf(t, p), `{"data":[],"path":"http://website.com/test","per_page":25,"next_cursor":null,"next_page_url":null,"prev_cursor":null,"prev_page_url":null}`)
 }
 
 func TestCursorPaginatorParameters(t *testing.T) {
 	type rec struct{ m map[string]any }
 	at := time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC)
-	p := NewCursorPaginator([]rec{{map[string]any{"created_at": at}}, {map[string]any{"created_at": at}}}, 1, nil, Options{
+	p := NewCursorPaginator(context.Background(), []rec{{map[string]any{"created_at": at}}, {map[string]any{"created_at": at}}}, 1, nil, Options{
 		Parameters: []string{"users.created_at", ""},
 		CursorParameter: func(item any, name string) (any, bool) {
 			v, ok := item.(rec).m[name]
@@ -173,11 +174,11 @@ func TestCursorPaginatorParameters(t *testing.T) {
 	eq(t, "params", len(c.Params()), 1)
 	eq(t, "names", slices.Equal(p.Parameters(), []string{"users.created_at", ""}), true)
 
-	g := NewCursorPaginator([]getter{{"a"}, {"b"}}, 1, nil, Options{Parameters: []string{"name"}})
+	g := NewCursorPaginator(context.Background(), []getter{{"a"}, {"b"}}, 1, nil, Options{Parameters: []string{"name"}})
 	if v, _ := g.NextCursor().Parameter("name"); v != "a" {
 		t.Errorf("getter = %v", v)
 	}
-	cp := NewCursorPaginator([]cursorParam{{7}, {8}}, 1, nil, Options{Parameters: []string{"id"}})
+	cp := NewCursorPaginator(context.Background(), []cursorParam{{7}, {8}}, 1, nil, Options{Parameters: []string{"id"}})
 	if v, _ := cp.NextCursor().Parameter("id"); v != 7 {
 		t.Errorf("cursor parameter = %v", v)
 	}
@@ -186,7 +187,7 @@ func TestCursorPaginatorParameters(t *testing.T) {
 			t.Error("expected a panic for an unsupported item")
 		}
 	}()
-	NewCursorPaginator([]int{1, 2}, 1, nil, Options{Parameters: []string{"id"}}).NextCursor()
+	NewCursorPaginator(context.Background(), []int{1, 2}, 1, nil, Options{Parameters: []string{"id"}}).NextCursor()
 }
 
 type getter struct{ name string }
@@ -204,7 +205,7 @@ func (c cursorParam) CursorParameter(string) any { return c.id }
 
 func TestCursorPaginatorFluent(t *testing.T) {
 	cur := NewCursor([]Param{{"id", 1}}, true)
-	p := NewCursorPaginator(idItems(2, 3, 4), 2, cur, Options{Parameters: []string{"id"}})
+	p := NewCursorPaginator(context.Background(), idItems(2, 3, 4), 2, cur, Options{Parameters: []string{"id"}})
 	p.SetCursorName("c").WithPath("/posts").Appends("q", "x").Appends("c", "ignored").AppendsAll([]Param{{"n", 1}}).WithFragment("top")
 	eq(t, "cursor name", p.CursorName(), "c")
 	eq(t, "url", p.URL(nil), "/posts?q=x&n=1#top")
@@ -218,7 +219,7 @@ func TestCursorPaginatorFluent(t *testing.T) {
 	if _, err := MapCursorErr(p, func(map[string]any) (int, error) { return 0, errTest }); err == nil {
 		t.Error("expected error")
 	}
-	last := NewCursorPaginator(idItems(9), 2, nil, Options{Parameters: []string{"id"}})
+	last := NewCursorPaginator(context.Background(), idItems(9), 2, nil, Options{Parameters: []string{"id"}})
 	eq(t, "no next", last.NextPageURL(), "")
 	eq(t, "no prev", last.PreviousPageURL(), "")
 }
@@ -233,13 +234,13 @@ func (e errorString) Error() string { return string(e) }
 // testCursorPaginatorToPrettyJson; PaginatorTest::testPaginatorToPrettyJson
 // (Go does not escape "/" as "\/", so the item/1 check is inverted).
 func TestPaginatorPrettyJSON(t *testing.T) {
-	c := NewCursorPaginator(idItems(1, 2, 3, 4), 2, nil, Options{Parameters: []string{"id"}})
+	c := NewCursorPaginator(context.Background(), idItems(1, 2, 3, 4), 2, nil, Options{Parameters: []string{"id"}})
 	raw, err := c.MarshalJSON()
 	if err != nil {
 		t.Fatal(err)
 	}
 	eq(t, "to json", jsonOf(t, c), string(raw))
-	for _, v := range []any{c, NewSimple([]string{"item/1", "item/2", "item/3"}, 3, 1)} {
+	for _, v := range []any{c, NewSimple(context.Background(), []string{"item/1", "item/2", "item/3"}, 3, 1)} {
 		pretty, err := json.MarshalIndent(v, "", "    ")
 		if err != nil {
 			t.Fatal(err)

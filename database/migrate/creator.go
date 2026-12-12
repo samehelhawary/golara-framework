@@ -45,14 +45,24 @@ func (c *Creator) AfterCreate(fn func(table, path string)) {
 	c.postCreate = append(c.postCreate, fn)
 }
 
+// CreateOptions choose the stub Creator.Create writes.
+type CreateOptions struct {
+	// Table is the table the migration is for; empty writes the blank
+	// stub.
+	Table string
+	// Create picks the create-table stub instead of the update stub.
+	Create bool
+}
+
 // Create writes the migration name (snake case, such as
 // "create_posts_table") into dir and returns the file's path. A non-empty
-// table picks the create stub (create is true) or the update stub;
-// otherwise the blank stub is used. The file is named with the
+// opts.Table picks the create stub (opts.Create is true) or the update
+// stub; otherwise the blank stub is used. The file is named with the
 // "Y_m_d_His" date prefix, moved forward a second at a time while another
 // migration in dir already uses it, so migrations created in the same
 // second keep their order.
-func (c *Creator) Create(name, dir, table string, create bool) (string, error) {
+func (c *Creator) Create(name, dir string, opts CreateOptions) (string, error) {
+	table, create := opts.Table, opts.Create
 	if err := c.ensureMigrationDoesntAlreadyExist(name, dir); err != nil {
 		return "", err
 	}

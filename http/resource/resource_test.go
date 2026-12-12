@@ -415,7 +415,7 @@ func posts(n int) []*rPost {
 // Source: testPaginatorsReceiveLinks
 func TestLengthAwarePaginated(t *testing.T) {
 	res := call(t, "/", func(c *http.Ctx) error {
-		p := pagination.NewLengthAware([]*rPost{post(5, "Test Title")}, 10, 15, 1, pagination.Options{Path: "/"})
+		p := pagination.NewLengthAware(context.Background(), []*rPost{post(5, "Test Title")}, 10, 15, 1, pagination.Options{Path: "/"})
 		return postResource.Paginate(p).Respond(c)
 	})
 	assertBody(t, res, 200, `{"data":[{"id":5,"title":"Test Title","custom":true}],`+
@@ -429,7 +429,7 @@ func TestLengthAwarePaginated(t *testing.T) {
 // testPaginatorResourceCanReceiveQueryParameters
 func TestPaginatedQuery(t *testing.T) {
 	page := func(c *http.Ctx) *pagination.LengthAware[*rPost] {
-		return pagination.NewLengthAware(posts(3), 6, 3, 1, pagination.Options{Path: "/", Context: pagination.WithRequest(c.Context(), c.R)})
+		return pagination.NewLengthAware(pagination.WithRequest(c.Context(), c.R), posts(3), 6, 3, 1, pagination.Options{Path: "/"})
 	}
 	links := func(t *testing.T, res *httptest.Response) any {
 		t.Helper()
@@ -453,14 +453,14 @@ func TestPaginatedQuery(t *testing.T) {
 	}
 
 	simple := call(t, "/?a=1", func(c *http.Ctx) error {
-		p := pagination.NewSimple(posts(4), 3, 1, pagination.Options{Context: pagination.WithRequest(c.Context(), c.R)})
+		p := pagination.NewSimple(pagination.WithRequest(c.Context(), c.R), posts(4), 3, 1)
 		return postResource.Paginate(p).PreserveQuery().Respond(c)
 	})
 	if got := links(t, simple); got != "/?a=1&page=2" {
 		t.Errorf("simple next = %v", got)
 	}
 	simple = call(t, "/", func(c *http.Ctx) error {
-		return postResource.Paginate(pagination.NewSimple(posts(4), 3, 1)).WithQuery(pagination.Param{Key: "b", Value: 2}).Respond(c)
+		return postResource.Paginate(pagination.NewSimple(context.Background(), posts(4), 3, 1)).WithQuery(pagination.Param{Key: "b", Value: 2}).Respond(c)
 	})
 	if got := links(t, simple); got != "/?b=2&page=2" {
 		t.Errorf("simple with query next = %v", got)
@@ -470,7 +470,7 @@ func TestPaginatedQuery(t *testing.T) {
 // Source: testSimplePaginatorsReceiveLinks (meta without last_page/total).
 func TestSimplePaginated(t *testing.T) {
 	res := call(t, "/", func(c *http.Ctx) error {
-		return postResource.Paginate(pagination.NewSimple([]*rPost{post(5, "Test Title")}, 15, 1)).Respond(c)
+		return postResource.Paginate(pagination.NewSimple(context.Background(), []*rPost{post(5, "Test Title")}, 15, 1)).Respond(c)
 	})
 	assertBody(t, res, 200, `{"data":[{"id":5,"title":"Test Title","custom":true}],`+
 		`"links":{"first":"/?page=1","last":null,"prev":null,"next":null},`+
@@ -484,20 +484,19 @@ func TestCursorPaginated(t *testing.T) {
 	}}
 	next := pagination.NewCursor([]pagination.Param{{Key: "id", Value: int64(5)}}, true).Encode()
 	res := call(t, "/", func(c *http.Ctx) error {
-		return postResource.Paginate(pagination.NewCursorPaginator([]*rPost{post(5, "Test Title"), post(6, "Hello")}, 1, nil, opts)).Respond(c)
+		return postResource.Paginate(pagination.NewCursorPaginator(context.Background(), []*rPost{post(5, "Test Title"), post(6, "Hello")}, 1, nil, opts)).Respond(c)
 	})
 	assertBody(t, res, 200, `{"data":[{"id":5,"title":"Test Title","custom":true}],`+
 		`"links":{"first":null,"last":null,"prev":null,"next":"/?cursor=`+next+`"},`+
 		`"meta":{"path":"/","per_page":1,"next_cursor":"`+next+`","prev_cursor":null}}`)
 
 	q := call(t, "/?x=1", func(c *http.Ctx) error {
-		o := opts
-		o.Context = pagination.WithRequest(c.Context(), c.R)
-		return postResource.Paginate(pagination.NewCursorPaginator([]*rPost{post(5, "a"), post(6, "b")}, 1, nil, o)).PreserveQuery().Respond(c)
+		ctx := pagination.WithRequest(c.Context(), c.R)
+		return postResource.Paginate(pagination.NewCursorPaginator(ctx, []*rPost{post(5, "a"), post(6, "b")}, 1, nil, opts)).PreserveQuery().Respond(c)
 	})
 	q.AssertJSON("links.next", "/?x=1&cursor="+next)
 	w := call(t, "/", func(c *http.Ctx) error {
-		return postResource.Paginate(pagination.NewCursorPaginator([]*rPost{post(5, "a"), post(6, "b")}, 1, nil, opts)).
+		return postResource.Paginate(pagination.NewCursorPaginator(context.Background(), []*rPost{post(5, "a"), post(6, "b")}, 1, nil, opts)).
 			WithQuery(pagination.Param{Key: "y", Value: "2"}).Respond(c)
 	})
 	w.AssertJSON("links.next", "/?y=2&cursor="+next)
@@ -515,7 +514,7 @@ func TestPaginationInformation(t *testing.T) {
 		return resource.Map{{"current_page", 1}, {"total", total}, {"default_links", def[0][1]}}
 	})
 	res := call(t, "/", func(c *http.Ctx) error {
-		return custom.Paginate(pagination.NewLengthAware([]*rPost{post(5, "T")}, 10, 15, 1)).Respond(c)
+		return custom.Paginate(pagination.NewLengthAware(context.Background(), []*rPost{post(5, "T")}, 10, 15, 1)).Respond(c)
 	})
 	assertBody(t, res, 200, `{"data":[{"id":5,"title":"T","custom":true}],"current_page":1,"total":10,`+
 		`"default_links":{"first":"/?page=1","last":"/?page=1","prev":null,"next":null}}`)
@@ -523,7 +522,7 @@ func TestPaginationInformation(t *testing.T) {
 	viaResource := resource.Of(func(_ *http.Ctx, p *rPost) resource.Map { return resource.Map{{"id", p.ID}} }).
 		PaginationInformation(func(*http.Ctx, resource.Map, resource.Map) resource.Map { return resource.Map{{"page", "info"}} })
 	assertBody(t, call(t, "/", func(c *http.Ctx) error {
-		return viaResource.Paginate(pagination.NewSimple([]*rPost{post(1, "")}, 15, 1)).Respond(c)
+		return viaResource.Paginate(pagination.NewSimple(context.Background(), []*rPost{post(1, "")}, 15, 1)).Respond(c)
 	}), 200, `{"data":[{"id":1}],"page":"info"}`)
 }
 
@@ -537,10 +536,12 @@ func TestErrors(t *testing.T) {
 	boom := errors.New("boom")
 	bad := resource.Of(func(*http.Ctx, *rPost) resource.Map { return resource.Map{{1, 2}} })
 	for name, h := range map[string]http.Handler{
-		"item":      func(c *http.Ctx) error { return bad.Make(&rPost{}).Respond(c) },
-		"coll":      func(c *http.Ctx) error { return bad.Collection([]*rPost{{}}).Respond(c) },
-		"pager":     func(c *http.Ctx) error { return postResource.Paginate(otherPager{}).Respond(c) },
-		"page info": func(c *http.Ctx) error { return bad.Paginate(pagination.NewSimple([]*rPost{{}}, 1, 1)).Respond(c) },
+		"item":  func(c *http.Ctx) error { return bad.Make(&rPost{}).Respond(c) },
+		"coll":  func(c *http.Ctx) error { return bad.Collection([]*rPost{{}}).Respond(c) },
+		"pager": func(c *http.Ctx) error { return postResource.Paginate(otherPager{}).Respond(c) },
+		"page info": func(c *http.Ctx) error {
+			return bad.Paginate(pagination.NewSimple(context.Background(), []*rPost{{}}, 1, 1)).Respond(c)
+		},
 		"with": func(c *http.Ctx) error {
 			return resource.Of(func(*http.Ctx, rPost) resource.Map { return nil }).
 				With(func(*http.Ctx) resource.Map { return resource.Map{{"e", resource.Map{{2, 3}}}} }).Make(rPost{}).Respond(c)
@@ -557,7 +558,7 @@ func TestErrors(t *testing.T) {
 		"custom info": func(c *http.Ctx) error {
 			return resource.CollectionOf(postResource, nil).PaginationInformation(func(*http.Ctx, resource.Map, resource.Map) resource.Map {
 				return resource.Map{{7, 8}}
-			}).Paginate(pagination.NewSimple([]*rPost{{}}, 1, 1)).Respond(c)
+			}).Paginate(pagination.NewSimple(context.Background(), []*rPost{{}}, 1, 1)).Respond(c)
 		},
 		"encode": func(c *http.Ctx) error {
 			return resource.Of(func(*http.Ctx, rPost) resource.Map { return resource.Map{{"c", make(chan int)}} }).Make(rPost{}).Respond(c)
@@ -605,7 +606,7 @@ func BenchmarkPaginatedCollection(b *testing.B) {
 	for b.Loop() {
 		w := discard{h: stdhttp.Header{}}
 		c := httpKit.Acquire(&w, req)
-		p := pagination.NewLengthAware(items, 1000, 100, 2, pagination.Options{Path: "/posts"})
+		p := pagination.NewLengthAware(context.Background(), items, 1000, 100, 2, pagination.Options{Path: "/posts"})
 		if err := r.Paginate(p).Respond(c); err != nil {
 			b.Fatal(err)
 		}

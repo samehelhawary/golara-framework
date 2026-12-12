@@ -32,8 +32,6 @@ type Options struct {
 	// OnEachSide is the number of links on each side of the current page
 	// (default 3).
 	OnEachSide int
-	// Context resolves the current page and translates the link labels.
-	Context context.Context
 }
 
 // core holds what every paginator has.
@@ -48,11 +46,11 @@ type core[T any] struct {
 	ctx        context.Context
 }
 
-func newCore[T any](items []T, perPage int, opts Options) core[T] {
-	c := core[T]{items: items, perPage: perPage, path: "/", onEachSide: 3, options: opts, ctx: opts.Context}
-	if c.ctx == nil {
-		c.ctx = context.Background()
+func newCore[T any](ctx context.Context, items []T, perPage int, opts Options) core[T] {
+	if ctx == nil {
+		ctx = context.Background()
 	}
+	c := core[T]{items: items, perPage: perPage, path: "/", onEachSide: 3, options: opts, ctx: ctx}
 	if opts.Path != "" {
 		c.path = opts.Path
 	}
