@@ -6,9 +6,13 @@ import (
 	"time"
 
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/internal/httpkit"
 	"github.com/samehelhawary/golara-framework/session"
 	"github.com/samehelhawary/golara-framework/support/chrono"
 )
+
+// httpKit is package http's request plumbing (internal/httpkit).
+var httpKit = httpkit.Load[*http.Ctx, http.RouteInfo, http.Session]()
 
 // StartSessionOption configures StartSession.
 type StartSessionOption func(*startSession)
@@ -64,7 +68,7 @@ func StartSession(mgr *session.Manager, opts ...StartSessionOption) http.Middlew
 				return err
 			}
 			session.ApplyStart(c, st)
-			c.SetSession(st)
+			httpKit.SetSession(c, st)
 			if _, err := mgr.MaybeGC(c); err != nil {
 				return err
 			}

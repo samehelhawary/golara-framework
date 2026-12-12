@@ -530,8 +530,8 @@ func TestPendingBroadcast(t *testing.T) {
 	e := newEnv(t)
 	r := httptest.NewRequest(stdhttp.MethodPost, "/", nil)
 	r.Header.Set(SocketHeader, "5.6")
-	c := http.AcquireCtx(httptest.NewRecorder(), r)
-	defer http.ReleaseCtx(c)
+	c := httpKit.Acquire(httptest.NewRecorder(), r)
+	defer httpKit.Release(c)
 	if Socket(c) != "5.6" || Socket(nil) != "" {
 		t.Fatal("Socket")
 	}

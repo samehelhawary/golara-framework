@@ -15,6 +15,7 @@ import (
 	"github.com/samehelhawary/golara-framework/broadcast"
 	gerrors "github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/http"
+	htest "github.com/samehelhawary/golara-framework/http/httptest"
 )
 
 const testKey = "abcd:efgh"
@@ -119,9 +120,7 @@ func ctxFor(t *testing.T, form url.Values) *http.Ctx {
 	t.Helper()
 	r := httptest.NewRequest(stdhttp.MethodPost, "/broadcasting/auth", strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	c := http.AcquireCtx(httptest.NewRecorder(), r)
-	t.Cleanup(func() { http.ReleaseCtx(c) })
-	return c
+	return htest.NewCtx(t, nil, r)
 }
 
 type user struct{ ID int }

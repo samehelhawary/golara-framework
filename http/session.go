@@ -50,9 +50,9 @@ type Session interface {
 	SetPreviousURL(url string)
 }
 
-// SetSession attaches the session to the Ctx. The StartSession middleware
+// setSession attaches the session to the Ctx. The StartSession middleware
 // calls it.
-func (c *Ctx) SetSession(s Session) { c.session = s }
+func (c *Ctx) setSession(s Session) { c.session = s }
 
 // Session returns the request's session, or nil when no session middleware
 // ran for this route.

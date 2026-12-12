@@ -111,11 +111,11 @@ func TestMaintenanceBypass(t *testing.T) {
 	}
 
 	// With a session, the bypass redirect goes to the intended URL.
-	res = run(t, m, ok, req("GET", "/s3cret"), func(c *http.Ctx) { c.SetSession(&fakeSession{intended: "/admin"}) })
+	res = run(t, m, ok, req("GET", "/s3cret"), func(c *http.Ctx) { httpKit.SetSession(c, &fakeSession{intended: "/admin"}) })
 	if res.Header().Get("Location") != "/admin" {
 		t.Errorf("intended redirect: %v", res.Header())
 	}
-	res = run(t, m, ok, req("GET", "/s3cret"), func(c *http.Ctx) { c.SetSession(&fakeSession{}) })
+	res = run(t, m, ok, req("GET", "/s3cret"), func(c *http.Ctx) { httpKit.SetSession(c, &fakeSession{}) })
 	if res.Header().Get("Location") != "/" {
 		t.Errorf("no intended URL: %v", res.Header())
 	}

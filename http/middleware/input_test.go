@@ -142,8 +142,8 @@ func BenchmarkTrimStrings(b *testing.B) {
 	r := httptest.NewRequest("GET", "/?name=+abc+&email=+a@b.c+&password=+x+", nil)
 	b.ReportAllocs()
 	for b.Loop() {
-		c := http.AcquireCtx(w, r)
+		c := httpKit.Acquire(w, r)
 		_ = h(c)
-		http.ReleaseCtx(c)
+		httpKit.Release(c)
 	}
 }

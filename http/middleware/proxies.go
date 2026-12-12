@@ -67,9 +67,9 @@ func TrustProxies(proxies ...string) (http.Middleware, error) {
 			switch {
 			case all || remote:
 				peer := remoteAddr(c)
-				c.SetTrustedProxy(func(ip string) bool { return ip == peer || inList(ip) })
+				httpKit.SetTrustedProxy(c, func(ip string) bool { return ip == peer || inList(ip) })
 			case len(prefixes) > 0:
-				c.SetTrustedProxy(inList)
+				httpKit.SetTrustedProxy(c, inList)
 			}
 			return next(c)
 		}

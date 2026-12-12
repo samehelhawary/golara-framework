@@ -19,8 +19,8 @@ func TestResolveBinding(t *testing.T) {
 		}
 		return "user " + b.Value + " (" + b.Param + ")", nil
 	})
-	c := http.AcquireCtx(httptest.NewRecorder(), httptest.NewRequest(stdhttp.MethodGet, "/", nil))
-	defer http.ReleaseCtx(c)
+	c := httpKit.Acquire(httptest.NewRecorder(), httptest.NewRequest(stdhttp.MethodGet, "/", nil))
+	defer httpKit.Release(c)
 	if v, bound, err := r.ResolveBinding(c, "user", "7"); !bound || err != nil || v != "user 7 (user)" {
 		t.Errorf("bound = %v %v %v", v, bound, err)
 	}

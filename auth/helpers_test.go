@@ -148,13 +148,13 @@ func newRequest(t *testing.T, method, target string, sessionID string, cookies .
 		r.AddCookie(ck)
 	}
 	w := httptest.NewRecorder()
-	c := http.AcquireCtx(w, r)
-	t.Cleanup(func() { http.ReleaseCtx(c) })
+	c := httpKit.Acquire(w, r)
+	t.Cleanup(func() { httpKit.Release(c) })
 	st := session.NewStore("golara_session", sessions, sessionID)
 	if err := st.Start(c); err != nil {
 		t.Fatal(err)
 	}
-	c.SetSession(st)
+	httpKit.SetSession(c, st)
 	return &request{c: c, w: w, st: st}
 }
 

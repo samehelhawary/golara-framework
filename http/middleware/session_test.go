@@ -232,7 +232,7 @@ func TestStartSessionPreviousURL(t *testing.T) {
 	// Without a matched route nothing is recorded.
 	var st http.Session
 	run(t, StartSession(mgr), func(c *http.Ctx) error { st = c.Session(); return nil },
-		req("GET", "/noroute"), func(c *http.Ctx) { c.SetRoute(nil) })
+		req("GET", "/noroute"), func(c *http.Ctx) { httpKit.SetRoute(c, nil) })
 	if st.PreviousURL() != "" {
 		t.Errorf("unexpected previous URL %q", st.PreviousURL())
 	}

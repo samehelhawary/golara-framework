@@ -80,7 +80,7 @@ func EncryptCookies(enc *crypt.Encrypter, opts EncryptCookiesOptions) http.Middl
 	return func(next http.Handler) http.Handler {
 		return func(c *http.Ctx) error {
 			var cache map[string]decoded
-			c.SetCookieDecoder(func(name, raw string) (string, bool) {
+			httpKit.SetCookieDecoder(c, func(name, raw string) (string, bool) {
 				if disabled(name) {
 					return raw, true
 				}
@@ -94,7 +94,7 @@ func EncryptCookies(enc *crypt.Encrypter, opts EncryptCookiesOptions) http.Middl
 				cache[name] = decoded{raw: raw, value: v, ok: ok}
 				return v, ok
 			})
-			c.SetCookieEncoder(encode)
+			httpKit.SetCookieEncoder(c, encode)
 			return next(c)
 		}
 	}

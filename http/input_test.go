@@ -392,8 +392,8 @@ func TestTrimMatchesSourceRules(t *testing.T) {
 func TestDeleteFormBodyIsParsed(t *testing.T) {
 	req := httptest.NewRequest(stdhttp.MethodDelete, "/x?q=1", strings.NewReader("password=secret&q=2"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	c := AcquireCtx(httptest.NewRecorder(), req)
-	defer ReleaseCtx(c)
+	c := acquireCtx(httptest.NewRecorder(), req)
+	defer releaseCtx(c)
 	if got := c.InputString("password"); got != "secret" {
 		t.Errorf("password = %q, want secret", got)
 	}

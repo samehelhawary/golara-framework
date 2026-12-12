@@ -19,9 +19,9 @@ func BenchmarkCtxAcquireRelease(b *testing.B) {
 	w := &discardWriter{h: stdhttp.Header{}}
 	r := req("GET", "/posts/1", nil)
 	for b.Loop() {
-		c := AcquireCtx(w, r)
-		c.AddParam("post", "1")
-		ReleaseCtx(c)
+		c := acquireCtx(w, r)
+		c.addParam("post", "1")
+		releaseCtx(c)
 	}
 }
 
@@ -30,11 +30,11 @@ func BenchmarkInputQuery(b *testing.B) {
 	w := &discardWriter{h: stdhttp.Header{}}
 	r := req("GET", "/search?q=golara&page=2&filter[status]=open", nil)
 	for b.Loop() {
-		c := AcquireCtx(w, r)
+		c := acquireCtx(w, r)
 		_ = c.Query("q")
 		_ = c.Integer("page")
 		_ = c.Input("filter.status")
-		ReleaseCtx(c)
+		releaseCtx(c)
 	}
 }
 
@@ -49,9 +49,9 @@ func BenchmarkJSONResponse(b *testing.B) {
 	p := post{ID: 1, Title: "Hello"}
 	for b.Loop() {
 		clear(w.h)
-		c := AcquireCtx(w, r)
+		c := acquireCtx(w, r)
 		_ = c.JSON(200, p)
-		ReleaseCtx(c)
+		releaseCtx(c)
 	}
 }
 
@@ -61,8 +61,8 @@ func BenchmarkStringResponse(b *testing.B) {
 	r := req("GET", "/", nil)
 	for b.Loop() {
 		clear(w.h)
-		c := AcquireCtx(w, r)
+		c := acquireCtx(w, r)
 		_ = c.String(200, "Hello, World!")
-		ReleaseCtx(c)
+		releaseCtx(c)
 	}
 }

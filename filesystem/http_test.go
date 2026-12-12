@@ -12,19 +12,22 @@ import (
 
 	"github.com/samehelhawary/golara-framework/filesystem"
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/internal/httpkit"
 	"github.com/samehelhawary/golara-framework/routing"
 )
+
+var httpKit = httpkit.Load[*http.Ctx, http.RouteInfo, http.Session]()
 
 // serve runs h for a request and returns the recorded response.
 func serve(t *testing.T, h http.Handler, r *stdhttp.Request) *stdhttptest.ResponseRecorder {
 	t.Helper()
 	w := stdhttptest.NewRecorder()
-	c := http.AcquireCtx(w, r)
-	defer http.ReleaseCtx(c)
+	c := httpKit.Acquire(w, r)
+	defer httpKit.Release(c)
 	if err := h(c); err != nil {
 		http.RenderError(c, nil, err, http.RenderOptions{})
 	}
-	http.Finish(c)
+	httpKit.Finish(c)
 	return w
 }
 

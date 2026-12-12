@@ -12,8 +12,11 @@ import (
 	"time"
 
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/internal/httpkit"
 	"github.com/samehelhawary/golara-framework/support/chrono"
 )
+
+var httpKit = httpkit.Load[*http.Ctx, http.RouteInfo, http.Session]()
 
 var epoch = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
@@ -234,8 +237,8 @@ func TestNamedLimiters(t *testing.T) {
 	if !ok {
 		t.Fatal("api limiter missing")
 	}
-	c := http.AcquireCtx(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
-	defer http.ReleaseCtx(c)
+	c := httpKit.Acquire(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
+	defer httpKit.Release(c)
 	got := fn(c)
 	want := []string{"x:attempts:60:decay:60", "x:attempts:1000:decay:86400", "y"}
 	for i, l := range got {

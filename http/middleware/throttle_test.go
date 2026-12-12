@@ -56,7 +56,7 @@ func TestThrottleKeys(t *testing.T) {
 	m := th.With(5, time.Minute, "pre:")
 	r := req("GET", "/")
 	r.RemoteAddr = "192.0.2.1:1"
-	run(t, m, ok, r, func(c *http.Ctx) { c.SetRoute(route{domain: "{acct}.test"}) })
+	run(t, m, ok, r, func(c *http.Ctx) { httpKit.SetRoute(c, route{domain: "{acct}.test"}) })
 	if n, _ := rl.Attempts(r.Context(), "pre:{acct}.test|192.0.2.1"); n != 1 {
 		t.Errorf("readable key not used, attempts = %d", n)
 	}
@@ -69,7 +69,7 @@ func TestThrottleKeys(t *testing.T) {
 
 	// No user and no route: the request cannot be signed.
 	th, _ = newThrottle()
-	res := run(t, th.With(5, time.Minute, ""), ok, req("GET", "/"), func(c *http.Ctx) { c.SetRoute(nil) })
+	res := run(t, th.With(5, time.Minute, ""), ok, req("GET", "/"), func(c *http.Ctx) { httpKit.SetRoute(c, nil) })
 	if res.Code != 500 {
 		t.Errorf("unsigned request: %d", res.Code)
 	}
@@ -186,7 +186,7 @@ func TestThrottleAfterCallback(t *testing.T) {
 		t.Errorf("limited after failures: %d", res.Code)
 	}
 	if got := responseStatus(func() *http.Ctx {
-		c := http.AcquireCtx(httptest.NewRecorder(), req("GET", "/"))
+		c := httpKit.Acquire(httptest.NewRecorder(), req("GET", "/"))
 		return c
 	}(), nil); got != 200 {
 		t.Errorf("default status = %d", got)
@@ -237,11 +237,11 @@ func TestThrottleStoreErrors(t *testing.T) {
 	}
 	// The response is already out; the error is still returned.
 	h := th.Using("after")(func(c *http.Ctx) error { return nil })
-	c := http.AcquireCtx(httptest.NewRecorder(), req("GET", "/"))
+	c := httpKit.Acquire(httptest.NewRecorder(), req("GET", "/"))
 	if err := h(c); !stderrors.Is(err, errStore) {
 		t.Errorf("after hit error = %v", err)
 	}
-	http.ReleaseCtx(c)
+	httpKit.Release(c)
 
 	// Remaining cannot be read when headers go out: they are left off.
 	bs.failInc, bs.failGet = false, false
@@ -250,9 +250,9 @@ func TestThrottleStoreErrors(t *testing.T) {
 		return c.String(200, "x")
 	})
 	rec := httptest.NewRecorder()
-	c = http.AcquireCtx(rec, req("GET", "/"))
+	c = httpKit.Acquire(rec, req("GET", "/"))
 	_ = h(c)
-	http.ReleaseCtx(c)
+	httpKit.Release(c)
 	if rec.Header().Get("X-RateLimit-Limit") != "" {
 		t.Error("headers set without a remaining count")
 	}
@@ -308,9 +308,9 @@ func BenchmarkThrottle(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		clear(w.h)
-		c := http.AcquireCtx(w, r)
-		c.SetRoute(rt)
+		c := httpKit.Acquire(w, r)
+		httpKit.SetRoute(c, rt)
 		_ = h(c)
-		http.ReleaseCtx(c)
+		httpKit.Release(c)
 	}
 }

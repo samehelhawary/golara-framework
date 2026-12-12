@@ -15,8 +15,8 @@ import (
 // ctxFor returns a Ctx for a request to target, released at test end.
 func ctxFor(t testing.TB, method, target string) *http.Ctx {
 	t.Helper()
-	c := http.AcquireCtx(httptest.NewRecorder(), httptest.NewRequest(method, target, nil))
-	t.Cleanup(func() { http.ReleaseCtx(c) })
+	c := httpKit.Acquire(httptest.NewRecorder(), httptest.NewRequest(method, target, nil))
+	t.Cleanup(func() { httpKit.Release(c) })
 	return c
 }
 
@@ -379,7 +379,7 @@ func TestURLCurrentFullPrevious(t *testing.T) {
 
 	c.R.Header.Del("Referer")
 	s := newFakeSession()
-	c.SetSession(s)
+	httpKit.SetSession(c, s)
 	s.SetPreviousURL("http://www.foo.com/from-session/")
 	eq(t, "http://www.foo.com/from-session/", u.Previous())
 	eq(t, "/from-session", u.PreviousPath())

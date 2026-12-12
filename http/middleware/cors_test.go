@@ -202,9 +202,9 @@ func BenchmarkCORSSimple(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		clear(w.h)
-		c := http.AcquireCtx(w, r)
+		c := httpKit.Acquire(w, r)
 		_ = h(c)
-		http.ReleaseCtx(c)
+		httpKit.Release(c)
 	}
 }
 

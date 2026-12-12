@@ -67,10 +67,10 @@ type Ctx struct {
 
 var ctxPool = sync.Pool{New: func() any { return new(Ctx) }}
 
-// AcquireCtx returns a pooled Ctx bound to w and r. The router and the
+// acquireCtx returns a pooled Ctx bound to w and r. The router and the
 // kernel call it; application code normally receives a Ctx from them.
-// Every AcquireCtx must be paired with ReleaseCtx.
-func AcquireCtx(w stdhttp.ResponseWriter, r *stdhttp.Request) *Ctx {
+// Every acquireCtx must be paired with releaseCtx.
+func acquireCtx(w stdhttp.ResponseWriter, r *stdhttp.Request) *Ctx {
 	c := ctxPool.Get().(*Ctx)
 	c.rw.reset(w)
 	c.W = &c.rw
@@ -78,9 +78,9 @@ func AcquireCtx(w stdhttp.ResponseWriter, r *stdhttp.Request) *Ctx {
 	return c
 }
 
-// ReleaseCtx resets c and returns it to the pool. c must not be used
+// releaseCtx resets c and returns it to the pool. c must not be used
 // afterwards.
-func ReleaseCtx(c *Ctx) {
+func releaseCtx(c *Ctx) {
 	c.W = nil
 	c.R = nil
 	for i := 0; i < c.nparams; i++ {
@@ -99,8 +99,8 @@ func ReleaseCtx(c *Ctx) {
 	ctxPool.Put(c)
 }
 
-// AddParam appends a matched route parameter. It is used by the router.
-func (c *Ctx) AddParam(key, value string) {
+// addParam appends a matched route parameter. It is used by the router.
+func (c *Ctx) addParam(key, value string) {
 	if c.nparams < maxInlineParams {
 		c.params[c.nparams] = Param{Key: key, Value: value}
 		c.nparams++
@@ -109,9 +109,9 @@ func (c *Ctx) AddParam(key, value string) {
 	c.extra = append(c.extra, Param{Key: key, Value: value})
 }
 
-// ResetParams removes all route parameters. It is used by the router when a
+// resetParams removes all route parameters. It is used by the router when a
 // match attempt is abandoned.
-func (c *Ctx) ResetParams() {
+func (c *Ctx) resetParams() {
 	for i := 0; i < c.nparams; i++ {
 		c.params[i] = Param{}
 	}
@@ -119,8 +119,8 @@ func (c *Ctx) ResetParams() {
 	c.extra = c.extra[:0]
 }
 
-// SetRoute records the matched route. It is used by the router.
-func (c *Ctx) SetRoute(r RouteInfo) { c.route = r }
+// setRoute records the matched route. It is used by the router.
+func (c *Ctx) setRoute(r RouteInfo) { c.route = r }
 
 // Route returns the matched route, or nil when no route matched (for
 // example inside global middleware that runs before routing).
@@ -163,7 +163,7 @@ func (c *Ctx) SetParam(name, value string) {
 			return
 		}
 	}
-	c.AddParam(name, value)
+	c.addParam(name, value)
 }
 
 // Params returns a copy of all route parameters in match order.
@@ -238,21 +238,21 @@ var _ context.Context = (*Ctx)(nil)
 // still on the request goroutine, before the Ctx is released.
 func (c *Ctx) AfterResponse(fn func(c *Ctx)) { c.after = append(c.after, fn) }
 
-// Finish completes the response: if the handler wrote nothing, it sends an
+// finish completes the response: if the handler wrote nothing, it sends an
 // empty 200 through the ResponseWriter (so BeforeWriteHeader hooks run),
 // then it runs the AfterResponse hooks. The kernel and the router call it
 // once the handler chain has finished.
-func Finish(c *Ctx) {
+func finish(c *Ctx) {
 	if !c.W.Written() {
 		c.W.WriteHeader(stdhttp.StatusOK)
 	}
-	RunAfterResponse(c)
+	runAfterResponse(c)
 }
 
-// RunAfterResponse flushes the response to the client and then runs the
+// runAfterResponse flushes the response to the client and then runs the
 // AfterResponse hooks. The kernel and the router call it once the handler
 // chain has finished; application code does not need to.
-func RunAfterResponse(c *Ctx) {
+func runAfterResponse(c *Ctx) {
 	if len(c.after) == 0 {
 		return
 	}
@@ -262,7 +262,7 @@ func RunAfterResponse(c *Ctx) {
 	for i := 0; i < len(c.after); i++ { // hooks may register more hooks
 		c.after[i](c)
 	}
-	// Each hook runs once, even if Finish is called again.
+	// Each hook runs once, even if finish is called again.
 	clear(c.after)
 	c.after = c.after[:0]
 }

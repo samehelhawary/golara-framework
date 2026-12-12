@@ -70,10 +70,10 @@ func (a *App) Be(user auth.Authenticatable, guard ...string) *App { return a.Act
 func (a *App) guard(guard []string) (auth.Guard, func(), error) {
 	req := httptest.NewRequestWithContext(a.requestContext(), stdhttp.MethodGet, a.absoluteURL("/"), nil)
 	a.addCookies(req)
-	c := http.AcquireCtx(httptest.NewRecorder(), req)
-	release := func() { http.ReleaseCtx(c) }
+	c := httpKit.Acquire(httptest.NewRecorder(), req)
+	release := func() { httpKit.Release(c) }
 	if enc := a.encrypter(); enc != nil {
-		c.SetCookieDecoder(func(name, raw string) (string, bool) {
+		httpKit.SetCookieDecoder(c, func(name, raw string) (string, bool) {
 			if v, ok := decryptCookie(enc, name, raw); ok {
 				return v, true
 			}
@@ -114,7 +114,7 @@ func (a *App) loadSession(c *http.Ctx) error {
 	if err := st.Start(c); err != nil {
 		return err
 	}
-	c.SetSession(st)
+	httpKit.SetSession(c, st)
 	return nil
 }
 

@@ -21,8 +21,12 @@ import (
 	"github.com/samehelhawary/golara-framework/crypt"
 	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/internal/httpkit"
 	"github.com/samehelhawary/golara-framework/support/chrono"
 )
+
+// httpKit is package http's request plumbing (internal/httpkit).
+var httpKit = httpkit.Load[*http.Ctx, http.RouteInfo, http.Session]()
 
 // clientState is what the source framework's MakesHttpRequests keeps
 // between requests in one test.
@@ -797,7 +801,7 @@ func writeFile(w *multipart.Writer, field string, f *File) error {
 
 // signatureValid reports whether req carries a valid URL signature.
 func (a *App) signatureValid(req *stdhttp.Request) bool {
-	c := http.AcquireCtx(httptest.NewRecorder(), req)
-	defer http.ReleaseCtx(c)
+	c := httpKit.Acquire(httptest.NewRecorder(), req)
+	defer httpKit.Release(c)
 	return a.Router().URL().HasValidSignature(c, true)
 }

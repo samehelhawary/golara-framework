@@ -8,7 +8,10 @@ import (
 	"github.com/samehelhawary/golara-framework/auth"
 	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/internal/httpkit"
 )
+
+var httpKit = httpkit.Load[*http.Ctx, http.RouteInfo, http.Session]()
 
 func TestWithActingAs(t *testing.T) {
 	p := newProvider()
@@ -18,8 +21,8 @@ func TestWithActingAs(t *testing.T) {
 	ctx := auth.WithActingAs(context.Background(), taylor, "web")
 	ctx = auth.WithActingAs(ctx, abigail, "api")
 	r := httptest.NewRequestWithContext(ctx, "GET", "/", nil)
-	c := http.AcquireCtx(httptest.NewRecorder(), r)
-	defer http.ReleaseCtx(c)
+	c := httpKit.Acquire(httptest.NewRecorder(), r)
+	defer httpKit.Release(c)
 
 	// The latest guard is the default; each guard has its own user.
 	if got := m.DefaultGuard(c); got != "api" {
@@ -32,8 +35,8 @@ func TestWithActingAs(t *testing.T) {
 		t.Errorf("web user = %v, %v", u, err)
 	}
 
-	plain := http.AcquireCtx(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
-	defer http.ReleaseCtx(plain)
+	plain := httpKit.Acquire(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
+	defer httpKit.Release(plain)
 	if m.DefaultGuard(plain) != "web" {
 		t.Errorf("a request without the hook keeps the default guard")
 	}

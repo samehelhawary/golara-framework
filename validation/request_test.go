@@ -26,9 +26,9 @@ func jsonCtx(t testing.TB, body string, headers ...string) (*http.Ctx, *httptest
 		r.Header.Add(headers[i], headers[i+1])
 	}
 	w := httptest.NewRecorder()
-	c := http.AcquireCtx(w, r)
+	c := httpKit.Acquire(w, r)
 	if tt, ok := t.(*testing.T); ok {
-		tt.Cleanup(func() { http.ReleaseCtx(c) })
+		tt.Cleanup(func() { httpKit.Release(c) })
 	}
 	return c, w
 }
@@ -544,11 +544,11 @@ func BenchmarkValidatedSmallForm(b *testing.B) {
 	for b.Loop() {
 		r := httptest.NewRequest("POST", "/posts", strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
-		c := http.AcquireCtx(httptest.NewRecorder(), r)
+		c := httpKit.Acquire(httptest.NewRecorder(), r)
 		if _, err := Validated[storePost](c); err != nil {
 			b.Fatal(err)
 		}
-		http.ReleaseCtx(c)
+		httpKit.Release(c)
 	}
 }
 

@@ -59,8 +59,8 @@ func TestAuthenticationErrorJSON(t *testing.T) {
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", "/", nil)
 	r.Header.Set("Accept", "application/json")
-	c := http.AcquireCtx(w, r)
-	defer http.ReleaseCtx(c)
+	c := httpKit.Acquire(w, r)
+	defer httpKit.Release(c)
 	e := &auth.AuthenticationError{}
 	if err := e.Render(c); err != nil || w.Code != 401 || w.Body.String() != `{"message":"Unauthenticated."}` {
 		t.Errorf("render = %v %d %q", err, w.Code, w.Body.String())
