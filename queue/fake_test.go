@@ -276,14 +276,14 @@ func TestQueueFakeChains(t *testing.T) {
 	chained := func(jobs ...Handler) context.Context {
 		refs := make([]chainRef, len(jobs))
 		for i, j := range jobs {
-			name, cmd, err := m.EncodeCommand(j)
+			name, cmd, err := m.encodeCommand(j)
 			if err != nil {
 				t.Fatal(err)
 			}
 			refs[i] = chainRef{CommandName: name, Command: cmd}
 		}
 		b, _ := json.Marshal(refs)
-		return WithPayloadEdit(context.Background(), func(p *Payload) { p.Set("chained", b) })
+		return withPayloadEdit(context.Background(), func(p *Payload) { p.Set("chained", b) })
 	}
 	c, _ := m.Connection("memory")
 	if _, err := c.PushJob(chained(fakeJobB{N: 1}, fakeJobB{N: 2}), fakeJobA{Name: "first"}, PushOptions{}); err != nil {
@@ -312,12 +312,12 @@ func TestQueueFakeChains(t *testing.T) {
 	rec.fails("[queue.delayedFakeJob] job was not pushed", func() { AssertPushedWithoutChain[delayedFakeJob](rec, f) })
 
 	// A chain that does not decode is reported.
-	bad := WithPayloadEdit(context.Background(), func(p *Payload) { p.Set("chained", json.RawMessage(`[{"commandName":"Nope","command":{}}]`)) })
+	bad := withPayloadEdit(context.Background(), func(p *Payload) { p.Set("chained", json.RawMessage(`[{"commandName":"Nope","command":{}}]`)) })
 	if _, err := c.PushJob(bad, delayedFakeJob{}, PushOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	rec.fails("read the chain", func() { AssertPushedWithoutChain[delayedFakeJob](rec, f) })
-	notJSON := WithPayloadEdit(context.Background(), func(p *Payload) { p.Set("chained", json.RawMessage(`"x"`)) })
+	notJSON := withPayloadEdit(context.Background(), func(p *Payload) { p.Set("chained", json.RawMessage(`"x"`)) })
 	if _, err := c.PushJob(notJSON, unregisteredJob{}, PushOptions{}); err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +327,7 @@ func TestQueueFakeChains(t *testing.T) {
 	if _, err := PushedRecords[unregisteredJob](f)[0].Chain(m); err == nil {
 		t.Errorf("a malformed chain should fail to decode")
 	}
-	if SameJob(fakeJobA{}, fakeJobB{}) || !SameJob(fakeJobB{N: 1}, fakeJobB{N: 1}) || sameJobs([]Handler{fakeJobA{}}, nil) {
+	if sameJob(fakeJobA{}, fakeJobB{}) || !sameJob(fakeJobB{N: 1}, fakeJobB{N: 1}) || sameJobs([]Handler{fakeJobA{}}, nil) {
 		t.Errorf("SameJob")
 	}
 }

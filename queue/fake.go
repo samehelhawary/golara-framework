@@ -197,11 +197,11 @@ func (f *QueueFake) push(ctx context.Context, c *Connection, job Handler, o Push
 }
 
 func (f *QueueFake) roundTrip(job Handler) (Handler, error) {
-	name, cmd, err := f.m.EncodeCommand(job)
+	name, cmd, err := f.m.encodeCommand(job)
 	if err != nil {
 		return nil, err
 	}
-	return f.m.DecodeCommand(name, cmd)
+	return f.m.decodeCommand(name, cmd)
 }
 
 func (f *QueueFake) pushRaw(c *Connection, payload []byte, queue string, delay time.Duration) (string, error) {
@@ -472,7 +472,7 @@ func (r PushedJob) Chain(m *Manager) ([]Handler, error) {
 	}
 	out := make([]Handler, len(refs))
 	for i, ref := range refs {
-		h, err := m.DecodeCommand(ref.CommandName, ref.Command)
+		h, err := m.decodeCommand(ref.CommandName, ref.Command)
 		if err != nil {
 			return nil, err
 		}
@@ -481,9 +481,9 @@ func (r PushedJob) Chain(m *Manager) ([]Handler, error) {
 	return out, nil
 }
 
-// SameJob reports whether a and b are jobs of the same type that encode
+// sameJob reports whether a and b are jobs of the same type that encode
 // to the same JSON: how chain assertions compare jobs.
-func SameJob(a, b Handler) bool {
+func sameJob(a, b Handler) bool {
 	if fmt.Sprintf("%T", a) != fmt.Sprintf("%T", b) {
 		return false
 	}
@@ -509,7 +509,7 @@ func sameJobs(a, b []Handler) bool {
 		return false
 	}
 	for i := range a {
-		if !SameJob(a[i], b[i]) {
+		if !sameJob(a[i], b[i]) {
 			return false
 		}
 	}

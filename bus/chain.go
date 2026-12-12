@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/samehelhawary/golara-framework/concurrency"
+	"github.com/samehelhawary/golara-framework/internal/queuekit"
 	"github.com/samehelhawary/golara-framework/queue"
 )
 
@@ -181,7 +182,7 @@ func (c *PendingChain) Dispatch(ctx context.Context) error {
 	inheritRoute(first, firstNonEmpty(jo.Connection, c.connection), firstNonEmpty(jo.Queue, c.queue))
 	st := chainState{Chained: rest, Connection: c.connection, Queue: c.queue, Catch: catch}
 	if !st.empty() {
-		ctx = queue.WithPayloadEdit(ctx, st.apply)
+		ctx = kit.WithPayloadEdit(ctx, st.apply)
 	}
 	return d.dispatch(ctx, first, o)
 }
@@ -215,7 +216,7 @@ func (d *Dispatcher) refs(jobs []queue.Handler) ([]jobRef, error) {
 	}
 	out := make([]jobRef, len(jobs))
 	for i, j := range jobs {
-		name, cmd, err := d.queues.EncodeCommand(prepareNested(j))
+		name, cmd, err := kit.EncodeCommand(d.queues, prepareNested(j))
 		if err != nil {
 			return nil, err
 		}
@@ -234,7 +235,7 @@ func inheritRoute(job queue.Handler, connection, q string) {
 
 // decode builds the job of a reference.
 func (d *Dispatcher) decode(r jobRef) (queue.Handler, error) {
-	return d.queues.DecodeCommand(r.CommandName, r.Command)
+	return kit.DecodeCommand(d.queues, r.CommandName, r.Command)
 }
 
 // dispatchNext pushes the next job of the chain in p, the source
@@ -254,7 +255,7 @@ func (d *Dispatcher) dispatchNext(ctx context.Context, st chainState) error {
 	inheritRoute(next, o.connection, o.queue)
 	rest := chainState{Chained: st.Chained[1:], Connection: st.Connection, Queue: st.Queue, Catch: st.Catch}
 	batchID := nextRef.BatchID
-	ctx = queue.WithPayloadEdit(ctx, func(p *queue.Payload) {
+	ctx = kit.WithPayloadEdit(ctx, func(p *queue.Payload) {
 		if batchID != "" {
 			p.Data.BatchID = &batchID
 		}
@@ -338,7 +339,7 @@ type chainSupport struct {
 // installHooks makes d continue chains and count batch jobs run by its
 // queue manager's workers.
 func (d *Dispatcher) installHooks() {
-	d.queues.UseJobHooks(queue.JobHooks{
+	kit.SetHooks(d.queues, queuekit.Hooks[*queue.Job]{
 		Owner:        d,
 		Succeeded:    d.jobSucceeded,
 		MissingModel: d.jobMissingModel,
@@ -411,7 +412,7 @@ func (d *Dispatcher) afterResponse(ctx context.Context, fn func(ctx context.Cont
 // else the dispatcher in ctx, else the default one.
 func dispatcherFor(ctx context.Context) *Dispatcher {
 	if j := queue.Current(ctx); j != nil {
-		if d, ok := j.Manager().JobHooks().Owner.(*Dispatcher); ok && d != nil {
+		if d, ok := kit.HooksOwner(j.Manager()).(*Dispatcher); ok && d != nil {
 			return d
 		}
 	}

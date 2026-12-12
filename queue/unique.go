@@ -84,8 +84,8 @@ func (m *Manager) uniqueProvider(job Handler) (cache.LockProvider, error) {
 	return m.Cache()
 }
 
-// UniqueLock is a held lock of a unique job, from AcquireUniqueLock.
-type UniqueLock struct {
+// uniqueLock is a held lock of a unique job, from acquireUniqueLock.
+type uniqueLock struct {
 	Key   string
 	Owner string
 	// taken is set once a payload carried the lock.
@@ -96,9 +96,9 @@ type UniqueLock struct {
 // payload.
 type uniqueCtxKey struct{}
 
-// WithUniqueLock returns ctx carrying l to the payload of the next job
+// withUniqueLock returns ctx carrying l to the payload of the next job
 // pushed with it: only the first payload built takes it.
-func WithUniqueLock(ctx context.Context, l *UniqueLock) context.Context {
+func withUniqueLock(ctx context.Context, l *uniqueLock) context.Context {
 	if l == nil {
 		return ctx
 	}
@@ -107,7 +107,7 @@ func WithUniqueLock(ctx context.Context, l *UniqueLock) context.Context {
 
 // takeUniqueLock writes the lock in ctx into p, once.
 func takeUniqueLock(ctx context.Context, p *Payload) {
-	l, _ := ctx.Value(uniqueCtxKey{}).(*UniqueLock)
+	l, _ := ctx.Value(uniqueCtxKey{}).(*uniqueLock)
 	if l == nil || !l.taken.CompareAndSwap(false, true) {
 		return
 	}
@@ -117,11 +117,11 @@ func takeUniqueLock(ctx context.Context, p *Payload) {
 	p.Set(uniqueOwnerField, o)
 }
 
-// AcquireUniqueLock takes the lock of a ShouldBeUnique job before it is
-// dispatched, the source framework's UniqueLock::acquire. It returns nil
+// acquireUniqueLock takes the lock of a ShouldBeUnique job before it is
+// dispatched, the source framework's uniqueLock::acquire. It returns nil
 // for a job that is not unique, and acquired false when another holds
 // the lock (UniqueJobSkipped is then dispatched).
-func (m *Manager) AcquireUniqueLock(ctx context.Context, job Handler) (l *UniqueLock, acquired bool, err error) {
+func (m *Manager) acquireUniqueLock(ctx context.Context, job Handler) (l *uniqueLock, acquired bool, err error) {
 	if !isUnique(job) {
 		return nil, true, nil
 	}
@@ -146,12 +146,12 @@ func (m *Manager) AcquireUniqueLock(ctx context.Context, job Handler) (l *Unique
 		emit(ctx, m, UniqueJobSkipped{Job: job})
 		return nil, false, nil
 	}
-	return &UniqueLock{Key: key, Owner: lock.Owner()}, true, nil
+	return &uniqueLock{Key: key, Owner: lock.Owner()}, true, nil
 }
 
-// ReleaseUniqueLock releases the lock of a unique job: by its owner when
+// releaseUniqueLock releases the lock of a unique job: by its owner when
 // known, otherwise whoever holds it.
-func (m *Manager) ReleaseUniqueLock(ctx context.Context, job Handler, l *UniqueLock) error {
+func (m *Manager) releaseUniqueLock(ctx context.Context, job Handler, l *uniqueLock) error {
 	if !isUnique(job) {
 		return nil
 	}
@@ -176,9 +176,9 @@ func (m *Manager) ReleaseUniqueLock(ctx context.Context, job Handler, l *UniqueL
 }
 
 // uniqueFromPayload reads the lock the payload carries.
-func (j *Job) uniqueFromPayload() *UniqueLock {
+func (j *Job) uniqueFromPayload() *uniqueLock {
 	p := j.p()
-	var l UniqueLock
+	var l uniqueLock
 	if v, ok := p.Get(uniqueKeyField); ok {
 		_ = json.Unmarshal(v, &l.Key)
 	}
@@ -203,7 +203,7 @@ func (j *Job) releaseUnique(ctx context.Context, h Handler, attributable bool) {
 	if attributable && j.Attempts() > 1 && (l == nil || l.Owner == "") {
 		return
 	}
-	if err := j.conn.m.ReleaseUniqueLock(ctx, h, l); err != nil {
+	if err := j.conn.m.releaseUniqueLock(ctx, h, l); err != nil {
 		j.conn.m.report(ctx, err)
 	}
 }
