@@ -4,6 +4,19 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v0.10.1 (unreleased)
+
+### Fixed
+
+- On Windows, a nil pointer used as a relation key (a nil
+  `driver.Valuer`) or a nil model passed to an API resource could abort
+  the process with "exception dispatched below goroutine stack bottom".
+  Both were handled by calling a method on the nil pointer and recovering
+  the panic, but a nil dereference is a hardware fault, which Windows
+  handles on the goroutine's stack. Strata and `http/resource` now check
+  for nil first. This was also the cause of the intermittent Windows CI
+  crash in the `database/strata` tests.
+
 ## v0.10.0 (2026-12-12)
 
 The API changes accepted in the review before 1.0. Renamed identifiers keep

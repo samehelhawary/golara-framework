@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	stdhttp "net/http"
 	"sync"
+	"unsafe"
 
 	"github.com/samehelhawary/golara-framework/database/strata"
 	"github.com/samehelhawary/golara-framework/http"
@@ -245,8 +246,12 @@ func recentlyCreated(m any) (created bool) {
 	if !ok {
 		return false
 	}
-	// A nil model pointer panics on the promoted method, and counts as
-	// not created.
+	// A nil model pointer counts as not created. It is checked first:
+	// calling the promoted method through it faults in hardware, which on
+	// Windows can abort the process instead of panicking.
+	if (*[2]unsafe.Pointer)(unsafe.Pointer(&s))[1] == nil {
+		return false
+	}
 	defer func() {
 		if recover() != nil {
 			created = false

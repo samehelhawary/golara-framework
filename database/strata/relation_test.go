@@ -771,15 +771,28 @@ func TestMatchKey(t *testing.T) {
 	if compareKeys("a", "b") != -1 || compareKeys(int64(2), int64(1)) != 1 || compareKeys(int64(1), "a") != 0 || compareKeys(1.5, 2.5) != 0 {
 		t.Error("compareKeys")
 	}
-	var pv *panicValuer
+	// A nil pointer Valuer is NULL without calling Value: a nil
+	// dereference faults in hardware, which can abort the process on
+	// Windows instead of panicking.
+	var pv *ptrValuer
 	if _, _, ok := matchKey(pv); ok {
 		t.Error("nil valuer")
 	}
+	if got, _, ok := matchKey(&ptrValuer{v: 7}); !ok || got != int64(7) {
+		t.Errorf("valuer = %v, %v", got, ok)
+	}
+	if !nilData(pv) || nilData(&ptrValuer{}) || nilData(valueValuer{}) {
+		t.Error("nilData")
+	}
 }
 
-type panicValuer struct{ v int64 }
+type ptrValuer struct{ v int64 }
 
-func (p *panicValuer) Value() (driver.Value, error) { return p.v, nil }
+func (p *ptrValuer) Value() (driver.Value, error) { return p.v, nil }
+
+type valueValuer struct{}
+
+func (valueValuer) Value() (driver.Value, error) { return nil, nil }
 
 func BenchmarkEagerLoad(b *testing.B) {
 	ctx, _, _ := rlSetup(b)
