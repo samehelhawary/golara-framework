@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/samehelhawary/golara-framework/internal/sessionkit"
 	"github.com/samehelhawary/golara-framework/session"
 	"github.com/samehelhawary/golara-framework/support/arr"
 )
@@ -92,17 +93,17 @@ func (a *App) SessionData() map[string]any { return maps.Clone(a.client.lastSess
 
 // sessionHooks adds the session hooks of one request to ctx.
 func (a *App) sessionHooks(ctx context.Context, r *Response) context.Context {
-	h := &session.Hooks{
+	h := &sessionkit.Hooks{
 		Flush: a.client.sessionFlush,
 		Seed:  maps.Clone(a.client.sessionSeed),
 		Saved: func(s *session.Store) { r.session = snapshotSession(s) },
 	}
-	return session.WithHooks(ctx, h)
+	return sessionkit.WithHooks(ctx, h)
 }
 
 // afterSession clears what the request applied and keeps its session.
 func (a *App) afterSession(ctx context.Context, r *Response) {
-	if h := session.HooksFrom(ctx); h != nil && h.Started {
+	if h := sessionkit.HooksFrom(ctx); h != nil && h.Started {
 		a.client.sessionSeed = nil
 		a.client.sessionFlush = false
 	}
