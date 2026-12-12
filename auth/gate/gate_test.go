@@ -888,7 +888,7 @@ func TestErrorsFailChecks(t *testing.T) {
 func TestGateEvaluationEventIsFired(t *testing.T) {
 	d := events.New()
 	f := events.Fake(t, d)
-	g := basicGate(false).UseEvents(d)
+	g := basicGate(false).SetEvents(d)
 	g.Define("foo", allow)
 	g.Allows(ctx, "foo", 1)
 	events.AssertDispatched(t, f, func(e gate.Evaluated) bool {

@@ -10,7 +10,8 @@ var defaultManager atomic.Pointer[Manager]
 
 // SetDefault sets the manager the package functions log through. The
 // application sets it at boot. Pass nil to fall back to slog.Default.
-func SetDefault(m *Manager) { defaultManager.Store(m) }
+// It returns the previous default, so a test can put it back.
+func SetDefault(m *Manager) *Manager { return defaultManager.Swap(m) }
 
 // Default returns the manager set with SetDefault, or nil.
 func Default() *Manager { return defaultManager.Load() }

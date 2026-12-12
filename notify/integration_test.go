@@ -53,8 +53,8 @@ func init() { RegisterNotifiable[*DatabaseNotification]() }
 func TestQueuedModelNotifiable(t *testing.T) {
 	e := newEnv(t)
 	sqliteDB(t)
-	queue.UseModels(strata.QueueModels())
-	t.Cleanup(func() { queue.UseModels(nil) })
+	queue.SetModels(strata.QueueModels())
+	t.Cleanup(func() { queue.SetModels(nil) })
 	ctx := context.Background()
 	check(t, SendNow(ctx, &testUser{ID: 1}, invoicePaid{Channels: []string{Database}, Amount: 9}))
 	rows, err := NotificationsOf(ctx, DatabaseRoute{Type: "users", ID: int64(1)}).Get(ctx)

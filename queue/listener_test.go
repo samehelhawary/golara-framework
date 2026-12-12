@@ -131,7 +131,7 @@ func queuedEvents(t *testing.T) (*Manager, *events.Dispatcher, *MemoryDriver) {
 	takeListenerSeen()
 	m, _ := newTestManager(t)
 	d := events.New()
-	d.UseQueue(m.QueueListener)
+	d.SetQueue(m.QueueListener)
 	c, err := m.Connection("memory")
 	if err != nil {
 		t.Fatal(err)
@@ -238,8 +238,8 @@ func TestQueuedListenerStaticOptionsAndAfterCommit(t *testing.T) {
 	// ShouldDispatchAfterCommitEventTest (queued listeners after commit)
 	_, d, mem := queuedEvents(t)
 	var pending []func(context.Context)
-	UseAfterCommit(func(ctx context.Context, fn func(context.Context)) { pending = append(pending, fn) })
-	t.Cleanup(func() { UseAfterCommit(nil) })
+	SetAfterCommit(func(ctx context.Context, fn func(context.Context)) { pending = append(pending, fn) })
+	t.Cleanup(func() { SetAfterCommit(nil) })
 	events.ListenHandler[orderShipped](d, staticListener{})
 	ctx := context.Background()
 	if err := events.DispatchTo(ctx, d, orderShipped{OrderID: 1}); err != nil {

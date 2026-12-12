@@ -197,8 +197,8 @@ func (f *Fluent) Filled(keys ...string) bool {
 	return true
 }
 
-// IsNotFilled reports whether every key is blank or missing.
-func (f *Fluent) IsNotFilled(keys ...string) bool {
+// Blank reports whether every key is blank or missing.
+func (f *Fluent) Blank(keys ...string) bool {
 	for _, k := range keys {
 		if !f.isBlank(k) {
 			return false
@@ -207,8 +207,8 @@ func (f *Fluent) IsNotFilled(keys ...string) bool {
 	return true
 }
 
-// AnyFilled reports whether at least one key holds a non-blank value.
-func (f *Fluent) AnyFilled(keys ...string) bool {
+// FilledAny reports whether at least one key holds a non-blank value.
+func (f *Fluent) FilledAny(keys ...string) bool {
 	for _, k := range keys {
 		if !f.isBlank(k) {
 			return true

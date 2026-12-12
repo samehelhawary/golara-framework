@@ -92,7 +92,7 @@ func Register[N Notification](name string) {
 // as *User) as a notifiable of queued notifications: a T notifiable is
 // stored as its model identifier (queue.Model, the source framework's
 // SerializesModels) and loaded again by the worker, which needs
-// queue.UseModels. The name is the type's queue class name.
+// queue.SetModels. The name is the type's queue class name.
 func RegisterNotifiable[T any]() {
 	notifiableTypes.add(&registered{
 		name: typeName(*new(T)),

@@ -76,7 +76,7 @@ func (f *Fluent) Boolean(key string, def bool) bool {
 // "0", "false", "off" and "no" for false. ok is false when the key is
 // missing, blank or holds anything else.
 func (f *Fluent) BooleanStrict(key string) (value, ok bool) {
-	if f.IsNotFilled(key) {
+	if f.Blank(key) {
 		return false, false
 	}
 	return parseBool(f.Get(key))

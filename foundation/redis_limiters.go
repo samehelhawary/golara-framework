@@ -43,5 +43,5 @@ func (a *App) throttle(withRedis bool) *middleware.Throttle {
 // registerRedisLimiters points the queue's WithRedis middleware at the
 // application's Redis connections.
 func (a *App) registerRedisLimiters() {
-	qmw.UseRedis(func(name string) (*redis.Conn, error) { return a.redis.Connection(name) })
+	qmw.SetRedis(func(name string) (*redis.Conn, error) { return a.redis.Connection(name) })
 }

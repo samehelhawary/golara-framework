@@ -875,11 +875,11 @@ func TestDefaultAndContext(t *testing.T) {
 	}
 	v := New(Config{})
 	SetDefault(v)
-	if FromContext(context.Background()) != v || FromContext(nil) != v { //nolint:staticcheck // nil ctx is handled
+	if From(context.Background()) != v || From(nil) != v { //nolint:staticcheck // nil ctx is handled
 		t.Error("FromContext default")
 	}
 	w := New(Config{})
-	if FromContext(WithVite(context.Background(), w)) != w {
+	if From(WithVite(context.Background(), w)) != w {
 		t.Error("FromContext ctx")
 	}
 	eq(t, Nonce(nil), "")         //nolint:staticcheck // nil ctx is handled

@@ -35,9 +35,9 @@ func useRedis(t *testing.T) *redis.Conn {
 	if err != nil {
 		t.Fatal(err)
 	}
-	middleware.UseRedis(func(name string) (*redis.Conn, error) { return rm.Connection(name) })
+	middleware.SetRedis(func(name string) (*redis.Conn, error) { return rm.Connection(name) })
 	t.Cleanup(func() {
-		middleware.UseRedis(nil)
+		middleware.SetRedis(nil)
 		ctx := context.Background()
 		if keys, _ := conn.Keys(ctx, prefix+"*").Result(); len(keys) > 0 {
 			_ = conn.Del(ctx, keys...).Err()
@@ -248,10 +248,10 @@ func TestThrottlesExceptionsWithRedisOptions(t *testing.T) {
 	}
 }
 
-// Without UseRedis, or with a broken connection, the middleware fails
+// Without SetRedis, or with a broken connection, the middleware fails
 // the job with the error.
 func TestWithRedisErrors(t *testing.T) {
-	middleware.UseRedis(nil)
+	middleware.SetRedis(nil)
 	limiter(t, "redis-err", func(context.Context, queue.Handler) []ratelimit.Limit {
 		return []ratelimit.Limit{ratelimit.PerMinute(1)}
 	})
@@ -266,8 +266,8 @@ func TestWithRedisErrors(t *testing.T) {
 
 	cfg, _ := redis.ParseConfig(map[string]any{"default": map[string]any{"host": "127.0.0.1", "port": 1, "max_retries": 0, "timeout": 0.2}})
 	rm := redis.NewManager(cfg)
-	t.Cleanup(func() { _ = rm.Close(); middleware.UseRedis(nil) })
-	middleware.UseRedis(func(name string) (*redis.Conn, error) { return rm.Connection(name) })
+	t.Cleanup(func() { _ = rm.Close(); middleware.SetRedis(nil) })
+	middleware.SetRedis(func(name string) (*redis.Conn, error) { return rm.Connection(name) })
 	for _, mw := range []queue.Middleware{middleware.RateLimitedWithRedis("redis-err"), middleware.ThrottlesExceptionsWithRedis(1, time.Minute)} {
 		h2 := newHarness(t, nil)
 		n := h2.use([]queue.Middleware{mw}, nil)

@@ -226,8 +226,8 @@ func (a Attributes) Filled(keys ...string) bool {
 	return true
 }
 
-// IsNotFilled reports whether every key is blank (or missing).
-func (a Attributes) IsNotFilled(keys ...string) bool {
+// Blank reports whether every key is blank (or missing).
+func (a Attributes) Blank(keys ...string) bool {
 	for _, k := range keys {
 		if !blank(a.Get(k)) {
 			return false
@@ -236,8 +236,8 @@ func (a Attributes) IsNotFilled(keys ...string) bool {
 	return true
 }
 
-// AnyFilled reports whether at least one key is filled.
-func (a Attributes) AnyFilled(keys ...string) bool {
+// FilledAny reports whether at least one key is filled.
+func (a Attributes) FilledAny(keys ...string) bool {
 	for _, k := range keys {
 		if !blank(a.Get(k)) {
 			return true

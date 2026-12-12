@@ -199,7 +199,7 @@ func renderTemplate(ctx context.Context, t Template, with map[string]any) (strin
 	return w.String(), nil
 }
 
-// UseMarkdownExtensions adds goldmark extensions to the Markdown of mail
+// SetMarkdownExtensions adds goldmark extensions to the Markdown of mail
 // (the source framework's mail.markdown.extensions); the table extension
 // is always on.
-func UseMarkdownExtensions(extensions ...goldmark.Extender) { markdown.Use(extensions...) }
+func SetMarkdownExtensions(extensions ...goldmark.Extender) { markdown.Use(extensions...) }

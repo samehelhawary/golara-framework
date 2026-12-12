@@ -18,14 +18,14 @@ type RedisResolver func(name string) (*redis.Conn, error)
 var redisResolver atomic.Pointer[RedisResolver]
 
 // ErrNoRedis is returned by the WithRedis middleware when no Redis
-// connections are set (UseRedis).
-var ErrNoRedis = errors.New("queue middleware: no redis connections: call middleware.UseRedis")
+// connections are set (SetRedis).
+var ErrNoRedis = errors.New("queue middleware: no redis connections: call middleware.SetRedis")
 
-// UseRedis sets where RateLimitedWithRedis and
+// SetRedis sets where RateLimitedWithRedis and
 // ThrottlesExceptionsWithRedis find their connections, as the source
 // framework resolves them from the container. The application sets it
 // at boot; nil unsets it.
-func UseRedis(fn RedisResolver) {
+func SetRedis(fn RedisResolver) {
 	if fn == nil {
 		redisResolver.Store(nil)
 		return

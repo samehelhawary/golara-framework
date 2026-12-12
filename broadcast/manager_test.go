@@ -47,7 +47,7 @@ func newEnv(t *testing.T) *env {
 	}}, WithBus(b))
 	rec := NewRecorder()
 	m.Set("rec", rec)
-	d.UseBroadcast(isBroadcast, m.Queue)
+	d.SetBroadcast(isBroadcast, m.Queue)
 	ctx := events.WithDispatcher(WithManager(context.Background(), m), d)
 	return &env{m: m, rec: rec, queues: qm, bus: b, events: d, ctx: ctx}
 }

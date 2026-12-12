@@ -170,33 +170,33 @@ func TestAttributesFilled(t *testing.T) {
 		"h", HTML(" "), "s", Slot{}, "l", lener(0), "n", 0)
 	eq(t, d.Filled("foo"), true)
 	eq(t, d.Filled("n"), true)
-	eq(t, d.AnyFilled("e1", "e2", "e3", "h", "s", "l"), false)
+	eq(t, d.FilledAny("e1", "e2", "e3", "h", "s", "l"), false)
 }
 
 func TestAttributesIsNotFilled(t *testing.T) {
 	// Source: ViewComponentAttributeBagTest::testIsNotFilled
 	d := AttributesOf("name", "Taylor", "age", "", "city", "0", "whitespace", "   ")
-	eq(t, d.IsNotFilled("name"), false)
-	eq(t, d.IsNotFilled("age"), true)
-	eq(t, d.IsNotFilled("city"), false)
-	eq(t, d.IsNotFilled("whitespace"), true)
-	eq(t, d.IsNotFilled("foo"), true)
-	eq(t, d.IsNotFilled("name", "email"), false)
-	eq(t, d.IsNotFilled("foo", "age"), true)
-	eq(t, d.IsNotFilled("age", "whitespace"), true)
-	eq(t, d.IsNotFilled("age", "city"), false)
+	eq(t, d.Blank("name"), false)
+	eq(t, d.Blank("age"), true)
+	eq(t, d.Blank("city"), false)
+	eq(t, d.Blank("whitespace"), true)
+	eq(t, d.Blank("foo"), true)
+	eq(t, d.Blank("name", "email"), false)
+	eq(t, d.Blank("foo", "age"), true)
+	eq(t, d.Blank("age", "whitespace"), true)
+	eq(t, d.Blank("age", "city"), false)
 }
 
 func TestAttributesAnyFilled(t *testing.T) {
 	// Source: ViewComponentAttributeBagTest::testAnyFilled
 	d := AttributesOf("name", "Taylor", "age", "", "city", "   ")
-	eq(t, d.AnyFilled("name"), true)
-	eq(t, d.AnyFilled("age"), false)
-	eq(t, d.AnyFilled("foo"), false)
-	eq(t, d.AnyFilled("age", "name"), true)
-	eq(t, d.AnyFilled("foo", "name"), true)
-	eq(t, d.AnyFilled("age", "city"), false)
-	eq(t, d.AnyFilled("foo", "bar"), false)
+	eq(t, d.FilledAny("name"), true)
+	eq(t, d.FilledAny("age"), false)
+	eq(t, d.FilledAny("foo"), false)
+	eq(t, d.FilledAny("age", "name"), true)
+	eq(t, d.FilledAny("foo", "name"), true)
+	eq(t, d.FilledAny("age", "city"), false)
+	eq(t, d.FilledAny("foo", "bar"), false)
 }
 
 func TestAttributesString(t *testing.T) {
@@ -285,9 +285,9 @@ func TestAttributesNullValues(t *testing.T) {
 	eq(t, d.HasAny("city"), true)
 	eq(t, d.Missing("city"), false)
 	eq(t, d.Filled("city"), false)
-	eq(t, d.IsNotFilled("city"), true)
-	eq(t, d.AnyFilled("city"), false)
-	eq(t, d.AnyFilled("city", "name"), true)
+	eq(t, d.Blank("city"), true)
+	eq(t, d.FilledAny("city"), false)
+	eq(t, d.FilledAny("city", "name"), true)
 	eq(t, d.String("city"), "")
 	eq(t, d.Boolean("city"), false)
 	eq(t, d.Integer("city"), 0)

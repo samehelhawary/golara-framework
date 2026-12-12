@@ -215,7 +215,8 @@ var defaultVite atomic.Pointer[Vite]
 // SetDefault sets the Vite used when a context carries none. Call it at
 // boot; it is process-wide, so tests relying on it must not run in
 // parallel.
-func SetDefault(v *Vite) { defaultVite.Store(v) }
+// It returns the previous default, so a test can put it back.
+func SetDefault(v *Vite) *Vite { return defaultVite.Swap(v) }
 
 // Default returns the default Vite, a New(Config{}) until SetDefault.
 func Default() *Vite {
@@ -234,8 +235,8 @@ func WithVite(ctx context.Context, v *Vite) context.Context {
 	return context.WithValue(ctx, ctxKey{}, v)
 }
 
-// FromContext returns the Vite of ctx, else the default.
-func FromContext(ctx context.Context) *Vite {
+// From returns the Vite of ctx, else the default.
+func From(ctx context.Context) *Vite {
 	if ctx != nil {
 		if v, ok := ctx.Value(ctxKey{}).(*Vite); ok && v != nil {
 			return v

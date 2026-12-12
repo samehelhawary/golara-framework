@@ -9,7 +9,7 @@ import (
 
 // URLs generates URLs for views: the source framework's url(), route()
 // and asset() helpers. The application installs the router's URL
-// generator with [UseURLs] when it boots; katana does not import routing.
+// generator with [SetURLs] when it boots; katana does not import routing.
 type URLs interface {
 	// Route returns the URL of the named route.
 	Route(w *Writer, name string, params ...any) (string, error)
@@ -24,9 +24,9 @@ type urlsBox struct{ u URLs }
 
 var defaultURLs atomic.Pointer[urlsBox]
 
-// UseURLs sets the URL generator views use. The application calls it
+// SetURLs sets the URL generator views use. The application calls it
 // when it boots.
-func UseURLs(u URLs) { defaultURLs.Store(&urlsBox{u}) }
+func SetURLs(u URLs) { defaultURLs.Store(&urlsBox{u}) }
 
 func urls() URLs {
 	if b := defaultURLs.Load(); b != nil {
@@ -38,7 +38,7 @@ func urls() URLs {
 // ErrNoURLs is the error route() fails a render with when no URL
 // generator is installed: the view is rendered without a booted
 // application.
-var ErrNoURLs = errors.New("katana: no URL generator: boot the application or call katana.UseURLs")
+var ErrNoURLs = errors.New("katana: no URL generator: boot the application or call katana.SetURLs")
 
 // Route returns the URL of the named route, failing the render when
 // there is no such route (the source framework's route() helper; the
@@ -88,9 +88,9 @@ type configBox struct{ fn ConfigFunc }
 
 var defaultConfig atomic.Pointer[configBox]
 
-// UseConfig sets how views read configuration values; the foundation
+// SetConfig sets how views read configuration values; the foundation
 // package installs the application's configuration.
-func UseConfig(fn ConfigFunc) { defaultConfig.Store(&configBox{fn}) }
+func SetConfig(fn ConfigFunc) { defaultConfig.Store(&configBox{fn}) }
 
 // Config returns the configuration value for key (dot notation), or def
 // (nil without one) when it is not set: the source framework's config()

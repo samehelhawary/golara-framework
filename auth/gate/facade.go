@@ -13,11 +13,12 @@ func init() { def.Store(New()) }
 
 // SetDefault makes g the default gate of the package functions; the application
 // sets it at boot. It is process-wide: not for parallel tests.
-func SetDefault(g *Gate) {
+// It returns the previous default, so a test can put it back.
+func SetDefault(g *Gate) *Gate {
 	if g == nil {
 		g = New()
 	}
-	def.Store(g)
+	return def.Swap(g)
 }
 
 // Default returns the default gate.

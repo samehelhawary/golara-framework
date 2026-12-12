@@ -162,7 +162,7 @@ func TestThrottleUsingLimiterResolveErrorReports(t *testing.T) {
 	h := NewHandler(rec)
 	ThrottleUsing(h, func(context.Context, error) Throttle { return PerDay(1) })
 	resolved := false
-	h.UseRateLimiter(func() (RateLimiter, error) {
+	h.SetRateLimiter(func() (RateLimiter, error) {
 		resolved = true
 		return nil, stderrors.New("Error resolving rate limiter.")
 	})
@@ -178,7 +178,7 @@ func TestThrottleUsingLimiterErrorReports(t *testing.T) {
 	h := NewHandler(rec)
 	ThrottleUsing(h, func(context.Context, error) Throttle { return PerDay(1) })
 	l := &countingLimiter{err: stderrors.New("Unable to connect to Redis.")}
-	h.UseRateLimiter(func() (RateLimiter, error) { return l, nil })
+	h.SetRateLimiter(func() (RateLimiter, error) { return l, nil })
 	h.Report(context.Background(), stderrors.New("Something in the app went wrong."))
 	if l.attempted != 1 || rec.count() != 1 {
 		t.Fatalf("attempted=%d reported=%d", l.attempted, rec.count())
@@ -192,7 +192,7 @@ func TestThrottleUsingRateLimits(t *testing.T) {
 	ThrottleUsing(h, func(context.Context, error) Throttle { return PerMinute(7) })
 	clock := &fakeClock{now: time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)}
 	l := &countingLimiter{inner: memoryLimiterAt(clock)}
-	h.UseRateLimiter(func() (RateLimiter, error) { return l, nil })
+	h.SetRateLimiter(func() (RateLimiter, error) { return l, nil })
 	err := func(int) error { return stderrors.New("Something in the app went wrong.") }
 
 	reportN(h, 100, err)
@@ -217,7 +217,7 @@ func TestThrottleUsingRateLimitBoundary(t *testing.T) {
 	ThrottleUsing(h, func(context.Context, error) Throttle { return PerMinute(1) })
 	clock := &fakeClock{}
 	l := &countingLimiter{inner: memoryLimiterAt(clock)}
-	h.UseRateLimiter(func() (RateLimiter, error) { return l, nil })
+	h.SetRateLimiter(func() (RateLimiter, error) { return l, nil })
 	at := func(s string) {
 		tm, err := time.Parse("2006-01-02 15:04:05.000", s)
 		if err != nil {
@@ -246,7 +246,7 @@ func TestThrottleKeys(t *testing.T) {
 	h := NewHandler(&recorder{})
 	h.HashThrottleKeys(false)
 	l := &countingLimiter{inner: memoryLimiterAt(&fakeClock{})}
-	h.UseRateLimiter(func() (RateLimiter, error) { return l, nil })
+	h.SetRateLimiter(func() (RateLimiter, error) { return l, nil })
 	ThrottleUsing(h, func(context.Context, *runtimeErr) Throttle { return PerHour(1).By("custom") })
 	ThrottleUsing(h, func(context.Context, error) Throttle { return PerSecond(1) })
 	h.Report(context.Background(), &runtimeErr{"x"})
@@ -257,7 +257,7 @@ func TestThrottleKeys(t *testing.T) {
 	}
 }
 
-// Without UseRateLimiter, limits are counted in memory.
+// Without SetRateLimiter, limits are counted in memory.
 func TestThrottleUsingDefaultLimiter(t *testing.T) {
 	rec := &recorder{}
 	h := NewHandler(rec)

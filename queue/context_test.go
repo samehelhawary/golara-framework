@@ -195,7 +195,7 @@ func TestContextHydrateNull(t *testing.T) {
 }
 
 func TestContextPayloadErrors(t *testing.T) {
-	UseModels(nil)
+	SetModels(nil)
 	ctx := ctxdata.Add(context.Background(), "model", Model(&fakeUser{ID: 1}))
 	if _, err := ContextPayload(ctx, "", "", nil); !errors.Is(err, ErrNoModelStore) {
 		t.Errorf("visible: %v", err)

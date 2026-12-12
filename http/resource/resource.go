@@ -32,9 +32,9 @@ func Wrap(key string) {
 // set its own (JsonResource::withoutWrapping).
 func WithoutWrapping() { Wrap("") }
 
-// ForceWrapping wraps the data even when it already has the wrapper key
+// ForceWrap wraps the data even when it already has the wrapper key
 // (JsonResource::$forceWrapping).
-func ForceWrapping(on bool) {
+func ForceWrap(on bool) {
 	wrapMu.Lock()
 	forceWrap = on
 	wrapMu.Unlock()

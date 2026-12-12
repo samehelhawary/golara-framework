@@ -150,7 +150,7 @@ func TestFromStorage(t *testing.T) {
 	if _, err := img.ToBytes(ctx); !errors.Is(err, ErrNoDisks) {
 		t.Errorf("no disks err = %v", err)
 	}
-	m.UseDisks(func(_ context.Context, name string) (Disk, error) {
+	m.SetDisks(func(_ context.Context, name string) (Disk, error) {
 		if name != "s3" {
 			return nil, errNotFound
 		}
@@ -210,7 +210,7 @@ func TestPackageFunctions(t *testing.T) {
 	if err := os.WriteFile(path, src, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	m.UseDisks(func(context.Context, string) (Disk, error) {
+	m.SetDisks(func(context.Context, string) (Disk, error) {
 		d := newMemDisk()
 		d.files["a.jpg"] = src
 		return d, nil

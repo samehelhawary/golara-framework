@@ -24,7 +24,7 @@ func isBroadcastable(ev any) bool { _, ok := ev.(broadcastable); return ok }
 func TestUseBroadcast(t *testing.T) {
 	d := New()
 	var order []string
-	d.UseBroadcast(isBroadcastable, func(_ context.Context, ev any) error {
+	d.SetBroadcast(isBroadcastable, func(_ context.Context, ev any) error {
 		order = append(order, "broadcast")
 		return nil
 	})
@@ -60,13 +60,13 @@ func TestUseBroadcast(t *testing.T) {
 	// An error stops the dispatch.
 	order = nil
 	boom := errors.New("boom")
-	d.UseBroadcast(isBroadcastable, func(context.Context, any) error { return boom })
+	d.SetBroadcast(isBroadcastable, func(context.Context, any) error { return boom })
 	if err := DispatchTo(ctx, d, shippedBroadcast{1}); !errors.Is(err, boom) || len(order) != 0 {
 		t.Errorf("err = %v order = %v", err, order)
 	}
 
 	// Removed.
-	d.UseBroadcast(nil, nil)
+	d.SetBroadcast(nil, nil)
 	if err := DispatchTo(ctx, d, shippedBroadcast{1}); err != nil || len(order) != 1 {
 		t.Errorf("removed: err = %v order = %v", err, order)
 	}
@@ -77,7 +77,7 @@ func TestUseBroadcast(t *testing.T) {
 func TestUseBroadcastFaked(t *testing.T) {
 	d := New()
 	n := 0
-	d.UseBroadcast(isBroadcastable, func(context.Context, any) error { n++; return nil })
+	d.SetBroadcast(isBroadcastable, func(context.Context, any) error { n++; return nil })
 	Fake(t, d)
 	if err := DispatchTo(ctx, d, shippedBroadcast{1}); err != nil || n != 0 {
 		t.Errorf("faked: err = %v broadcasts = %d", err, n)
@@ -87,7 +87,7 @@ func TestUseBroadcastFaked(t *testing.T) {
 // The hook keeps the typed fast path of events that are not broadcast.
 func BenchmarkEventDispatchWithBroadcast(b *testing.B) {
 	d := New()
-	d.UseBroadcast(isBroadcastable, func(context.Context, any) error { return nil })
+	d.SetBroadcast(isBroadcastable, func(context.Context, any) error { return nil })
 	Listen(d, func(context.Context, orderShipped) error { return nil })
 	e := orderShipped{1}
 	b.ReportAllocs()

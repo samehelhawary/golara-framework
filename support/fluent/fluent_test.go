@@ -262,38 +262,38 @@ func TestFilled(t *testing.T) {
 // Source: SupportFluentTest::testIsNotFilledMethod
 func TestIsNotFilled(t *testing.T) {
 	f := fluent.New(M{"name": "Taylor", "age": "", "city": "0", "whitespace": "   "})
-	falsy(t, "name", f.IsNotFilled("name"))
-	truthy(t, "age", f.IsNotFilled("age"))
-	falsy(t, "city", f.IsNotFilled("city"))
-	truthy(t, "whitespace", f.IsNotFilled("whitespace"))
-	truthy(t, "foo", f.IsNotFilled("foo"))
-	falsy(t, "name,email", f.IsNotFilled("name", "email"))
-	truthy(t, "foo,age", f.IsNotFilled("foo", "age"))
-	truthy(t, "age,whitespace", f.IsNotFilled("age", "whitespace"))
-	falsy(t, "age,city", f.IsNotFilled("age", "city"))
+	falsy(t, "name", f.Blank("name"))
+	truthy(t, "age", f.Blank("age"))
+	falsy(t, "city", f.Blank("city"))
+	truthy(t, "whitespace", f.Blank("whitespace"))
+	truthy(t, "foo", f.Blank("foo"))
+	falsy(t, "name,email", f.Blank("name", "email"))
+	truthy(t, "foo,age", f.Blank("foo", "age"))
+	truthy(t, "age,whitespace", f.Blank("age", "whitespace"))
+	falsy(t, "age,city", f.Blank("age", "city"))
 
 	f = fluent.New(M{"foo": M{"0": "bar", "baz": "0", "bax": ""}})
-	falsy(t, "foo", f.IsNotFilled("foo"))
-	falsy(t, "foo.baz", f.IsNotFilled("foo.baz"))
-	truthy(t, "foo.bar", f.IsNotFilled("foo.bar"))
-	truthy(t, "foo.bax", f.IsNotFilled("foo.bax"))
+	falsy(t, "foo", f.Blank("foo"))
+	falsy(t, "foo.baz", f.Blank("foo.baz"))
+	truthy(t, "foo.bar", f.Blank("foo.bar"))
+	truthy(t, "foo.bax", f.Blank("foo.bax"))
 }
 
 // Source: SupportFluentTest::testAnyFilledMethod
 func TestAnyFilled(t *testing.T) {
 	f := fluent.New(M{"name": "Taylor", "age": "", "city": "   "})
-	truthy(t, "name", f.AnyFilled("name"))
-	falsy(t, "age", f.AnyFilled("age"))
-	falsy(t, "foo", f.AnyFilled("foo"))
-	truthy(t, "age,name", f.AnyFilled("age", "name"))
-	truthy(t, "foo,name", f.AnyFilled("foo", "name"))
-	falsy(t, "age,city", f.AnyFilled("age", "city"))
-	falsy(t, "foo,bar", f.AnyFilled("foo", "bar"))
+	truthy(t, "name", f.FilledAny("name"))
+	falsy(t, "age", f.FilledAny("age"))
+	falsy(t, "foo", f.FilledAny("foo"))
+	truthy(t, "age,name", f.FilledAny("age", "name"))
+	truthy(t, "foo,name", f.FilledAny("foo", "name"))
+	falsy(t, "age,city", f.FilledAny("age", "city"))
+	falsy(t, "foo,bar", f.FilledAny("foo", "bar"))
 
 	f = fluent.New(M{"foo": M{"bar": "", "baz": "baz"}})
-	truthy(t, "foo", f.AnyFilled("foo"))
-	truthy(t, "foo.bar,foo.baz", f.AnyFilled("foo.bar", "foo.baz"))
-	falsy(t, "foo.bar", f.AnyFilled("foo.bar"))
+	truthy(t, "foo", f.FilledAny("foo"))
+	truthy(t, "foo.bar,foo.baz", f.FilledAny("foo.bar", "foo.baz"))
+	falsy(t, "foo.bar", f.FilledAny("foo.bar"))
 }
 
 // Source: SupportFluentTest::testWhenFilledMethod
@@ -621,9 +621,9 @@ func TestNullValues(t *testing.T) {
 	truthy(t, "hasAny", f.HasAny("city"))
 	falsy(t, "missing", f.Missing("city"))
 	falsy(t, "filled", f.Filled("city"))
-	truthy(t, "isNotFilled", f.IsNotFilled("city"))
-	falsy(t, "anyFilled", f.AnyFilled("city"))
-	truthy(t, "anyFilled2", f.AnyFilled("city", "name"))
+	truthy(t, "isNotFilled", f.Blank("city"))
+	falsy(t, "anyFilled", f.FilledAny("city"))
+	truthy(t, "anyFilled2", f.FilledAny("city", "name"))
 
 	var city any = "unset"
 	missing, filled := false, false

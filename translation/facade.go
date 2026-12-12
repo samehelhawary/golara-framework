@@ -10,7 +10,8 @@ var defaultTranslator atomic.Pointer[Translator]
 // SetDefault sets the translator used by the package-level functions. The
 // application sets it at boot; tests that change it must not run in
 // parallel.
-func SetDefault(t *Translator) { defaultTranslator.Store(t) }
+// It returns the previous default, so a test can put it back.
+func SetDefault(t *Translator) *Translator { return defaultTranslator.Swap(t) }
 
 // Default returns the default translator, or nil.
 func Default() *Translator { return defaultTranslator.Load() }

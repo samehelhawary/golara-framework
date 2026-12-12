@@ -124,9 +124,9 @@ func (g *Gate) ReportErrorsUsing(fn func(ctx context.Context, err error)) *Gate 
 	return g
 }
 
-// UseEvents sets the dispatcher Evaluated is sent to; without one
+// SetEvents sets the dispatcher Evaluated is sent to; without one
 // the dispatcher in the context, else the default one, is used.
-func (g *Gate) UseEvents(d *events.Dispatcher) *Gate {
+func (g *Gate) SetEvents(d *events.Dispatcher) *Gate {
 	g.reg.mu.Lock()
 	g.reg.events = d
 	g.reg.mu.Unlock()

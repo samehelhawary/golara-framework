@@ -130,7 +130,7 @@ func (meta *Meta[T]) queueConnection() string {
 }
 
 // QueueModels returns the model store of queued model references; the
-// application installs it with queue.UseModels. Its methods take the
+// application installs it with queue.SetModels. Its methods take the
 // registry key of a model type T (a typed nil T) and work with T and
 // []T values.
 func QueueModels() ModelStore { return ModelStore{} }

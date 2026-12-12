@@ -13,8 +13,8 @@ import (
 // application (mail and notification views), and read config() from that
 // application's configuration.
 func init() {
-	katana.UseURLs(viewURLs{})
-	katana.UseConfig(func(ctx context.Context, key string) (any, bool) {
+	katana.SetURLs(viewURLs{})
+	katana.SetConfig(func(ctx context.Context, key string) (any, bool) {
 		a := FromContext(ctx)
 		if a == nil || a.config == nil || !a.config.Has(key) {
 			return nil, false

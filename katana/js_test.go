@@ -15,7 +15,7 @@ func U(s string) string { return strings.ReplaceAll(s, "#", `\`+"u") }
 
 func jsOf(t *testing.T, v any, flags ...JSONFlag) string {
 	t.Helper()
-	h, err := Js(v, flags...)
+	h, err := JSFrom(v, flags...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func (htmlJSON) ToHTML() HTML { return "<p>Hello, World!</p>" }
 
 type jsSelf struct{}
 
-func (jsSelf) ToJs() HTML { return "window.x" }
+func (jsSelf) ToJS() HTML { return "window.x" }
 
 type color string
 
@@ -94,7 +94,7 @@ func TestJsMarshalers(t *testing.T) {
 	d := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	eq(t, jsOf(t, d), U(`JSON.parse('#00222026-01-02T03:04:05Z#0022')`))
 	eq(t, jsOf(t, []int{1, 2}, JSONPretty), `JSON.parse('[\n    1,\n    2\n]')`)
-	if _, err := Js(func() {}); err == nil {
+	if _, err := JSFrom(func() {}); err == nil {
 		t.Error("a func encodes")
 	}
 }

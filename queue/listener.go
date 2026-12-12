@@ -217,7 +217,7 @@ func listenerOf(l any) (*listenerType, bool) {
 // CallQueuedListener job (the source framework's queueHandler): on the
 // listener's connection and queue, with its delay and options. A
 // listener whose ShouldQueueEvent returns false is skipped. The
-// application installs it on its event dispatcher (Dispatcher.UseQueue).
+// application installs it on its event dispatcher (Dispatcher.SetQueue).
 func (m *Manager) QueueListener(ctx context.Context, listener, event any) error {
 	t, ok := listenerOf(listener)
 	if !ok {

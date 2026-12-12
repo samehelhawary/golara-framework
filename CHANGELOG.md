@@ -55,6 +55,36 @@ deprecated name is reported (SA1019) with its replacement. Then:
 - `strata.WasRecentlyCreated` also reads a model held as an interface
   (`any`), and is false for a nil pointer or a value that is not a model.
 
+One rule for package defaults: every `SetDefault` returns the previous
+value (`auth`, `gate`, `broadcast`, `bus`, `events`, `filesystem`, `image`,
+`log`, `mail`, `notify`, `translation` and `vite` returned nothing before).
+Code that ignores the result is unaffected.
+
+Renamed for consistency:
+
+- The hooks that install something are `Set…`, not `Use…`:
+  `gate.Gate.SetEvents`, `bus.Dispatcher.SetBatchRepository`,
+  `concurrency.SetDeferrer`, `errors.Handler.SetRateLimiter`,
+  `events.SetAfterCommit`, `events.Dispatcher.SetQueue` and `SetBroadcast`,
+  `queue.SetAfterCommit` and `SetModels`, `queue/middleware.SetRedis`,
+  `image.Manager.SetDisks`, `mail.SetMarkdownExtensions`, and katana's
+  `SetURLs`, `SetConfig`, `SetAuth`, `SetEnvironment` and `SetResolver`.
+  The builder methods and options that keep `Use…` are unchanged
+  (`UseIndex`, `UseWriteConnection`, `UseCurrent`, `foundation.UseBasePath`
+  and the other path options, `pagination.UseTailwind`/`UseBootstrap…`,
+  `number.UseLocale`/`UseCurrency`, `CacheMutex.UseStore`,
+  `Schedule.UseCache`, `vite.UseCSPNonce`).
+- `IsNotFilled` is `Blank` and `AnyFilled` is `FilledAny` on
+  `fluent.Fluent`, `katana.Attributes` and `console.Input`, as on
+  `http.Ctx`.
+- `katana.Js` is `katana.JSFrom`; the `Jser` interface is `JSer` and its
+  method `ToJS`.
+- `resource.SetMaxRelationshipDepth(n)` sets the depth and
+  `resource.MaxRelationshipDepth()` reads it (they were
+  `MaxRelationshipDepth(n)` and `RelationshipDepth()`).
+- `resource.ForceWrapping` is `resource.ForceWrap`, as the method is.
+- `vite.FromContext` is `vite.From`.
+
 Signatures that could not grow after 1.0:
 
 - `pagination.NewLengthAware`, `NewSimple` and `NewCursorPaginator` take

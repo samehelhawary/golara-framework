@@ -39,7 +39,7 @@ func (a *App) extendMaintenance(m *manager.Manager[maintenance.Mode]) {
 // later, so it is resolved on use).
 func (a *App) registerCacheLeftovers() {
 	if a.handler != nil {
-		a.handler.UseRateLimiter(func() (golaraerrors.RateLimiter, error) {
+		a.handler.SetRateLimiter(func() (golaraerrors.RateLimiter, error) {
 			if a.limiter == nil {
 				return nil, errNoCache
 			}

@@ -10,7 +10,7 @@ import (
 // the response or command when ctx collects deferred work, on the bounded
 // worker pool, with errors and panics reported.
 func init() {
-	concurrency.UseDeferrer(func(ctx context.Context, task func(ctx context.Context) error) bool {
+	concurrency.SetDeferrer(func(ctx context.Context, task func(ctx context.Context) error) bool {
 		a := FromContext(ctx)
 		if a == nil {
 			a = Default()

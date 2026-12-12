@@ -279,7 +279,7 @@ func runLoad(t *testing.T, ls loadSetup) {
 		ls.extend(m)
 	}
 	d := bus.New(m)
-	d.UseBatchRepository(bus.NewMemoryBatchRepository())
+	d.SetBatchRepository(bus.NewMemoryBatchRepository())
 	ctx := context.Background()
 	c, err := m.Connection()
 	if err != nil {

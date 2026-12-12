@@ -240,8 +240,8 @@ func TestBulk(t *testing.T) {
 // Source: QueueConnectionTest (after-commit dispatches)
 func TestCommitOptions(t *testing.T) {
 	var pending []func(context.Context)
-	queue.UseAfterCommit(func(_ context.Context, fn func(context.Context)) { pending = append(pending, fn) })
-	t.Cleanup(func() { queue.UseAfterCommit(nil) })
+	queue.SetAfterCommit(func(_ context.Context, fn func(context.Context)) { pending = append(pending, fn) })
+	t.Cleanup(func() { queue.SetAfterCommit(nil) })
 	d, m, _ := setup(t)
 	ctx := context.Background()
 	_ = d.Dispatch(ctx, note{}, AfterCommit())

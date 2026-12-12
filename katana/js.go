@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 )
 
-// JSONFlag changes how [JSON] and [Js] encode, as the PHP json_encode
+// JSONFlag changes how [JSON] and [JSFrom] encode, as the PHP json_encode
 // flags the source framework's @json and Js::from accept.
 type JSONFlag uint16
 
@@ -40,7 +40,7 @@ const (
 	JSONHex = JSONHexTag | JSONHexApos | JSONHexQuot | JSONHexAmp
 )
 
-// jsRequired are the flags Js always adds (Js::REQUIRED_FLAGS).
+// jsRequired are the flags JSFrom always adds (Js::REQUIRED_FLAGS).
 const jsRequired = JSONHex | JSONUnescapedUnicode
 
 // JSON writes v as JSON for an HTML page (@json): <, >, &, ' and " in
@@ -64,26 +64,26 @@ func JSON(w *Writer, v any, flags ...JSONFlag) {
 	w.buf = append(w.buf, b...)
 }
 
-// Jser is implemented by values that convert themselves to a JavaScript
-// expression for [Js] (the source framework's Js instances passed to
+// JSer is implemented by values that convert themselves to a JavaScript
+// expression for [JSFrom] (the source framework's Js instances passed to
 // Js::from).
-type Jser interface {
-	ToJs() HTML
+type JSer interface {
+	ToJS() HTML
 }
 
-// Js returns v as a JavaScript expression safe in an HTML page
+// JSFrom returns v as a JavaScript expression safe in an HTML page
 // (Js::from): strings, numbers, bools and nil as literals, other values
-// as JSON.parse('…') of their JSON, HTML-escaped; values with a ToJs()
+// as JSON.parse('…') of their JSON, HTML-escaped; values with a ToJS()
 // HTML method convert themselves. Htmlable values that do not marshal
 // themselves to JSON are their HTML, as a string. flags are added to the
-// hex flags and [JSONUnescapedUnicode], which Js always uses.
-func Js(v any, flags ...JSONFlag) (HTML, error) {
+// hex flags and [JSONUnescapedUnicode], which JSFrom always uses.
+func JSFrom(v any, flags ...JSONFlag) (HTML, error) {
 	f := jsRequired
 	for _, x := range flags {
 		f |= x
 	}
-	if j, ok := v.(Jser); ok {
-		return j.ToJs(), nil
+	if j, ok := v.(JSer); ok {
+		return j.ToJS(), nil
 	}
 	marshals := false
 	switch x := v.(type) {
@@ -109,9 +109,9 @@ func Js(v any, flags ...JSONFlag) (HTML, error) {
 	return HTML("JSON.parse('" + string(quoted[1:len(quoted)-1]) + "')"), nil
 }
 
-// JS writes Js(v, flags...) (@js); an encoding error fails the render.
+// JS writes JSFrom(v, flags...) (@js); an encoding error fails the render.
 func JS(w *Writer, v any, flags ...JSONFlag) {
-	h, err := Js(v, flags...)
+	h, err := JSFrom(v, flags...)
 	if err != nil {
 		w.Fail(err)
 		return

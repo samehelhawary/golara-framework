@@ -35,8 +35,8 @@ func memoryConn(t *testing.T) *database.Connection {
 }
 
 func useDatabaseCommits(t *testing.T) {
-	UseAfterCommit(database.AfterCommit)
-	t.Cleanup(func() { UseAfterCommit(nil) })
+	SetAfterCommit(database.AfterCommit)
+	t.Cleanup(func() { SetAfterCommit(nil) })
 }
 
 var errRollback = errors.New("rollback")

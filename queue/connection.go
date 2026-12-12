@@ -95,10 +95,10 @@ func KeyFor[J Handler]() any { return keyOf[J]() }
 // afterCommitHook runs fn after the transaction in ctx commits.
 var afterCommitHook atomic.Pointer[func(ctx context.Context, fn func(ctx context.Context))]
 
-// UseAfterCommit installs the transaction hook for after-commit jobs; the
+// SetAfterCommit installs the transaction hook for after-commit jobs; the
 // application installs database.AfterCommit. Without it they are pushed
 // at once. It is process-wide: not for parallel tests.
-func UseAfterCommit(fn func(ctx context.Context, fn func(ctx context.Context))) {
+func SetAfterCommit(fn func(ctx context.Context, fn func(ctx context.Context))) {
 	if fn == nil {
 		afterCommitHook.Store(nil)
 		return
