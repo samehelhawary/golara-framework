@@ -423,7 +423,7 @@ func myCurrentTime(col *ColumnDefinition, typ string) string {
 	if col.UseCurrentValue {
 		col.DefaultValue = database.Raw(current)
 	}
-	if col.UseCurrentOnUpd {
+	if col.UseCurrentOnUpdateValue {
 		col.Set("onUpdate", database.Raw(current))
 	}
 	if p > 0 {

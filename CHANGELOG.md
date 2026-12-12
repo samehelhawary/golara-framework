@@ -21,6 +21,13 @@ deprecated name is reported (SA1019) with its replacement. Then:
   request that still has the bool form is refused with an error that
   names the method (a 500), never let through.
 
+The compatibility promise from 1.0 on covers the exported API with one
+exception: the surface that only generated code calls, which is the
+package `database/strata/genapi` and the accessor fields of `strata.Meta`
+(`AppendJSON`, `Ptr`, `Value`, `Model`, `New`, `Copy`, `NewN`). A minor
+release may change it together with the generator, so run `golara gen
+models` again after every framework upgrade.
+
 ### Fixed
 
 - Strata models that implement `strata.BroadcastsEvents` never broadcast:
@@ -84,6 +91,19 @@ Renamed for consistency:
   `MaxRelationshipDepth(n)` and `RelationshipDepth()`).
 - `resource.ForceWrapping` is `resource.ForceWrap`, as the method is.
 - `vite.FromContext` is `vite.From`.
+
+Exported fields and getters that exposed state:
+
+- `client.Batch`: `TotalRequests`, `PendingRequests` and `FailedRequests`
+  are methods, not writable fields.
+- `filesystem.Adapter.Config()` and `Manager.DiskConfig(name)` return
+  copies.
+- `fluent.Fluent`: `All()`, `ToArray()` and `Array()` return copies;
+  `Attributes()` is the one accessor that returns the underlying map.
+- `schema.ColumnDefinition`: the fields `UseCurrentOnUpd` and
+  `IndexFlagValue` are `UseCurrentOnUpdateValue` and `IndexFlag`.
+  `query.Clauses`: `HasUnionLim` and `HasUnionOff` are `HasUnionLimit`
+  and `HasUnionOffset`. Only a custom grammar reads these.
 
 Signatures that could not grow after 1.0:
 

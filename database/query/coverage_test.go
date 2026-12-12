@@ -185,7 +185,7 @@ func TestCloneWithoutEveryProperty(t *testing.T) {
 		"havings", "orders", "limit", "groupLimit", "offset", "unions", "unionLimit", "unionOffset", "unionOrders", "lock")
 	q := c.q
 	if q.Columns != nil || q.Distinct || q.From != nil || q.Joins != nil || q.Wheres != nil || q.Groups != nil ||
-		q.Havings != nil || q.Orders != nil || q.HasLimit || q.HasOffset || q.Unions != nil || q.HasUnionLim || q.Lock.Set {
+		q.Havings != nil || q.Orders != nil || q.HasLimit || q.HasOffset || q.Unions != nil || q.HasUnionLimit || q.Lock.Set {
 		t.Fatalf("CloneWithout left state: %+v", q)
 	}
 	if b.q.From == nil || b.q.Wheres == nil {

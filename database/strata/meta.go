@@ -41,8 +41,10 @@ const (
 // generated accessors the runtime uses to scan, insert and update it.
 // "golara gen models" writes it, and applications read it through MetaOf;
 // they do not build one. The accessor fields (AppendJSON, Ptr, Value,
-// Model, New, Copy, NewN) are for generated code and may change with the
-// generator.
+// Model, New, Copy, NewN) are for generated code and for the framework's
+// own packages. They are outside the compatibility promise of the 1.x
+// API: a minor release may change them together with the generator, so
+// run "golara gen models" again after upgrading.
 type Meta[T any] struct {
 	// Name is the Go type name ("User"); it names the model in errors.
 	Name string

@@ -97,30 +97,30 @@ type Lock struct {
 // Clauses holds the parts of a query. Grammars read it; builder methods
 // write it. Nil slices mean "not set".
 type Clauses struct {
-	Aggregate   *Aggregate
-	Columns     []any
-	Distinct    bool
-	DistinctOn  []any
-	From        any // string, Expression or nil
-	IndexHint   *IndexHint
-	Joins       []*JoinClause
-	Wheres      []Where
-	Groups      []any
-	Havings     []Having
-	Orders      []Order
-	Limit       int
-	HasLimit    bool
-	GroupLimit  *GroupLimit
-	Offset      int
-	HasOffset   bool
-	Unions      []Union
-	UnionLimit  int
-	HasUnionLim bool
-	UnionOffset int
-	HasUnionOff bool
-	UnionOrders []Order
-	Lock        Lock
-	Timeout     int // seconds; 0 means none
+	Aggregate      *Aggregate
+	Columns        []any
+	Distinct       bool
+	DistinctOn     []any
+	From           any // string, Expression or nil
+	IndexHint      *IndexHint
+	Joins          []*JoinClause
+	Wheres         []Where
+	Groups         []any
+	Havings        []Having
+	Orders         []Order
+	Limit          int
+	HasLimit       bool
+	GroupLimit     *GroupLimit
+	Offset         int
+	HasOffset      bool
+	Unions         []Union
+	UnionLimit     int
+	HasUnionLimit  bool
+	UnionOffset    int
+	HasUnionOffset bool
+	UnionOrders    []Order
+	Lock           Lock
+	Timeout        int // seconds; 0 means none
 }
 
 // joinInfo marks a builder as the condition list of a join.
@@ -320,9 +320,9 @@ func (b *Builder) CloneWithout(properties ...string) *Builder {
 		case "unions":
 			c.q.Unions = nil
 		case "unionLimit":
-			c.q.UnionLimit, c.q.HasUnionLim = 0, false
+			c.q.UnionLimit, c.q.HasUnionLimit = 0, false
 		case "unionOffset":
-			c.q.UnionOffset, c.q.HasUnionOff = 0, false
+			c.q.UnionOffset, c.q.HasUnionOffset = 0, false
 		case "unionOrders":
 			c.q.UnionOrders = nil
 		case "lock":
@@ -643,7 +643,7 @@ func (b *Builder) UseWriteConnection() *Builder {
 // and whether one is set.
 func (b *Builder) GetLimit() (int, bool) {
 	if len(b.q.Unions) > 0 {
-		return b.q.UnionLimit, b.q.HasUnionLim
+		return b.q.UnionLimit, b.q.HasUnionLimit
 	}
 	return b.q.Limit, b.q.HasLimit
 }
@@ -652,7 +652,7 @@ func (b *Builder) GetLimit() (int, bool) {
 // unions) and whether one is set.
 func (b *Builder) GetOffset() (int, bool) {
 	if len(b.q.Unions) > 0 {
-		return b.q.UnionOffset, b.q.HasUnionOff
+		return b.q.UnionOffset, b.q.HasUnionOffset
 	}
 	return b.q.Offset, b.q.HasOffset
 }

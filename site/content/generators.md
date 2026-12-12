@@ -46,6 +46,15 @@ copies the stubs into `stubs/`; the `make` commands use your edited copies.
 
 Run a generator again after changing what it reads. `gen views`, `events`, `policies`, `di` and `schemas` take `--check`, which fails when the output is out of date, for CI. `golara serve` regenerates the views itself.
 
+## Generated code and upgrades
+
+The files `golara gen models` writes call into the framework through a small surface that exists only for them: the package `database/strata/genapi` and the accessor fields of `strata.Meta` (`AppendJSON`, `Ptr`, `Value`, `Model`, `New`, `Copy`, `NewN`). That surface is not covered by the compatibility promise of the rest of the API: a minor release may change it together with the generator that writes the calls. The rule for applications is short:
+
+- Do not call that surface from hand-written code. Read a model's description through `strata.MetaOf` and its exported data fields (table, key, columns).
+- After upgrading the framework, run `golara gen models` again and commit the result. A generated file from an older release may not compile against a newer one; a regenerated file does.
+
+Everything else that is exported keeps working across 1.x releases.
+
 There is no single command that runs every generator: list them in a `go:generate` line or a Makefile:
 
 ```go ignore
