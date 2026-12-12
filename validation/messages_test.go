@@ -17,7 +17,7 @@ func init() {
 func firstMsg(t *testing.T, rules Rules, data map[string]any, attr string, opts ...Option) string {
 	t.Helper()
 	r := validate(t, rules, data, opts...)
-	return r.Errors().First(attr)
+	return r.Bag().First(attr)
 }
 
 func wantMsg(t *testing.T, got, want string) {
@@ -95,22 +95,22 @@ func TestInlineMessages(t *testing.T) {
 	items := map[string]any{"items": []any{map[string]any{"name": ""}, map[string]any{"name": ""}}}
 	r := validate(t, Rules{"items.*.name": "required"}, items,
 		WithMessages(map[string]string{"items.*.name.required": "Item :position (:index) needs a name"}))
-	if got := r.Errors().Get("items.1.name"); !slices.Equal(got, []string{"Item 2 (1) needs a name"}) {
+	if got := r.Bag().Get("items.1.name"); !slices.Equal(got, []string{"Item 2 (1) needs a name"}) {
 		t.Errorf("wildcard inline = %q", got)
 	}
 	// A wildcard covers one segment only.
 	r = validate(t, Rules{"a.b.c": "required"}, map[string]any{},
 		WithMessages(map[string]string{"a.*.required": "nope", "*.b.*.required": "yes"}))
-	wantMsg(t, r.Errors().First("a.b.c"), "yes")
+	wantMsg(t, r.Bag().First("a.b.c"), "yes")
 	// Custom rule messages may be overridden inline too.
 	rr, err := Rules{"x": []any{RuleFn(func(*Value) error { return errors.New("bad :attribute") })}}.Compile()
 	if err != nil {
 		t.Fatal(err)
 	}
 	res := rr.Validate(context.Background(), map[string]any{"x": 1})
-	wantMsg(t, res.Errors().First("x"), "bad x")
+	wantMsg(t, res.Bag().First("x"), "bad x")
 	res = rr.Validate(context.Background(), map[string]any{"x": 1}, WithMessages(map[string]string{"x.closure": "inline :Attribute"}))
-	wantMsg(t, res.Errors().First("x"), "inline X")
+	wantMsg(t, res.Bag().First("x"), "inline X")
 }
 
 func TestAttributeNames(t *testing.T) {
@@ -185,8 +185,8 @@ func TestIndexAndPositionPlaceholders(t *testing.T) {
 	r := validate(t, Rules{"a.*.b.*.c": "required"}, data, WithMessages(map[string]string{
 		"a.*.b.*.c.required": ":index/:Position/:first-index/:second-position/:third-index/:ordinal-position/:second-ordinal-position",
 	}))
-	wantMsg(t, r.Errors().First("a.0.b.1.c"), "0/1/0/2/:third-index/1st/2nd")
-	wantMsg(t, r.Errors().First("a.1.b.0.c"), "1/2/1/1/:third-index/2nd/1st")
+	wantMsg(t, r.Bag().First("a.0.b.1.c"), "0/1/0/2/:third-index/1st/2nd")
+	wantMsg(t, r.Bag().First("a.1.b.0.c"), "1/2/1/1/:third-index/2nd/1st")
 	wantMsg(t, indexWord(11), "other")
 	if phpInt("1e2") != 100 || phpInt("2.7") != 2 || phpInt("x") != 0 {
 		t.Error("phpInt")
@@ -222,7 +222,7 @@ func TestRuleReplacers(t *testing.T) {
 			t.Errorf("%s passed", c.rule)
 			continue
 		}
-		wantMsg(t, r.Errors().First("x"), c.want)
+		wantMsg(t, r.Bag().First("x"), c.want)
 	}
 }
 
@@ -233,7 +233,7 @@ func TestRegisterReplacer(t *testing.T) {
 	})
 	defer RegisterReplacer("t_msg_fail", nil)
 	r := validate(t, Rules{"name": "t_msg_fail"}, map[string]any{"name": 1}, WithMessages(map[string]string{"t_msg_fail": ":attribute :foo"}))
-	wantMsg(t, r.Errors().First("name"), "name name/t_msg_fail/")
+	wantMsg(t, r.Bag().First("name"), "name name/t_msg_fail/")
 	if _, ok := replacerFor("t_msg_fail"); !ok {
 		t.Error("replacerFor")
 	}
@@ -242,14 +242,14 @@ func TestRegisterReplacer(t *testing.T) {
 func TestErrorsCacheAndLaterFailures(t *testing.T) {
 	// Source: testAfterCallbacksAreCalled... errors()->add after validation.
 	r := validate(t, Rules{"a": "required", "b": "required"}, map[string]any{})
-	bag := r.Errors()
-	if bag != r.Errors() || bag.Count() != 2 || !slices.Equal(bag.Keys(), []string{"a", "b"}) {
+	bag := r.Bag()
+	if bag != r.Bag() || bag.Count() != 2 || !slices.Equal(bag.Keys(), []string{"a", "b"}) {
 		t.Fatalf("bag = %v", bag)
 	}
 	r.AddFailure("c", "required")
 	r.AddError("d", "custom d")
-	wantMsg(t, r.Errors().First("c"), "The c field is required.")
-	wantMsg(t, r.Errors().First("d"), "custom d")
+	wantMsg(t, r.Bag().First("c"), "The c field is required.")
+	wantMsg(t, r.Bag().First("d"), "custom d")
 	if got := r.Messages(); len(got) != 4 {
 		t.Errorf("Messages = %v", got)
 	}
@@ -283,7 +283,7 @@ func BenchmarkErrorsFormat(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		r := set.Validate(ctx, data)
-		if r.Errors().Count() != 6 {
+		if r.Bag().Count() != 6 {
 			b.Fatal(r.Messages())
 		}
 	}

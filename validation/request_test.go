@@ -587,7 +587,7 @@ func TestScalarConverters(t *testing.T) {
 	}
 }
 
-// boolAuth uses the deprecated bool form of Authorize.
+// boolAuth uses the bool form of Authorize, which 1.0 refuses.
 type boolAuth struct {
 	Name string `json:"name"`
 }
@@ -602,13 +602,12 @@ var (
 	_ Authorizer      = (*full)(nil)
 )
 
-func TestDeprecatedBoolAuthorizer(t *testing.T) {
-	c, _ := jsonCtx(t, `{"name":"x"}`, "X-Deny", "1")
-	if _, err := Validated[boolAuth](c); !stdErrors.Is(err, ErrUnauthorized) {
-		t.Errorf("deny: %v", err)
-	}
-	c, _ = jsonCtx(t, `{"name":"x"}`)
-	if r, err := Validated[boolAuth](c); err != nil || r.Name != "x" {
-		t.Errorf("allow: %+v %v", r, err)
+// A request with the old bool Authorize is refused with an error that
+// names the fix, never let through as one without an authorizer.
+func TestBoolAuthorizerIsRefused(t *testing.T) {
+	c, _ := jsonCtx(t, `{"name":"x"}`)
+	_, err := Validated[boolAuth](c)
+	if err == nil || stdErrors.Is(err, ErrUnauthorized) || !strings.Contains(err.Error(), "must return error") {
+		t.Errorf("err = %v", err)
 	}
 }

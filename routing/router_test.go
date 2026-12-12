@@ -505,13 +505,13 @@ func TestRouteInfoAndHelpers(t *testing.T) {
 	var current *Route
 	r.Group(func(r *Router) {
 		r.Get("bar", func(c *http.Ctx) error {
-			name = CurrentRouteName(c)
-			is = Is(c, "foo.*", "x")
-			isNot = Is(c, "baz")
+			name = c.Route().Name()
+			is = c.RouteIs("foo.*", "x")
+			isNot = c.RouteIs("baz")
 			current = CurrentRoute(c)
 			return nil
 		}).As("bar")
-	}, Name("foo."))
+	}, As("foo."))
 	serve(t, r, "GET", "/bar")
 	if name != "foo.bar" || !is || isNot || current == nil || !current.Named("fo*") || current.Named("x") {
 		t.Errorf("name=%q is=%v isNot=%v", name, is, isNot)
@@ -530,7 +530,7 @@ func TestRouteInfoAndHelpers(t *testing.T) {
 	// Outside a route, there is no current name.
 	c := httpKit.Acquire(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
 	defer httpKit.Release(c)
-	if CurrentRouteName(c) != "" || Is(c, "*") || CurrentRoute(c) != nil {
+	if c.Route() != nil || c.RouteIs("*") || CurrentRoute(c) != nil {
 		t.Error("helpers without a route")
 	}
 	var unnamed Route

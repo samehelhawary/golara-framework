@@ -30,11 +30,6 @@ var (
 	resolver   DNSResolver = net.DefaultResolver
 )
 
-// SetResolver is SetDNSResolver.
-//
-// Deprecated: use SetDNSResolver. SetResolver will be removed in 1.0.
-func SetResolver(r DNSResolver) DNSResolver { return SetDNSResolver(r) }
-
 // SetDNSResolver replaces the DNS resolver and returns the previous one.
 // It is process-wide: tests that use it must not run in parallel.
 func SetDNSResolver(r DNSResolver) DNSResolver {

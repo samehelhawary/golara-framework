@@ -4,6 +4,64 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.0.0 (unreleased)
+
+### Upgrading to 1.0
+
+1.0 removes the 71 names deprecated in v0.10.0. Upgrade to v0.10.1 first
+and run `golangci-lint` (or `staticcheck`): every remaining use of a
+deprecated name is reported (SA1019) with its replacement. Then:
+
+- Run `golara gen models` in every package with models. Models generated
+  before v0.10.0 call `strata.AppendJSON*`, which no longer exist; the
+  compile errors point at `zz_generated_models.go`.
+- Change every form request's `Authorize(c *http.Ctx) bool` to return
+  `error`: `nil` to allow, `validation.ErrUnauthorized` to refuse. A
+  request that still has the bool form is refused with an error that
+  names the method (a 500), never let through.
+
+### Removed
+
+- `auth/gate`, `broadcast`, `bus`, `events`, `filesystem`, `mail`,
+  `notify`: `Use` (use `SetDefault`).
+- `mail`, `notify`: `FakeOn` (use `Fake`).
+- `queue`: `JobReleasedAfterException` (use `JobReleasedAfterError`).
+- `foundation`: `BasePath` (use `UseBasePath`), `Middleware.Web` and
+  `Middleware.API` (use `WebAppend`/`WebPrepend` and
+  `APIAppend`/`APIPrepend`).
+- `http`: `Ctx.QueryValue`, `AnyFilled`, `IsNotFilled`, `SessionValue`,
+  `OldInput`, `Bind` and `WantsJSON` (use `LookupQuery`, `FilledAny`,
+  `Blank`, `LookupSession`, `LookupOld`, `BindJSON` and `ErrorWantsJSON`).
+- `routing`: `Bind` (use `RegisterBinding`), the `Name` group option (use
+  `As`), `Is` and `CurrentRouteName` (use `c.RouteIs` and
+  `c.Route().Name()`), `Route.WhereUuid`/`WhereUlid` (use
+  `WhereUUID`/`WhereULID`), `Router.Redirect`/`PermanentRedirect` (use
+  `RedirectRoute`/`PermanentRedirectRoute`), `URLGenerator.GetDefaults`
+  (use `DefaultValues`), and the `HasValidSignature*`,
+  `HasCorrectSignature*` and `SignatureHasNotExpired` methods (use
+  `VerifySignature` with `Relative`, `Ignore` or `IgnoreFunc`).
+- `routing`: `ResourceOption` and the option functions `Only`, `Except`,
+  `Names`, `Parameters`, `Shallow`, `Creatable` and `Destroyable`. Call
+  the methods of the `PendingResource` that `Resource` returns:
+  `r.Resource("photos", c).Only("index", "show")`. `Resources` and
+  `APIResources` now return the registered resources in name order, to
+  configure each one.
+- `strata`: `FreshModels`, `QueueableIDs`, `MarshalJSONSlice` and `ToMaps`
+  (use `FreshMany`, `QueueableIDMany`, `MarshalJSONMany` and
+  `ToMapMany`); `AssociateMorph`, `DissociateMorph` and `MorphQuery` (use
+  the `Rel` forms); `GetDirty`, `GetOriginal` and `GetChanges` (use
+  `Dirty`, `Original` and `Changes`); `RelMorphWith`,
+  `RelMorphConstrain`, `RelMorphWithCount` and the `MorphWith`,
+  `MorphConstrain` and `MorphWithCount` methods (use `RelMorph` with a
+  `MorphTypes`); `AppendJSONString`, `AppendJSONTime`, `AppendJSONBytes`,
+  `AppendJSONFloat` and `AppendJSONValue` (generated code uses `genapi`).
+- `validation`: `RuleFunc` (use `StringRuleFunc`), `Result.Errors` and
+  `Error.Errors` (use `Bag` and `Messages`), `WithMessagesError` (use
+  `NewError`), `AuthorizerErr` (use `Authorizer`),
+  `PassedValidationHook`/`FailedValidationHook` (use
+  `PassedValidator`/`FailedValidator`) and `SetResolver` (use
+  `SetDNSResolver`).
+
 ## v0.10.1 (2026-12-12)
 
 ### Fixed

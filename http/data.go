@@ -59,11 +59,6 @@ func (c *Ctx) Query(key string, def ...string) string {
 	return ""
 }
 
-// QueryValue is LookupQuery.
-//
-// Deprecated: use LookupQuery. QueryValue will be removed in 1.0.
-func (c *Ctx) QueryValue(key string) (any, bool) { return c.LookupQuery(key) }
-
 // LookupQuery returns the raw query-string value at the dotted key, which
 // may be a string, a list or a map for bracket-style names, and whether it
 // is present.
@@ -189,11 +184,6 @@ func (c *Ctx) Filled(keys ...string) bool {
 	return true
 }
 
-// AnyFilled is FilledAny.
-//
-// Deprecated: use FilledAny. AnyFilled will be removed in 1.0.
-func (c *Ctx) AnyFilled(keys ...string) bool { return c.FilledAny(keys...) }
-
 // FilledAny reports whether at least one key is filled.
 func (c *Ctx) FilledAny(keys ...string) bool {
 	for _, k := range keys {
@@ -203,11 +193,6 @@ func (c *Ctx) FilledAny(keys ...string) bool {
 	}
 	return false
 }
-
-// IsNotFilled is Blank.
-//
-// Deprecated: use Blank. IsNotFilled will be removed in 1.0.
-func (c *Ctx) IsNotFilled(keys ...string) bool { return c.Blank(keys...) }
 
 // Blank reports whether every key is blank or missing, the opposite of
 // FilledAny.
@@ -334,11 +319,6 @@ func (c *Ctx) Date(key, layout string, loc *time.Location) (time.Time, error) {
 	}
 	return time.ParseInLocation(layout, s, loc)
 }
-
-// Bind is BindJSON.
-//
-// Deprecated: use BindJSON. Bind will be removed in 1.0.
-func Bind[T any](c *Ctx) (T, error) { return BindJSON[T](c) }
 
 // BindJSON decodes the JSON request body into a T. Malformed JSON gives a
 // 400 error, and a body that is not JSON a 415. To read form input into a

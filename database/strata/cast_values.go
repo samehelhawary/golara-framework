@@ -19,11 +19,13 @@ import (
 	"github.com/samehelhawary/golara-framework/database/query"
 	"github.com/samehelhawary/golara-framework/support/str"
 	"github.com/samehelhawary/golara-framework/support/uri"
+
+	"github.com/samehelhawary/golara-framework/database/strata/internal/genkit"
 )
 
 // jsonTimeLayout is the source framework's date serialization (Carbon's
 // toJSON): UTC with microseconds.
-const jsonTimeLayout = "2006-01-02T15:04:05.000000Z07:00"
+const jsonTimeLayout = genkit.TimeLayout
 
 // --- date ------------------------------------------------------------------
 

@@ -265,11 +265,6 @@ var def atomic.Pointer[Dispatcher]
 // application sets it at boot. It is process-wide: not for parallel tests.
 func SetDefault(d *Dispatcher) { def.Store(d) }
 
-// Use is SetDefault.
-//
-// Deprecated: use SetDefault, as in log/slog. Use will be removed in 1.0.
-func Use(d *Dispatcher) { SetDefault(d) }
-
 // Default returns the default dispatcher, or nil.
 func Default() *Dispatcher { return def.Load() }
 

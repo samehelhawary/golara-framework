@@ -7,36 +7,38 @@ package genapi
 import (
 	"time"
 
-	"github.com/samehelhawary/golara-framework/database/strata"
+	// strata installs genkit.AppendValue's encoder at init.
+	_ "github.com/samehelhawary/golara-framework/database/strata"
+	"github.com/samehelhawary/golara-framework/database/strata/internal/genkit"
 )
 
 // AppendJSONString appends s as a JSON string.
 func AppendJSONString(b []byte, s string) []byte {
-	return strata.AppendJSONString(b, s) //nolint:staticcheck // the implementation lives in strata
+	return genkit.AppendString(b, s)
 }
 
 // AppendJSONTime appends t as a JSON string in layout ("" for the source
 // framework's default, ISO-8601 in UTC with microseconds), or null for the
 // zero time.
 func AppendJSONTime(b []byte, t time.Time, layout string) []byte {
-	return strata.AppendJSONTime(b, t, layout) //nolint:staticcheck // the implementation lives in strata
+	return genkit.AppendTime(b, t, layout)
 }
 
 // AppendJSONBytes appends v as the source framework serializes a binary
 // string: a JSON string when it is valid UTF-8, else base64.
 func AppendJSONBytes(b, v []byte) []byte {
-	return strata.AppendJSONBytes(b, v) //nolint:staticcheck // the implementation lives in strata
+	return genkit.AppendBytes(b, v)
 }
 
 // AppendJSONFloat appends f as encoding/json writes it; NaN and the
 // infinities are a strata.ErrUnsupportedValue. bits is 32 or 64.
 func AppendJSONFloat(b []byte, f float64, bits int) ([]byte, error) {
-	return strata.AppendJSONFloat(b, f, bits) //nolint:staticcheck // the implementation lives in strata
+	return genkit.AppendFloat(b, f, bits)
 }
 
 // AppendJSONValue appends v as strata.MarshalJSON writes a column value:
 // times and strata.Date in layout, json.Marshaler values through their
 // method, the rest through encoding/json.
 func AppendJSONValue(b []byte, v any, layout string) ([]byte, error) {
-	return strata.AppendJSONValue(b, v, layout) //nolint:staticcheck // the implementation lives in strata
+	return genkit.AppendValue(b, v, layout)
 }

@@ -573,7 +573,7 @@ func TestPendingBroadcast(t *testing.T) {
 
 func TestDefaultManager(t *testing.T) {
 	prev := Default()
-	defer Use(prev)
+	defer SetDefault(prev)
 	m := NewManager(Config{})
 	d := events.New()
 	Install(d, m)

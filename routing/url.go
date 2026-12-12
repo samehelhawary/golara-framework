@@ -203,11 +203,6 @@ func (g *URLGenerator) Defaults(values map[string]string) {
 	}
 }
 
-// GetDefaults is DefaultValues.
-//
-// Deprecated: use DefaultValues. GetDefaults will be removed in 1.0.
-func (g *URLGenerator) GetDefaults() map[string]string { return g.DefaultValues() }
-
 // DefaultValues returns a copy of the generator-wide parameter defaults
 // set with Defaults.
 func (g *URLGenerator) DefaultValues() map[string]string {
@@ -1127,56 +1122,6 @@ func (g *URLGenerator) VerifySignature(c *http.Ctx, opts ...SignatureOption) err
 		return ErrSignatureExpired
 	}
 	return nil
-}
-
-// HasValidSignature reports whether the request has a correct signature
-// that has not expired.
-//
-// Deprecated: use VerifySignature. HasValidSignature will be removed in 1.0.
-func (g *URLGenerator) HasValidSignature(c *http.Ctx, absolute bool, ignore ...string) bool {
-	return g.VerifySignature(c, legacySignatureOptions(absolute, Ignore(ignore...))...) == nil
-}
-
-// HasValidSignatureFunc is HasValidSignature with a function that selects
-// the query parameters to ignore.
-//
-// Deprecated: use VerifySignature with IgnoreFunc. HasValidSignatureFunc
-// will be removed in 1.0.
-func (g *URLGenerator) HasValidSignatureFunc(c *http.Ctx, absolute bool, ignore func(param string) bool) bool {
-	return g.VerifySignature(c, legacySignatureOptions(absolute, IgnoreFunc(ignore))...) == nil
-}
-
-// HasCorrectSignature reports whether the request's signature matches its
-// URL under any of the signing keys, whether or not it has expired.
-//
-// Deprecated: use VerifySignature, which returns ErrSignatureExpired for
-// a correct but expired signature. HasCorrectSignature will be removed in
-// 1.0.
-func (g *URLGenerator) HasCorrectSignature(c *http.Ctx, absolute bool, ignore ...string) bool {
-	return g.correctSignature(c, absolute, func(p string) bool { return slices.Contains(ignore, p) })
-}
-
-// HasCorrectSignatureFunc is HasCorrectSignature with a function that
-// selects the query parameters to ignore.
-//
-// Deprecated: use VerifySignature with IgnoreFunc.
-// HasCorrectSignatureFunc will be removed in 1.0.
-func (g *URLGenerator) HasCorrectSignatureFunc(c *http.Ctx, absolute bool, ignore func(param string) bool) bool {
-	return g.correctSignature(c, absolute, ignore)
-}
-
-// SignatureHasNotExpired reports whether the request's expires parameter,
-// if any, is still in the future.
-//
-// Deprecated: use VerifySignature, which returns ErrSignatureExpired.
-// SignatureHasNotExpired will be removed in 1.0.
-func (g *URLGenerator) SignatureHasNotExpired(c *http.Ctx) bool { return g.signatureNotExpired(c) }
-
-func legacySignatureOptions(absolute bool, ignore SignatureOption) []SignatureOption {
-	if absolute {
-		return []SignatureOption{ignore}
-	}
-	return []SignatureOption{Relative(), ignore}
 }
 
 // correctSignature reports whether the request's signature matches its URL

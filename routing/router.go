@@ -212,22 +212,6 @@ func (r *Router) addRoute(methods []string, uri string, h http.Handler, local *g
 	return rt
 }
 
-// Redirect is RedirectRoute.
-//
-// Deprecated: use RedirectRoute; routing.Redirect builds a redirect
-// response. Router.Redirect will be removed in 1.0.
-func (r *Router) Redirect(from, destination string, status ...int) *Route {
-	return r.RedirectRoute(from, destination, status...)
-}
-
-// PermanentRedirect is PermanentRedirectRoute.
-//
-// Deprecated: use PermanentRedirectRoute. PermanentRedirect will be
-// removed in 1.0.
-func (r *Router) PermanentRedirect(from, destination string) *Route {
-	return r.PermanentRedirectRoute(from, destination)
-}
-
 // RedirectRoute registers a route that redirects to destination with
 // status (302 by default). Parameters in destination, such as
 // "/users/{user}", are filled from the matched route. A destination
@@ -299,35 +283,6 @@ func (r *Router) HasRoute(names ...string) bool {
 		}
 	}
 	return len(names) > 0
-}
-
-// CurrentRouteName returns the name of the route matched for c, or "".
-//
-// Deprecated: use c.Route().Name() after checking c.Route() for nil, or
-// c.RouteIs to test the name. CurrentRouteName will be removed in 1.0.
-func CurrentRouteName(c *http.Ctx) string {
-	if rt := c.Route(); rt != nil {
-		return rt.Name()
-	}
-	return ""
-}
-
-// Is reports whether the route matched for c has a name matching any of
-// the patterns, which may use * wildcards. It is the source's
-// Route::is / Router::currentRouteNamed.
-//
-// Deprecated: use c.RouteIs. Is will be removed in 1.0.
-func Is(c *http.Ctx, patterns ...string) bool {
-	name := CurrentRouteName(c)
-	if name == "" {
-		return false
-	}
-	for _, p := range patterns {
-		if matchGlob(p, name) {
-			return true
-		}
-	}
-	return false
 }
 
 // CurrentRoute returns the matched *Route for c, or nil.

@@ -585,7 +585,7 @@ func TestFake(t *testing.T) {
 	if typeOf[Notification]() == "" {
 		t.Error("typeOf")
 	}
-	empty := FakeOn(t, NewManager())
+	empty := Fake(t, NewManager())
 	AssertNothingSent(t, empty)
 }
 

@@ -81,64 +81,6 @@ func (r *Router) ResourceParameters(params map[string]string) *Router {
 	return r
 }
 
-// ResourceOption configures a resource registration.
-//
-// Deprecated: configure the PendingResource that Resource returns with its
-// methods (Only, Except, Names, ...). The variadic ResourceOption
-// parameters will be removed in 1.0.
-type ResourceOption func(*PendingResource)
-
-// Only limits a resource to the given actions.
-//
-// Deprecated: call the PendingResource method Only on the result of
-// Resource instead. Only will be removed in 1.0.
-func Only(actions ...string) ResourceOption {
-	return func(p *PendingResource) { p.Only(actions...) }
-}
-
-// Except removes actions from a resource.
-//
-// Deprecated: call the PendingResource method Except on the result of
-// Resource instead. Except will be removed in 1.0.
-func Except(actions ...string) ResourceOption {
-	return func(p *PendingResource) { p.Except(actions...) }
-}
-
-// Names overrides route names per action.
-//
-// Deprecated: call the PendingResource method Names on the result of
-// Resource instead. Names will be removed in 1.0.
-func Names(names map[string]string) ResourceOption {
-	return func(p *PendingResource) { p.Names(names) }
-}
-
-// Parameters overrides parameter names per resource segment.
-//
-// Deprecated: call the PendingResource method Parameters on the result of
-// Resource instead. Parameters will be removed in 1.0.
-func Parameters(params map[string]string) ResourceOption {
-	return func(p *PendingResource) { p.Parameters(params) }
-}
-
-// Shallow registers the member routes of a nested resource without the
-// parent segments.
-//
-// Deprecated: call the PendingResource method Shallow on the result of
-// Resource instead. Shallow will be removed in 1.0.
-func Shallow() ResourceOption { return func(p *PendingResource) { p.Shallow() } }
-
-// Creatable adds create, store and destroy routes to a singleton.
-//
-// Deprecated: call the PendingResource method Creatable on the result of
-// Resource instead. Creatable will be removed in 1.0.
-func Creatable() ResourceOption { return func(p *PendingResource) { p.Creatable() } }
-
-// Destroyable adds a destroy route to a singleton.
-//
-// Deprecated: call the PendingResource method Destroyable on the result of
-// Resource instead. Destroyable will be removed in 1.0.
-func Destroyable() ResourceOption { return func(p *PendingResource) { p.Destroyable() } }
-
 // PendingResource is a resource registration that can still be configured.
 // Its routes are created when the router is compiled or its routes are
 // listed, as the source's PendingResourceRegistration creates them when it
@@ -172,48 +114,51 @@ type PendingResource struct {
 // index, create, store, show, edit, update and destroy. Dotted names nest
 // resources ("photos.comments") and a slash adds a prefix
 // ("admin/photos").
-func (r *Router) Resource(name string, ctrl any, opts ...ResourceOption) *PendingResource {
-	return r.pendingResource(name, ctrl, false, false, opts)
+func (r *Router) Resource(name string, ctrl any) *PendingResource {
+	return r.pendingResource(name, ctrl, false, false)
 }
 
 // APIResource is Resource without the create and edit routes.
-func (r *Router) APIResource(name string, ctrl any, opts ...ResourceOption) *PendingResource {
-	return r.pendingResource(name, ctrl, false, true, opts)
+func (r *Router) APIResource(name string, ctrl any) *PendingResource {
+	return r.pendingResource(name, ctrl, false, true)
 }
 
-// Resources registers several resources.
-func (r *Router) Resources(resources map[string]any, opts ...ResourceOption) {
+// Resources registers several resources and returns them in name order,
+// to configure each one.
+func (r *Router) Resources(resources map[string]any) []*PendingResource {
 	keys := slices.Sorted(maps.Keys(resources))
-	for _, k := range keys {
-		r.Resource(k, resources[k], opts...)
+	out := make([]*PendingResource, len(keys))
+	for i, k := range keys {
+		out[i] = r.Resource(k, resources[k])
 	}
+	return out
 }
 
-// APIResources registers several API resources.
-func (r *Router) APIResources(resources map[string]any, opts ...ResourceOption) {
+// APIResources registers several API resources and returns them in name
+// order, to configure each one.
+func (r *Router) APIResources(resources map[string]any) []*PendingResource {
 	keys := slices.Sorted(maps.Keys(resources))
-	for _, k := range keys {
-		r.APIResource(k, resources[k], opts...)
+	out := make([]*PendingResource, len(keys))
+	for i, k := range keys {
+		out[i] = r.APIResource(k, resources[k])
 	}
+	return out
 }
 
 // Singleton registers a resource that has exactly one instance: show, edit
 // and update, without a parameter.
-func (r *Router) Singleton(name string, ctrl any, opts ...ResourceOption) *PendingResource {
-	return r.pendingResource(name, ctrl, true, false, opts)
+func (r *Router) Singleton(name string, ctrl any) *PendingResource {
+	return r.pendingResource(name, ctrl, true, false)
 }
 
 // APISingleton is Singleton without the edit route.
-func (r *Router) APISingleton(name string, ctrl any, opts ...ResourceOption) *PendingResource {
-	return r.pendingResource(name, ctrl, true, true, opts)
+func (r *Router) APISingleton(name string, ctrl any) *PendingResource {
+	return r.pendingResource(name, ctrl, true, true)
 }
 
-func (r *Router) pendingResource(name string, ctrl any, singleton, api bool, opts []ResourceOption) *PendingResource {
+func (r *Router) pendingResource(name string, ctrl any, singleton, api bool) *PendingResource {
 	r.mustNotBeCompiled()
 	p := &PendingResource{router: r, name: name, ctrl: ctrl, attrs: r.current(), singleton: singleton, api: api}
-	for _, o := range opts {
-		o(p)
-	}
 	r.pending = append(r.pending, p)
 	return p
 }

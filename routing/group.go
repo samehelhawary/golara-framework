@@ -70,11 +70,6 @@ func Prefix(prefix string) GroupOption {
 // Registrar.As and Route.As.
 func As(prefix string) GroupOption { return func(a *groupAttrs) { a.as += prefix } }
 
-// Name is As.
-//
-// Deprecated: use As. Name will be removed in 1.0.
-func Name(prefix string) GroupOption { return As(prefix) }
-
 // Middleware adds middleware to the group's routes.
 func Middleware(entries ...any) GroupOption {
 	mustValidEntries(entries)
@@ -181,7 +176,7 @@ func (g *Registrar) WithoutMiddleware(names ...string) *Registrar {
 
 // As adds a name prefix.
 func (g *Registrar) As(name string) *Registrar {
-	Name(name)(&g.attrs)
+	As(name)(&g.attrs)
 	return g
 }
 
@@ -256,16 +251,16 @@ func (g *Registrar) Match(methods []string, uri string, h http.Handler) *Route {
 }
 
 // Resource registers a resource controller inside the collected attributes.
-func (g *Registrar) Resource(name string, ctrl any, opts ...ResourceOption) *PendingResource {
+func (g *Registrar) Resource(name string, ctrl any) *PendingResource {
 	var p *PendingResource
-	g.Group(func(r *Router) { p = r.Resource(name, ctrl, opts...) })
+	g.Group(func(r *Router) { p = r.Resource(name, ctrl) })
 	return p
 }
 
 // APIResource registers an API resource controller inside the collected
 // attributes.
-func (g *Registrar) APIResource(name string, ctrl any, opts ...ResourceOption) *PendingResource {
+func (g *Registrar) APIResource(name string, ctrl any) *PendingResource {
 	var p *PendingResource
-	g.Group(func(r *Router) { p = r.APIResource(name, ctrl, opts...) })
+	g.Group(func(r *Router) { p = r.APIResource(name, ctrl) })
 	return p
 }

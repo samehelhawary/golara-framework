@@ -54,7 +54,7 @@ func BenchmarkRouter300(b *testing.B) {
 	r := New()
 	for i := range 50 {
 		name := "res" + strconv.Itoa(i)
-		r.Resource(name, fullController{}, Except("create", "edit"))
+		r.Resource(name, fullController{}).Except("create", "edit")
 		r.Get(name+"/{id}/extra/{x}", noop)
 	}
 	if n := len(r.Routes()); n != 300 {
@@ -81,7 +81,7 @@ func TestRouter300NoAllocs(t *testing.T) {
 	r := New()
 	for i := range 50 {
 		name := "res" + strconv.Itoa(i)
-		r.Resource(name, fullController{}, Except("create", "edit"))
+		r.Resource(name, fullController{}).Except("create", "edit")
 		r.Get(name+"/{id}/extra/{x}", noop)
 	}
 	mustCompile(t, r)

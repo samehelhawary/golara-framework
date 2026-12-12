@@ -207,18 +207,8 @@ func (rt *Route) WhereAlphaNumeric(params ...string) *Route {
 // WhereUUID constrains parameters to UUIDs.
 func (rt *Route) WhereUUID(params ...string) *Route { return rt.whereAll(PatternUUID, params) }
 
-// WhereUuid is WhereUUID.
-//
-// Deprecated: use WhereUUID. WhereUuid will be removed in 1.0.
-func (rt *Route) WhereUuid(params ...string) *Route { return rt.WhereUUID(params...) } //nolint:revive // deprecated spelling
-
 // WhereULID constrains parameters to ULIDs.
 func (rt *Route) WhereULID(params ...string) *Route { return rt.whereAll(PatternULID, params) }
-
-// WhereUlid is WhereULID.
-//
-// Deprecated: use WhereULID. WhereUlid will be removed in 1.0.
-func (rt *Route) WhereUlid(params ...string) *Route { return rt.WhereULID(params...) } //nolint:revive // deprecated spelling
 
 // WhereIn constrains a parameter to one of the given values.
 func (rt *Route) WhereIn(param string, values ...string) *Route {

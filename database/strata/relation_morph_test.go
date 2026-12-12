@@ -291,11 +291,14 @@ func TestMorphToNestedAndConstrained(t *testing.T) {
 		t.Errorf("author = %v", p.Author)
 	}
 
-	// Per-type constraints.
-	loads := RelMorphConstrain(mpCommentable, map[string]any{
-		"video": func(q *Q[*mpVideo]) { q.Where("title", "v2") },
-	}).MorphWith(map[string][]any{"post": {"author"}}).MorphWith(map[string][]any{"post": {"comments"}}).
-		MorphConstrain(map[string]any{"post": func(q *Q[*mpPost]) { q.Where("title", "p1") }})
+	// Per-type loads and constraints.
+	loads := RelMorph(mpCommentable, MorphTypes{
+		With: map[string][]any{"post": {"author", "comments"}},
+		Constrain: map[string]any{
+			"video": func(q *Q[*mpVideo]) { q.Where("title", "v2") },
+			"post":  func(q *Q[*mpPost]) { q.Where("title", "p1") },
+		},
+	})
 	comments, err = base().With(loads).Get(ctx)
 	must(t, err)
 	for _, c := range comments {
@@ -310,25 +313,6 @@ func TestMorphToNestedAndConstrained(t *testing.T) {
 			if p == nil || p.Author == nil || len(p.Comments) != 2 {
 				t.Errorf("%s: post = %+v", c.Body, p)
 			}
-		}
-	}
-
-	// RelMorph takes the same per-type loads and constraints in one value.
-	combined := RelMorph(mpCommentable, MorphTypes{
-		With: map[string][]any{"post": {"author", "comments"}},
-		Constrain: map[string]any{
-			"video": func(q *Q[*mpVideo]) { q.Where("title", "v2") },
-			"post":  func(q *Q[*mpPost]) { q.Where("title", "p1") },
-		},
-	})
-	again, err := base().With(combined).Get(ctx)
-	must(t, err)
-	for i, c := range again {
-		p1, _ := As[*mpPost](comments[i].Commentable)
-		p2, _ := As[*mpPost](c.Commentable)
-		if (comments[i].Commentable == nil) != (c.Commentable == nil) || (p1 == nil) != (p2 == nil) ||
-			p1 != nil && (p2.Author == nil || len(p2.Comments) != len(p1.Comments)) {
-			t.Errorf("%s: RelMorph differs from the chained loads", c.Body)
 		}
 	}
 
@@ -355,7 +339,7 @@ func TestMorphToNestedAndConstrained(t *testing.T) {
 	// Constraints of the wrong shape.
 	for name, with := range map[string]any{
 		"typed constrain": mpCommentable.Constrain(func(*Q[*Morph]) {}),
-		"bad type fn":     RelMorphConstrain(mpCommentable, map[string]any{"post": func(*Q[*mpVideo]) {}}),
+		"bad type fn":     RelMorph(mpCommentable, MorphTypes{Constrain: map[string]any{"post": func(*Q[*mpVideo]) {}}}),
 	} {
 		if _, err := base().With(with).Get(ctx); err == nil {
 			t.Errorf("%s: no error", name)

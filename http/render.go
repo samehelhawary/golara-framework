@@ -373,8 +373,3 @@ func ErrorHandler(c *Ctx) *errors.Handler {
 // default rendering. Ctx.WantsJSON answers a different question: whether
 // JSON is the most acceptable response type.
 func ErrorWantsJSON(c *Ctx, err error) bool { return wantsJSON(c, ErrorHandler(c), err) }
-
-// WantsJSON is ErrorWantsJSON.
-//
-// Deprecated: use ErrorWantsJSON. WantsJSON will be removed in 1.0.
-func WantsJSON(c *Ctx, err error) bool { return ErrorWantsJSON(c, err) }

@@ -320,7 +320,7 @@ func TestURLNumericQueryParametersAreEncoded(t *testing.T) {
 	u = NewURLGenerator(r, WithKeys("secret")).For(ctxFor(t, "GET", "http://www.foo.com/"))
 	signed := m(u.TemporarySignedRoute("foo", time.Now().Add(time.Minute), "expires="))
 	c := ctxFor(t, "GET", signed)
-	if c.Query("expires") == "" || !u.g.HasValidSignature(c, true) {
+	if c.Query("expires") == "" || u.g.VerifySignature(c) != nil {
 		t.Fatalf("signed URL with an expires= positional parameter: %s", signed)
 	}
 }
@@ -358,7 +358,7 @@ func TestURLDefaults(t *testing.T) {
 	g.For(nil).Defaults(map[string]string{"locale": "es"})
 	eq(t, "/es/bar", m(g.For(nil).RoutePath("opt")))
 	if NewURLGenerator(nil).DefaultValues() == nil {
-		t.Fatal("GetDefaults must not return nil")
+		t.Fatal("DefaultValues must not return nil")
 	}
 }
 
@@ -420,32 +420,32 @@ func TestSignedURL(t *testing.T) {
 	u := g.For(ctxFor(t, "GET", "http://www.foo.com/"))
 	signed := must(t)(u.SignedRoute("foo"))
 
-	if !g.HasValidSignature(ctxFor(t, "GET", signed), true) {
+	if g.VerifySignature(ctxFor(t, "GET", signed)) != nil {
 		t.Fatalf("signature of %s should be valid", signed)
 	}
-	if g.HasValidSignature(ctxFor(t, "GET", signed+"?tampered=true"), true) {
+	if g.VerifySignature(ctxFor(t, "GET", signed+"?tampered=true")) == nil {
 		t.Fatal("tampered URL must be rejected")
 	}
 	tampered := ctxFor(t, "GET", signed+"&tampered=true")
-	if g.HasValidSignature(tampered, true) {
+	if g.VerifySignature(tampered) == nil {
 		t.Fatal("tampered URL must be rejected")
 	}
-	if !g.HasValidSignature(tampered, true, "tampered") {
+	if g.VerifySignature(tampered, Ignore("tampered")) != nil {
 		t.Fatal("ignored parameter should be skipped")
 	}
-	if !g.HasValidSignatureFunc(tampered, true, func(p string) bool { return p == "tampered" }) {
+	if g.VerifySignature(tampered, IgnoreFunc(func(p string) bool { return p == "tampered" })) != nil {
 		t.Fatal("ignored parameter (func) should be skipped")
 	}
-	if g.HasValidSignature(ctxFor(t, "GET", "http://www.foo.com/foo"), true) {
+	if g.VerifySignature(ctxFor(t, "GET", "http://www.foo.com/foo")) == nil {
 		t.Fatal("missing signature must be rejected")
 	}
-	if g.HasValidSignature(ctxFor(t, "GET", "http://www.foo.com/foo?signature[]=x"), true) {
+	if g.VerifySignature(ctxFor(t, "GET", "http://www.foo.com/foo?signature[]=x")) == nil {
 		t.Fatal("array signature must be rejected")
 	}
 
 	withParams := must(t)(u.SignedRoute("foo.id", 5, KV{"b", "2"}, KV{"a", "1"}))
 	eq(t, "http://www.foo.com/foo/5?a=1&b=2&signature=", withParams[:strings.Index(withParams, "signature=")+10])
-	if !g.HasValidSignature(ctxFor(t, "GET", withParams), true) {
+	if g.VerifySignature(ctxFor(t, "GET", withParams)) != nil {
 		t.Fatal("signed URL with parameters should be valid")
 	}
 }
@@ -457,10 +457,10 @@ func TestSignedRelativeURL(t *testing.T) {
 	if !strings.HasPrefix(rel, "/foo?signature=") {
 		t.Fatalf("got %s", rel)
 	}
-	if !g.HasValidSignature(ctxFor(t, "GET", "http://other.host"+rel), false) {
+	if g.VerifySignature(ctxFor(t, "GET", "http://other.host"+rel), Relative()) != nil {
 		t.Fatal("relative signature should be valid on any host")
 	}
-	if g.HasValidSignature(ctxFor(t, "GET", "http://other.host"+rel+"&tampered=true"), false) {
+	if g.VerifySignature(ctxFor(t, "GET", "http://other.host"+rel+"&tampered=true"), Relative()) == nil {
 		t.Fatal("tampered relative URL must be rejected")
 	}
 }
@@ -475,16 +475,16 @@ func TestTemporarySignedURL(t *testing.T) {
 	if !strings.Contains(signed, "expires=1700000060") {
 		t.Fatalf("got %s", signed)
 	}
-	if !g.HasValidSignature(ctxFor(t, "GET", signed), true) {
+	if g.VerifySignature(ctxFor(t, "GET", signed)) != nil {
 		t.Fatal("unexpired signature should be valid")
 	}
 	expired := must(t)(u.TemporarySignedRoute("foo", now.Add(-time.Second)))
 	ec := ctxFor(t, "GET", expired)
-	if !g.HasCorrectSignature(ec, true) || g.SignatureHasNotExpired(ec) || g.HasValidSignature(ec, true) {
+	if !g.correctSignature(ec, true, nil) || g.signatureNotExpired(ec) || g.VerifySignature(ec) == nil {
 		t.Fatal("expired signature must be correct but expired")
 	}
 	rel := must(t)(u.TemporarySignedRoutePath("foo", now.Add(time.Hour)))
-	if !g.HasValidSignature(ctxFor(t, "GET", rel), false) {
+	if g.VerifySignature(ctxFor(t, "GET", rel), Relative()) != nil {
 		t.Fatal("relative temporary signature should be valid")
 	}
 	ttl := must(t)(u.TemporarySignedRouteFor("foo", 2*time.Minute))
@@ -492,13 +492,13 @@ func TestTemporarySignedURL(t *testing.T) {
 		t.Fatalf("got %s", ttl)
 	}
 
-	if g.SignatureHasNotExpired(ctxFor(t, "GET", "/foo?expires[]=1")) {
+	if g.signatureNotExpired(ctxFor(t, "GET", "/foo?expires[]=1")) {
 		t.Fatal("array expires must be rejected")
 	}
-	if g.SignatureHasNotExpired(ctxFor(t, "GET", "/foo?expires=abc")) {
+	if g.signatureNotExpired(ctxFor(t, "GET", "/foo?expires=abc")) {
 		t.Fatal("non-numeric expires must be rejected")
 	}
-	if !g.SignatureHasNotExpired(ctxFor(t, "GET", "/foo?expires=")) {
+	if !g.signatureNotExpired(ctxFor(t, "GET", "/foo?expires=")) {
 		t.Fatal("empty expires does not expire")
 	}
 }
@@ -529,19 +529,19 @@ func TestSignedURLReservedParameters(t *testing.T) {
 func TestSignedURLKeyRotation(t *testing.T) {
 	_, g := signedSetup(t, "first-secret")
 	first := ctxFor(t, "GET", must(t)(g.For(nil).SignedRoute("foo")))
-	if !g.HasValidSignature(first, true) {
+	if g.VerifySignature(first) != nil {
 		t.Fatal("first should be valid")
 	}
 	g2 := g.With(WithKeys("second-secret"))
-	if g2.HasValidSignature(first, true) {
+	if g2.VerifySignature(first) == nil {
 		t.Fatal("other key must reject")
 	}
 	second := ctxFor(t, "GET", must(t)(g2.For(nil).SignedRoute("foo")))
-	if !g2.HasValidSignature(second, true) || g.HasValidSignature(second, true) {
+	if g2.VerifySignature(second) != nil || g.VerifySignature(second) == nil {
 		t.Fatal("second key mismatch")
 	}
 	g3 := g.With(WithKeyResolver(func() []string { return []string{"first-secret", "second-secret"} }))
-	if !g3.HasValidSignature(first, true) || !g3.HasValidSignature(second, true) {
+	if g3.VerifySignature(first) != nil || g3.VerifySignature(second) != nil {
 		t.Fatal("previous keys must be accepted")
 	}
 }

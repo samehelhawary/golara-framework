@@ -3,6 +3,7 @@ package strata
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/samehelhawary/golara-framework/database"
@@ -83,86 +84,9 @@ type MorphEagerLoad[P any] struct {
 // RelMorph returns an eager load of the MorphTo relation r configured per
 // morph type by types.
 func RelMorph[P any](r *Relation[P, *Morph], types MorphTypes) *MorphEagerLoad[P] {
-	e := &MorphEagerLoad[P]{name: r.Name, rel: r}
-	return e.MorphWith(types.With).MorphConstrain(types.Constrain).MorphWithCount(types.Count)
-}
-
-// RelMorphWith returns an eager load of the MorphTo relation that loads the
-// nested relations of each type's models: types maps aliases to With
-// items for that type's model (the source's morphWith).
-//
-// Deprecated: use RelMorph(r, MorphTypes{With: types}). RelMorphWith will
-// be removed in 1.0.
-func RelMorphWith[P, R any](r *Relation[P, R], types map[string][]any) *MorphEagerLoad[P] {
-	return (&MorphEagerLoad[P]{name: r.Name, rel: r}).MorphWith(types)
-}
-
-// RelMorphConstrain returns an eager load of the MorphTo relation whose
-// query for each type the constraint constrains: types maps aliases to a
-// func(*strata.Q[T]) for that type's model T (the source's constrain).
-//
-// Deprecated: use RelMorph(r, MorphTypes{Constrain: types}).
-// RelMorphConstrain will be removed in 1.0.
-func RelMorphConstrain[P, R any](r *Relation[P, R], types map[string]any) *MorphEagerLoad[P] {
-	return (&MorphEagerLoad[P]{name: r.Name, rel: r}).MorphConstrain(types)
-}
-
-// MorphWith returns e with more per-type nested loads.
-//
-// Deprecated: put every per-type load in the MorphTypes given to
-// RelMorph. MorphWith will be removed in 1.0.
-func (e *MorphEagerLoad[P]) MorphWith(types map[string][]any) *MorphEagerLoad[P] {
-	c := *e
-	c.types.With = make(map[string][]any, len(e.types.With)+len(types))
-	for k, v := range e.types.With {
-		c.types.With[k] = v
-	}
-	for k, v := range types {
-		c.types.With[k] = append(append([]any(nil), c.types.With[k]...), v...)
-	}
-	return &c
-}
-
-// MorphConstrain returns e with more per-type constraints.
-//
-// Deprecated: put every per-type constraint in the MorphTypes given to
-// RelMorph. MorphConstrain will be removed in 1.0.
-func (e *MorphEagerLoad[P]) MorphConstrain(types map[string]any) *MorphEagerLoad[P] {
-	c := *e
-	c.types.Constrain = make(map[string]any, len(e.types.Constrain)+len(types))
-	for k, v := range e.types.Constrain {
-		c.types.Constrain[k] = v
-	}
-	for k, v := range types {
-		c.types.Constrain[k] = v
-	}
-	return &c
-}
-
-// RelMorphWithCount returns an eager load of the MorphTo relation that
-// counts relations of the models of each type: types maps aliases to
-// WithCount items for that type's model (the source's morphWithCount).
-//
-// Deprecated: use RelMorph(r, MorphTypes{Count: types}). RelMorphWithCount
-// will be removed in 1.0.
-func RelMorphWithCount[P, R any](r *Relation[P, R], types map[string][]any) *MorphEagerLoad[P] {
-	return (&MorphEagerLoad[P]{name: r.Name, rel: r}).MorphWithCount(types)
-}
-
-// MorphWithCount returns e with more per-type relation counts.
-//
-// Deprecated: put every per-type count in the MorphTypes given to
-// RelMorph. MorphWithCount will be removed in 1.0.
-func (e *MorphEagerLoad[P]) MorphWithCount(types map[string][]any) *MorphEagerLoad[P] {
-	c := *e
-	c.types.Count = make(map[string][]any, len(e.types.Count)+len(types))
-	for k, v := range e.types.Count {
-		c.types.Count[k] = v
-	}
-	for k, v := range types {
-		c.types.Count[k] = append(append([]any(nil), c.types.Count[k]...), v...)
-	}
-	return &c
+	// The maps are copied: the caller may reuse its MorphTypes.
+	types.With, types.Constrain, types.Count = maps.Clone(types.With), maps.Clone(types.Constrain), maps.Clone(types.Count)
+	return &MorphEagerLoad[P]{name: r.Name, rel: r, types: types}
 }
 
 // With returns e with nested loads for the models of every type.

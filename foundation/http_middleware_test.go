@@ -254,7 +254,7 @@ func TestMiddlewareConfigurator(t *testing.T) {
 		r.Get("/", func(c *http.Ctx) error { return c.String(200, "ok") }).Middleware("api", "custom")
 	}, func(m *Middleware) {
 		m.Prepend(mark("first")).Append(mark("last")).
-			API([]any{mark("api-after")}, mark("api-before")).
+			APIAppend(mark("api-after")).APIPrepend(mark("api-before")).
 			Alias("custom", routing.Simple(mark("custom"))).
 			TrustProxies("*").TrustHosts(false).
 			EncryptCookies("plain").ValidateCSRFTokens("webhooks/*").TrimStrings("raw").
@@ -288,7 +288,7 @@ func TestMiddlewareConfigurator(t *testing.T) {
 func TestMiddlewareGroupAppendPrepend(t *testing.T) {
 	m := newMiddleware()
 	m.WebAppend("a1", "a2").WebPrepend("p1").APIAppend("x").APIPrepend("y", "z")
-	m.Web([]any{"a3"}, "p2") // deprecated form still adds to both ends
+	m.WebAppend("a3").WebPrepend("p2")
 	if got := fmt.Sprint(m.groupAppend["web"], m.groupPrepend["web"]); got != "[a1 a2 a3] [p1 p2]" {
 		t.Errorf("web = %s", got)
 	}

@@ -114,32 +114,32 @@ func init() {
 			case 0:
 				return strconv.AppendInt(b, m.ID, 10), nil
 			case 1:
-				return AppendJSONString(b, m.Name), nil
+				return appendJSONString(b, m.Name), nil
 			case 2:
-				return AppendJSONString(b, m.Password), nil
+				return appendJSONString(b, m.Password), nil
 			case 3:
 				if m.Bio == nil {
 					return append(b, "null"...), nil
 				}
-				return AppendJSONString(b, *m.Bio), nil
+				return appendJSONString(b, *m.Bio), nil
 			case 4:
-				return AppendJSONFloat(b, m.Score, 64)
+				return appendJSONFloat(b, m.Score, 64)
 			case 5:
 				return strconv.AppendBool(b, m.Admin), nil
 			case 7:
 				if m.LastLogin == nil {
 					return append(b, "null"...), nil
 				}
-				return AppendJSONTime(b, *m.LastLogin, layout), nil
+				return appendJSONTime(b, *m.LastLogin, layout), nil
 			case 9:
-				return AppendJSONString(b, string(m.Role)), nil
+				return appendJSONString(b, string(m.Role)), nil
 			case 10:
-				return AppendJSONTime(b, m.CreatedAt, layout), nil
+				return appendJSONTime(b, m.CreatedAt, layout), nil
 			}
 			if i == 6 {
-				return AppendJSONValue(b, m.Born, layout)
+				return appendJSONValue(b, m.Born, layout)
 			}
-			return AppendJSONValue(b, &m.Settings, layout)
+			return appendJSONValue(b, &m.Settings, layout)
 		},
 		State: func(m *srUser) *State { return m.StrataState() },
 	})
@@ -157,9 +157,9 @@ func init() {
 			case 1:
 				return strconv.AppendInt(b, m.UserID, 10), nil
 			case 2:
-				return AppendJSONString(b, m.Title), nil
+				return appendJSONString(b, m.Title), nil
 			}
-			return AppendJSONString(b, m.Secret), nil
+			return appendJSONString(b, m.Secret), nil
 		},
 		State: func(m *srPost) *State { return m.StrataState() },
 	})
@@ -471,11 +471,11 @@ func TestJSONValue(t *testing.T) {
 			t.Errorf("value(%T) has no error", bad)
 		}
 	}
-	if _, err := AppendJSONFloat(nil, math.NaN(), 64); err == nil {
+	if _, err := appendJSONFloat(nil, math.NaN(), 64); err == nil {
 		t.Error("NaN float")
 	}
-	if b, err := AppendJSONValue([]byte("x"), int64(5), ""); err != nil || string(b) != "x5" {
-		t.Errorf("AppendJSONValue = %s, %v", b, err)
+	if b, err := appendJSONValue([]byte("x"), int64(5), ""); err != nil || string(b) != "x5" {
+		t.Errorf("appendJSONValue = %s, %v", b, err)
 	}
 	// Floats are written as encoding/json writes them.
 	for _, f := range []float64{0, 1, -1.25, 1e20, 1e21, 123456789.125, 1e-6, 1e-7, 5e-324, math.MaxFloat64} {
@@ -501,7 +501,7 @@ func TestJSONString(t *testing.T) {
 		enc.SetEscapeHTML(false)
 		_ = enc.Encode(s)
 		want := strings.TrimSuffix(buf.String(), "\n")
-		if got := string(AppendJSONString(nil, s)); got != want {
+		if got := string(appendJSONString(nil, s)); got != want {
 			t.Errorf("string %q = %s, want %s", s, got, want)
 		}
 	}
@@ -510,15 +510,15 @@ func TestJSONString(t *testing.T) {
 func TestAppendJSONTime(t *testing.T) {
 	cairo := time.FixedZone("EET", 2*3600)
 	tm := time.Date(2026, 12, 10, 10, 0, 0, 0, cairo)
-	if got := string(AppendJSONTime(nil, tm, "")); got != `"2026-12-10T08:00:00.000000Z"` {
+	if got := string(appendJSONTime(nil, tm, "")); got != `"2026-12-10T08:00:00.000000Z"` {
 		t.Errorf("default = %s", got)
 	}
 	// A set layout keeps the time's own location, as the source's date
 	// format casts.
-	if got := string(AppendJSONTime(nil, tm, "2006-01-02 15:04")); got != `"2026-12-10 10:00"` {
+	if got := string(appendJSONTime(nil, tm, "2006-01-02 15:04")); got != `"2026-12-10 10:00"` {
 		t.Errorf("layout = %s", got)
 	}
-	if got := string(AppendJSONTime(nil, time.Time{}, "")); got != "null" {
+	if got := string(appendJSONTime(nil, time.Time{}, "")); got != "null" {
 		t.Errorf("zero = %s", got)
 	}
 }
@@ -859,7 +859,7 @@ func TestJSONGeneric(t *testing.T) {
 		t.Error("Inf in a list")
 	}
 	j := NewJSON([]any{1.5, "a"})
-	if b, err := AppendJSONValue(nil, &j, ""); err != nil || string(b) != `[1.5,"a"]` {
+	if b, err := appendJSONValue(nil, &j, ""); err != nil || string(b) != `[1.5,"a"]` {
 		t.Errorf("JSON cast = %s, %v", b, err)
 	}
 }

@@ -13,7 +13,7 @@ import (
 // bind channel parameters.
 func TestResolveBinding(t *testing.T) {
 	r := New()
-	Bind(r, "user", func(_ *http.Ctx, b Binding) (string, error) {
+	RegisterBinding(r, "user", func(_ *http.Ctx, b Binding) (string, error) {
 		if b.Value == "0" {
 			return "", errors.New("missing")
 		}
