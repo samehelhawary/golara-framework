@@ -161,34 +161,6 @@ func TestJSONAndCount(t *testing.T) {
 	}
 }
 
-func TestViewErrorBag(t *testing.T) {
-	// Source: SupportViewErrorBagTest
-	v := NewViewErrorBag()
-	if v.HasBag() || v.Any() || v.Count() != 0 || v.Bag("login").IsNotEmpty() {
-		t.Error("empty view bag")
-	}
-	b := New()
-	b.Add("email", "bad")
-	v.Put("default", b).Put("login", New(map[string][]string{"password": {"wrong"}}))
-	v.Put("default", b)
-	if !v.HasBag() || !v.HasBag("login") || v.HasBag("x") {
-		t.Error("HasBag")
-	}
-	eq(t, "bags", v.Bags(), []string{"default", "login"})
-	if v.Count() != 1 || !v.Any() || !v.Has("email") || v.First("email") != "bad" || v.Bag("login").First("password") != "wrong" {
-		t.Error("forwarding")
-	}
-	eq(t, "get", v.Get("email"), []string{"bad"})
-	eq(t, "all", v.All(), []string{"bad"})
-	if v.String() != `{"email":["bad"]}` {
-		t.Errorf("String = %s", v.String())
-	}
-	var nv *ViewErrorBag
-	if nv.HasBag() || nv.Bags() != nil || nv.Bag("x") == nil {
-		t.Error("nil view bag")
-	}
-}
-
 func BenchmarkMessageBagFirst(b *testing.B) {
 	bag := New()
 	for _, k := range []string{"name", "email", "password", "items.0.name", "items.1.name"} {

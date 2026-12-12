@@ -345,11 +345,6 @@ func (s Stringable) PadRight(length int, pad ...string) Stringable {
 	return Of(PadRight(s.value, length, pad...))
 }
 
-// ParseCallback splits a "Class@method" callback.
-func (s Stringable) ParseCallback(def string) (class, method string) {
-	return ParseCallback(s.value, def)
-}
-
 // Pipe returns fn applied to the value.
 func (s Stringable) Pipe(fn func(string) string) Stringable { return Of(fn(s.value)) }
 
@@ -502,9 +497,6 @@ func (s Stringable) DoesntStartWith(needles ...string) bool {
 
 // Studly converts the value to studly caps.
 func (s Stringable) Studly() Stringable { return Of(Studly(s.value)) }
-
-// StudlyNormalize converts the value to studly caps, lower-casing acronyms.
-func (s Stringable) StudlyNormalize() Stringable { return Of(StudlyNormalize(s.value)) }
 
 // Pascal is an alias of Studly.
 func (s Stringable) Pascal() Stringable { return Of(Pascal(s.value)) }

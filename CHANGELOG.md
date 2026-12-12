@@ -76,6 +76,13 @@ whole process are now functions. Add `()` to each use:
 - `inflector`: `UseLanguage` and `ErrUnsupportedLanguage`. Only English
   was ever accepted, so the call did nothing.
 - `strata`: `RelSelect(rel, cols...)` (use `rel.With().Select(cols...)`).
+- `str`: `ParseCallback` (it parsed PHP's `Class@method`) and
+  `StudlyNormalize`, with their `Stringable` methods.
+- `number`: `WithLocale` and `WithCurrency`, which swapped the
+  process-wide default while a function ran. Pass the `Locale` or `In`
+  option to the call instead.
+- `messagebag`: `ViewErrorBag` and `NewViewErrorBag`. Named error bags
+  are `middleware.ErrorBags`.
 - `mail`, `notify`: `FakeOn` (use `Fake`).
 - `queue`: `JobReleasedAfterException` (use `JobReleasedAfterError`).
 - `foundation`: `BasePath` (use `UseBasePath`), `Middleware.Web` and

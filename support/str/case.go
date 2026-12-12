@@ -321,57 +321,6 @@ func Studly(value string) string {
 	return b.String()
 }
 
-// StudlyNormalize is Studly after lower-casing words that are entirely
-// upper case, so "CBOR" becomes "Cbor" instead of "CBOR".
-func StudlyNormalize(value string) string {
-	return Studly(normalizeAcronyms(value))
-}
-
-// normalizeAcronyms lower-cases every [A-Z]+ word bounded by the start or
-// end of value or by '-', '_' or whitespace.
-func normalizeAcronyms(value string) string {
-	isDelim := func(r rune) bool { return r == '-' || r == '_' || isSpace(r) }
-
-	b := []byte(value)
-	start := 0
-
-	for i := 0; i <= len(value); {
-		var (
-			r    rune
-			size = 1
-		)
-
-		if i < len(value) {
-			r, size = utf8.DecodeRuneInString(value[i:])
-		}
-
-		if i == len(value) || isDelim(r) {
-			word := value[start:i]
-			if word != "" && isUpperASCII(word) {
-				for j := start; j < i; j++ {
-					b[j] += 'a' - 'A'
-				}
-			}
-
-			start = i + size
-		}
-
-		i += size
-	}
-
-	return string(b)
-}
-
-func isUpperASCII(s string) bool {
-	for i := 0; i < len(s); i++ {
-		if s[i] < 'A' || s[i] > 'Z' {
-			return false
-		}
-	}
-
-	return true
-}
-
 // Pascal is an alias of Studly.
 func Pascal(value string) string {
 	return Studly(value)

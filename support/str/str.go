@@ -628,24 +628,6 @@ func repeatRunes(pad string, n int) string {
 	return string(out)
 }
 
-// ParseCallback splits a "Class@method" callback into class and method. When
-// there is no method, def is returned in its place.
-func ParseCallback(callback, def string) (class, method string) {
-	if strings.Contains(callback, "@anonymous\x00") {
-		if strings.Count(callback, "@") > 1 {
-			return BeforeLast(callback, "@"), AfterLast(callback, "@")
-		}
-
-		return callback, def
-	}
-
-	if c, m, ok := strings.Cut(callback, "@"); ok {
-		return c, m
-	}
-
-	return callback, def
-}
-
 // Plural returns the plural form of an English word. count defaults to 2.
 func Plural(value string, count ...int) string {
 	return inflector.Plural(value, countOr2(count))

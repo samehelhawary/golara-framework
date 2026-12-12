@@ -362,7 +362,6 @@ func TestStringableWrappers(t *testing.T) {
 		{s.SlugWith(DefaultSlugOptions()).String(), Slug(s.String())},
 		{s.Snake().String(), Snake(s.String())},
 		{s.Studly().String(), Studly(s.String())},
-		{sb("CBOR").StudlyNormalize().String(), "Cbor"},
 		{s.Pascal().String(), Pascal(s.String())},
 		{s.Substr(2, 5).String(), Substr(s.String(), 2, 5)},
 		{s.SubstrReplace("X", 2, 1).String(), SubstrReplace(s.String(), "X", 2, 1)},
@@ -407,10 +406,6 @@ func TestStringableWrappers(t *testing.T) {
 	p, ok := s.Position("World", 0)
 	eq(t, 8, p)
 	eq(t, true, ok)
-
-	cls, method := sb("A@b").ParseCallback("")
-	eq(t, "A", cls)
-	eq(t, "b", method)
 
 	eqSlice(t, []string{"ello", "ello"}, s.MatchAll(re))
 	eqSlice(t, []string{"Hello", "World"}, sb("HelloWorld").Ucsplit())

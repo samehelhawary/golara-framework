@@ -209,14 +209,6 @@ func TestCurrency(t *testing.T) {
 		{"unknown", func() string { return Currency(1, In("XYZ")) }, "XYZ1.00"},
 		{"nl", func() string { return Currency(1, In("EUR"), Locale("nl")) }, "€ 1,00"},
 	})
-	WithCurrency("EUR", func() {
-		if got := Currency(1); got != "€1.00" {
-			t.Errorf("WithCurrency: got %q", got)
-		}
-	})
-	if got := Currency(1); got != "$1.00" {
-		t.Errorf("after WithCurrency: got %q", got)
-	}
 }
 
 // Source: SupportNumberTest::testBytesToHuman
@@ -393,14 +385,9 @@ func TestAbbreviate(t *testing.T) {
 		{"NAN", func() string { return Abbreviate(nan) }, "NaN"},
 	})
 	for _, loc := range []string{"de", "fr"} {
-		WithLocale(loc, func() {
-			if got := Abbreviate(999500); got != "1M" {
-				t.Errorf("%s: Abbreviate(999500) = %q", loc, got)
-			}
-		})
-	}
-	if DefaultLocale() != "en" {
-		t.Errorf("WithLocale did not restore the default locale")
+		if got := Abbreviate(999500, Locale(loc)); got != "1M" {
+			t.Errorf("%s: Abbreviate(999500) = %q", loc, got)
+		}
 	}
 }
 
