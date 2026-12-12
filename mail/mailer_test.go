@@ -56,8 +56,10 @@ func TestMailerCcBcc(t *testing.T) {
 		t.Errorf("recipients = %+v", s.Recipients)
 	}
 	raw, _ := s.Message.Bytes()
-	if strings.Contains(string(raw), "c@example.com") {
-		t.Error("Bcc must not be in the headers")
+	// Match the address as written in a header: the random Message-ID
+	// (hex@example.com) can end in "c@example.com".
+	if strings.Contains(string(raw), "<c@example.com>") || strings.Contains(string(raw), "\nBcc:") {
+		t.Errorf("Bcc must not be in the headers:\n%s", raw)
 	}
 }
 
