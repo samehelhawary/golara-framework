@@ -11,13 +11,13 @@ import (
 // UUID (the source framework's HasUuids, Str::uuid7), "uuid4" an ordered
 // version 4 UUID (HasVersion4Uuids, Str::orderedUuid) and "ulid" a
 // lower-case ULID (HasUlids).
-func newUniqueID(kind string) (string, error) {
+func newUniqueID(kind UniqueIDKind) (string, error) {
 	switch kind {
-	case "uuid":
+	case UniqueIDUUID:
 		return str.UUID7().String(), nil
-	case "uuid4":
+	case UniqueIDUUID4:
 		return str.OrderedUUID().String(), nil
-	case "ulid":
+	case UniqueIDULID:
 		return strings.ToLower(str.ULID().String()), nil
 	}
 	return "", fmt.Errorf("strata: unknown unique ID kind %q", kind)

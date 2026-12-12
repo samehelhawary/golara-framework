@@ -9,6 +9,7 @@ import (
 
 	shop "example.com/shop/models"
 	"github.com/samehelhawary/golara-framework/database/strata"
+	"github.com/samehelhawary/golara-framework/database/strata/genapi"
 )
 
 // Column names of Account.
@@ -94,7 +95,7 @@ func init() {
 		Name:         "Account",
 		Table:        "accounts",
 		PrimaryKey:   "id",
-		KeyType:      "int",
+		KeyType:      strata.KeyInt,
 		Incrementing: true,
 		Timestamps:   true,
 		CreatedAt:    "created_at",
@@ -209,11 +210,11 @@ func init() {
 			case 0:
 				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
 			case 1:
-				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+				return genapi.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
 			case 2:
-				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+				return genapi.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
 			case 3:
-				return strata.AppendJSONString(b, m.Name), nil
+				return genapi.AppendJSONString(b, m.Name), nil
 			case 4:
 				return strconv.AppendBool(b, m.Flag), nil
 			case 5:
@@ -231,7 +232,7 @@ func init() {
 			case 11:
 				return strconv.AppendUint(b, m.U64, 10), nil
 			case 12:
-				return strata.AppendJSONFloat(b, float64(m.F32), 32)
+				return genapi.AppendJSONFloat(b, float64(m.F32), 32)
 			case 13:
 				return strconv.AppendUint(b, uint64(m.B), 10), nil
 			case 14:
@@ -240,21 +241,21 @@ func init() {
 				if m.Note == nil {
 					return append(b, "null"...), nil
 				}
-				return strata.AppendJSONString(b, *m.Note), nil
+				return genapi.AppendJSONString(b, *m.Note), nil
 			case 16:
-				return strata.AppendJSONBytes(b, []byte(m.Payload)), nil
+				return genapi.AppendJSONBytes(b, []byte(m.Payload)), nil
 			case 17:
-				return strata.AppendJSONValue(b, &m.Settings, layout)
+				return genapi.AppendJSONValue(b, &m.Settings, layout)
 			case 18:
-				return strata.AppendJSONTime(b, m.Stamp, layout), nil
+				return genapi.AppendJSONTime(b, m.Stamp, layout), nil
 			case 19:
 				return strconv.AppendInt(b, int64(m.Kind), 10), nil
 			case 20:
-				return strata.AppendJSONBytes(b, []byte(m.Blob)), nil
+				return genapi.AppendJSONBytes(b, []byte(m.Blob)), nil
 			case 21:
-				return strata.AppendJSONValue(b, &m.Custom, layout)
+				return genapi.AppendJSONValue(b, &m.Custom, layout)
 			}
-			return strata.AppendJSONValue(b, &m.When, layout)
+			return genapi.AppendJSONValue(b, &m.When, layout)
 		},
 		State: func(m *Account) *strata.State { return m.StrataState() },
 		New:   func() *Account { return new(Account) },
@@ -286,7 +287,7 @@ func init() {
 		Name:         "Tag",
 		Table:        "tags",
 		PrimaryKey:   "id",
-		KeyType:      "int",
+		KeyType:      strata.KeyInt,
 		Incrementing: true,
 		Timestamps:   false,
 		Columns:      []string{TagColID, TagColName},
@@ -315,7 +316,7 @@ func init() {
 			case 0:
 				return strconv.AppendInt(b, m.ID, 10), nil
 			}
-			return strata.AppendJSONString(b, m.Name), nil
+			return genapi.AppendJSONString(b, m.Name), nil
 		},
 		State: func(m *Tag) *strata.State { return m.StrataState() },
 		New:   func() *Tag { return new(Tag) },
@@ -365,7 +366,7 @@ func init() {
 		Name:            "Doc",
 		Table:           "docs",
 		PrimaryKey:      "id",
-		KeyType:         "string",
+		KeyType:         strata.KeyString,
 		Incrementing:    false,
 		Timestamps:      true,
 		CreatedAt:       "created_at",
@@ -373,7 +374,7 @@ func init() {
 		Columns:         []string{DocColID, DocColCreatedAt, DocColUpdatedAt, DocColDeletedAt, DocColRef, DocColTitle, DocColBody, DocColPagesCount},
 		Track:           true,
 		SoftDelete:      DocColDeletedAt,
-		UniqueIDs:       "ulid",
+		UniqueIDs:       strata.UniqueIDULID,
 		UniqueIDColumns: []string{DocColID, DocColRef},
 		Fillable:        []string{DocColTitle, DocColBody},
 		Guarded:         []string{"*"},
@@ -423,22 +424,22 @@ func init() {
 		AppendJSON: func(b []byte, m *Doc, i int, layout string) ([]byte, error) {
 			switch i {
 			case 0:
-				return strata.AppendJSONString(b, m.ULIDModel.ID), nil
+				return genapi.AppendJSONString(b, m.ULIDModel.ID), nil
 			case 1:
-				return strata.AppendJSONTime(b, m.ULIDModel.CreatedAt, layout), nil
+				return genapi.AppendJSONTime(b, m.ULIDModel.CreatedAt, layout), nil
 			case 2:
-				return strata.AppendJSONTime(b, m.ULIDModel.UpdatedAt, layout), nil
+				return genapi.AppendJSONTime(b, m.ULIDModel.UpdatedAt, layout), nil
 			case 3:
 				if m.SoftDeletes.DeletedAt == nil {
 					return append(b, "null"...), nil
 				}
-				return strata.AppendJSONTime(b, *m.SoftDeletes.DeletedAt, layout), nil
+				return genapi.AppendJSONTime(b, *m.SoftDeletes.DeletedAt, layout), nil
 			case 4:
-				return strata.AppendJSONString(b, m.Ref), nil
+				return genapi.AppendJSONString(b, m.Ref), nil
 			case 5:
-				return strata.AppendJSONString(b, m.Title), nil
+				return genapi.AppendJSONString(b, m.Title), nil
 			case 6:
-				return strata.AppendJSONString(b, m.Body), nil
+				return genapi.AppendJSONString(b, m.Body), nil
 			}
 			return strconv.AppendInt(b, m.PagesCount, 10), nil
 		},
@@ -478,13 +479,13 @@ func init() {
 		Name:            "Secret",
 		Table:           "secrets",
 		PrimaryKey:      "id",
-		KeyType:         "string",
+		KeyType:         strata.KeyString,
 		Incrementing:    false,
 		Timestamps:      false,
 		Columns:         []string{SecretColID, SecretColAdmin, SecretColRemovedAt, SecretColMeta},
 		Track:           true,
 		SoftDelete:      SecretColRemovedAt,
-		UniqueIDs:       "uuid4",
+		UniqueIDs:       strata.UniqueIDUUID4,
 		UniqueIDColumns: []string{SecretColID},
 		Fillable:        []string{SecretColMeta},
 		Guarded:         []string{SecretColAdmin},
@@ -517,16 +518,16 @@ func init() {
 		AppendJSON: func(b []byte, m *Secret, i int, layout string) ([]byte, error) {
 			switch i {
 			case 0:
-				return strata.AppendJSONString(b, m.ID), nil
+				return genapi.AppendJSONString(b, m.ID), nil
 			case 1:
 				return strconv.AppendBool(b, m.Admin), nil
 			case 2:
 				if m.RemovedAt == nil {
 					return append(b, "null"...), nil
 				}
-				return strata.AppendJSONTime(b, *m.RemovedAt, layout), nil
+				return genapi.AppendJSONTime(b, *m.RemovedAt, layout), nil
 			}
-			return strata.AppendJSONValue(b, &m.Meta, layout)
+			return genapi.AppendJSONValue(b, &m.Meta, layout)
 		},
 		State: func(m *Secret) *strata.State { return m.StrataState() },
 		New:   func() *Secret { return new(Secret) },
@@ -555,7 +556,7 @@ func init() {
 		Name:         "Open",
 		Table:        "opens",
 		PrimaryKey:   "id",
-		KeyType:      "int",
+		KeyType:      strata.KeyInt,
 		Incrementing: true,
 		Timestamps:   false,
 		Columns:      []string{OpenColID},
@@ -666,7 +667,7 @@ func init() {
 		Name:         "Club",
 		Table:        "clubs",
 		PrimaryKey:   "id",
-		KeyType:      "int",
+		KeyType:      strata.KeyInt,
 		Incrementing: true,
 		Timestamps:   true,
 		CreatedAt:    "created_at",
@@ -706,9 +707,9 @@ func init() {
 			case 0:
 				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
 			case 1:
-				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+				return genapi.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
 			case 2:
-				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+				return genapi.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
 			}
 			return strconv.AppendInt(b, m.OwnerID, 10), nil
 		},
@@ -759,7 +760,7 @@ func init() {
 		Name:         "Crest",
 		Table:        "crests",
 		PrimaryKey:   "id",
-		KeyType:      "int",
+		KeyType:      strata.KeyInt,
 		Incrementing: true,
 		Timestamps:   true,
 		CreatedAt:    "created_at",
@@ -799,9 +800,9 @@ func init() {
 			case 0:
 				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
 			case 1:
-				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+				return genapi.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
 			case 2:
-				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+				return genapi.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
 			}
 			return strconv.AppendInt(b, m.ClubID, 10), nil
 		},
@@ -948,7 +949,7 @@ func init() {
 		Name:         "League",
 		Table:        "leagues",
 		PrimaryKey:   "id",
-		KeyType:      "int",
+		KeyType:      strata.KeyInt,
 		Incrementing: true,
 		Timestamps:   true,
 		CreatedAt:    "created_at",
@@ -984,9 +985,9 @@ func init() {
 			case 0:
 				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
 			case 1:
-				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+				return genapi.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
 			}
-			return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			return genapi.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
 		},
 		State: func(m *League) *strata.State { return m.StrataState() },
 		New:   func() *League { return new(League) },
@@ -1072,7 +1073,7 @@ func init() {
 		Name:         "Member",
 		Table:        "members",
 		PrimaryKey:   "id",
-		KeyType:      "int",
+		KeyType:      strata.KeyInt,
 		Incrementing: true,
 		Timestamps:   true,
 		CreatedAt:    "created_at",
@@ -1183,34 +1184,34 @@ func init() {
 			case 0:
 				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
 			case 1:
-				return strata.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+				return genapi.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
 			case 2:
-				return strata.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+				return genapi.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
 			case 3:
-				return strata.AppendJSONString(b, m.First), nil
+				return genapi.AppendJSONString(b, m.First), nil
 			case 4:
-				return strata.AppendJSONString(b, m.Last), nil
+				return genapi.AppendJSONString(b, m.Last), nil
 			case 5:
-				return strata.AppendJSONValue(b, &m.Born, layout)
+				return genapi.AppendJSONValue(b, &m.Born, layout)
 			case 6:
 				if m.Seen == nil {
 					return append(b, "null"...), nil
 				}
-				return strata.AppendJSONTime(b, *m.Seen, layout), nil
+				return genapi.AppendJSONTime(b, *m.Seen, layout), nil
 			case 7:
-				return strata.AppendJSONString(b, string(m.Level)), nil
+				return genapi.AppendJSONString(b, string(m.Level)), nil
 			case 8:
 				if m.Grade == nil {
 					return append(b, "null"...), nil
 				}
-				return strata.AppendJSONString(b, string(*m.Grade)), nil
+				return genapi.AppendJSONString(b, string(*m.Grade)), nil
 			case 9:
-				return strata.AppendJSONValue(b, &m.Mood, layout)
+				return genapi.AppendJSONValue(b, &m.Mood, layout)
 			case 10:
 				if m.Nick == nil {
 					return append(b, "null"...), nil
 				}
-				return strata.AppendJSONString(b, *m.Nick), nil
+				return genapi.AppendJSONString(b, *m.Nick), nil
 			case 11:
 				if m.Age == nil {
 					return append(b, "null"...), nil
@@ -1220,24 +1221,24 @@ func init() {
 				if m.Weight == nil {
 					return append(b, "null"...), nil
 				}
-				return strata.AppendJSONFloat(b, float64(*m.Weight), 32)
+				return genapi.AppendJSONFloat(b, float64(*m.Weight), 32)
 			case 13:
 				if m.Active == nil {
 					return append(b, "null"...), nil
 				}
 				return strconv.AppendBool(b, *m.Active), nil
 			case 14:
-				return strata.AppendJSONBytes(b, []byte(m.Raw)), nil
+				return genapi.AppendJSONBytes(b, []byte(m.Raw)), nil
 			case 15:
-				return strata.AppendJSONBytes(b, []byte(m.Blob)), nil
+				return genapi.AppendJSONBytes(b, []byte(m.Blob)), nil
 			case 16:
-				return strata.AppendJSONValue(b, &m.Prefs, layout)
+				return genapi.AppendJSONValue(b, &m.Prefs, layout)
 			case 17:
 				return strconv.AppendUint(b, uint64(m.Counter), 10), nil
 			case 18:
-				return strata.AppendJSONFloat(b, m.Ratio, 64)
+				return genapi.AppendJSONFloat(b, m.Ratio, 64)
 			}
-			return strata.AppendJSONValue(b, m.Settings, layout)
+			return genapi.AppendJSONValue(b, m.Settings, layout)
 		},
 		State: func(m *Member) *strata.State { return m.StrataState() },
 		New:   func() *Member { return new(Member) },
@@ -1266,7 +1267,7 @@ func init() {
 		Name:         "Raw",
 		Table:        "raws",
 		PrimaryKey:   "id",
-		KeyType:      "int",
+		KeyType:      strata.KeyInt,
 		Incrementing: true,
 		Timestamps:   false,
 		Columns:      []string{RawColID},

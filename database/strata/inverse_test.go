@@ -444,7 +444,7 @@ func TestQueryWithAttributes(t *testing.T) {
 	if p.Type != "plain" {
 		t.Errorf("type = %q", p.Type)
 	}
-	pending := Query[*ivPost](ctx).WithAttributes(map[string]any{"type": "x"}, false)
+	pending := Query[*ivPost](ctx).WithPendingAttributes(map[string]any{"type": "x"})
 	if s, _ := pending.ToSQL(); s != `select * from "iv_posts"` {
 		t.Errorf("pending sql = %s", s)
 	}

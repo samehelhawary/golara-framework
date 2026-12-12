@@ -71,13 +71,23 @@ func modelName[T any]() string {
 	return strings.TrimPrefix(fmt.Sprintf("%T", *new(T)), "*")
 }
 
+// PruneOptions configures Prune. The zero value prunes with the default
+// chunk size and reports no progress.
+type PruneOptions struct {
+	// Chunk is how many models are deleted at a time; 0 is the model's
+	// PrunableChunkSize, or DefaultPruneChunk.
+	Chunk int
+	// Progress, when not nil, receives the running total after each
+	// chunk.
+	Progress func(total int64)
+}
+
 // Prune deletes the models of type T matched by its Prunable or
-// MassPrunable query, chunk at a time (0 is DefaultPruneChunk, or the
-// model's PrunableChunkSize), and returns how many it deleted (the source
-// framework's pruneAll). progress, when not nil, receives the running
-// total after each chunk. A per-model error does not stop the pruning:
-// the errors are joined and returned with the total.
-func Prune[T any](ctx context.Context, chunk int, progress func(total int64)) (int64, error) {
+// MassPrunable query, a chunk at a time, and returns how many it deleted
+// (the source framework's pruneAll). A per-model error does not stop the
+// pruning: the errors are joined and returned with the total.
+func Prune[T any](ctx context.Context, opts PruneOptions) (int64, error) {
+	chunk, progress := opts.Chunk, opts.Progress
 	if chunk <= 0 {
 		chunk = DefaultPruneChunk
 		var zero T
@@ -171,7 +181,7 @@ type PrunableModel struct {
 	// Name is the model name (Meta.Name).
 	Name string
 	// Prune is Prune for the model type.
-	Prune func(ctx context.Context, chunk int, progress func(total int64)) (int64, error)
+	Prune func(ctx context.Context, opts PruneOptions) (int64, error)
 	// Count is PrunableCount for the model type.
 	Count func(ctx context.Context) (int64, error)
 }

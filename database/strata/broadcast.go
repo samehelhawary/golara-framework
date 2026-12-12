@@ -58,9 +58,9 @@ type BroadcastAfterCommitter interface{ BroadcastAfterCommit() bool }
 // ModelBroadcast is one model event to broadcast, handed to the
 // broadcaster installed with SetModelBroadcaster.
 type ModelBroadcast struct {
-	// Event is the model event: "created", "updated", "deleted",
-	// "trashed" or "restored".
-	Event string
+	// Event is the model event: Created, Updated, Deleted, Trashed or
+	// Restored. Event.String gives its name ("created").
+	Event Event
 	// Name is the broadcast name (BroadcastAs, default "PostCreated").
 	Name string
 	// Channels are the channel names from BroadcastOn.
@@ -130,7 +130,7 @@ func broadcastModel[T any](ctx context.Context, e Event, m T) error {
 	if off, _ := ctx.Value(withoutBroadcastingKey{}).(bool); off {
 		return nil
 	}
-	b, ok := newModelBroadcast(e.String(), m)
+	b, ok := newModelBroadcast(e, m)
 	if !ok {
 		return nil
 	}
@@ -139,13 +139,14 @@ func broadcastModel[T any](ctx context.Context, e Event, m T) error {
 
 // newModelBroadcast builds the broadcast of event for m; ok is false when
 // the model names no channels for it.
-func newModelBroadcast[T any](event string, m T) (ModelBroadcast, bool) {
+func newModelBroadcast[T any](e Event, m T) (ModelBroadcast, bool) {
+	event := e.String()
 	var v any = m
 	channels := v.(BroadcastsEvents).BroadcastOn(event)
 	if len(channels) == 0 {
 		return ModelBroadcast{}, false
 	}
-	b := ModelBroadcast{Event: event, Channels: channels, Model: m}
+	b := ModelBroadcast{Event: e, Channels: channels, Model: m}
 	if n, ok := v.(BroadcastNamer); ok {
 		b.Name = n.BroadcastAs(event)
 	}

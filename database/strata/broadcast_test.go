@@ -103,7 +103,7 @@ func TestModelBroadcasting(t *testing.T) {
 		t.Fatalf("broadcasts %v, want %v", broadcastNames(*got), want)
 	}
 	b := (*got)[0]
-	if b.Event != "created" || !slices.Equal(b.Channels, []string{"BcPost.1", "posts"}) ||
+	if b.Event != Created || !slices.Equal(b.Channels, []string{"BcPost.1", "posts"}) ||
 		b.Payload["title"] != "a" || b.Model != &p ||
 		b.Connection != "pusher" || b.Queue != "broadcasts" || !b.AfterCommit {
 		t.Fatalf("broadcast %+v", b)

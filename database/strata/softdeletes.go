@@ -184,12 +184,9 @@ func destroy[T any](ctx context.Context, force bool, ids []any) (int, error) {
 
 // --- query methods -------------------------------------------------------------
 
-// WithTrashed includes soft-deleted models in the results; WithTrashed(false)
-// is WithoutTrashed.
-func (q *Q[T]) WithTrashed(with ...bool) *Q[T] {
-	if len(with) > 0 && !with[0] {
-		return q.WithoutTrashed()
-	}
+// WithTrashed includes soft-deleted models in the results; WithoutTrashed
+// and OnlyTrashed undo it.
+func (q *Q[T]) WithTrashed() *Q[T] {
 	return q.withoutGlobalScope(softDeleteScope)
 }
 

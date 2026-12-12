@@ -40,7 +40,9 @@ type throughMeta struct {
 	Columns                             []string
 }
 
-// ThroughOf returns the ThroughModel of model type M.
+// ThroughOf returns the ThroughModel of model type M. It is for
+// generated code, which uses it in the Through option of HasOneThrough and
+// HasManyThrough relations.
 func ThroughOf[M any]() *ThroughModel {
 	return &ThroughModel{meta: func() (*throughMeta, error) {
 		m, err := MetaOf[M]()

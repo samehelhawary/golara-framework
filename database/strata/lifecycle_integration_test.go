@@ -120,7 +120,7 @@ func TestIntegrationLifecycle(t *testing.T) {
 				l := intLog{Msg: msg}
 				must(t, Create(ctx, &l))
 			}
-			if n, err := Prune[*intLog](ctx, 2, nil); err != nil || n != 3 {
+			if n, err := Prune[*intLog](ctx, PruneOptions{Chunk: 2}); err != nil || n != 3 {
 				t.Errorf("mass prune = %d, %v", n, err)
 			}
 			if n, _ := Query[*intLog](ctx).Count(ctx); n != 1 {

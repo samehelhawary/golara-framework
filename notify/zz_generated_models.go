@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/samehelhawary/golara-framework/database/strata"
+	"github.com/samehelhawary/golara-framework/database/strata/genapi"
 )
 
 // Column names of DatabaseNotification.
@@ -47,14 +48,14 @@ func init() {
 		Name:            "DatabaseNotification",
 		Table:           "notifications",
 		PrimaryKey:      "id",
-		KeyType:         "string",
+		KeyType:         strata.KeyString,
 		Incrementing:    false,
 		Timestamps:      true,
 		CreatedAt:       "created_at",
 		UpdatedAt:       "updated_at",
 		Columns:         []string{DatabaseNotificationColID, DatabaseNotificationColCreatedAt, DatabaseNotificationColUpdatedAt, DatabaseNotificationColType, DatabaseNotificationColNotifiableType, DatabaseNotificationColNotifiableID, DatabaseNotificationColData, DatabaseNotificationColReadAt},
 		Track:           true,
-		UniqueIDs:       "uuid",
+		UniqueIDs:       strata.UniqueIDUUID,
 		UniqueIDColumns: []string{DatabaseNotificationColID},
 		Ptr: func(m *DatabaseNotification, i int) any {
 			switch i {
@@ -101,24 +102,24 @@ func init() {
 		AppendJSON: func(b []byte, m *DatabaseNotification, i int, layout string) ([]byte, error) {
 			switch i {
 			case 0:
-				return strata.AppendJSONString(b, m.UUIDModel.ID), nil
+				return genapi.AppendJSONString(b, m.UUIDModel.ID), nil
 			case 1:
-				return strata.AppendJSONTime(b, m.UUIDModel.CreatedAt, layout), nil
+				return genapi.AppendJSONTime(b, m.UUIDModel.CreatedAt, layout), nil
 			case 2:
-				return strata.AppendJSONTime(b, m.UUIDModel.UpdatedAt, layout), nil
+				return genapi.AppendJSONTime(b, m.UUIDModel.UpdatedAt, layout), nil
 			case 3:
-				return strata.AppendJSONString(b, m.Type), nil
+				return genapi.AppendJSONString(b, m.Type), nil
 			case 4:
-				return strata.AppendJSONString(b, m.NotifiableType), nil
+				return genapi.AppendJSONString(b, m.NotifiableType), nil
 			case 5:
-				return strata.AppendJSONString(b, m.NotifiableID), nil
+				return genapi.AppendJSONString(b, m.NotifiableID), nil
 			case 6:
-				return strata.AppendJSONValue(b, &m.Data, layout)
+				return genapi.AppendJSONValue(b, &m.Data, layout)
 			}
 			if m.ReadAt == nil {
 				return append(b, "null"...), nil
 			}
-			return strata.AppendJSONTime(b, *m.ReadAt, layout), nil
+			return genapi.AppendJSONTime(b, *m.ReadAt, layout), nil
 		},
 		State: func(m *DatabaseNotification) *strata.State { return m.StrataState() },
 		New:   func() *DatabaseNotification { return new(DatabaseNotification) },

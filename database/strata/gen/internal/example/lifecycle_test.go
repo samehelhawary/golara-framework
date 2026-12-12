@@ -69,7 +69,7 @@ func TestGeneratedLifecycle(t *testing.T) {
 	if !slices.Contains(names, "Article") {
 		t.Errorf("prunable models = %v", names)
 	}
-	if n, err := strata.Prune[*Article](ctx, 0, nil); err != nil || n != 1 {
+	if n, err := strata.Prune[*Article](ctx, strata.PruneOptions{}); err != nil || n != 1 {
 		t.Errorf("prune = %d, %v", n, err)
 	}
 	if n, _ := strata.Query[*Article](ctx).WithTrashed().Count(ctx); n != 1 {

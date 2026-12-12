@@ -16,16 +16,15 @@ import (
 func fakePrunable(name string, total int64, fail bool, pruned *[]string) strata.PrunableModel {
 	return strata.PrunableModel{
 		Name: name,
-		Prune: func(_ context.Context, chunk int, progress func(int64)) (int64, error) {
+		Prune: func(_ context.Context, opts strata.PruneOptions) (int64, error) {
 			*pruned = append(*pruned, name)
 			if fail {
 				return 0, errors.New("prune " + name + " failed")
 			}
 			if total > 0 {
-				progress(total / 2)
-				progress(total)
+				opts.Progress(total / 2)
+				opts.Progress(total)
 			}
-			_ = chunk
 			return total, nil
 		},
 		Count: func(context.Context) (int64, error) { return total, nil },

@@ -903,7 +903,7 @@ func (w *walker) column(d *decl, name, field, path string, typ ast.Expr) column 
 // jsonKind sets how the generated AppendJSON writes a field: directly for
 // the basic types, time.Time, byte slices, their pointers and named types
 // of this package over them that do not marshal themselves; through
-// strata.AppendJSONValue for the others (casts, structs, named types with
+// genapi.AppendJSONValue for the others (casts, structs, named types with
 // a MarshalJSON or MarshalText method).
 func (w *walker) jsonKind(c *column, typ ast.Expr, imports map[string]string) {
 	c.json = "value"

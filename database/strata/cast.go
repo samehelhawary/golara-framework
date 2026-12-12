@@ -30,6 +30,11 @@ import (
 // and JSON (key order and whitespace do not count). Dirty tracking calls
 // StrataEquivalent on the current value with the original one, the source
 // framework's originalIsEquivalent.
+//
+// The method names of CastComparer and CastSnapshotter carry the Strata
+// prefix so that implementing them is always deliberate: a type's own
+// Equivalent or Snapshot method, with another meaning, cannot change dirty
+// tracking by accident.
 type CastComparer interface {
 	StrataEquivalent(original any) bool
 }

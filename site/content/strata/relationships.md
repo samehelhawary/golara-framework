@@ -228,3 +228,15 @@ func parentOf(ctx context.Context, n *Note) error {
 	return nil
 }
 ```
+
+To eager load a `morphTo` relation with different nested loads, constraints or counts per type, pass `strata.RelMorph` a `strata.MorphTypes`, keyed by alias:
+
+```go group=morph
+func notesWithParents(ctx context.Context) ([]*Note, error) {
+	return strata.Query[*Note](ctx).With(strata.RelMorph(NoteRel.Notable, strata.MorphTypes{
+		With:      map[string][]any{"video": {"notes"}},
+		Constrain: map[string]any{"photo": func(q *strata.Q[*Photo]) { q.Where("path", "like", "%.jpg") }},
+		Count:     map[string][]any{"photo": {"comments"}},
+	})).Get(ctx)
+}
+```

@@ -31,6 +31,9 @@ func render(pkg string, models []*model) ([]byte, error) {
 		file.WriteString("\t\"time\"\n")
 	}
 	file.WriteString("\n\t\"" + strataPath + "\"\n")
+	if bytes.Contains(body.Bytes(), []byte("genapi.")) {
+		file.WriteString("\t\"" + strataPath + "/genapi\"\n")
+	}
 	writeImports(&file, models)
 	file.WriteString(")\n\n")
 	file.Write(body.Bytes())
@@ -41,6 +44,13 @@ func render(pkg string, models []*model) ([]byte, error) {
 	}
 	return src, nil
 }
+
+// keyKinds and uniqueIDKinds name the strata constants of the generator's
+// key and unique ID kinds.
+var (
+	keyKinds      = map[string]string{"int": "strata.KeyInt", "string": "strata.KeyString"}
+	uniqueIDKinds = map[string]string{"uuid": "strata.UniqueIDUUID", "uuid4": "strata.UniqueIDUUID4", "ulid": "strata.UniqueIDULID"}
+)
 
 func needsStrconv(used map[string]bool) bool {
 	for k := range used {
@@ -92,7 +102,7 @@ func writeModel(w *bytes.Buffer, m *model, used map[string]bool) {
 	if m.connection != "" {
 		fmt.Fprintf(w, "\t\tConnection: %q,\n", m.connection)
 	}
-	fmt.Fprintf(w, "\t\tPrimaryKey: %q,\n\t\tKeyType: %q,\n\t\tIncrementing: %t,\n", m.key, m.keyType, m.incrementing)
+	fmt.Fprintf(w, "\t\tPrimaryKey: %q,\n\t\tKeyType: %s,\n\t\tIncrementing: %t,\n", m.key, keyKinds[m.keyType], m.incrementing)
 	fmt.Fprintf(w, "\t\tTimestamps: %t,\n", m.timestamps)
 	if m.timestamps {
 		fmt.Fprintf(w, "\t\tCreatedAt: %q,\n\t\tUpdatedAt: %q,\n", m.createdAt, m.updatedAt)
@@ -233,9 +243,9 @@ func writeJSONColumn(w *bytes.Buffer, c column) {
 	x := "m." + c.path
 	if c.json == "value" {
 		if c.ptr {
-			fmt.Fprintf(w, "\t\t\t\treturn strata.AppendJSONValue(b, %s, layout)\n", x)
+			fmt.Fprintf(w, "\t\t\t\treturn genapi.AppendJSONValue(b, %s, layout)\n", x)
 		} else {
-			fmt.Fprintf(w, "\t\t\t\treturn strata.AppendJSONValue(b, &%s, layout)\n", x)
+			fmt.Fprintf(w, "\t\t\t\treturn genapi.AppendJSONValue(b, &%s, layout)\n", x)
 		}
 		return
 	}
@@ -251,7 +261,7 @@ func writeJSONColumn(w *bytes.Buffer, c column) {
 	}
 	switch k := c.json; {
 	case k == "string":
-		fmt.Fprintf(w, "\t\t\t\treturn strata.AppendJSONString(b, %s), nil\n", conv("string"))
+		fmt.Fprintf(w, "\t\t\t\treturn genapi.AppendJSONString(b, %s), nil\n", conv("string"))
 	case k == "bool":
 		fmt.Fprintf(w, "\t\t\t\treturn strconv.AppendBool(b, %s), nil\n", conv("bool"))
 	case strings.HasPrefix(k, "int"):
@@ -259,11 +269,11 @@ func writeJSONColumn(w *bytes.Buffer, c column) {
 	case strings.HasPrefix(k, "uint"):
 		fmt.Fprintf(w, "\t\t\t\treturn strconv.AppendUint(b, %s, 10), nil\n", conv("uint64"))
 	case strings.HasPrefix(k, "float"):
-		fmt.Fprintf(w, "\t\t\t\treturn strata.AppendJSONFloat(b, %s, %d)\n", conv("float64"), bitSize(k))
+		fmt.Fprintf(w, "\t\t\t\treturn genapi.AppendJSONFloat(b, %s, %d)\n", conv("float64"), bitSize(k))
 	case k == "time":
-		fmt.Fprintf(w, "\t\t\t\treturn strata.AppendJSONTime(b, %s, layout), nil\n", x)
+		fmt.Fprintf(w, "\t\t\t\treturn genapi.AppendJSONTime(b, %s, layout), nil\n", x)
 	case k == "bytes":
-		fmt.Fprintf(w, "\t\t\t\treturn strata.AppendJSONBytes(b, %s), nil\n", conv("[]byte"))
+		fmt.Fprintf(w, "\t\t\t\treturn genapi.AppendJSONBytes(b, %s), nil\n", conv("[]byte"))
 	}
 }
 
@@ -289,7 +299,7 @@ func writeLifecycle(w *bytes.Buffer, m *model, names []string) {
 		fmt.Fprintf(w, "\t\tSoftDelete: %s,\n", constOf[m.softDelete])
 	}
 	if m.uniqueIDs != "" {
-		fmt.Fprintf(w, "\t\tUniqueIDs: %q,\n\t\tUniqueIDColumns: %s,\n", m.uniqueIDs, list(m.uniqueIDColumns))
+		fmt.Fprintf(w, "\t\tUniqueIDs: %s,\n\t\tUniqueIDColumns: %s,\n", uniqueIDKinds[m.uniqueIDs], list(m.uniqueIDColumns))
 	}
 	var fillable, guarded []string
 	for _, c := range m.columns {

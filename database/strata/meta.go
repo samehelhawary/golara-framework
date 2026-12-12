@@ -18,8 +18,32 @@ import (
 // Columns are addressed by their index in Meta.Columns. The generator
 // emits the column constants, field pointers and values in that order.
 
+// KeyKind is the Go kind of a model's primary key, the source framework's
+// $keyType.
+type KeyKind string
+
+// The key kinds.
+const (
+	KeyInt    KeyKind = "int"
+	KeyString KeyKind = "string" // UUID and ULID keys
+)
+
+// UniqueIDKind is the kind of unique ID a model generates on insert.
+type UniqueIDKind string
+
+// The unique ID kinds.
+const (
+	UniqueIDUUID  UniqueIDKind = "uuid"  // ordered UUID, version 7 (HasUuids)
+	UniqueIDUUID4 UniqueIDKind = "uuid4" // HasVersion4Uuids
+	UniqueIDULID  UniqueIDKind = "ulid"  // HasUlids
+)
+
 // Meta describes one model type: its table, keys, columns and the
 // generated accessors the runtime uses to scan, insert and update it.
+// "golara gen models" writes it, and applications read it through MetaOf;
+// they do not build one. The accessor fields (AppendJSON, Ptr, Value,
+// State, New, Copy, NewN) are for generated code and may change with the
+// generator.
 type Meta[T any] struct {
 	// Name is the Go type name ("User"); it names the model in errors.
 	Name string
@@ -30,9 +54,9 @@ type Meta[T any] struct {
 	Connection string
 	// PrimaryKey is the primary key column ("id").
 	PrimaryKey string
-	// KeyType is "int" or "string" (UUID/ULID keys), as the source's
+	// KeyType is KeyInt or KeyString (UUID/ULID keys), as the source's
 	// $keyType.
-	KeyType string
+	KeyType KeyKind
 	// Incrementing is true when the database generates the key.
 	Incrementing bool
 	// Timestamps is true when the model maintains CreatedAt/UpdatedAt.
@@ -52,11 +76,11 @@ type Meta[T any] struct {
 	// the model does not soft delete.
 	SoftDelete string
 	// UniqueIDs is the kind of unique ID generated on insert for the
-	// UniqueIDColumns that are empty: "uuid" (ordered, version 7: the
-	// source's HasUuids), "uuid4" (HasVersion4Uuids) or "ulid" (HasUlids);
-	// "" generates none. The generator sets it from an embedded UUIDModel
+	// UniqueIDColumns that are empty: UniqueIDUUID (ordered, version 7:
+	// the source's HasUuids), UniqueIDUUID4 (HasVersion4Uuids) or
+	// UniqueIDULID (HasUlids); "" generates none. The generator sets it from an embedded UUIDModel
 	// or ULIDModel or the uuid, uuid4 and ulid options.
-	UniqueIDs string
+	UniqueIDs UniqueIDKind
 	// UniqueIDColumns are the columns that receive unique IDs (the
 	// source's uniqueIds); the generator defaults it to the primary key.
 	UniqueIDColumns []string
@@ -98,7 +122,7 @@ type Meta[T any] struct {
 	DateFormats map[string]string
 	// AppendJSON appends the JSON of column i of m to b, formatting a
 	// time with layout ("" for the default), without boxing the basic
-	// values (the strata.AppendJSON* helpers). The generator emits it;
+	// values (the genapi.AppendJSON* helpers). The generator emits it;
 	// without it MarshalJSON encodes the values Value returns.
 	AppendJSON func(b []byte, m T, i int, layout string) ([]byte, error)
 
@@ -283,8 +307,9 @@ var (
 // metaKey is a distinct comparable key per model type, without reflect.
 func metaKey[T any]() any { return (*T)(nil) }
 
-// Register installs the Meta of model type T. Generated code calls it
-// from init; registering a type twice replaces the earlier Meta.
+// Register installs the Meta of model type T. It is for generated code,
+// which calls it from init; registering a type twice replaces the earlier
+// Meta.
 func Register[T any](m *Meta[T]) {
 	if name := fmt.Sprintf("%T", *new(T)); name == "" || name[0] != '*' {
 		panic("strata: Register[" + name + "]: model type arguments are pointers, as Register[*" + name + "]")

@@ -271,11 +271,27 @@ func (q *Q[T]) WithAvg(rel any, column any) *Q[T] {
 // "<relation>_exists".
 func (q *Q[T]) WithExists(rels ...any) *Q[T] { return qWithAggregate(q, rels, "*", "exists") }
 
-// WithAggregate selects fn (an SQL aggregate function) of column over
-// the related models as "<relation>_<fn>_<column>". With an empty fn it
-// selects column of the first related row.
-func (q *Q[T]) WithAggregate(rel any, column any, fn string) *Q[T] {
-	return qWithAggregate(q, []any{rel}, column, strings.ToLower(fn))
+// AggregateFunc is the SQL aggregate function of WithAggregate and
+// LoadAggregate. Other functions the database supports can be given as
+// AggregateFunc("name").
+type AggregateFunc string
+
+// The common aggregate functions. AggFirst selects the column of the
+// first related row instead of aggregating.
+const (
+	AggCount AggregateFunc = "count"
+	AggSum   AggregateFunc = "sum"
+	AggAvg   AggregateFunc = "avg"
+	AggMin   AggregateFunc = "min"
+	AggMax   AggregateFunc = "max"
+	AggFirst AggregateFunc = ""
+)
+
+// WithAggregate selects fn of column over the related models as
+// "<relation>_<fn>_<column>". With AggFirst it selects column of the
+// first related row.
+func (q *Q[T]) WithAggregate(rel any, column any, fn AggregateFunc) *Q[T] {
+	return qWithAggregate(q, []any{rel}, column, strings.ToLower(string(fn)))
 }
 
 // --- reading -----------------------------------------------------------------------
@@ -488,14 +504,14 @@ func LoadAvgMany[T any](ctx context.Context, models []T, rel any, column any) er
 }
 
 // LoadAggregate loads fn of column over the related models into m.
-func LoadAggregate[T any](ctx context.Context, m T, rel any, column any, fn string) error {
-	return loadAggregate(ctx, []T{m}, []any{rel}, column, strings.ToLower(fn))
+func LoadAggregate[T any](ctx context.Context, m T, rel any, column any, fn AggregateFunc) error {
+	return loadAggregate(ctx, []T{m}, []any{rel}, column, strings.ToLower(string(fn)))
 }
 
 // LoadAggregateMany is LoadAggregate for every model of models, in one
 // query.
-func LoadAggregateMany[T any](ctx context.Context, models []T, rel any, column any, fn string) error {
-	return loadAggregate(ctx, models, []any{rel}, column, strings.ToLower(fn))
+func LoadAggregateMany[T any](ctx context.Context, models []T, rel any, column any, fn AggregateFunc) error {
+	return loadAggregate(ctx, models, []any{rel}, column, strings.ToLower(string(fn)))
 }
 
 // loadAggregate implements morphModel for the models of one morph type.

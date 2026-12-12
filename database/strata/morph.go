@@ -202,7 +202,7 @@ func (m *morphOf[T]) intKeys(ownerKey string) bool {
 	if err != nil {
 		return false
 	}
-	return (ownerKey == "" || ownerKey == meta.PrimaryKey) && meta.KeyType == "int"
+	return (ownerKey == "" || ownerKey == meta.PrimaryKey) && meta.KeyType == KeyInt
 }
 
 func (m *morphOf[T]) query(ctx context.Context, conn *database.Connection, meta *Meta[T]) *Q[T] {
