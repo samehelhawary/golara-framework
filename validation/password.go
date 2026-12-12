@@ -111,14 +111,20 @@ func (n *NotPwnedVerifier) search(ctx context.Context, prefix string) []string {
 var uncompromised atomic.Pointer[UncompromisedVerifier]
 
 // SetUncompromisedVerifier replaces the verifier used by the password
-// rule's Uncompromised check (a fake in tests). nil restores the default
+// rule's Uncompromised check (a fake in tests) and returns the previous
+// one, nil when the default was in use. nil restores the default
 // NotPwnedVerifier. It is package state: not for parallel tests.
-func SetUncompromisedVerifier(v UncompromisedVerifier) {
+func SetUncompromisedVerifier(v UncompromisedVerifier) UncompromisedVerifier {
+	var prev *UncompromisedVerifier
 	if v == nil {
-		uncompromised.Store(nil)
-		return
+		prev = uncompromised.Swap(nil)
+	} else {
+		prev = uncompromised.Swap(&v)
 	}
-	uncompromised.Store(&v)
+	if prev == nil {
+		return nil
+	}
+	return *prev
 }
 
 // DefaultUncompromisedVerifier returns the verifier set with

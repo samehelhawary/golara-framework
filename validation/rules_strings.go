@@ -12,35 +12,35 @@ import (
 )
 
 func init() {
-	Register(RuleDef{Name: "string", Fn: func(v *Value, _ *Params) bool { return isString(v.Value) }})
-	Register(RuleDef{Name: "alpha", Fn: ruleAlpha, MaxArgs: 1})
-	Register(RuleDef{Name: "alpha_dash", Fn: ruleAlphaDash, MaxArgs: 1})
-	Register(RuleDef{Name: "alpha_num", Fn: ruleAlphaNum, MaxArgs: 1})
-	Register(RuleDef{Name: "ascii", Fn: func(v *Value, _ *Params) bool {
+	registerRule(ruleDef{Name: "string", Fn: func(v *Value, _ *Params) bool { return isString(v.Value) }})
+	registerRule(ruleDef{Name: "alpha", Fn: ruleAlpha, MaxArgs: 1})
+	registerRule(ruleDef{Name: "alpha_dash", Fn: ruleAlphaDash, MaxArgs: 1})
+	registerRule(ruleDef{Name: "alpha_num", Fn: ruleAlphaNum, MaxArgs: 1})
+	registerRule(ruleDef{Name: "ascii", Fn: func(v *Value, _ *Params) bool {
 		s, ok := v.Value.(string)
 		return ok && str.IsASCII(s)
 	}})
-	Register(RuleDef{Name: "base64", Fn: ruleBase64})
-	Register(RuleDef{Name: "lowercase", Fn: func(v *Value, _ *Params) bool {
+	registerRule(ruleDef{Name: "base64", Fn: ruleBase64})
+	registerRule(ruleDef{Name: "lowercase", Fn: func(v *Value, _ *Params) bool {
 		s, ok := v.Value.(string)
 		return ok && strings.ToLower(s) == s
 	}})
-	Register(RuleDef{Name: "uppercase", Fn: func(v *Value, _ *Params) bool {
+	registerRule(ruleDef{Name: "uppercase", Fn: func(v *Value, _ *Params) bool {
 		s, ok := v.Value.(string)
 		return ok && strings.ToUpper(s) == s
 	}})
-	Register(RuleDef{Name: "hex_color", Fn: func(v *Value, _ *Params) bool {
+	registerRule(ruleDef{Name: "hex_color", Fn: func(v *Value, _ *Params) bool {
 		s, ok := v.Value.(string)
 		return ok && hexColorRe.MatchString(s)
 	}})
-	Register(RuleDef{Name: "json", Fn: ruleJSON})
-	Register(RuleDef{Name: "encoding", Fn: ruleEncoding, MinArgs: 1, MaxArgs: 1, Prepare: prepareEncoding})
-	Register(RuleDef{Name: "starts_with", Fn: affixRule(str.StartsWith, true), MinArgs: 1, MaxArgs: -1})
-	Register(RuleDef{Name: "doesnt_start_with", Fn: affixRule(str.StartsWith, false), MinArgs: 1, MaxArgs: -1})
-	Register(RuleDef{Name: "ends_with", Fn: affixRule(str.EndsWith, true), MinArgs: 1, MaxArgs: -1})
-	Register(RuleDef{Name: "doesnt_end_with", Fn: affixRule(str.EndsWith, false), MinArgs: 1, MaxArgs: -1})
-	Register(RuleDef{Name: "regex", Fn: regexRule(true), MinArgs: 1, MaxArgs: -1, Prepare: preparePCRE})
-	Register(RuleDef{Name: "not_regex", Fn: regexRule(false), MinArgs: 1, MaxArgs: -1, Prepare: preparePCRE})
+	registerRule(ruleDef{Name: "json", Fn: ruleJSON})
+	registerRule(ruleDef{Name: "encoding", Fn: ruleEncoding, MinArgs: 1, MaxArgs: 1, Prepare: prepareEncoding})
+	registerRule(ruleDef{Name: "starts_with", Fn: affixRule(str.StartsWith, true), MinArgs: 1, MaxArgs: -1})
+	registerRule(ruleDef{Name: "doesnt_start_with", Fn: affixRule(str.StartsWith, false), MinArgs: 1, MaxArgs: -1})
+	registerRule(ruleDef{Name: "ends_with", Fn: affixRule(str.EndsWith, true), MinArgs: 1, MaxArgs: -1})
+	registerRule(ruleDef{Name: "doesnt_end_with", Fn: affixRule(str.EndsWith, false), MinArgs: 1, MaxArgs: -1})
+	registerRule(ruleDef{Name: "regex", Fn: regexRule(true), MinArgs: 1, MaxArgs: -1, Prepare: preparePCRE})
+	registerRule(ruleDef{Name: "not_regex", Fn: regexRule(false), MinArgs: 1, MaxArgs: -1, Prepare: preparePCRE})
 }
 
 var (
@@ -163,7 +163,7 @@ func ruleEncoding(v *Value, p *Params) bool {
 }
 
 // affixRule builds starts_with, ends_with and their negations.
-func affixRule(match func(string, ...string) bool, want bool) RuleFunc {
+func affixRule(match func(string, ...string) bool, want bool) StringRuleFunc {
 	return func(v *Value, p *Params) bool {
 		s, ok := stringOrNumber(v.Value)
 		if !ok {
@@ -173,7 +173,7 @@ func affixRule(match func(string, ...string) bool, want bool) RuleFunc {
 	}
 }
 
-func regexRule(want bool) RuleFunc {
+func regexRule(want bool) StringRuleFunc {
 	return func(v *Value, p *Params) bool {
 		s, ok := stringOrNumber(v.Value)
 		if !ok {
@@ -210,15 +210,11 @@ type pcre struct {
 	utf8 bool
 }
 
-// CompilePCRE translates a PCRE pattern with delimiters and flags into a Go
+// compilePCRE translates a PCRE pattern with delimiters and flags into a Go
 // regular expression. The i, m, s, x, U and u flags are supported (u is
 // implied: Go matches UTF-8); D and A are honoured. Constructs RE2 lacks
 // (lookaround, backreferences, possessive quantifiers) are compile errors.
-func CompilePCRE(pattern string) (*regexp.Regexp, error) {
-	re, _, err := compilePCRE(pattern)
-	return re, err
-}
-
+// The bool reports the u flag.
 func compilePCRE(pattern string) (*regexp.Regexp, bool, error) {
 	pattern = strings.TrimLeft(pattern, " \t\n\r")
 	if len(pattern) < 2 {

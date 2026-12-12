@@ -17,8 +17,9 @@ import (
 )
 
 // DNSResolver looks up the records the active_url and email:dns rules
-// check. net.DefaultResolver implements it; tests replace Resolver with a
-// fake (the source framework's Validator::$fakeDnsLookups).
+// check. net.DefaultResolver implements it; tests replace it with a fake
+// through SetDNSResolver (the source framework's
+// Validator::$fakeDnsLookups).
 type DNSResolver interface {
 	LookupHost(ctx context.Context, host string) ([]string, error)
 	LookupMX(ctx context.Context, name string) ([]*net.MX, error)
@@ -29,9 +30,14 @@ var (
 	resolver   DNSResolver = net.DefaultResolver
 )
 
-// SetResolver replaces the DNS resolver and returns the previous one. It is
-// process-wide: tests that use it must not run in parallel.
-func SetResolver(r DNSResolver) DNSResolver {
+// SetResolver is SetDNSResolver.
+//
+// Deprecated: use SetDNSResolver. SetResolver will be removed in 1.0.
+func SetResolver(r DNSResolver) DNSResolver { return SetDNSResolver(r) }
+
+// SetDNSResolver replaces the DNS resolver and returns the previous one.
+// It is process-wide: tests that use it must not run in parallel.
+func SetDNSResolver(r DNSResolver) DNSResolver {
 	resolverMu.Lock()
 	defer resolverMu.Unlock()
 	prev := resolver
@@ -46,22 +52,22 @@ func currentResolver() DNSResolver {
 }
 
 func init() {
-	Register(RuleDef{Name: "email", Fn: ruleEmail, MaxArgs: -1, Prepare: prepareEmail})
-	Register(RuleDef{Name: "url", Fn: ruleURL, MaxArgs: -1})
-	Register(RuleDef{Name: "active_url", Fn: ruleActiveURL})
-	Register(RuleDef{Name: "uuid", Fn: ruleUUID, MaxArgs: 1, Prepare: prepareUUID})
-	Register(RuleDef{Name: "ulid", Fn: func(v *Value, _ *Params) bool {
+	registerRule(ruleDef{Name: "email", Fn: ruleEmail, MaxArgs: -1, Prepare: prepareEmail})
+	registerRule(ruleDef{Name: "url", Fn: ruleURL, MaxArgs: -1})
+	registerRule(ruleDef{Name: "active_url", Fn: ruleActiveURL})
+	registerRule(ruleDef{Name: "uuid", Fn: ruleUUID, MaxArgs: 1, Prepare: prepareUUID})
+	registerRule(ruleDef{Name: "ulid", Fn: func(v *Value, _ *Params) bool {
 		s, ok := v.Value.(string)
 		return ok && str.IsULID(s)
 	}})
-	Register(RuleDef{Name: "ip", Fn: ipRule(func(a netip.Addr) bool { return true })})
-	Register(RuleDef{Name: "ipv4", Fn: ipRule(netip.Addr.Is4)})
-	Register(RuleDef{Name: "ipv6", Fn: ipRule(netip.Addr.Is6)})
-	Register(RuleDef{Name: "mac_address", Fn: func(v *Value, _ *Params) bool {
+	registerRule(ruleDef{Name: "ip", Fn: ipRule(func(a netip.Addr) bool { return true })})
+	registerRule(ruleDef{Name: "ipv4", Fn: ipRule(netip.Addr.Is4)})
+	registerRule(ruleDef{Name: "ipv6", Fn: ipRule(netip.Addr.Is6)})
+	registerRule(ruleDef{Name: "mac_address", Fn: func(v *Value, _ *Params) bool {
 		s, ok := v.Value.(string)
 		return ok && macRe.MatchString(s)
 	}})
-	Register(RuleDef{Name: "timezone", Fn: ruleTimezone, MaxArgs: 2, Prepare: prepareTimezone})
+	registerRule(ruleDef{Name: "timezone", Fn: ruleTimezone, MaxArgs: 2, Prepare: prepareTimezone})
 }
 
 // --- email -----------------------------------------------------------------
@@ -422,7 +428,7 @@ func ruleUUID(v *Value, p *Params) bool {
 
 // ipRule is filter_var(FILTER_VALIDATE_IP) with the v4/v6 flags: no zones,
 // no leading zeros in IPv4.
-func ipRule(kind func(netip.Addr) bool) RuleFunc {
+func ipRule(kind func(netip.Addr) bool) StringRuleFunc {
 	return func(v *Value, _ *Params) bool {
 		s, ok := v.Value.(string)
 		if !ok {

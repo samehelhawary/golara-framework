@@ -97,15 +97,23 @@ type Params struct {
 	State any
 }
 
-// RuleFunc checks a built-in rule. It returns true when the value passes.
-type RuleFunc func(v *Value, p *Params) bool
+// StringRuleFunc checks a rule named in a rule string ("min:3"), with the
+// string's arguments in p.Args. It returns true when the value passes.
+// Extend and ExtendImplicit register one; RuleFn is a closure used as a
+// Rule value instead.
+type StringRuleFunc func(v *Value, p *Params) bool
 
-// RuleDef describes a built-in (string) rule.
-type RuleDef struct {
+// RuleFunc is StringRuleFunc.
+//
+// Deprecated: use StringRuleFunc. RuleFunc will be removed in 1.0.
+type RuleFunc = StringRuleFunc
+
+// ruleDef describes a built-in (string) rule.
+type ruleDef struct {
 	// Name is the snake_case rule name, for example "required_if".
 	Name string
 	// Fn checks the value.
-	Fn RuleFunc
+	Fn StringRuleFunc
 	// Implicit rules run even when the attribute is missing or empty
 	// (required, accepted, present, ...).
 	Implicit bool
@@ -125,17 +133,17 @@ type RuleDef struct {
 
 var (
 	registryMu sync.RWMutex
-	registry   = map[string]*RuleDef{}
+	registry   = map[string]*ruleDef{}
 )
 
-// Register adds a built-in rule. It is the equivalent of the source
+// registerRule adds a built-in rule. It is the equivalent of the source
 // framework's Validator::extend (and extendImplicit with Implicit set).
 // Registering a name twice panics: rules are registered at init.
-func Register(def RuleDef) {
+func registerRule(def ruleDef) {
 	if def.Name == "" || def.Fn == nil {
-		panic("validation: Register needs a name and a function")
+		panic("validation: registerRule needs a name and a function")
 	}
-	name := NormalizeRuleName(def.Name)
+	name := normalizeRuleName(def.Name)
 	registryMu.Lock()
 	defer registryMu.Unlock()
 	if _, dup := registry[name]; dup {
@@ -148,28 +156,28 @@ func Register(def RuleDef) {
 
 // Extend registers a custom string rule, the source framework's
 // Validator::extend. fn returns true when the value passes.
-func Extend(name string, fn RuleFunc) {
-	Register(RuleDef{Name: name, Fn: fn, MaxArgs: -1})
+func Extend(name string, fn StringRuleFunc) {
+	registerRule(ruleDef{Name: name, Fn: fn, MaxArgs: -1})
 }
 
 // ExtendImplicit registers a custom rule that also runs for missing or
 // empty values, the source framework's Validator::extendImplicit.
-func ExtendImplicit(name string, fn RuleFunc) {
-	Register(RuleDef{Name: name, Fn: fn, MaxArgs: -1, Implicit: true})
+func ExtendImplicit(name string, fn StringRuleFunc) {
+	registerRule(ruleDef{Name: name, Fn: fn, MaxArgs: -1, Implicit: true})
 }
 
-// LookupRule returns a registered rule.
-func LookupRule(name string) (*RuleDef, bool) {
+// lookupRule returns a registered rule.
+func lookupRule(name string) (*ruleDef, bool) {
 	registryMu.RLock()
 	defer registryMu.RUnlock()
-	d, ok := registry[NormalizeRuleName(name)]
+	d, ok := registry[normalizeRuleName(name)]
 	return d, ok
 }
 
-// NormalizeRuleName returns the canonical snake_case name: "RequiredIf",
+// normalizeRuleName returns the canonical snake_case name: "RequiredIf",
 // "required_if" and "requiredIf" all give "required_if", as the source
 // framework's parser accepts studly and snake names.
-func NormalizeRuleName(name string) string {
+func normalizeRuleName(name string) string {
 	name = strings.TrimSpace(name)
 	var b strings.Builder
 	for i, r := range name {

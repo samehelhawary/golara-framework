@@ -82,15 +82,20 @@ func (r *StorePostRequest) Rules() validation.Rules {
 	}
 }
 
-// Authorize is optional: false answers 403.
-func (r *StorePostRequest) Authorize(c *http.Ctx) bool {
-	return true
+// Authorize is optional: an error refuses the request;
+// validation.ErrUnauthorized answers 403.
+func (r *StorePostRequest) Authorize(c *http.Ctx) error {
+	return nil
 }
 
 // Messages is optional.
 func (r *StorePostRequest) Messages() map[string]string {
 	return map[string]string{"title.required": "A title is required."}
 }
+
+// The compiler checks the Rules method; Validated could only report it
+// missing when the request arrives.
+var _ validation.RulesProvider = (*StorePostRequest)(nil)
 
 func storePost(c *http.Ctx) error {
 	req, err := validation.Validated[StorePostRequest](c)
@@ -101,7 +106,7 @@ func storePost(c *http.Ctx) error {
 }
 ```
 
-Other optional methods: `Attributes() map[string]string` (attribute names in messages), `PrepareForValidation(c, data) map[string]any` (adjust the input first), and `After(r *validation.Result)` (extra checks after the rules). A `Rules(c *http.Ctx)` method builds the rules per request, for example to ignore the current record in a `unique` rule.
+Other optional methods: `Attributes() map[string]string` (attribute names in messages), `PrepareForValidation(c, data) map[string]any` (adjust the input first), and `After(r *validation.Result)` (extra checks after the rules). A `Rules(c *http.Ctx)` method builds the rules per request, for example to ignore the current record in a `unique` rule. The four accepted shapes of `Rules` are the interfaces `RulesProvider`, `RuleListProvider`, `RequestRulesProvider` and `RequestRuleListProvider`.
 
 ### Rules from struct tags
 

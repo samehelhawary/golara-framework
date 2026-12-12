@@ -8,7 +8,11 @@ import (
 
 	"github.com/samehelhawary/golara-framework/database/query"
 	"github.com/samehelhawary/golara-framework/validation"
+	"github.com/samehelhawary/golara-framework/validation/internal/vkit"
 )
+
+// kit is package validation's helpers for rule packages.
+var kit = vkit.Load[*validation.Value, validation.PresenceQuery]()
 
 // databaseRule holds the table, column and conditions shared by Exists
 // and Unique, the source framework's DatabaseRule trait. Its methods
@@ -162,9 +166,9 @@ func (*ExistsRule) RuleName() string { return "exists" }
 
 // Validate runs the exists check.
 func (r *ExistsRule) Validate(v *validation.Value) error {
-	conn, table := validation.ParseTable(r.table)
-	q := validation.PresenceQuery{Connection: conn, Table: table, Column: validation.QueryColumn(r.column, v), Extra: r.QueryConditions()}
-	if validation.CountExisting(v, q) {
+	conn, table := kit.ParseTable(r.table)
+	q := validation.PresenceQuery{Connection: conn, Table: table, Column: kit.QueryColumn(r.column, v), Extra: r.QueryConditions()}
+	if kit.CountExisting(v, q) {
 		return nil
 	}
 	return validation.Failures{{Rule: "exists", Args: ruleArgs(r.String())}}
@@ -210,15 +214,15 @@ func (*UniqueRule) RuleName() string { return "unique" }
 
 // Validate runs the unique check.
 func (r *UniqueRule) Validate(v *validation.Value) error {
-	conn, table := validation.ParseTable(r.table)
+	conn, table := kit.ParseTable(r.table)
 	q := validation.PresenceQuery{
-		Connection: conn, Table: table, Column: validation.QueryColumn(r.column, v),
+		Connection: conn, Table: table, Column: kit.QueryColumn(r.column, v),
 		IDColumn: r.idColumn, Extra: r.QueryConditions(),
 	}
 	if truthy(r.ignore) {
-		q.ExcludeID = validation.UniqueID(v, addSlashes(formatValue(r.ignore)))
+		q.ExcludeID = kit.UniqueID(v, addSlashes(formatValue(r.ignore)))
 	}
-	if validation.CountUnique(v, q) {
+	if kit.CountUnique(v, q) {
 		return nil
 	}
 	return validation.Failures{{Rule: "unique", Args: ruleArgs(r.String())}}

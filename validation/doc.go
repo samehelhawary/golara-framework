@@ -22,7 +22,7 @@
 // attributes the source framework produces. A Rules map compiles in sorted
 // key order; use RuleList when the order of failures matters.
 //
-// Built-in rules are registered with Register; Extend and ExtendImplicit add
+// Built-in rules are registered with registerRule; Extend and ExtendImplicit add
 // custom string rules. Messages, the MessageBag and form requests are built
 // on the Result's failures.
 package validation

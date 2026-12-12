@@ -7,13 +7,13 @@ import (
 )
 
 func init() {
-	Register(RuleDef{Name: "date", Fn: ruleDate})
-	Register(RuleDef{Name: "date_format", Fn: ruleDateFormat, MinArgs: 1, MaxArgs: -1})
-	Register(RuleDef{Name: "date_equals", Fn: dateRule("="), MinArgs: 1, MaxArgs: 1})
-	Register(RuleDef{Name: "after", Fn: dateRule(">"), Dependent: true, MinArgs: 1, MaxArgs: 1})
-	Register(RuleDef{Name: "after_or_equal", Fn: dateRule(">="), Dependent: true, MinArgs: 1, MaxArgs: 1})
-	Register(RuleDef{Name: "before", Fn: dateRule("<"), Dependent: true, MinArgs: 1, MaxArgs: 1})
-	Register(RuleDef{Name: "before_or_equal", Fn: dateRule("<="), Dependent: true, MinArgs: 1, MaxArgs: 1})
+	registerRule(ruleDef{Name: "date", Fn: ruleDate})
+	registerRule(ruleDef{Name: "date_format", Fn: ruleDateFormat, MinArgs: 1, MaxArgs: -1})
+	registerRule(ruleDef{Name: "date_equals", Fn: dateRule("="), MinArgs: 1, MaxArgs: 1})
+	registerRule(ruleDef{Name: "after", Fn: dateRule(">"), Dependent: true, MinArgs: 1, MaxArgs: 1})
+	registerRule(ruleDef{Name: "after_or_equal", Fn: dateRule(">="), Dependent: true, MinArgs: 1, MaxArgs: 1})
+	registerRule(ruleDef{Name: "before", Fn: dateRule("<"), Dependent: true, MinArgs: 1, MaxArgs: 1})
+	registerRule(ruleDef{Name: "before_or_equal", Fn: dateRule("<="), Dependent: true, MinArgs: 1, MaxArgs: 1})
 }
 
 // Source: ValidatesAttributes::validateDate (strtotime + checkdate)
@@ -45,7 +45,7 @@ func ruleDateFormat(v *Value, p *Params) bool {
 }
 
 // dateRule builds the date comparison rules. Source: ValidatesAttributes::compareDates
-func dateRule(op string) RuleFunc {
+func dateRule(op string) StringRuleFunc {
 	return func(v *Value, p *Params) bool {
 		switch v.Value.(type) {
 		case time.Time, string:

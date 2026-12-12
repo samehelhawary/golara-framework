@@ -26,7 +26,7 @@ var (
 )
 
 // RegisterReplacer sets the replacer of a rule's message; it runs instead
-// of the built-in one. Register at init time.
+// of the built-in one. registerRule at init time.
 func RegisterReplacer(rule string, fn Replacer) {
 	replacersMu.Lock()
 	defer replacersMu.Unlock()

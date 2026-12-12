@@ -424,7 +424,7 @@ func (r *Result) shouldStopValidating(st *attrState) bool {
 		return false
 	}
 	for name := range failed {
-		if def, ok := LookupRule(name); ok && def.Implicit {
+		if def, ok := lookupRule(name); ok && def.Implicit {
 			return true
 		}
 	}

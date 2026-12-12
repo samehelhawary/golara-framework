@@ -53,9 +53,9 @@ func TestErrorSummary(t *testing.T) {
 	}
 }
 
-func TestWithMessagesError(t *testing.T) {
+func TestNewError(t *testing.T) {
 	// Source: ValidationExceptionTest::testWithMessages
-	e := WithMessagesError(map[string][]string{"email": {"Bad :attribute."}, "name": {"Taken.", "Short."}})
+	e := NewError(map[string][]string{"email": {"Bad :attribute."}, "name": {"Taken.", "Short."}})
 	if got := e.Errors(); len(got) != 2 || got["email"][0] != "Bad :attribute." || len(got["name"]) != 2 {
 		t.Errorf("errors = %v", got)
 	}
@@ -193,7 +193,7 @@ func TestErrorRedirectsToTargetAndBag(t *testing.T) {
 func TestErrorRedirectWithoutSession(t *testing.T) {
 	r := routing.New()
 	r.Post("/x", func(c *http.Ctx) error {
-		e := WithMessagesError(map[string][]string{"a": {"b"}})
+		e := NewError(map[string][]string{"a": {"b"}})
 		if err := e.Render(c); !stderrors.Is(err, routing.ErrNoSession) {
 			t.Errorf("Render = %v", err)
 		}

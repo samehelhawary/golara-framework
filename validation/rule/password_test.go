@@ -146,8 +146,8 @@ func (f *fixedVerifier) Verify(_ context.Context, value string, threshold int) b
 
 func TestPasswordUncompromised(t *testing.T) {
 	v := &fixedVerifier{ok: false}
-	validation.SetUncompromisedVerifier(v)
-	t.Cleanup(func() { validation.SetUncompromisedVerifier(nil) })
+	prev := validation.SetUncompromisedVerifier(v)
+	t.Cleanup(func() { validation.SetUncompromisedVerifier(prev) })
 
 	expectPw(t, Password().Uncompromised(), []any{"password123"}, "password.uncompromised")
 	expectPw(t, Password().Uncompromised(3), []any{"password123"}, "password.uncompromised")

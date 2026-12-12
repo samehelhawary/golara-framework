@@ -162,21 +162,21 @@ func (v *Value) ReportedError() error { return v.err }
 // Value.ReportError, or nil.
 func (r *Result) RuleError() error { return r.ruleErr }
 
-// ParseTable splits a rule's table argument into its connection and table
+// parseTable splits a rule's table argument into its connection and table
 // ("mysql.users" is the users table of the mysql connection), the source
 // framework's parseTable.
-func ParseTable(table string) (connection, name string) {
+func parseTable(table string) (connection, name string) {
 	if c, t, ok := strings.Cut(table, "."); ok {
 		return c, t
 	}
 	return "", table
 }
 
-// QueryColumn returns the column a presence rule compares: the given
+// queryColumn returns the column a presence rule compares: the given
 // column unless it is empty or "NULL", otherwise the attribute's name (its
 // last segment for wildcard attributes, unless numeric), the source
 // framework's getQueryColumn and guessColumnForQuery.
-func QueryColumn(column string, v *Value) string {
+func queryColumn(column string, v *Value) string {
 	if column != "" && column != "NULL" {
 		return column
 	}
@@ -189,10 +189,10 @@ func QueryColumn(column string, v *Value) string {
 	return v.Attribute
 }
 
-// CountExisting runs an exists check: it reports whether every value
+// countExisting runs an exists check: it reports whether every value
 // (each distinct element of an array value) is present, the source
 // framework's validateExists after its arguments are resolved.
-func CountExisting(v *Value, q PresenceQuery) bool {
+func countExisting(v *Value, q PresenceQuery) bool {
 	expected := int64(1)
 	if isArray(v.Value) {
 		vals := arrayValues(v.Value)
@@ -227,10 +227,10 @@ func CountExisting(v *Value, q PresenceQuery) bool {
 	return n >= expected
 }
 
-// CountUnique runs a unique check: it reports whether no other record has
+// countUnique runs a unique check: it reports whether no other record has
 // the value, the source framework's validateUnique after its arguments are
 // resolved.
-func CountUnique(v *Value, q PresenceQuery) bool {
+func countUnique(v *Value, q PresenceQuery) bool {
 	q.Value = v.Value
 	pv := PresenceVerifierFrom(v.Context())
 	if pv == nil {
@@ -245,11 +245,11 @@ func CountUnique(v *Value, q PresenceQuery) bool {
 	return n == 0
 }
 
-// UniqueID resolves the ignored id of a unique rule, the source framework's
+// uniqueID resolves the ignored id of a unique rule, the source framework's
 // prepareUniqueId followed by stripslashes: "[field]" takes the value of
 // another attribute, "null" (any case) is no id, and anything else is
 // the id as a string, with integers normalized ("+7" is "7").
-func UniqueID(v *Value, id string) any {
+func uniqueID(v *Value, id string) any {
 	if i := strings.IndexByte(id, '['); i >= 0 {
 		if j := strings.LastIndexByte(id, ']'); j > i {
 			val, _ := Get(v.Data(), id[i+1:j])
@@ -294,7 +294,7 @@ func stripSlashes(s string) string {
 
 // Source: ValidatesAttributes::validateExists
 func ruleExists(v *Value, p *Params) bool {
-	conn, table := ParseTable(p.Args[0])
+	conn, table := parseTable(p.Args[0])
 	column := ""
 	if len(p.Args) > 1 {
 		column = p.Args[1]
@@ -303,33 +303,33 @@ func ruleExists(v *Value, p *Params) bool {
 	if len(p.Args) > 2 {
 		extra = ExtraConditions(p.Args[2:])
 	}
-	return CountExisting(v, PresenceQuery{Connection: conn, Table: table, Column: QueryColumn(column, v), Extra: extra})
+	return countExisting(v, PresenceQuery{Connection: conn, Table: table, Column: queryColumn(column, v), Extra: extra})
 }
 
 // Source: ValidatesAttributes::validateUnique
 func ruleUnique(v *Value, p *Params) bool {
-	conn, table := ParseTable(p.Args[0])
+	conn, table := parseTable(p.Args[0])
 	column := ""
 	if len(p.Args) > 1 {
 		column = p.Args[1]
 	}
-	q := PresenceQuery{Connection: conn, Table: table, Column: QueryColumn(column, v)}
+	q := PresenceQuery{Connection: conn, Table: table, Column: queryColumn(column, v)}
 	if len(p.Args) > 2 {
 		q.IDColumn = "id"
 		if len(p.Args) > 3 {
 			q.IDColumn = p.Args[3]
 		}
-		q.ExcludeID = UniqueID(v, p.Args[2])
+		q.ExcludeID = uniqueID(v, p.Args[2])
 	}
 	if len(p.Args) > 4 {
 		q.Extra = ExtraConditions(p.Args[4:])
 	}
-	return CountUnique(v, q)
+	return countUnique(v, q)
 }
 
 func init() {
-	Register(RuleDef{Name: "exists", Fn: ruleExists, MinArgs: 1, MaxArgs: -1})
-	Register(RuleDef{Name: "unique", Fn: ruleUnique, MinArgs: 1, MaxArgs: -1, Dependent: true})
+	registerRule(ruleDef{Name: "exists", Fn: ruleExists, MinArgs: 1, MaxArgs: -1})
+	registerRule(ruleDef{Name: "unique", Fn: ruleUnique, MinArgs: 1, MaxArgs: -1, Dependent: true})
 }
 
 // isPresenceRule reports whether cr is the exists or unique rule, as a

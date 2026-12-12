@@ -9,9 +9,11 @@ import (
 // validation.Validated[{{ package }}.{{ class }}](c).
 type {{ class }} struct{}
 
-// Authorize determines if the user is authorized to make this request.
-func (r *{{ class }}) Authorize(c *http.Ctx) bool {
-	return false
+// Authorize determines if the user is authorized to make this request:
+// return nil to allow it, or validation.ErrUnauthorized (or any error) to
+// refuse it.
+func (r *{{ class }}) Authorize(c *http.Ctx) error {
+	return validation.ErrUnauthorized
 }
 
 // Rules returns the validation rules that apply to the request.

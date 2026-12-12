@@ -692,6 +692,6 @@ func checkDate(y, m, d int) bool {
 	return d <= time.Date(y, time.Month(m)+1, 0, 0, 0, 0, 0, time.UTC).Day()
 }
 
-// FormatDate formats t with a PHP date format (DateTime::format), as the
+// formatDate formats t with a PHP date format (DateTime::format), as the
 // date rules read their arguments.
-func FormatDate(t time.Time, format string) string { return formatPHP(t, format) }
+func formatDate(t time.Time, format string) string { return formatPHP(t, format) }

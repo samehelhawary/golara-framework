@@ -80,7 +80,7 @@ func ForEach(fn func(value any, attribute string, data map[string]any) any) *Nes
 // compiledRule is a rule resolved against the registry.
 type compiledRule struct {
 	name     string // snake_case name; "" for custom rules
-	def      *RuleDef
+	def      *ruleDef
 	params   Params
 	custom   Rule
 	label    string // failure name for custom rules
@@ -289,7 +289,7 @@ func compileSpec(spec ruleSpec) (*item, error) {
 	if spec.name == "" {
 		return nil, nil
 	}
-	def, ok := LookupRule(spec.name)
+	def, ok := lookupRule(spec.name)
 	if !ok {
 		return nil, fmt.Errorf("unknown rule %q", spec.name)
 	}

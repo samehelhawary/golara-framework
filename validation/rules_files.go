@@ -18,12 +18,12 @@ import (
 )
 
 func init() {
-	Register(RuleDef{Name: "file", Fn: func(v *Value, _ *Params) bool { _, ok := fileOf(v.Value); return ok }})
-	Register(RuleDef{Name: "image", Fn: ruleImage, MaxArgs: 1})
-	Register(RuleDef{Name: "mimes", Fn: ruleMimes, MinArgs: 1, MaxArgs: -1})
-	Register(RuleDef{Name: "mimetypes", Fn: ruleMimetypes, MinArgs: 1, MaxArgs: -1})
-	Register(RuleDef{Name: "extensions", Fn: ruleExtensions, MinArgs: 1, MaxArgs: -1})
-	Register(RuleDef{Name: "dimensions", Fn: ruleDimensions, MinArgs: 1, MaxArgs: -1, Prepare: prepareDimensions})
+	registerRule(ruleDef{Name: "file", Fn: func(v *Value, _ *Params) bool { _, ok := fileOf(v.Value); return ok }})
+	registerRule(ruleDef{Name: "image", Fn: ruleImage, MaxArgs: 1})
+	registerRule(ruleDef{Name: "mimes", Fn: ruleMimes, MinArgs: 1, MaxArgs: -1})
+	registerRule(ruleDef{Name: "mimetypes", Fn: ruleMimetypes, MinArgs: 1, MaxArgs: -1})
+	registerRule(ruleDef{Name: "extensions", Fn: ruleExtensions, MinArgs: 1, MaxArgs: -1})
+	registerRule(ruleDef{Name: "dimensions", Fn: ruleDimensions, MinArgs: 1, MaxArgs: -1, Prepare: prepareDimensions})
 }
 
 func fileOf(v any) (*http.UploadedFile, bool) {

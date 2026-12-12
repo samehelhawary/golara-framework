@@ -19,29 +19,59 @@ import (
 
 // Form requests
 //
-// A form request is a struct type whose pointer has a Rules method in one of
-// these forms:
+// A form request is a struct type whose pointer implements one of
+// RulesProvider, RuleListProvider, RequestRulesProvider or
+// RequestRuleListProvider. Assert it at compile time, since Validated can
+// only report a missing Rules method when it runs:
 //
-//	func (r *T) Rules() validation.Rules                  // static, compiled once per type
-//	func (r *T) Rules() validation.RuleList               // static, compiled once per type
-//	func (r *T) Rules(c *http.Ctx) validation.Rules       // per request (route parameters, user)
-//	func (r *T) Rules(c *http.Ctx) validation.RuleList    // per request
+//	var _ validation.RulesProvider = (*StorePostRequest)(nil)
 //
-// "golara gen rules" generates the static RuleList form, and a
-// DecodeValidated method, from `validate:` struct tags. The optional methods
-// below mirror the source framework's FormRequest; Validated checks for each
-// with a type assertion.
+// "golara gen rules" generates the RuleListProvider form, and a
+// DecodeValidated method, from `validate:` struct tags. The optional
+// interfaces below mirror the source framework's FormRequest; Validated
+// checks for each with a type assertion.
 
-// Authorizer authorizes the request before validation; false gives a 403
-// "This action is unauthorized." (the source framework's authorize()).
-type Authorizer interface {
-	Authorize(c *http.Ctx) bool
+// RulesProvider has static rules, compiled once per type.
+type RulesProvider interface {
+	Rules() Rules
 }
 
-// AuthorizerErr authorizes the request; a non-nil error is returned as is,
-// so it can carry its own status and message.
-type AuthorizerErr interface {
+// RuleListProvider has static rules in order, compiled once per type.
+type RuleListProvider interface {
+	Rules() RuleList
+}
+
+// RequestRulesProvider has rules that depend on the request (route
+// parameters, the user), compiled per request.
+type RequestRulesProvider interface {
+	Rules(c *http.Ctx) Rules
+}
+
+// RequestRuleListProvider has rules in order that depend on the request,
+// compiled per request.
+type RequestRuleListProvider interface {
+	Rules(c *http.Ctx) RuleList
+}
+
+// Authorizer authorizes the request before validation (the source
+// framework's authorize()). A non-nil error is returned as is, so it can
+// carry its own status and message; return ErrUnauthorized for the
+// default 403 "This action is unauthorized.".
+//
+// Until 1.0, an Authorize method that returns bool still works, with
+// false meaning ErrUnauthorized; it is deprecated.
+type Authorizer interface {
 	Authorize(c *http.Ctx) error
+}
+
+// AuthorizerErr is Authorizer.
+//
+// Deprecated: use Authorizer. AuthorizerErr will be removed in 1.0.
+type AuthorizerErr = Authorizer
+
+// boolAuthorizer is the deprecated form of Authorizer.
+type boolAuthorizer interface {
+	Authorize(c *http.Ctx) bool
 }
 
 // MessagesProvider supplies custom messages (messages()).
@@ -73,17 +103,29 @@ type OptionsProvider interface {
 	ValidationOptions(c *http.Ctx) []Option
 }
 
-// PassedValidationHook runs after a successful validation
+// PassedValidator runs after a successful validation
 // (passedValidation()); an error it returns is returned by Validated.
-type PassedValidationHook interface {
+type PassedValidator interface {
 	PassedValidation(c *http.Ctx) error
 }
 
-// FailedValidationHook runs when validation fails (failedValidation()); it
+// FailedValidator runs when validation fails (failedValidation()); it
 // returns the error to return, normally err itself.
-type FailedValidationHook interface {
+type FailedValidator interface {
 	FailedValidation(c *http.Ctx, err *Error) error
 }
+
+// PassedValidationHook is PassedValidator.
+//
+// Deprecated: use PassedValidator. PassedValidationHook will be removed in
+// 1.0.
+type PassedValidationHook = PassedValidator
+
+// FailedValidationHook is FailedValidator.
+//
+// Deprecated: use FailedValidator. FailedValidationHook will be removed in
+// 1.0.
+type FailedValidationHook = FailedValidator
 
 // FirstFailureStopper stops at the first failing attribute when it returns
 // true ($stopOnFirstFailure).
@@ -176,7 +218,7 @@ func Validated[T any](c *http.Ctx, opts ...Option) (*T, error) {
 		if r, ok := any(req).(Redirector); ok {
 			e.RedirectTo = r.RedirectTo(c)
 		}
-		if h, ok := any(req).(FailedValidationHook); ok {
+		if h, ok := any(req).(FailedValidator); ok {
 			return nil, h.FailedValidation(c, e)
 		}
 		return nil, e
@@ -187,7 +229,7 @@ func Validated[T any](c *http.Ctx, opts ...Option) (*T, error) {
 	if err := decode(any(req), res.Validated()); err != nil {
 		return nil, err
 	}
-	if h, ok := any(req).(PassedValidationHook); ok {
+	if h, ok := any(req).(PassedValidator); ok {
 		if err := h.PassedValidation(c); err != nil {
 			return nil, err
 		}
@@ -273,11 +315,11 @@ func precognitionSuccess() error {
 func authorize(c *http.Ctx, req any) error {
 	switch a := req.(type) {
 	case Authorizer:
+		return a.Authorize(c)
+	case boolAuthorizer:
 		if !a.Authorize(c) {
 			return ErrUnauthorized
 		}
-	case AuthorizerErr:
-		return a.Authorize(c)
 	}
 	return nil
 }
@@ -286,9 +328,9 @@ func authorize(c *http.Ctx, req any) error {
 // rules, compiled per request for rules that take the Ctx.
 func formSet(req any, key func() any, c *http.Ctx) (*Set, error) {
 	switch r := req.(type) {
-	case interface{ Rules(*http.Ctx) Rules }:
+	case RequestRulesProvider:
 		return r.Rules(c).Compile()
-	case interface{ Rules(*http.Ctx) RuleList }:
+	case RequestRuleListProvider:
 		return r.Rules(c).Compile()
 	}
 	k := key()
@@ -298,12 +340,12 @@ func formSet(req any, key func() any, c *http.Ctx) (*Set, error) {
 	var set *Set
 	var err error
 	switch r := req.(type) {
-	case interface{ Rules() Rules }:
+	case RulesProvider:
 		set, err = r.Rules().Compile()
-	case interface{ Rules() RuleList }:
+	case RuleListProvider:
 		set, err = r.Rules().Compile()
 	default:
-		return nil, fmt.Errorf("validation: %T has no Rules method", req)
+		return nil, fmt.Errorf("validation: %T has no Rules method (see validation.RulesProvider)", req)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("validation: %T: %w", req, err)

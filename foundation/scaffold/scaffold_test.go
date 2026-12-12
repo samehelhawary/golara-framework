@@ -996,7 +996,7 @@ func Providers() []foundation.Provider {
 func TestRequestMake(t *testing.T) {
 	e := newEnv(t)
 	e.ok("make:request", "FooRequest")
-	e.has("app/http/requests/foo_request.go", "package requests", "func (r *FooRequest) Authorize(c *http.Ctx) bool",
+	e.has("app/http/requests/foo_request.go", "package requests", "func (r *FooRequest) Authorize(c *http.Ctx) error",
 		"func (r *FooRequest) Rules() validation.Rules")
 }
 

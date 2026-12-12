@@ -104,7 +104,7 @@ func TestPresenceRulesGuessColumnForWildcards(t *testing.T) {
 	if cols["users"] != "email" || cols["user_types"] != "type" {
 		t.Errorf("columns = %v", cols)
 	}
-	if got := QueryColumn("", &Value{Attribute: "items.3", Pattern: "items.*"}); got != "items.3" {
+	if got := queryColumn("", &Value{Attribute: "items.3", Pattern: "items.*"}); got != "items.3" {
 		t.Errorf("numeric last segment = %q", got)
 	}
 }
@@ -256,15 +256,15 @@ func TestUniqueIDAndParseTable(t *testing.T) {
 		"[unterminated": "[unterminated",
 	}
 	for in, want := range cases {
-		if got := UniqueID(v, in); got != want {
-			t.Errorf("UniqueID(%q) = %#v, want %#v", in, got, want)
+		if got := uniqueID(v, in); got != want {
+			t.Errorf("uniqueID(%q) = %#v, want %#v", in, got, want)
 		}
 	}
-	if c, tb := ParseTable("mysql.users"); c != "mysql" || tb != "users" {
-		t.Errorf("ParseTable = %q %q", c, tb)
+	if c, tb := parseTable("mysql.users"); c != "mysql" || tb != "users" {
+		t.Errorf("parseTable = %q %q", c, tb)
 	}
-	if c, tb := ParseTable("users"); c != "" || tb != "users" {
-		t.Errorf("ParseTable = %q %q", c, tb)
+	if c, tb := parseTable("users"); c != "" || tb != "users" {
+		t.Errorf("parseTable = %q %q", c, tb)
 	}
 }
 
