@@ -18,10 +18,10 @@ import (
 type Request interface {
 	// CSRFToken returns the session's CSRF token, "" without a session.
 	CSRFToken() string
-	// SessionValue returns the session value for key (dot notation).
-	SessionValue(key string) (any, bool)
-	// OldInput returns the input flashed by the previous request.
-	OldInput(key string) (any, bool)
+	// LookupSession returns the session value for key (dot notation).
+	LookupSession(key string) (any, bool)
+	// LookupOld returns the input flashed by the previous request.
+	LookupOld(key string) (any, bool)
 	// ErrorBag returns the named validation error bag ("default" for
 	// @error without a bag); nil when there is none.
 	ErrorBag(name string) MessageBag
@@ -99,7 +99,7 @@ func Session(w *Writer, key string) (any, bool) {
 	if r == nil {
 		return nil, false
 	}
-	v, ok := r.SessionValue(key)
+	v, ok := r.LookupSession(key)
 	if !ok || v == nil {
 		return nil, false
 	}
@@ -110,7 +110,7 @@ func Session(w *Writer, key string) (any, bool) {
 // def[0], else nil.
 func Old(w *Writer, key string, def ...any) any {
 	if r := RequestOf(w); r != nil {
-		if v, ok := r.OldInput(key); ok {
+		if v, ok := r.LookupOld(key); ok {
 			return v
 		}
 	}

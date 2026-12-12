@@ -70,7 +70,7 @@ The global `TrimStrings` and `ConvertEmptyStringsToNull` middleware trim input s
 
 ### Binding into a struct
 
-`http.Bind` decodes a JSON request body into a struct with its `json` tags (malformed JSON answers 400). It does not read form or query input:
+`http.BindJSON` decodes a JSON request body into a struct with its `json` tags (malformed JSON answers 400). It does not read form or query input:
 
 ```go
 type SearchInput struct {
@@ -79,7 +79,7 @@ type SearchInput struct {
 }
 
 func search(c *http.Ctx) error {
-	in, err := http.Bind[SearchInput](c)
+	in, err := http.BindJSON[SearchInput](c)
 	if err != nil {
 		return err
 	}

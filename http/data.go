@@ -59,9 +59,15 @@ func (c *Ctx) Query(key string, def ...string) string {
 	return ""
 }
 
-// QueryValue returns the raw query-string value at the dotted key, which
-// may be a string, a list or a map for bracket-style names.
-func (c *Ctx) QueryValue(key string) (any, bool) {
+// QueryValue is LookupQuery.
+//
+// Deprecated: use LookupQuery. QueryValue will be removed in 1.0.
+func (c *Ctx) QueryValue(key string) (any, bool) { return c.LookupQuery(key) }
+
+// LookupQuery returns the raw query-string value at the dotted key, which
+// may be a string, a list or a map for bracket-style names, and whether it
+// is present.
+func (c *Ctx) LookupQuery(key string) (any, bool) {
 	q := c.queryData()
 	if q == nil {
 		return nil, false
@@ -183,8 +189,13 @@ func (c *Ctx) Filled(keys ...string) bool {
 	return true
 }
 
-// AnyFilled reports whether at least one key is filled.
-func (c *Ctx) AnyFilled(keys ...string) bool {
+// AnyFilled is FilledAny.
+//
+// Deprecated: use FilledAny. AnyFilled will be removed in 1.0.
+func (c *Ctx) AnyFilled(keys ...string) bool { return c.FilledAny(keys...) }
+
+// FilledAny reports whether at least one key is filled.
+func (c *Ctx) FilledAny(keys ...string) bool {
 	for _, k := range keys {
 		if !c.blank(k) {
 			return true
@@ -193,8 +204,14 @@ func (c *Ctx) AnyFilled(keys ...string) bool {
 	return false
 }
 
-// IsNotFilled reports whether every key is blank or missing.
-func (c *Ctx) IsNotFilled(keys ...string) bool {
+// IsNotFilled is Blank.
+//
+// Deprecated: use Blank. IsNotFilled will be removed in 1.0.
+func (c *Ctx) IsNotFilled(keys ...string) bool { return c.Blank(keys...) }
+
+// Blank reports whether every key is blank or missing, the opposite of
+// FilledAny.
+func (c *Ctx) Blank(keys ...string) bool {
 	for _, k := range keys {
 		if !c.blank(k) {
 			return false
@@ -318,10 +335,16 @@ func (c *Ctx) Date(key, layout string, loc *time.Location) (time.Time, error) {
 	return time.ParseInLocation(layout, s, loc)
 }
 
-// Bind decodes the JSON request body into a T. Malformed JSON gives a 400
-// error. Binding form data into structs needs reflection, which Golara
-// avoids; generated binders arrive with Phase 8 codegen.
-func Bind[T any](c *Ctx) (T, error) {
+// Bind is BindJSON.
+//
+// Deprecated: use BindJSON. Bind will be removed in 1.0.
+func Bind[T any](c *Ctx) (T, error) { return BindJSON[T](c) }
+
+// BindJSON decodes the JSON request body into a T. Malformed JSON gives a
+// 400 error, and a body that is not JSON a 415. To read form input into a
+// struct, validate it with validation.Validated, which fills the struct
+// without reflection.
+func BindJSON[T any](c *Ctx) (T, error) {
 	var v T
 	c.ensureBody()
 	if c.state.parseErr != nil {
@@ -329,7 +352,7 @@ func Bind[T any](c *Ctx) (T, error) {
 	}
 	if !c.state.jsonBody {
 		return v, errors.HTTP(stdhttp.StatusUnsupportedMediaType,
-			"Bind supports JSON request bodies only.")
+			"BindJSON supports JSON request bodies only.")
 	}
 	if len(c.state.raw) == 0 {
 		return v, nil

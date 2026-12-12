@@ -145,7 +145,7 @@ func WithMessagesError(messages map[string][]string) *Error {
 // input, without the handler's don't-flash keys, and the errors into the
 // error bag (the request's "_error_bag" input wins).
 func (e *Error) Render(c *http.Ctx) error {
-	if http.WantsJSON(c, e) {
+	if http.ErrorWantsJSON(c, e) {
 		return c.JSON(e.StatusCode(), struct {
 			Message string          `json:"message"`
 			Errors  *messagebag.Bag `json:"errors"`
