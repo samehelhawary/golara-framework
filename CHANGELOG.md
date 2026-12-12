@@ -12,9 +12,10 @@ change the API.
 and run `golangci-lint` (or `staticcheck`): every remaining use of a
 deprecated name is reported (SA1019) with its replacement. Then:
 
-- Run `golara gen models` in every package with models. Models generated
-  before v0.10.0 call `strata.AppendJSON*`, which no longer exist; the
-  compile errors point at `zz_generated_models.go`.
+- Run `golara gen models` in every package with models. Generated models
+  from any earlier version use `Meta.State` and `StrataState()`, and
+  those from before v0.10.0 also call `strata.AppendJSON*`; none of these
+  exist any more. The compile errors point at `zz_generated_models.go`.
 - Change every form request's `Authorize(c *http.Ctx) bool` to return
   `error`: `nil` to allow, `validation.ErrUnauthorized` to refuse. A
   request that still has the bool form is refused with an error that
@@ -50,6 +51,9 @@ deprecated name is reported (SA1019) with its replacement. Then:
   name removed or missing functions.
 
 ### Changed
+
+- `strata.WasRecentlyCreated` also reads a model held as an interface
+  (`any`), and is false for a nil pointer or a value that is not a model.
 
 Exported package variables that any code could reassign or modify for the
 whole process are now functions. Add `()` to each use:
@@ -104,6 +108,11 @@ whole process are now functions. Add `()` to each use:
   `ApplySaved` (the test client's session hooks), `http.ViewErrorsKey`
   and `http.ViewErrors`, and `middleware.ParseErrorBags`. Read the shared
   error bags with `middleware.Errors(c)` or `c.ErrorBag(name)`.
+- `strata`: the `StrataState()` method, which every model had through
+  the embedded `Model`, and the `State` type with its `Exists`,
+  `WasRecentlyCreated` and `Changes` methods. Use `strata.Exists(m)`,
+  `strata.WasRecentlyCreated(m)` and `strata.Changes(m)`.
+  `Meta.State` is replaced by `Meta.Model`, which generated code sets.
 - The code generators are internal packages now; run them through the
   `golara` command (`golara gen ...`, `golara make:...`), as before.
   Moved under `internal/`: `katana/compiler`, `katana/convert`,

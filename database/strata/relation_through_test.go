@@ -102,7 +102,7 @@ var thPostRel = struct {
 
 // thRegister registers a test model whose columns map to fields through
 // ptrs (pointers to the fields, in column order).
-func thRegister[T any](name, table string, cols []string, ptrs func(T) []any, state func(T) *State, rels []Relationship[T], soft string) {
+func thRegister[T any](name, table string, cols []string, ptrs func(T) []any, state func(T) *Model, rels []Relationship[T], soft string) {
 	Register(&Meta[T]{
 		Name: name, Table: table, PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: cols, Relations: rels, SoftDelete: soft, Guarded: []string{},
@@ -118,26 +118,26 @@ func thRegister[T any](name, table string, cols []string, ptrs func(T) []any, st
 			}
 			return nil
 		},
-		State: state,
+		Model: state,
 	})
 }
 
 func init() {
 	thRegister("Country", "th_countries", []string{"id", "name"},
-		func(m *thCountry) []any { return []any{&m.ID, &m.Name} }, func(m *thCountry) *State { return m.StrataState() },
+		func(m *thCountry) []any { return []any{&m.ID, &m.Name} }, func(m *thCountry) *Model { return &m.Model },
 		[]Relationship[*thCountry]{thCountryRel.Posts, thCountryRel.FirstPost, thCountryRel.AnyPost}, "")
 	thRegister("User", "th_users", []string{"id", "country_id", "name", "deleted_at"},
-		func(m *thUser) []any { return []any{&m.ID, &m.CountryID, &m.Name, &m.DeletedAt} }, func(m *thUser) *State { return m.StrataState() },
+		func(m *thUser) []any { return []any{&m.ID, &m.CountryID, &m.Name, &m.DeletedAt} }, func(m *thUser) *Model { return &m.Model },
 		[]Relationship[*thUser]{thUserRel.Posts, thUserRel.LatestLogin, thUserRel.FirstLogin, thUserRel.TopPrice, thUserRel.CheapPrice}, "deleted_at")
 	thRegister("Post", "th_posts", []string{"id", "user_id", "title"},
-		func(m *thPost) []any { return []any{&m.ID, &m.UserID, &m.Title} }, func(m *thPost) *State { return m.StrataState() },
+		func(m *thPost) []any { return []any{&m.ID, &m.UserID, &m.Title} }, func(m *thPost) *Model { return &m.Model },
 		[]Relationship[*thPost]{thPostRel.Comments}, "")
 	thRegister("Comment", "th_comments", []string{"id", "post_id", "body"},
-		func(m *thComment) []any { return []any{&m.ID, &m.PostID, &m.Body} }, func(m *thComment) *State { return m.StrataState() }, nil, "")
+		func(m *thComment) []any { return []any{&m.ID, &m.PostID, &m.Body} }, func(m *thComment) *Model { return &m.Model }, nil, "")
 	thRegister("Login", "th_logins", []string{"id", "user_id", "at"},
-		func(m *thLogin) []any { return []any{&m.ID, &m.UserID, &m.At} }, func(m *thLogin) *State { return m.StrataState() }, nil, "")
+		func(m *thLogin) []any { return []any{&m.ID, &m.UserID, &m.At} }, func(m *thLogin) *Model { return &m.Model }, nil, "")
 	thRegister("Price", "th_prices", []string{"id", "user_id", "price", "published_at"},
-		func(m *thPrice) []any { return []any{&m.ID, &m.UserID, &m.Price, &m.PublishedAt} }, func(m *thPrice) *State { return m.StrataState() }, nil, "")
+		func(m *thPrice) []any { return []any{&m.ID, &m.UserID, &m.Price, &m.PublishedAt} }, func(m *thPrice) *Model { return &m.Model }, nil, "")
 }
 
 var thTables = []string{
@@ -311,9 +311,9 @@ func TestThroughKeyText(t *testing.T) {
 	ctx, _ := thSetup(t)
 	must(t, thCountryRel.Posts.Resolve())
 	posts := []*thPost{{Title: "x"}, {Title: "y"}, {Title: "z"}}
-	thCountryRel.Posts.rm.State(posts[0]).more().throughKey = "1"
-	thCountryRel.Posts.rm.State(posts[1]).more().throughKey = "nope"
-	_ = (&throughKeyDest{st: thCountryRel.Posts.rm.State(posts[2])}).Scan([]byte("1"))
+	thCountryRel.Posts.rm.Model(posts[0]).st().more().throughKey = "1"
+	thCountryRel.Posts.rm.Model(posts[1]).st().more().throughKey = "nope"
+	_ = (&throughKeyDest{st: thCountryRel.Posts.rm.Model(posts[2]).st()}).Scan([]byte("1"))
 	parents := []*thCountry{{ID: 1}}
 	relMatchThrough(thCountryRel.Posts, parents, posts)
 	if got := thTitles(parents[0].Posts); got != "x,z" {
@@ -322,7 +322,7 @@ func TestThroughKeyText(t *testing.T) {
 	if v := thCountryRel.Posts.tscan.Value(posts[0], len(thCountryRel.Posts.tscan.Columns)-1); v != "1" {
 		t.Errorf("through key value = %v", v)
 	}
-	var st State
+	var st modelState
 	if st.throughKeyValue() != nil || relIntParentKeys(thCountryRel.Posts, []*thCountry{{}}) {
 		t.Errorf("empty state")
 	}

@@ -73,7 +73,7 @@ func init() {
 			}
 			return nil
 		},
-		State: func(m *benchRow) *State { return m.StrataState() },
+		Model: func(m *benchRow) *Model { return &m.Model },
 	})
 }
 
@@ -127,7 +127,7 @@ func init() {
 		Columns: base.Columns, Track: true,
 		Ptr:   func(m *trackedBenchRow, i int) any { return base.Ptr(&m.benchRow, i) },
 		Value: func(m *trackedBenchRow, i int) any { return base.Value(&m.benchRow, i) },
-		State: func(m *trackedBenchRow) *State { return m.StrataState() },
+		Model: func(m *trackedBenchRow) *Model { return &m.Model },
 	})
 }
 

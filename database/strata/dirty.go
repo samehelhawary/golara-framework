@@ -86,7 +86,7 @@ func comparableEqual(a, b any) (eq bool) {
 func (meta *Meta[T]) snapshot(m T) T {
 	orig := meta.New()
 	meta.Copy(orig, m)
-	*meta.State(orig) = State{}
+	*meta.Model(orig).st() = modelState{}
 	for i := range meta.Columns {
 		if s, ok := meta.Ptr(orig, i).(CastSnapshotter); ok {
 			s.StrataSnapshot()
@@ -98,13 +98,13 @@ func (meta *Meta[T]) snapshot(m T) T {
 // syncOriginal records the current values as the original ones.
 func (meta *Meta[T]) syncOriginal(m T) {
 	if meta.Track {
-		meta.State(m).original = meta.snapshot(m)
+		meta.Model(m).st().original = meta.snapshot(m)
 	}
 }
 
 // orig returns the original copy of m, or nil.
 func (meta *Meta[T]) orig(m T) T {
-	o, _ := meta.State(m).original.(T)
+	o, _ := meta.Model(m).st().original.(T)
 	return o
 }
 
@@ -227,7 +227,7 @@ func WasChanged[T any](m T, columns ...string) bool {
 	if err != nil {
 		return false
 	}
-	changes := meta.State(m).changes
+	changes := meta.Model(m).st().changes
 	if len(columns) == 0 {
 		return len(changes) > 0
 	}
@@ -245,8 +245,8 @@ func Changes[T any](m T) map[string]any {
 	if err != nil {
 		return nil
 	}
-	out := make(map[string]any, len(meta.State(m).changes))
-	for k, v := range meta.State(m).changes {
+	out := make(map[string]any, len(meta.Model(m).st().changes))
+	for k, v := range meta.Model(m).st().changes {
 		out[k] = v
 	}
 	return out

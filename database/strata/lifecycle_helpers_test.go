@@ -124,7 +124,7 @@ func init() {
 			}
 			return nil
 		},
-		State: func(m *testPost) *State { return m.StrataState() },
+		Model: func(m *testPost) *Model { return &m.Model },
 	})
 	Register(&Meta[*testDoc]{
 		Name: "Doc", Table: "docs", PrimaryKey: "id", KeyType: "string",
@@ -161,7 +161,7 @@ func init() {
 			}
 			return nil
 		},
-		State: func(m *testDoc) *State { return m.StrataState() },
+		Model: func(m *testDoc) *Model { return &m.Model },
 	})
 	Register(&Meta[*testLog]{
 		Name: "Log", Table: "logs", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
@@ -178,7 +178,7 @@ func init() {
 			}
 			return m.Msg
 		},
-		State: func(m *testLog) *State { return m.StrataState() },
+		Model: func(m *testLog) *Model { return &m.Model },
 	})
 }
 

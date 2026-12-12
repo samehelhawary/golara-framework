@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unsafe"
 
 	"github.com/samehelhawary/golara-framework/database"
 	"github.com/samehelhawary/golara-framework/database/query"
@@ -123,13 +124,18 @@ func Key[T any](m T) any {
 // Exists reports whether m was loaded from or saved to the database.
 func Exists[T any](m T) bool {
 	meta, err := MetaOf[T]()
-	return err == nil && meta.State(m).exists
+	return err == nil && meta.Model(m).st().exists
 }
 
-// WasRecentlyCreated reports whether m was inserted by its last save.
+// WasRecentlyCreated reports whether m was inserted by its last save. m
+// may be held as an interface: any pointer to a struct that embeds Model
+// is read, and anything else, or a nil pointer, is false.
 func WasRecentlyCreated[T any](m T) bool {
-	meta, err := MetaOf[T]()
-	return err == nil && meta.State(m).wasRecentlyCreated
+	h, ok := any(m).(interface{ strataModel() *Model })
+	if !ok || (*[2]unsafe.Pointer)(unsafe.Pointer(&h))[1] == nil {
+		return false
+	}
+	return h.strataModel().state.wasRecentlyCreated
 }
 
 // conn resolves the connection of the model: its own connection name,

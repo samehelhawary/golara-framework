@@ -87,7 +87,7 @@ var fCommentRel = struct {
 
 // meta builds a Meta from the column names and a function returning the
 // field pointers in the same order.
-func meta[T any](name, table string, cols []string, fields func(m T) []any, state func(m T) *strata.State) *strata.Meta[T] {
+func meta[T any](name, table string, cols []string, fields func(m T) []any, state func(m T) *strata.Model) *strata.Meta[T] {
 	return &strata.Meta[T]{
 		Name: name, Table: table, PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Timestamps: true, CreatedAt: "created_at", UpdatedAt: "updated_at", Track: true,
@@ -95,7 +95,7 @@ func meta[T any](name, table string, cols []string, fields func(m T) []any, stat
 		Guarded:  []string{"*"},
 		Ptr:      func(m T, i int) any { return fields(m)[i] },
 		Value:    func(m T, i int) any { return deref(fields(m)[i]) },
-		State:    state,
+		Model:    state,
 		Fillable: nil,
 	}
 }
@@ -117,7 +117,7 @@ func deref(p any) any {
 func init() {
 	u := meta("User", "f_users", []string{"id", "name", "email", "role", "created_at", "updated_at"},
 		func(m *fUser) []any { return []any{&m.ID, &m.Name, &m.Email, &m.Role, &m.CreatedAt, &m.UpdatedAt} },
-		func(m *fUser) *strata.State { return m.StrataState() })
+		func(m *fUser) *strata.Model { return &m.Model })
 	u.Relations = []strata.Relationship[*fUser]{fUserRel.Posts, fUserRel.Roles, fUserRel.Profile}
 	strata.Register(u)
 
@@ -125,18 +125,18 @@ func init() {
 		func(m *fPost) []any {
 			return []any{&m.ID, &m.UserID, &m.Title, &m.DeletedAt, &m.CreatedAt, &m.UpdatedAt}
 		},
-		func(m *fPost) *strata.State { return m.StrataState() })
+		func(m *fPost) *strata.Model { return &m.Model })
 	p.SoftDelete = "deleted_at"
 	p.Relations = []strata.Relationship[*fPost]{fPostRel.Author, fPostRel.Comments}
 	strata.Register(p)
 
 	strata.Register(meta("Role", "f_roles", []string{"id", "name", "created_at", "updated_at"},
 		func(m *fRole) []any { return []any{&m.ID, &m.Name, &m.CreatedAt, &m.UpdatedAt} },
-		func(m *fRole) *strata.State { return m.StrataState() }))
+		func(m *fRole) *strata.Model { return &m.Model }))
 
 	pr := meta("Profile", "f_profiles", []string{"id", "user_id", "bio"},
 		func(m *fProfile) []any { return []any{&m.ID, &m.UserID, &m.Bio} },
-		func(m *fProfile) *strata.State { return m.StrataState() })
+		func(m *fProfile) *strata.Model { return &m.Model })
 	pr.Timestamps, pr.CreatedAt, pr.UpdatedAt = false, "", ""
 	strata.Register(pr)
 
@@ -144,13 +144,13 @@ func init() {
 		func(m *fComment) []any {
 			return []any{&m.ID, &m.CommentableType, &m.CommentableID, &m.Body, &m.CreatedAt, &m.UpdatedAt}
 		},
-		func(m *fComment) *strata.State { return m.StrataState() })
+		func(m *fComment) *strata.Model { return &m.Model })
 	c.Relations = []strata.Relationship[*fComment]{fCommentRel.Commentable}
 	strata.Register(c)
 
 	tk := meta("Ticket", "f_tickets", []string{"id", "title", "seen", "created_at", "updated_at"},
 		func(m *fTicket) []any { return []any{&m.ID, &m.Title, &m.Seen, &m.CreatedAt, &m.UpdatedAt} },
-		func(m *fTicket) *strata.State { return m.StrataState() })
+		func(m *fTicket) *strata.Model { return &m.Model })
 	tk.KeyType, tk.Incrementing, tk.UniqueIDs, tk.ReadOnly = "string", false, "ulid", []string{"seen"}
 	strata.Register(tk)
 

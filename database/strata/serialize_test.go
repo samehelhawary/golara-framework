@@ -141,7 +141,7 @@ func init() {
 			}
 			return appendJSONValue(b, &m.Settings, layout)
 		},
-		State: func(m *srUser) *State { return m.StrataState() },
+		Model: func(m *srUser) *Model { return &m.Model },
 	})
 	Register(&Meta[*srPost]{
 		Name: "Post", Table: "sr_posts", PrimaryKey: "id", KeyType: "int", Incrementing: true,
@@ -161,7 +161,7 @@ func init() {
 			}
 			return appendJSONString(b, m.Secret), nil
 		},
-		State: func(m *srPost) *State { return m.StrataState() },
+		Model: func(m *srPost) *Model { return &m.Model },
 	})
 	Register(&Meta[*srProfile]{
 		Name: "Profile", Table: "sr_profiles", PrimaryKey: "id", KeyType: "int", Incrementing: true,
@@ -169,7 +169,7 @@ func init() {
 		Visible: []string{"bio"},
 		Ptr:     func(m *srProfile, i int) any { return []any{&m.ID, &m.UserID, &m.Bio, &m.Phone}[i] },
 		Value:   func(m *srProfile, i int) any { return []any{m.ID, m.UserID, m.Bio, m.Phone}[i] },
-		State:   func(m *srProfile) *State { return m.StrataState() },
+		Model:   func(m *srProfile) *Model { return &m.Model },
 	})
 }
 
@@ -538,7 +538,7 @@ func TestMarshalDateFormatAndErrors(t *testing.T) {
 			{Name: "bad", Value: func(m *dfModel) any { return m.F }}},
 		Ptr:   func(m *dfModel, i int) any { return []any{&m.ID, &m.At, &m.F}[i] },
 		Value: func(m *dfModel, i int) any { return []any{m.ID, m.At, m.F}[i] },
-		State: func(m *dfModel) *State { return m.StrataState() },
+		Model: func(m *dfModel) *Model { return &m.Model },
 	})
 	m := dfModel{ID: 1, At: time.Date(2026, 3, 4, 0, 0, 0, 0, time.UTC)}
 	b, err := MarshalJSON(&m)
@@ -582,7 +582,7 @@ func TestMarshalAggregates(t *testing.T) {
 	must(t, meta.setAggregate(&p, "comments_count", int64(3)))
 	must(t, meta.setAggregate(&p, "comments_max_votes", nil))
 	must(t, meta.setAggregate(&p, "comments_count", int64(4)))
-	p.StrataState().extra.throughKey = int64(9)
+	p.st().extra.throughKey = int64(9)
 	want := `{"id":1,"user_id":0,"title":"a","comments_count":4,"comments_max_votes":null,"laravel_through_key":9}`
 	if got := srJSON(t, p); got != want {
 		t.Errorf("aggregates = %s", got)

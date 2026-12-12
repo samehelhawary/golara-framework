@@ -508,7 +508,7 @@ func (r *Relation[P, R]) First(ctx context.Context, p P) (R, bool, error) {
 func RelLoaded[P, R any](r *Relation[P, R], p P) bool { return r.isLoaded(p) }
 
 func (r *Relation[P, R]) isLoaded(p P) bool {
-	return r.Resolve() == nil && r.index >= 0 && r.pm.State(p).relationLoaded(r.index)
+	return r.Resolve() == nil && r.index >= 0 && r.pm.Model(p).st().relationLoaded(r.index)
 }
 
 // RelSet stores related models in p's field and marks the relation loaded
@@ -548,18 +548,18 @@ func (r *Relation[P, R]) unset(p P) {
 		*r.Many(p) = nil
 	}
 	if r.index >= 0 {
-		r.pm.State(p).setRelationLoaded(r.index, false)
+		r.pm.Model(p).st().setRelationLoaded(r.index, false)
 	}
 }
 
 func relMarkLoaded[P, R any](r *Relation[P, R], p P) {
 	if r.index >= 0 {
-		r.pm.State(p).setRelationLoaded(r.index, true)
+		r.pm.Model(p).st().setRelationLoaded(r.index, true)
 	}
 }
 
 // relationLoaded reports whether bit i is set.
-func (s *State) relationLoaded(i int) bool {
+func (s *modelState) relationLoaded(i int) bool {
 	if i < 64 {
 		return s.loaded&(1<<uint(i)) != 0
 	}
@@ -567,7 +567,7 @@ func (s *State) relationLoaded(i int) bool {
 }
 
 // setRelationLoaded sets or clears bit i.
-func (s *State) setRelationLoaded(i int, on bool) {
+func (s *modelState) setRelationLoaded(i int, on bool) {
 	switch {
 	case i < 64 && on:
 		s.loaded |= 1 << uint(i)

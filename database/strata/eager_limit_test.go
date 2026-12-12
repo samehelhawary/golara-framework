@@ -64,28 +64,28 @@ func init() {
 		Relations: []Relationship[*elUser]{elUserRel.Posts, elUserRel.Latest, elUserRel.Roles, elUserRel.Comments},
 		Ptr:       func(m *elUser, _ int) any { return &m.ID },
 		Value:     func(m *elUser, _ int) any { return m.ID },
-		State:     func(m *elUser) *State { return m.StrataState() },
+		Model:     func(m *elUser) *Model { return &m.Model },
 	})
 	Register(&Meta[*elPost]{
 		Name: "Post", Table: "el_posts", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "user_id", "created_at"},
 		Ptr:     func(m *elPost, i int) any { return []any{&m.ID, &m.UserID, &m.CreatedAt}[i] },
 		Value:   func(m *elPost, i int) any { return []any{m.ID, m.UserID, m.CreatedAt}[i] },
-		State:   func(m *elPost) *State { return m.StrataState() },
+		Model:   func(m *elPost) *Model { return &m.Model },
 	})
 	Register(&Meta[*elComment]{
 		Name: "Comment", Table: "el_comments", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "post_id", "created_at"},
 		Ptr:     func(m *elComment, i int) any { return []any{&m.ID, &m.PostID, &m.CreatedAt}[i] },
 		Value:   func(m *elComment, i int) any { return []any{m.ID, m.PostID, m.CreatedAt}[i] },
-		State:   func(m *elComment) *State { return m.StrataState() },
+		Model:   func(m *elComment) *Model { return &m.Model },
 	})
 	Register(&Meta[*elRole]{
 		Name: "Role", Table: "el_roles", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "created_at"},
 		Ptr:     func(m *elRole, i int) any { return []any{&m.ID, &m.CreatedAt}[i] },
 		Value:   func(m *elRole, i int) any { return []any{m.ID, m.CreatedAt}[i] },
-		State:   func(m *elRole) *State { return m.StrataState() },
+		Model:   func(m *elRole) *Model { return &m.Model },
 	})
 }
 

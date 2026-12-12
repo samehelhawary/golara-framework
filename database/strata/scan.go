@@ -132,7 +132,7 @@ func (s *scanner[T]) scan(rows *sql.Rows, m T) error {
 	if err := rows.Scan(s.dest...); err != nil {
 		return err
 	}
-	st := s.meta.State(m)
+	st := s.meta.Model(m).st()
 	st.exists = true
 	if len(s.aggs) > 0 {
 		s.keepAggregates(st)
@@ -140,7 +140,7 @@ func (s *scanner[T]) scan(rows *sql.Rows, m T) error {
 	if s.meta.Track {
 		orig := s.take(&s.snap)
 		s.meta.Copy(orig, m)
-		*s.meta.State(orig) = State{}
+		*s.meta.Model(orig).st() = modelState{}
 		st.original = orig
 	}
 	if s.retrieved {
@@ -150,7 +150,7 @@ func (s *scanner[T]) scan(rows *sql.Rows, m T) error {
 }
 
 // keepAggregates stores the scanned aggregates of the row in st.
-func (s *scanner[T]) keepAggregates(st *State) {
+func (s *scanner[T]) keepAggregates(st *modelState) {
 	x := st.more()
 	if x.aggregates == nil {
 		x.aggregates = make(map[string]any, len(s.aggs))
@@ -253,7 +253,7 @@ func (q *Q[T]) Cursor(ctx context.Context) iter.Seq2[T, error] {
 				return
 			}
 			if preventLazy.Load() {
-				q.meta.State(m).lazyGuard = true
+				q.meta.Model(m).st().lazyGuard = true
 			}
 			if !yield(m, nil) {
 				return
@@ -275,7 +275,7 @@ func (meta *Meta[T]) fromRecord(r database.Record) (T, error) {
 			}
 		}
 	}
-	meta.State(m).exists = true
+	meta.Model(m).st().exists = true
 	meta.syncOriginal(m)
 	return m, nil
 }

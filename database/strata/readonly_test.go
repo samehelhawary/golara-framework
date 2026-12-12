@@ -33,7 +33,7 @@ func init() {
 		ReadOnly: []string{"posts_count", "no_such_column"},
 		Ptr:      func(m *roAuthor, i int) any { return []any{&m.ID, &m.Name, &m.PostsCount}[i] },
 		Value:    func(m *roAuthor, i int) any { return []any{m.ID, m.Name, m.PostsCount}[i] },
-		State:    func(m *roAuthor) *State { return m.StrataState() },
+		Model:    func(m *roAuthor) *Model { return &m.Model },
 	})
 	Register(&Meta[*roCode]{
 		Name: "Code", Table: "ro_codes", PrimaryKey: "code", KeyType: "string", Track: true,
@@ -42,7 +42,7 @@ func init() {
 		ReadOnly: []string{"uses"},
 		Ptr:      func(m *roCode, i int) any { return []any{&m.Code, &m.Uses, &m.Label}[i] },
 		Value:    func(m *roCode, i int) any { return []any{m.Code, m.Uses, m.Label}[i] },
-		State:    func(m *roCode) *State { return m.StrataState() },
+		Model:    func(m *roCode) *Model { return &m.Model },
 	})
 }
 

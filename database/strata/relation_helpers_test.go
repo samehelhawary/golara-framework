@@ -100,7 +100,7 @@ func init() {
 			}
 			return m.UpdatedAt
 		},
-		State: func(m *rlUser) *State { return m.StrataState() },
+		Model: func(m *rlUser) *Model { return &m.Model },
 	})
 	Register(&Meta[*rlPost]{
 		Name: "Post", Table: "rl_posts", PrimaryKey: "id", KeyType: "int", Incrementing: true,
@@ -138,7 +138,7 @@ func init() {
 			}
 			return m.UpdatedAt
 		},
-		State: func(m *rlPost) *State { return m.StrataState() },
+		Model: func(m *rlPost) *Model { return &m.Model },
 	})
 	Register(&Meta[*rlComment]{
 		Name: "Comment", Table: "rl_comments", PrimaryKey: "id", KeyType: "int", Incrementing: true,
@@ -150,7 +150,7 @@ func init() {
 			return []any{&m.ID, &m.PostID, &m.Body, &m.CreatedAt, &m.UpdatedAt}[i]
 		},
 		Value: func(m *rlComment, i int) any { return []any{m.ID, m.PostID, m.Body, m.CreatedAt, m.UpdatedAt}[i] },
-		State: func(m *rlComment) *State { return m.StrataState() },
+		Model: func(m *rlComment) *Model { return &m.Model },
 	})
 	Register(&Meta[*rlProfile]{
 		Name: "Profile", Table: "rl_profiles", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
@@ -160,7 +160,7 @@ func init() {
 			return []any{&m.ID, &m.UserID, &m.Bio}[i]
 		},
 		Value: func(m *rlProfile, i int) any { return []any{m.ID, m.UserID, m.Bio}[i] },
-		State: func(m *rlProfile) *State { return m.StrataState() },
+		Model: func(m *rlProfile) *Model { return &m.Model },
 	})
 }
 

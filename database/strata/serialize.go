@@ -120,7 +120,7 @@ type view struct {
 	appends []string
 }
 
-func (meta *Meta[T]) view(st *State) view {
+func (meta *Meta[T]) view(st *modelState) view {
 	v := view{si: meta.serialization()}
 	if st.extra != nil && st.extra.serial != nil {
 		v.ov = st.extra.serial
@@ -263,7 +263,7 @@ func appendModel[T any](e *jsonEnc, meta *Meta[T], m T) error {
 		e.b = append(e.b, "null"...)
 		return nil
 	}
-	st := meta.State(m)
+	st := meta.Model(m).st()
 	v := meta.view(st)
 	sf := keyFilter{hidden: meta.Hidden, visible: meta.Visible}
 	e.b = append(e.b, '{')
@@ -726,7 +726,7 @@ func modelMap[T any](enc *mapEnc, meta *Meta[T], m T) (*omap.Map[string, any], e
 	if isNil(m) {
 		return nil, nil
 	}
-	st := meta.State(m)
+	st := meta.Model(m).st()
 	v := meta.view(st)
 	sf := keyFilter{hidden: meta.Hidden, visible: meta.Visible}
 	out := omap.New[string, any](len(meta.Columns) + len(meta.Relations))

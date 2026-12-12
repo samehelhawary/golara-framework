@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	stdhttp "net/http"
 	"sync"
-	"unsafe"
 
 	"github.com/samehelhawary/golara-framework/database/strata"
 	"github.com/samehelhawary/golara-framework/http"
@@ -235,30 +234,9 @@ func (it *Item[T]) Respond(c *http.Ctx) error {
 	return send(c, b, status, it.resp.headers, it.r.response)
 }
 
-// stateful is implemented by pointers to models (through the embedded
-// strata.Model).
-type stateful interface{ StrataState() *strata.State }
-
 // recentlyCreated reports whether the value is a model pointer inserted
 // by its last save.
-func recentlyCreated(m any) (created bool) {
-	s, ok := m.(stateful)
-	if !ok {
-		return false
-	}
-	// A nil model pointer counts as not created. It is checked first:
-	// calling the promoted method through it faults in hardware, which on
-	// Windows can abort the process instead of panicking.
-	if (*[2]unsafe.Pointer)(unsafe.Pointer(&s))[1] == nil {
-		return false
-	}
-	defer func() {
-		if recover() != nil {
-			created = false
-		}
-	}()
-	return s.StrataState().WasRecentlyCreated()
-}
+func recentlyCreated(m any) bool { return strata.WasRecentlyCreated(m) }
 
 // isNilValue reports whether v is nil or a nil pointer, map, slice or
 // func.

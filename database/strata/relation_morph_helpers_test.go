@@ -97,7 +97,7 @@ var (
 
 // idMeta returns the Meta of a model with an id, the given columns and
 // the two timestamps.
-func idMeta[T any](name, table string, cols []string, ptr func(T) []any, val func(T) []any, state func(T) *State, rels []Relationship[T]) *Meta[T] {
+func idMeta[T any](name, table string, cols []string, ptr func(T) []any, val func(T) []any, state func(T) *Model, rels []Relationship[T]) *Meta[T] {
 	all := append(append([]string{"id"}, cols...), "created_at", "updated_at")
 	return &Meta[T]{
 		Name: name, Table: table, PrimaryKey: "id", KeyType: "int", Incrementing: true,
@@ -105,7 +105,7 @@ func idMeta[T any](name, table string, cols []string, ptr func(T) []any, val fun
 		Columns:   all,
 		Ptr:       func(m T, i int) any { return ptr(m)[i] },
 		Value:     func(m T, i int) any { return val(m)[i] },
-		State:     state,
+		Model:     state,
 		Relations: rels,
 		Guarded:   []string{},
 	}
@@ -115,16 +115,16 @@ func init() {
 	Register(idMeta("MpUser", "mp_users", []string{"name"},
 		func(m *mpUser) []any { return []any{&m.ID, &m.Name, &m.CreatedAt, &m.UpdatedAt} },
 		func(m *mpUser) []any { return []any{m.ID, m.Name, m.CreatedAt, m.UpdatedAt} },
-		func(m *mpUser) *State { return m.StrataState() }, nil))
+		func(m *mpUser) *Model { return &m.Model }, nil))
 	Register(idMeta("MpPost", "mp_posts", []string{"user_id", "title"},
 		func(m *mpPost) []any { return []any{&m.ID, &m.UserID, &m.Title, &m.CreatedAt, &m.UpdatedAt} },
 		func(m *mpPost) []any { return []any{m.ID, m.UserID, m.Title, m.CreatedAt, m.UpdatedAt} },
-		func(m *mpPost) *State { return m.StrataState() },
+		func(m *mpPost) *Model { return &m.Model },
 		[]Relationship[*mpPost]{mpPostAuthor, mpPostComments, mpPostImage, mpPostTags}))
 	Register(idMeta("MpVideo", "mp_videos", []string{"title"},
 		func(m *mpVideo) []any { return []any{&m.ID, &m.Title, &m.CreatedAt, &m.UpdatedAt} },
 		func(m *mpVideo) []any { return []any{m.ID, m.Title, m.CreatedAt, m.UpdatedAt} },
-		func(m *mpVideo) *State { return m.StrataState() },
+		func(m *mpVideo) *Model { return &m.Model },
 		[]Relationship[*mpVideo]{mpVideoComments, mpVideoTags}))
 	Register(idMeta("MpComment", "mp_comments", []string{"body", "commentable_type", "commentable_id"},
 		func(m *mpComment) []any {
@@ -133,7 +133,7 @@ func init() {
 		func(m *mpComment) []any {
 			return []any{m.ID, m.Body, m.CommentableType, m.CommentableID, m.CreatedAt, m.UpdatedAt}
 		},
-		func(m *mpComment) *State { return m.StrataState() },
+		func(m *mpComment) *Model { return &m.Model },
 		[]Relationship[*mpComment]{mpCommentable}))
 	Register(idMeta("MpImage", "mp_images", []string{"url", "imageable_type", "imageable_id"},
 		func(m *mpImage) []any {
@@ -142,22 +142,22 @@ func init() {
 		func(m *mpImage) []any {
 			return []any{m.ID, m.URL, m.ImageableType, m.ImageableID, m.CreatedAt, m.UpdatedAt}
 		},
-		func(m *mpImage) *State { return m.StrataState() }, nil))
+		func(m *mpImage) *Model { return &m.Model }, nil))
 	Register(idMeta("MpTag", "mp_tags", []string{"name"},
 		func(m *mpTag) []any { return []any{&m.ID, &m.Name, &m.CreatedAt, &m.UpdatedAt} },
 		func(m *mpTag) []any { return []any{m.ID, m.Name, m.CreatedAt, m.UpdatedAt} },
-		func(m *mpTag) *State { return m.StrataState() },
+		func(m *mpTag) *Model { return &m.Model },
 		[]Relationship[*mpTag]{mpTagPosts, mpTagVideos}))
 	Register(idMeta("MpOrphan", "mp_orphans", []string{"name"},
 		func(m *mpOrphan) []any { return []any{&m.ID, &m.Name, &m.CreatedAt, &m.UpdatedAt} },
 		func(m *mpOrphan) []any { return []any{m.ID, m.Name, m.CreatedAt, m.UpdatedAt} },
-		func(m *mpOrphan) *State { return m.StrataState() },
+		func(m *mpOrphan) *Model { return &m.Model },
 		[]Relationship[*mpOrphan]{mpOrphanNotes}))
 
 	Register(idMeta("MpNote", "mp_notes", []string{"subject_type", "subject_id"},
 		func(m *mpNote) []any { return []any{&m.ID, &m.SubjectType, &m.SubjectID, &m.CreatedAt, &m.UpdatedAt} },
 		func(m *mpNote) []any { return []any{m.ID, m.SubjectType, m.SubjectID, m.CreatedAt, m.UpdatedAt} },
-		func(m *mpNote) *State { return m.StrataState() },
+		func(m *mpNote) *Model { return &m.Model },
 		[]Relationship[*mpNote]{mpSubject, mpNoteTitled}))
 
 	MorphAlias[*mpPost]("post")

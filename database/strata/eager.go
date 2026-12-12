@@ -458,7 +458,7 @@ func relMarkAll[P, R any](r *Relation[P, R], parents []P) {
 		return
 	}
 	for _, p := range parents {
-		r.pm.State(p).setRelationLoaded(r.index, true)
+		r.pm.Model(p).st().setRelationLoaded(r.index, true)
 	}
 }
 
@@ -699,7 +699,7 @@ func load[T any](ctx context.Context, models []T, rels []any, missing, single bo
 	if err != nil {
 		return err
 	}
-	if single && preventLazy.Load() && meta.State(models[0]).lazyGuard {
+	if single && preventLazy.Load() && meta.Model(models[0]).st().lazyGuard {
 		for _, n := range nodes {
 			if !n.rel.isLoaded(models[0]) {
 				if err := lazyLoadingViolation(ctx, meta.Name, n.name); err != nil {
@@ -777,6 +777,6 @@ func guardLazy[T any](meta *Meta[T], models []T) {
 		return
 	}
 	for i := range models {
-		meta.State(models[i]).lazyGuard = true
+		meta.Model(models[i]).st().lazyGuard = true
 	}
 }

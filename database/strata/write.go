@@ -47,7 +47,7 @@ func (meta *Meta[T]) save(ctx context.Context, conn *database.Connection, m T) e
 		wrote bool
 		err   error
 	)
-	if meta.State(m).exists {
+	if meta.Model(m).st().exists {
 		if len(meta.dirty(m)) > 0 {
 			wrote, err = meta.performUpdate(ctx, conn, m)
 		}
@@ -99,7 +99,7 @@ func (meta *Meta[T]) performInsert(ctx context.Context, conn *database.Connectio
 			return false, err
 		}
 	}
-	st := meta.State(m)
+	st := meta.Model(m).st()
 	st.exists = true
 	st.wasRecentlyCreated = true
 	st.changes = nil
@@ -148,7 +148,7 @@ func (meta *Meta[T]) performUpdate(ctx context.Context, conn *database.Connectio
 	if _, err := query.Table(conn, meta.Table).Where(meta.PrimaryKey, "=", key).UpdatePairs(ctx, pairs...); err != nil {
 		return false, err
 	}
-	meta.State(m).changes = changes
+	meta.Model(m).st().changes = changes
 	return true, fire(ctx, Updated, m)
 }
 
@@ -160,7 +160,7 @@ func Update[T any](ctx context.Context, m T, attrs map[string]any) error {
 	if err != nil {
 		return err
 	}
-	if !meta.State(m).exists {
+	if !meta.Model(m).st().exists {
 		return nil
 	}
 	if err := meta.fillGuarded(ctx, m, attrs); err != nil {
@@ -183,7 +183,7 @@ func Delete[T any](ctx context.Context, m T) error {
 
 // delete reports whether the model was deleted.
 func (meta *Meta[T]) delete(ctx context.Context, m T) (bool, error) {
-	if !meta.State(m).exists {
+	if !meta.Model(m).st().exists {
 		return false, nil
 	}
 	key, err := meta.saveKey(m)
@@ -208,7 +208,7 @@ func (meta *Meta[T]) delete(ctx context.Context, m T) (bool, error) {
 		if _, err := query.Table(conn, meta.Table).Where(meta.PrimaryKey, "=", key).Delete(ctx); err != nil {
 			return false, err
 		}
-		meta.State(m).exists = false
+		meta.Model(m).st().exists = false
 	}
 	return true, fire(ctx, Deleted, m)
 }
@@ -221,7 +221,7 @@ func Fresh[T any](ctx context.Context, m T) (T, bool, error) {
 	if err != nil {
 		return zero, false, err
 	}
-	if !meta.State(m).exists {
+	if !meta.Model(m).st().exists {
 		return zero, false, nil
 	}
 	key, err := meta.saveKey(m)
@@ -239,7 +239,7 @@ func Refresh[T any](ctx context.Context, m T) error {
 	if err != nil {
 		return err
 	}
-	if !meta.State(m).exists {
+	if !meta.Model(m).st().exists {
 		return nil
 	}
 	fresh, ok, err := Fresh(ctx, m)
@@ -274,7 +274,7 @@ func Replicate[T any](ctx context.Context, m T, except ...string) (T, error) {
 	}
 	c := meta.New()
 	meta.Copy(c, m)
-	*meta.State(c) = State{}
+	*meta.Model(c).st() = modelState{}
 	skip := append([]string{meta.PrimaryKey, meta.CreatedAt, meta.UpdatedAt}, meta.UniqueIDColumns...)
 	for _, name := range append(skip, except...) {
 		if i, ok := meta.column(name); ok && name != "" {
@@ -445,7 +445,7 @@ func (q *Q[T]) CreateOrFirst(ctx context.Context, attrs, values map[string]any) 
 // creates one from attrs and values.
 func (q *Q[T]) UpdateOrCreate(ctx context.Context, attrs, values map[string]any) (T, error) {
 	m, err := q.FirstOrCreate(ctx, attrs, values)
-	if err != nil || q.meta.State(m).wasRecentlyCreated {
+	if err != nil || q.meta.Model(m).st().wasRecentlyCreated {
 		return m, err
 	}
 	if err := q.meta.fillGuarded(ctx, m, values); err != nil {

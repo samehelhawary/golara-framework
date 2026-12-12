@@ -121,7 +121,7 @@ func init() {
 			}
 			return genapi.AppendJSONTime(b, *m.ReadAt, layout), nil
 		},
-		State: func(m *DatabaseNotification) *strata.State { return m.StrataState() },
+		Model: func(m *DatabaseNotification) *strata.Model { return &m.Model },
 		New:   func() *DatabaseNotification { return new(DatabaseNotification) },
 		NewN:  func(n int) *DatabaseNotification { return &make([]DatabaseNotification, n)[0] },
 		Copy:  func(dst, src *DatabaseNotification) { *dst = *src },

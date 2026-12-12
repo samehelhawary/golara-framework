@@ -257,7 +257,7 @@ func init() {
 			}
 			return genapi.AppendJSONValue(b, &m.When, layout)
 		},
-		State: func(m *Account) *strata.State { return m.StrataState() },
+		Model: func(m *Account) *strata.Model { return &m.Model },
 		New:   func() *Account { return new(Account) },
 		NewN:  func(n int) *Account { return &make([]Account, n)[0] },
 		Copy:  func(dst, src *Account) { *dst = *src },
@@ -318,7 +318,7 @@ func init() {
 			}
 			return genapi.AppendJSONString(b, m.Name), nil
 		},
-		State: func(m *Tag) *strata.State { return m.StrataState() },
+		Model: func(m *Tag) *strata.Model { return &m.Model },
 		New:   func() *Tag { return new(Tag) },
 		NewN:  func(n int) *Tag { return &make([]Tag, n)[0] },
 		Copy:  func(dst, src *Tag) { *dst = *src },
@@ -443,7 +443,7 @@ func init() {
 			}
 			return strconv.AppendInt(b, m.PagesCount, 10), nil
 		},
-		State: func(m *Doc) *strata.State { return m.StrataState() },
+		Model: func(m *Doc) *strata.Model { return &m.Model },
 		New:   func() *Doc { return new(Doc) },
 		NewN:  func(n int) *Doc { return &make([]Doc, n)[0] },
 		Copy:  func(dst, src *Doc) { *dst = *src },
@@ -529,7 +529,7 @@ func init() {
 			}
 			return genapi.AppendJSONValue(b, &m.Meta, layout)
 		},
-		State: func(m *Secret) *strata.State { return m.StrataState() },
+		Model: func(m *Secret) *strata.Model { return &m.Model },
 		New:   func() *Secret { return new(Secret) },
 		NewN:  func(n int) *Secret { return &make([]Secret, n)[0] },
 		Copy:  func(dst, src *Secret) { *dst = *src },
@@ -580,7 +580,7 @@ func init() {
 			}
 			return strconv.AppendInt(b, m.ID, 10), nil
 		},
-		State: func(m *Open) *strata.State { return m.StrataState() },
+		Model: func(m *Open) *strata.Model { return &m.Model },
 		New:   func() *Open { return new(Open) },
 		NewN:  func(n int) *Open { return &make([]Open, n)[0] },
 		Copy:  func(dst, src *Open) { *dst = *src },
@@ -713,7 +713,7 @@ func init() {
 			}
 			return strconv.AppendInt(b, m.OwnerID, 10), nil
 		},
-		State: func(m *Club) *strata.State { return m.StrataState() },
+		Model: func(m *Club) *strata.Model { return &m.Model },
 		New:   func() *Club { return new(Club) },
 		NewN:  func(n int) *Club { return &make([]Club, n)[0] },
 		Copy:  func(dst, src *Club) { *dst = *src },
@@ -806,7 +806,7 @@ func init() {
 			}
 			return strconv.AppendInt(b, m.ClubID, 10), nil
 		},
-		State: func(m *Crest) *strata.State { return m.StrataState() },
+		Model: func(m *Crest) *strata.Model { return &m.Model },
 		New:   func() *Crest { return new(Crest) },
 		NewN:  func(n int) *Crest { return &make([]Crest, n)[0] },
 		Copy:  func(dst, src *Crest) { *dst = *src },
@@ -989,7 +989,7 @@ func init() {
 			}
 			return genapi.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
 		},
-		State: func(m *League) *strata.State { return m.StrataState() },
+		Model: func(m *League) *strata.Model { return &m.Model },
 		New:   func() *League { return new(League) },
 		NewN:  func(n int) *League { return &make([]League, n)[0] },
 		Copy:  func(dst, src *League) { *dst = *src },
@@ -1240,7 +1240,7 @@ func init() {
 			}
 			return genapi.AppendJSONValue(b, m.Settings, layout)
 		},
-		State: func(m *Member) *strata.State { return m.StrataState() },
+		Model: func(m *Member) *strata.Model { return &m.Model },
 		New:   func() *Member { return new(Member) },
 		NewN:  func(n int) *Member { return &make([]Member, n)[0] },
 		Copy:  func(dst, src *Member) { *dst = *src },
@@ -1287,7 +1287,7 @@ func init() {
 			}
 			return nil
 		},
-		State: func(m *Raw) *strata.State { return m.StrataState() },
+		Model: func(m *Raw) *strata.Model { return &m.Model },
 		New:   func() *Raw { return new(Raw) },
 		NewN:  func(n int) *Raw { return &make([]Raw, n)[0] },
 		Copy:  func(dst, src *Raw) { *dst = *src },

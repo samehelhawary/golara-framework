@@ -149,7 +149,7 @@ func writeModel(w *bytes.Buffer, m *model, used map[string]bool) {
 	}
 	w.WriteString("\t\t\t}\n\t\t\treturn nil\n\t\t},\n")
 	writeAppendJSON(w, m)
-	fmt.Fprintf(w, "\t\tState: func(m *%s) *strata.State { return m.StrataState() },\n", m.name)
+	fmt.Fprintf(w, "\t\tModel: func(m *%s) *strata.Model { return &m.Model },\n", m.name)
 	fmt.Fprintf(w, "\t\tNew: func() *%s { return new(%s) },\n", m.name, m.name)
 	fmt.Fprintf(w, "\t\tNewN: func(n int) *%s { return &make([]%s, n)[0] },\n", m.name, m.name)
 	fmt.Fprintf(w, "\t\tCopy: func(dst, src *%s) { *dst = *src },\n", m.name)

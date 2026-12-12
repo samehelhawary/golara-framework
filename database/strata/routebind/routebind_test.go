@@ -90,7 +90,7 @@ func init() {
 		Columns:   []string{"id", "name"},
 		Ptr:       func(m *rbUser, i int) any { return []any{&m.ID, &m.Name}[i] },
 		Value:     func(m *rbUser, i int) any { return []any{m.ID, m.Name}[i] },
-		State:     func(m *rbUser) *strata.State { return m.StrataState() },
+		Model:     func(m *rbUser) *strata.Model { return &m.Model },
 		Relations: []strata.Relationship[*rbUser]{userPosts, userTeams},
 	})
 	strata.Register(&strata.Meta[*rbPost]{
@@ -98,7 +98,7 @@ func init() {
 		Columns:   []string{"id", "user_id", "slug", "deleted_at"},
 		Ptr:       func(m *rbPost, i int) any { return []any{&m.ID, &m.UserID, &m.Slug, &m.DeletedAt}[i] },
 		Value:     func(m *rbPost, i int) any { return []any{m.ID, m.UserID, m.Slug, m.DeletedAt}[i] },
-		State:     func(m *rbPost) *strata.State { return m.StrataState() },
+		Model:     func(m *rbPost) *strata.Model { return &m.Model },
 		Relations: []strata.Relationship[*rbPost]{postTags},
 	})
 	strata.Register(&strata.Meta[*rbTag]{
@@ -106,21 +106,21 @@ func init() {
 		Columns: []string{"id", "name"},
 		Ptr:     func(m *rbTag, i int) any { return []any{&m.ID, &m.Name}[i] },
 		Value:   func(m *rbTag, i int) any { return []any{m.ID, m.Name}[i] },
-		State:   func(m *rbTag) *strata.State { return m.StrataState() },
+		Model:   func(m *rbTag) *strata.Model { return &m.Model },
 	})
 	strata.Register(&strata.Meta[*rbTeam]{
 		Name: "Team", Table: "rb_teams", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "user_id", "slug", "active"},
 		Ptr:     func(m *rbTeam, i int) any { return []any{&m.ID, &m.UserID, &m.Slug, &m.Active}[i] },
 		Value:   func(m *rbTeam, i int) any { return []any{m.ID, m.UserID, m.Slug, m.Active}[i] },
-		State:   func(m *rbTeam) *strata.State { return m.StrataState() },
+		Model:   func(m *rbTeam) *strata.Model { return &m.Model },
 	})
 	strata.Register(&strata.Meta[*rbCode]{
 		Name: "Code", Table: "rb_codes", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Columns: []string{"id", "code"},
 		Ptr:     func(m *rbCode, i int) any { return []any{&m.ID, &m.Code}[i] },
 		Value:   func(m *rbCode, i int) any { return []any{m.ID, m.Code}[i] },
-		State:   func(m *rbCode) *strata.State { return m.StrataState() },
+		Model:   func(m *rbCode) *strata.Model { return &m.Model },
 	})
 }
 

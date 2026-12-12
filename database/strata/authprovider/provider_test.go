@@ -64,21 +64,21 @@ func init() {
 		Value: func(m *apUser, i int) any {
 			return []any{m.ID, m.Email, m.Password, m.RememberToken, m.Active, m.UpdatedAt}[i]
 		},
-		State: func(m *apUser) *strata.State { return m.StrataState() },
+		Model: func(m *apUser) *strata.Model { return &m.Model },
 	})
 	strata.Register(&strata.Meta[*apMember]{
 		Name: "Member", Table: "ap_members", PrimaryKey: "email", KeyType: "string", Track: true,
 		Columns: []string{"email", "password", "token"},
 		Ptr:     func(m *apMember, i int) any { return []any{&m.Email, &m.Password, &m.Token}[i] },
 		Value:   func(m *apMember, i int) any { return []any{m.Email, m.Password, m.Token}[i] },
-		State:   func(m *apMember) *strata.State { return m.StrataState() },
+		Model:   func(m *apMember) *strata.Model { return &m.Model },
 	})
 	strata.Register(&strata.Meta[*apBare]{
 		Name: "Bare", Table: "ap_bare", PrimaryKey: "id", KeyType: "int", Incrementing: true,
 		Columns: []string{"id"},
 		Ptr:     func(m *apBare, i int) any { return &m.ID },
 		Value:   func(m *apBare, i int) any { return m.ID },
-		State:   func(m *apBare) *strata.State { return m.StrataState() },
+		Model:   func(m *apBare) *strata.Model { return &m.Model },
 	})
 }
 

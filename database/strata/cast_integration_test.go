@@ -20,7 +20,7 @@ func registerIntCast() {
 		Columns: cm.Columns,
 		Ptr:     func(m *intCast, i int) any { return cm.Ptr((*castModel)(m), i) },
 		Value:   func(m *intCast, i int) any { return cm.Value((*castModel)(m), i) },
-		State:   func(m *intCast) *State { return m.StrataState() },
+		Model:   func(m *intCast) *Model { return &m.Model },
 	})
 }
 
@@ -94,7 +94,7 @@ func init() {
 		Columns: []string{"id", "emb"},
 		Ptr:     func(m *vecRow, i int) any { return []any{&m.ID, &m.Emb}[i] },
 		Value:   func(m *vecRow, i int) any { return []any{m.ID, m.Emb}[i] },
-		State:   func(m *vecRow) *State { return m.StrataState() },
+		Model:   func(m *vecRow) *Model { return &m.Model },
 	})
 }
 
@@ -153,7 +153,7 @@ func init() {
 		Columns: []string{"id", "emb", "opt", "name"},
 		Ptr:     func(m *pgVecRow, i int) any { return []any{&m.ID, &m.Emb, &m.Opt, &m.Name}[i] },
 		Value:   func(m *pgVecRow, i int) any { return []any{m.ID, m.Emb, m.Opt, m.Name}[i] },
-		State:   func(m *pgVecRow) *State { return m.StrataState() },
+		Model:   func(m *pgVecRow) *Model { return &m.Model },
 	})
 }
 

@@ -26,7 +26,7 @@ func init() {
 		SoftDelete: "deleted_at", Fillable: pm.Fillable, Guarded: pm.Guarded, Columns: pm.Columns,
 		Ptr:   func(m *intPost, i int) any { return pm.Ptr((*testPost)(m), i) },
 		Value: func(m *intPost, i int) any { return pm.Value((*testPost)(m), i) },
-		State: func(m *intPost) *State { return m.StrataState() },
+		Model: func(m *intPost) *Model { return &m.Model },
 	})
 	dm, _ := MetaOf[*testDoc]()
 	Register(&Meta[*intDoc]{
@@ -35,14 +35,14 @@ func init() {
 		UniqueIDs: "uuid", UniqueIDColumns: dm.UniqueIDColumns, Columns: dm.Columns,
 		Ptr:   func(m *intDoc, i int) any { return dm.Ptr((*testDoc)(m), i) },
 		Value: func(m *intDoc, i int) any { return dm.Value((*testDoc)(m), i) },
-		State: func(m *intDoc) *State { return m.StrataState() },
+		Model: func(m *intDoc) *Model { return &m.Model },
 	})
 	lm, _ := MetaOf[*testLog]()
 	Register(&Meta[*intLog]{
 		Name: "IntLog", Table: "strata_logs", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true, Columns: lm.Columns,
 		Ptr:   func(m *intLog, i int) any { return lm.Ptr((*testLog)(m), i) },
 		Value: func(m *intLog, i int) any { return lm.Value((*testLog)(m), i) },
-		State: func(m *intLog) *State { return m.StrataState() },
+		Model: func(m *intLog) *Model { return &m.Model },
 	})
 }
 

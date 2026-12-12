@@ -54,7 +54,7 @@ func init() {
 		Value: func(m *rUser, i int) any {
 			return [...]any{m.ID, m.Name, m.Email, m.CreatedAt, m.UpdatedAt}[i]
 		},
-		State: func(m *rUser) *strata.State { return m.StrataState() },
+		Model: func(m *rUser) *strata.Model { return &m.Model },
 	})
 	strata.Register(&strata.Meta[*rPost]{
 		Name: "Post", Table: "r_posts", PrimaryKey: "id", KeyType: "int", Incrementing: true,
@@ -67,7 +67,7 @@ func init() {
 		Value: func(m *rPost, i int) any {
 			return [...]any{m.ID, m.UserID, m.Title, m.CreatedAt, m.UpdatedAt}[i]
 		},
-		State: func(m *rPost) *strata.State { return m.StrataState() },
+		Model: func(m *rPost) *strata.Model { return &m.Model },
 	})
 }
 

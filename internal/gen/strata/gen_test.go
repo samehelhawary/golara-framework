@@ -187,7 +187,7 @@ func TestErrors(t *testing.T) {
 		"timestamp value":  "//golara:model created_at\ntype M struct{ strata.IDModel }\n",
 		"not a struct":     "//golara:model\ntype M int\n",
 		"generic":          "//golara:model\ntype M[T any] struct{ strata.IDModel }\n",
-		"foreign embed":    "//golara:model\ntype M struct{ strata.IDModel; strata.State }\n",
+		"foreign embed":    "//golara:model\ntype M struct{ strata.IDModel; strata.Event }\n",
 		"recursive embed":  "type A struct{ B }\ntype B struct{ A }\n//golara:model\ntype M struct{ strata.IDModel; A }\n",
 		"no soft column":   "//golara:model softdeletes=gone\ntype M struct{ strata.IDModel }\n",
 		"empty soft":       "//golara:model softdeletes=\ntype M struct{ strata.IDModel }\n",

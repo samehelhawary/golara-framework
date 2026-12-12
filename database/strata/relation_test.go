@@ -402,7 +402,7 @@ func TestSetUnsetRelation(t *testing.T) {
 	}
 	RelUnset(bad, &rlPost{})
 	// Relations past the 64th use the overflow map.
-	var st State
+	var st modelState
 	st.setRelationLoaded(70, true)
 	st.setRelationLoaded(3, true)
 	if !st.relationLoaded(70) || !st.relationLoaded(3) || st.relationLoaded(71) {

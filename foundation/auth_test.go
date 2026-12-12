@@ -44,7 +44,7 @@ func init() {
 		Value: func(m *authUser, i int) any {
 			return []any{m.ID, m.Email, m.Password, m.RememberToken, m.APIToken}[i]
 		},
-		State: func(m *authUser) *strata.State { return m.StrataState() },
+		Model: func(m *authUser) *strata.Model { return &m.Model },
 	})
 }
 

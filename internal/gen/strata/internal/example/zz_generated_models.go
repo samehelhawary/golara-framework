@@ -136,7 +136,7 @@ func init() {
 			}
 			return genapi.AppendJSONValue(b, &m.Ref, layout)
 		},
-		State: func(m *Profile) *strata.State { return m.StrataState() },
+		Model: func(m *Profile) *strata.Model { return &m.Model },
 		New:   func() *Profile { return new(Profile) },
 		NewN:  func(n int) *Profile { return &make([]Profile, n)[0] },
 		Copy:  func(dst, src *Profile) { *dst = *src },
@@ -242,7 +242,7 @@ func init() {
 			}
 			return strconv.AppendInt(b, int64(m.Views), 10), nil
 		},
-		State: func(m *Article) *strata.State { return m.StrataState() },
+		Model: func(m *Article) *strata.Model { return &m.Model },
 		New:   func() *Article { return new(Article) },
 		NewN:  func(n int) *Article { return &make([]Article, n)[0] },
 		Copy:  func(dst, src *Article) { *dst = *src },
@@ -468,7 +468,7 @@ func init() {
 			}
 			return genapi.AppendJSONBytes(b, []byte(m.Tags)), nil
 		},
-		State: func(m *User) *strata.State { return m.StrataState() },
+		Model: func(m *User) *strata.Model { return &m.Model },
 		New:   func() *User { return new(User) },
 		NewN:  func(n int) *User { return &make([]User, n)[0] },
 		Copy:  func(dst, src *User) { *dst = *src },
@@ -559,7 +559,7 @@ func init() {
 			}
 			return genapi.AppendJSONString(b, m.Address.Zip), nil
 		},
-		State: func(m *Post) *strata.State { return m.StrataState() },
+		Model: func(m *Post) *strata.Model { return &m.Model },
 		New:   func() *Post { return new(Post) },
 		NewN:  func(n int) *Post { return &make([]Post, n)[0] },
 		Copy:  func(dst, src *Post) { *dst = *src },
@@ -620,7 +620,7 @@ func init() {
 			}
 			return genapi.AppendJSONString(b, m.Body), nil
 		},
-		State: func(m *PostComment) *strata.State { return m.StrataState() },
+		Model: func(m *PostComment) *strata.Model { return &m.Model },
 		New:   func() *PostComment { return new(PostComment) },
 		NewN:  func(n int) *PostComment { return &make([]PostComment, n)[0] },
 		Copy:  func(dst, src *PostComment) { *dst = *src },
@@ -730,7 +730,7 @@ func init() {
 			}
 			return genapi.AppendJSONString(b, m.Title), nil
 		},
-		State: func(m *Photo) *strata.State { return m.StrataState() },
+		Model: func(m *Photo) *strata.Model { return &m.Model },
 		New:   func() *Photo { return new(Photo) },
 		NewN:  func(n int) *Photo { return &make([]Photo, n)[0] },
 		Copy:  func(dst, src *Photo) { *dst = *src },
@@ -825,7 +825,7 @@ func init() {
 			}
 			return genapi.AppendJSONString(b, m.Title), nil
 		},
-		State: func(m *Clip) *strata.State { return m.StrataState() },
+		Model: func(m *Clip) *strata.Model { return &m.Model },
 		New:   func() *Clip { return new(Clip) },
 		NewN:  func(n int) *Clip { return &make([]Clip, n)[0] },
 		Copy:  func(dst, src *Clip) { *dst = *src },
@@ -938,7 +938,7 @@ func init() {
 			}
 			return genapi.AppendJSONString(b, m.Body), nil
 		},
-		State: func(m *Reaction) *strata.State { return m.StrataState() },
+		Model: func(m *Reaction) *strata.Model { return &m.Model },
 		New:   func() *Reaction { return new(Reaction) },
 		NewN:  func(n int) *Reaction { return &make([]Reaction, n)[0] },
 		Copy:  func(dst, src *Reaction) { *dst = *src },
@@ -1051,7 +1051,7 @@ func init() {
 			}
 			return genapi.AppendJSONString(b, m.URL), nil
 		},
-		State: func(m *Cover) *strata.State { return m.StrataState() },
+		Model: func(m *Cover) *strata.Model { return &m.Model },
 		New:   func() *Cover { return new(Cover) },
 		NewN:  func(n int) *Cover { return &make([]Cover, n)[0] },
 		Copy:  func(dst, src *Cover) { *dst = *src },
@@ -1156,7 +1156,7 @@ func init() {
 			}
 			return genapi.AppendJSONString(b, m.Secret), nil
 		},
-		State: func(m *Label) *strata.State { return m.StrataState() },
+		Model: func(m *Label) *strata.Model { return &m.Model },
 		New:   func() *Label { return new(Label) },
 		NewN:  func(n int) *Label { return &make([]Label, n)[0] },
 		Copy:  func(dst, src *Label) { *dst = *src },
@@ -1270,7 +1270,7 @@ func init() {
 			}
 			return strconv.AppendInt(b, m.MembersCount, 10), nil
 		},
-		State: func(m *Team) *strata.State { return m.StrataState() },
+		Model: func(m *Team) *strata.Model { return &m.Model },
 		New:   func() *Team { return new(Team) },
 		NewN:  func(n int) *Team { return &make([]Team, n)[0] },
 		Copy:  func(dst, src *Team) { *dst = *src },
@@ -1398,7 +1398,7 @@ func init() {
 			}
 			return genapi.AppendJSONString(b, m.Name), nil
 		},
-		State: func(m *Member) *strata.State { return m.StrataState() },
+		Model: func(m *Member) *strata.Model { return &m.Model },
 		New:   func() *Member { return new(Member) },
 		NewN:  func(n int) *Member { return &make([]Member, n)[0] },
 		Copy:  func(dst, src *Member) { *dst = *src },
@@ -1502,7 +1502,7 @@ func init() {
 			}
 			return genapi.AppendJSONString(b, m.Label), nil
 		},
-		State: func(m *Badge) *strata.State { return m.StrataState() },
+		Model: func(m *Badge) *strata.Model { return &m.Model },
 		New:   func() *Badge { return new(Badge) },
 		NewN:  func(n int) *Badge { return &make([]Badge, n)[0] },
 		Copy:  func(dst, src *Badge) { *dst = *src },
@@ -1607,7 +1607,7 @@ func init() {
 			}
 			return genapi.AppendJSONString(b, m.Body), nil
 		},
-		State: func(m *Note) *strata.State { return m.StrataState() },
+		Model: func(m *Note) *strata.Model { return &m.Model },
 		New:   func() *Note { return new(Note) },
 		NewN:  func(n int) *Note { return &make([]Note, n)[0] },
 		Copy:  func(dst, src *Note) { *dst = *src },
@@ -1727,7 +1727,7 @@ func init() {
 			}
 			return genapi.AppendJSONString(b, m.Name), nil
 		},
-		State: func(m *Region) *strata.State { return m.StrataState() },
+		Model: func(m *Region) *strata.Model { return &m.Model },
 		New:   func() *Region { return new(Region) },
 		NewN:  func(n int) *Region { return &make([]Region, n)[0] },
 		Copy:  func(dst, src *Region) { *dst = *src },
@@ -1839,7 +1839,7 @@ func init() {
 			}
 			return genapi.AppendJSONString(b, m.Name), nil
 		},
-		State: func(m *Store) *strata.State { return m.StrataState() },
+		Model: func(m *Store) *strata.Model { return &m.Model },
 		New:   func() *Store { return new(Store) },
 		NewN:  func(n int) *Store { return &make([]Store, n)[0] },
 		Copy:  func(dst, src *Store) { *dst = *src },
@@ -1930,7 +1930,7 @@ func init() {
 			}
 			return strconv.AppendInt(b, m.Amount, 10), nil
 		},
-		State: func(m *Sale) *strata.State { return m.StrataState() },
+		Model: func(m *Sale) *strata.Model { return &m.Model },
 		New:   func() *Sale { return new(Sale) },
 		NewN:  func(n int) *Sale { return &make([]Sale, n)[0] },
 		Copy:  func(dst, src *Sale) { *dst = *src },

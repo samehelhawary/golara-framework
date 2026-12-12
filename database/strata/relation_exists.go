@@ -162,7 +162,7 @@ func aliasMeta[R any](meta *Meta[R], alias string) *Meta[R] {
 		Columns: meta.Columns, Track: meta.Track,
 		SoftDelete: meta.SoftDelete, UniqueIDs: meta.UniqueIDs, UniqueIDColumns: meta.UniqueIDColumns,
 		Relations: meta.Relations, Fillable: meta.Fillable, Guarded: meta.Guarded, ReadOnly: meta.ReadOnly,
-		Ptr: meta.Ptr, Value: meta.Value, State: meta.State,
+		Ptr: meta.Ptr, Value: meta.Value, Model: meta.Model,
 		New: meta.New, Copy: meta.Copy, NewN: meta.NewN, size: meta.size,
 	}
 }

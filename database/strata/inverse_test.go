@@ -101,7 +101,7 @@ func init() {
 		Relations: []Relationship[*ivUser]{ivUserRel.Posts, ivUserRel.Featured, ivUserRel.Drafts, ivUserRel.Latest, ivUserRel.Profile, ivUserRel.Images, ivUserRel.Tags, ivUserRel.Pinned},
 		Ptr:       func(m *ivUser, i int) any { return []any{&m.ID, &m.Name}[i] },
 		Value:     func(m *ivUser, i int) any { return []any{m.ID, m.Name}[i] },
-		State:     func(m *ivUser) *State { return m.StrataState() },
+		Model:     func(m *ivUser) *Model { return &m.Model },
 	})
 	Register(&Meta[*ivPost]{
 		Name: "Post", Table: "iv_posts", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
@@ -109,7 +109,7 @@ func init() {
 		Relations: []Relationship[*ivPost]{ivPostRel.User, ivPostRel.Parent, ivPostRel.Replies},
 		Ptr:       func(m *ivPost, i int) any { return []any{&m.ID, &m.UserID, &m.Type, &m.Title, &m.ParentID}[i] },
 		Value:     func(m *ivPost, i int) any { return []any{m.ID, m.UserID, m.Type, m.Title, m.ParentID}[i] },
-		State:     func(m *ivPost) *State { return m.StrataState() },
+		Model:     func(m *ivPost) *Model { return &m.Model },
 	})
 	Register(&Meta[*ivProfile]{
 		Name: "Profile", Table: "iv_profiles", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
@@ -117,7 +117,7 @@ func init() {
 		Relations: []Relationship[*ivProfile]{ivProfileOwner},
 		Ptr:       func(m *ivProfile, i int) any { return []any{&m.ID, &m.UserID, &m.Bio}[i] },
 		Value:     func(m *ivProfile, i int) any { return []any{m.ID, m.UserID, m.Bio}[i] },
-		State:     func(m *ivProfile) *State { return m.StrataState() },
+		Model:     func(m *ivProfile) *Model { return &m.Model },
 	})
 	Register(&Meta[*ivImage]{
 		Name: "Image", Table: "iv_images", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
@@ -125,14 +125,14 @@ func init() {
 		Relations: []Relationship[*ivImage]{ivImageable},
 		Ptr:       func(m *ivImage, i int) any { return []any{&m.ID, &m.ImageableType, &m.ImageableID, &m.URL}[i] },
 		Value:     func(m *ivImage, i int) any { return []any{m.ID, m.ImageableType, m.ImageableID, m.URL}[i] },
-		State:     func(m *ivImage) *State { return m.StrataState() },
+		Model:     func(m *ivImage) *Model { return &m.Model },
 	})
 	Register(&Meta[*ivTag]{
 		Name: "Tag", Table: "iv_tags", PrimaryKey: "id", KeyType: "int", Incrementing: true, Track: true,
 		Columns: []string{"id", "name"}, Fillable: []string{"name"},
 		Ptr:   func(m *ivTag, i int) any { return []any{&m.ID, &m.Name}[i] },
 		Value: func(m *ivTag, i int) any { return []any{m.ID, m.Name}[i] },
-		State: func(m *ivTag) *State { return m.StrataState() },
+		Model: func(m *ivTag) *Model { return &m.Model },
 	})
 }
 
