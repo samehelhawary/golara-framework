@@ -11,14 +11,19 @@ var def atomic.Pointer[Gate]
 
 func init() { def.Store(New()) }
 
-// Use makes g the default gate of the package functions; the application
+// SetDefault makes g the default gate of the package functions; the application
 // sets it at boot. It is process-wide: not for parallel tests.
-func Use(g *Gate) {
+func SetDefault(g *Gate) {
 	if g == nil {
 		g = New()
 	}
 	def.Store(g)
 }
+
+// Use is SetDefault.
+//
+// Deprecated: use SetDefault, as in log/slog. Use will be removed in 1.0.
+func Use(g *Gate) { SetDefault(g) }
 
 // Default returns the default gate.
 func Default() *Gate { return def.Load() }

@@ -492,7 +492,7 @@ func TestBroadcastChannel(t *testing.T) {
 	bm.Set("rec", rec)
 	prev := broadcast.Default()
 	broadcast.Install(e.events, bm)
-	t.Cleanup(func() { broadcast.Use(prev) })
+	t.Cleanup(func() { broadcast.SetDefault(prev) })
 	ctx := context.Background()
 
 	check(t, e.m.Send(ctx, &broadcastUser{}, invoicePaid{Channels: []string{Broadcast}, Amount: 3}))

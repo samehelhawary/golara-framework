@@ -125,7 +125,7 @@ func (r *DatabaseBatchRepository) Store(ctx context.Context, name string, option
 	if err != nil {
 		return nil, err
 	}
-	id := str.OrderedUUID().String()
+	id := str.OrderedUUIDFor(ctx).String()
 	if err := q.Insert(ctx, map[string]any{
 		"id": id, "name": name, "total_jobs": 0, "pending_jobs": 0, "failed_jobs": 0,
 		"failed_job_ids": "[]", "options": string(opts), "created_at": r.now().Unix(),

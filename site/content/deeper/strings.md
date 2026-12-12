@@ -46,7 +46,21 @@ ordered := str.UUID7() // time-ordered
 ulid := str.ULID()
 ```
 
-In tests, `str.FakeUUIDs`, `str.FreezeUUIDs`, `str.FakeRandomStrings` and the ULID equivalents make them predictable.
+In tests, `str.FakeUUIDs`, `str.FreezeUUIDs`, `str.FakeRandomStrings` and the ULID equivalents make them predictable. They change the generators for the whole process, so a test that uses them must not call `t.Parallel()`.
+
+A context can carry its own generators instead. `str.WithUUIDs`, `str.WithULIDs` and `str.WithRandomStrings` put a factory in a context, and `str.UUIDFor(ctx)`, `str.ULIDFor(ctx)` and `str.RandomFor(ctx, n)` use it. Model unique IDs, queued job UUIDs, batch IDs and notification IDs are made this way. In an application test, `app.FreezeUUIDs()` and `app.FreezeULIDs()` freeze them on that test's requests only, so parallel tests are not affected:
+
+```go
+func TestCreatesOrder(t *testing.T) {
+	t.Parallel()
+	app := gtest.NewApp(t, bootstrapApp)
+	id := app.FreezeUUIDs()
+
+	app.PostJSON("/orders", map[string]any{"sku": "A1"}).
+		AssertCreated().
+		AssertJSONPath("data.id", id.String())
+}
+```
 
 ## Numbers
 
@@ -62,3 +76,7 @@ number.Abbreviate(1000000)                      // "1M"
 number.Ordinal(21)                              // "21st"
 number.Spell(42)                                // "forty-two"
 ```
+
+<!-- go:prelude
+func bootstrapApp() *foundation.Builder { return foundation.Configure() }
+-->

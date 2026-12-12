@@ -43,16 +43,16 @@ func FakeEvents(a *App, opts ...events.FakeOption) *events.EventFake {
 
 // FakeMail makes the application's mailer record mail instead of
 // sending it.
-func FakeMail(a *App) *mail.Fake {
+func FakeMail(a *App) *mail.MailFake {
 	a.t.Helper()
-	return mail.FakeOn(a.t, a.Mail())
+	return mail.Fake(a.t, a.Mail())
 }
 
 // FakeNotifications makes the application record notifications instead
 // of sending them.
-func FakeNotifications(a *App) *notify.Fake {
+func FakeNotifications(a *App) *notify.NotificationFake {
 	a.t.Helper()
-	return notify.FakeOn(a.t, a.Notifications())
+	return notify.Fake(a.t, a.Notifications())
 }
 
 // FakeStorage replaces a disk (the default one when disk is empty) with

@@ -29,7 +29,7 @@ type Manager struct {
 	broadcast func() *broadcast.Manager
 	locale    string
 
-	fake atomic.Pointer[Fake]
+	fake atomic.Pointer[NotificationFake]
 }
 
 // Option configures a Manager.
@@ -205,7 +205,7 @@ func (s *Sender) sendNow(ctx context.Context, notifiable any, n Notification, ch
 		}
 		nid := id
 		if nid == "" {
-			nid = str.UUID().String()
+			nid = str.UUIDFor(ctx).String()
 		}
 		for _, ch := range via {
 			if _, anon := to.(*AnonymousNotifiable); anon && ch == Database {

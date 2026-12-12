@@ -140,7 +140,7 @@ func (j *SendQueuedMailable) UnmarshalJSON(b []byte) error {
 }
 
 // ErrNoManager is returned when a queued mail runs without a default
-// manager (see Use).
+// manager (see SetDefault).
 var ErrNoManager = errors.New("mail: no mail manager (see mail.Use)")
 
 // Handle sends the mail.

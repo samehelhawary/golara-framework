@@ -184,7 +184,7 @@ func (c *queueWorkCommand) listen() {
 			}
 			return nil
 		})
-		events.Listen(d, func(_ context.Context, e queue.JobReleasedAfterException) error {
+		events.Listen(d, func(_ context.Context, e queue.JobReleasedAfterError) error {
 			c.write(e.Job, "released_after_exception", e.Err)
 			return nil
 		})

@@ -555,15 +555,15 @@ func TestConfigFromRepositoryAndDefault(t *testing.T) {
 	}
 
 	prev := filesystem.Default()
-	t.Cleanup(func() { filesystem.Use(prev) })
-	filesystem.Use(m)
+	t.Cleanup(func() { filesystem.SetDefault(prev) })
+	filesystem.SetDefault(m)
 	if filesystem.Default() != m {
 		t.Fatal("Use")
 	}
 	if d, err := filesystem.Drive(); err != nil || d.Name() != "public" {
 		t.Errorf("Drive = %v, %v", d, err)
 	}
-	filesystem.Use(nil)
+	filesystem.SetDefault(nil)
 	if filesystem.Default() == nil || filesystem.Default() == m {
 		t.Error("Use(nil) did not reset")
 	}

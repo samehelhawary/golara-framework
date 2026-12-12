@@ -295,14 +295,19 @@ var def atomic.Pointer[Dispatcher]
 
 func init() { def.Store(New()) }
 
-// Use makes d the default dispatcher of the package functions; the
+// SetDefault makes d the default dispatcher of the package functions; the
 // application sets it at boot. It is process-wide: not for parallel tests.
-func Use(d *Dispatcher) {
+func SetDefault(d *Dispatcher) {
 	if d == nil {
 		d = New()
 	}
 	def.Store(d)
 }
+
+// Use is SetDefault.
+//
+// Deprecated: use SetDefault, as in log/slog. Use will be removed in 1.0.
+func Use(d *Dispatcher) { SetDefault(d) }
 
 // Default returns the default dispatcher.
 func Default() *Dispatcher { return def.Load() }

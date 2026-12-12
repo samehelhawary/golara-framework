@@ -24,7 +24,7 @@
 // A ShouldQueue notification is queued as one SendQueuedNotifications
 // job per notifiable and channel; its type is registered with Register
 // and model notifiables with RegisterNotifiable. Channels are added with
-// Manager.Extend; Fake records notifications in tests.
+// Manager.Extend; Fake and NewFake record notifications in tests.
 //
 //go:generate go run ../cmd/golara gen models .
 package notify

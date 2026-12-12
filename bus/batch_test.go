@@ -185,8 +185,8 @@ func TestChainSyncAndRouting(t *testing.T) {
 	if err := Chain(note{"s1"}, note{"s2"}).OnConnection("sync").Dispatch(ctx); err == nil {
 		t.Fatal("no default dispatcher: want an error")
 	}
-	Use(e.d)
-	t.Cleanup(func() { Use(nil) })
+	SetDefault(e.d)
+	t.Cleanup(func() { SetDefault(nil) })
 	if err := Chain(note{"s1"}, note{"s2"}).OnConnection("sync").Dispatch(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -465,8 +465,8 @@ func TestChainOfBatches(t *testing.T) {
 	})
 	t.Run("first step", func(t *testing.T) {
 		e := newBatchEnv(t, nil)
-		Use(e.d)
-		t.Cleanup(func() { Use(nil) })
+		SetDefault(e.d)
+		t.Cleanup(func() { SetDefault(nil) })
 		if err := Chain(NewBatch(note{"b1"}).AddChain(note{"x"}, note{"y"}), note{"c"}).Dispatch(ctx); err != nil {
 			t.Fatal(err)
 		}

@@ -10,14 +10,14 @@ import (
 // The default gate is process-wide: these tests do not run in parallel.
 func TestFacade(t *testing.T) {
 	prev := gate.Default()
-	t.Cleanup(func() { gate.Use(prev) })
+	t.Cleanup(func() { gate.SetDefault(prev) })
 
-	gate.Use(nil)
+	gate.SetDefault(nil)
 	if gate.Default() == nil || gate.Default() == prev {
 		t.Fatal("Use(nil) did not install a fresh gate")
 	}
 	g := basicGate(false)
-	gate.Use(g)
+	gate.SetDefault(g)
 	gate.Define("allow", allow)
 	gate.Define("deny", deny)
 	if gate.From(context.TODO()) != g || !gate.Allows(ctx, "allow") || !gate.Denies(ctx, "deny") {

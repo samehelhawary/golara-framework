@@ -117,8 +117,8 @@ func TestFakeRestoresAndAssertListening(t *testing.T) {
 	l.want(t, "mail3")
 
 	prev := Default()
-	t.Cleanup(func() { Use(prev) })
-	Use(New())
+	t.Cleanup(func() { SetDefault(prev) })
+	SetDefault(New())
 	f := Fake(t, nil)
 	_ = Dispatch(ctx, orderShipped{})
 	AssertDispatched[orderShipped](t, f)

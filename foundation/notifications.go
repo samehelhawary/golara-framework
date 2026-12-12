@@ -42,7 +42,7 @@ func (a *App) registerNotifications() {
 		notify.WithBroadcast(func() *broadcast.Manager { return a.broadcast }),
 	)
 	container.Instance(a.container, m)
-	notify.Use(m)
+	notify.SetDefault(m)
 	notifications.Configure(notifications.Settings{
 		URL: func(ctx context.Context) routing.URL {
 			c, _ := ctx.(*http.Ctx)

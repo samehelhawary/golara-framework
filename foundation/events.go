@@ -19,5 +19,5 @@ func (a *App) registerEvents() {
 	a.events = events.New()
 	a.events.ReportTo(a.handler.Report)
 	container.Instance(a.container, a.events)
-	events.Use(a.events)
+	events.SetDefault(a.events)
 }

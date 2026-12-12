@@ -27,7 +27,7 @@ func (q *Q[T]) FillForInsert(ctx context.Context, values ...map[string]any) ([]q
 		if err := meta.fill(m, attrs); err != nil {
 			return nil, err
 		}
-		if err := meta.setUniqueIDs(m); err != nil {
+		if err := meta.setUniqueIDs(ctx, m); err != nil {
 			return nil, err
 		}
 		if err := meta.stampInsert(ctx, m, now); err != nil {

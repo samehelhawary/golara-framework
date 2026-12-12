@@ -1,6 +1,7 @@
 package strata
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -11,21 +12,22 @@ import (
 // UUID (the source framework's HasUuids, Str::uuid7), "uuid4" an ordered
 // version 4 UUID (HasVersion4Uuids, Str::orderedUuid) and "ulid" a
 // lower-case ULID (HasUlids).
-func newUniqueID(kind UniqueIDKind) (string, error) {
+func newUniqueID(ctx context.Context, kind UniqueIDKind) (string, error) {
 	switch kind {
 	case UniqueIDUUID:
-		return str.UUID7().String(), nil
+		return str.UUID7For(ctx).String(), nil
 	case UniqueIDUUID4:
-		return str.OrderedUUID().String(), nil
+		return str.OrderedUUIDFor(ctx).String(), nil
 	case UniqueIDULID:
-		return strings.ToLower(str.ULID().String()), nil
+		return strings.ToLower(str.ULIDFor(ctx).String()), nil
 	}
 	return "", fmt.Errorf("strata: unknown unique ID kind %q", kind)
 }
 
 // setUniqueIDs gives every empty unique ID column a new ID, the source
-// framework's setUniqueIds, run before the creating event.
-func (meta *Meta[T]) setUniqueIDs(m T) error {
+// framework's setUniqueIds, run before the creating event. The IDs come
+// from the generators of ctx when it has any (see str.WithUUIDs).
+func (meta *Meta[T]) setUniqueIDs(ctx context.Context, m T) error {
 	if meta.UniqueIDs == "" {
 		return nil
 	}
@@ -37,7 +39,7 @@ func (meta *Meta[T]) setUniqueIDs(m T) error {
 		if !isZeroKey(meta.Value(m, i)) {
 			continue
 		}
-		id, err := newUniqueID(meta.UniqueIDs)
+		id, err := newUniqueID(ctx, meta.UniqueIDs)
 		if err != nil {
 			return err
 		}
@@ -55,6 +57,6 @@ func NewUniqueID[T any]() string {
 	if err != nil || meta.UniqueIDs == "" {
 		return ""
 	}
-	id, _ := newUniqueID(meta.UniqueIDs)
+	id, _ := newUniqueID(context.Background(), meta.UniqueIDs)
 	return id
 }

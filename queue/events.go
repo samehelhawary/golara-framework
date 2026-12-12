@@ -67,9 +67,9 @@ type (
 		Job        *Job
 		Delay      time.Duration
 	}
-	// JobReleasedAfterException is dispatched when the worker releases a
-	// job after an error.
-	JobReleasedAfterException struct {
+	// JobReleasedAfterError is dispatched when the worker releases a job
+	// after an error (the source framework's JobReleasedAfterException).
+	JobReleasedAfterError struct {
 		Connection string
 		Job        *Job
 		Backoff    time.Duration
@@ -100,6 +100,13 @@ type (
 		Reason            StopReason
 	}
 )
+
+// JobReleasedAfterException is JobReleasedAfterError; listeners for
+// either name receive the event.
+//
+// Deprecated: use JobReleasedAfterError. JobReleasedAfterException will be
+// removed in 1.0.
+type JobReleasedAfterException = JobReleasedAfterError
 
 func (m *Manager) dispatcher(ctx context.Context) *events.Dispatcher {
 	if m != nil && m.events != nil {

@@ -69,7 +69,7 @@ func (meta *Meta[T]) save(ctx context.Context, conn *database.Connection, m T) e
 }
 
 func (meta *Meta[T]) performInsert(ctx context.Context, conn *database.Connection, m T) (bool, error) {
-	if err := meta.setUniqueIDs(m); err != nil {
+	if err := meta.setUniqueIDs(ctx, m); err != nil {
 		return false, err
 	}
 	if err := fire(ctx, Creating, m); err != nil {

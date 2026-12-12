@@ -113,8 +113,8 @@ func (r *MemoryBatchRepository) Find(_ context.Context, id string) (*Batch, erro
 }
 
 // Store creates a batch with an ordered UUID, as the source does.
-func (r *MemoryBatchRepository) Store(_ context.Context, name string, options BatchOptions) (*Batch, error) {
-	b := &Batch{ID: str.OrderedUUID().String(), Name: name, FailedJobIDs: []string{}, Options: options, CreatedAt: r.clock()}
+func (r *MemoryBatchRepository) Store(ctx context.Context, name string, options BatchOptions) (*Batch, error) {
+	b := &Batch{ID: str.OrderedUUIDFor(ctx).String(), Name: name, FailedJobIDs: []string{}, Options: options, CreatedAt: r.clock()}
 	r.mu.Lock()
 	r.batches[b.ID] = b
 	r.mu.Unlock()

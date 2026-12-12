@@ -5,11 +5,15 @@ import (
 	stdhttp "net/http"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/oklog/ulid/v2"
+
 	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/container"
 	"github.com/samehelhawary/golara-framework/foundation"
 	"github.com/samehelhawary/golara-framework/internal/appdefault"
 	"github.com/samehelhawary/golara-framework/support/chrono"
+	"github.com/samehelhawary/golara-framework/support/str"
 )
 
 // App is an application under test: the booted *foundation.App plus the
@@ -180,6 +184,29 @@ func (a *App) FreezeSecond() time.Time {
 	now := a.clock.Freeze().Truncate(time.Second)
 	a.clock.Set(now)
 	return now
+}
+
+// FreezeUUIDs makes str.UUIDFor, UUID7For and OrderedUUIDFor return one
+// fixed UUID, which it returns, on every context of this App: its
+// requests and Context(). Unlike str.FreezeUUIDs it changes nothing
+// outside the test, so the test can run in parallel. Framework IDs made
+// with a context, such as model unique IDs, queued job UUIDs and
+// notification IDs, follow it.
+func (a *App) FreezeUUIDs() uuid.UUID {
+	u := str.UUID()
+	a.WithContext(func(ctx context.Context) context.Context {
+		return str.WithUUIDs(ctx, func() uuid.UUID { return u })
+	})
+	return u
+}
+
+// FreezeULIDs is FreezeUUIDs for str.ULIDFor.
+func (a *App) FreezeULIDs() ulid.ULID {
+	u := str.ULID()
+	a.WithContext(func(ctx context.Context) context.Context {
+		return str.WithULIDs(ctx, func() ulid.ULID { return u })
+	})
+	return u
 }
 
 // Travel moves the app's clock by d and returns the new time.

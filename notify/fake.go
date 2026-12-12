@@ -15,9 +15,9 @@ type TB interface {
 	Cleanup(func())
 }
 
-// Fake records notifications instead of sending them (the source
+// NotificationFake records notifications instead of sending them (the source
 // framework's NotificationFake, Notification::fake()).
-type Fake struct {
+type NotificationFake struct {
 	mu   sync.Mutex
 	sent []FakeNotification
 }
@@ -33,19 +33,21 @@ type FakeNotification struct {
 
 // NewFake makes the default manager record notifications until the test
 // ends; it creates a default manager when none is installed.
-func NewFake(t TB) *Fake {
+func NewFake(t TB) *NotificationFake {
 	m := Default()
 	if m == nil {
 		m = NewManager()
-		Use(m)
-		t.Cleanup(func() { Use(nil) })
+		SetDefault(m)
+		t.Cleanup(func() { SetDefault(nil) })
 	}
-	return FakeOn(t, m)
+	return Fake(t, m)
 }
 
-// FakeOn makes m record notifications until the test ends.
-func FakeOn(t TB, m *Manager) *Fake {
-	f := &Fake{}
+// Fake makes m record notifications instead of sending them until the test ends,
+// like bus.Fake, events.Fake and queue.Fake. NewFake does the same for
+// the default manager.
+func Fake(t TB, m *Manager) *NotificationFake {
+	f := &NotificationFake{}
 	prev := m.fake.Swap(f)
 	t.Cleanup(func() { m.fake.Store(prev) })
 	return f
@@ -53,7 +55,7 @@ func FakeOn(t TB, m *Manager) *Fake {
 
 // record keeps one notification per notifiable, with the channels its
 // Via and Sendable give (the source framework's NotificationFake::sendNow).
-func (f *Fake) record(ctx context.Context, notifiable any, n Notification, channels []string, locale string) error {
+func (f *NotificationFake) record(ctx context.Context, notifiable any, n Notification, channels []string, locale string) error {
 	for _, to := range notifiables(notifiable) {
 		via := channels
 		if len(via) == 0 {
@@ -74,7 +76,7 @@ func (f *Fake) record(ctx context.Context, notifiable any, n Notification, chann
 		f.mu.Lock()
 		f.sent = append(f.sent, FakeNotification{
 			Notifiable: to, Notification: n, Channels: via,
-			Locale: preferredLocale(n, locale, to), ID: str.UUID().String(),
+			Locale: preferredLocale(n, locale, to), ID: str.UUIDFor(ctx).String(),
 		})
 		f.mu.Unlock()
 	}
@@ -82,14 +84,14 @@ func (f *Fake) record(ctx context.Context, notifiable any, n Notification, chann
 }
 
 // All returns the recorded notifications.
-func (f *Fake) All() []FakeNotification {
+func (f *NotificationFake) All() []FakeNotification {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]FakeNotification(nil), f.sent...)
 }
 
 // Count returns the number of recorded notifications (assertCount).
-func (f *Fake) Count() int {
+func (f *NotificationFake) Count() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return len(f.sent)
@@ -109,7 +111,7 @@ func sameNotifiable(a, b any) (same bool) {
 // Sent returns the notifications of type N recorded for notifiable (nil
 // matches every notifiable) that match every predicate (the source
 // framework's sent()).
-func Sent[N Notification](f *Fake, notifiable any, pred ...func(n N, channels []string) bool) []FakeNotification {
+func Sent[N Notification](f *NotificationFake, notifiable any, pred ...func(n N, channels []string) bool) []FakeNotification {
 	var out []FakeNotification
 	for _, s := range f.All() {
 		n, ok := s.Notification.(N)
@@ -130,7 +132,7 @@ func Sent[N Notification](f *Fake, notifiable any, pred ...func(n N, channels []
 	return out
 }
 
-func onDemand(f *Fake, pred []func(n Notification, a *AnonymousNotifiable) bool) []FakeNotification {
+func onDemand(f *NotificationFake, pred []func(n Notification, a *AnonymousNotifiable) bool) []FakeNotification {
 	var out []FakeNotification
 	for _, s := range f.All() {
 		a, ok := s.Notifiable.(*AnonymousNotifiable)
@@ -153,7 +155,7 @@ func onDemand(f *Fake, pred []func(n Notification, a *AnonymousNotifiable) bool)
 
 // AssertSentTo asserts a notification of type N was sent to notifiable
 // (assertSentTo).
-func AssertSentTo[N Notification](t TB, f *Fake, notifiable any, pred ...func(n N, channels []string) bool) {
+func AssertSentTo[N Notification](t TB, f *NotificationFake, notifiable any, pred ...func(n N, channels []string) bool) {
 	t.Helper()
 	if len(Sent(f, notifiable, pred...)) == 0 {
 		t.Errorf("The expected [%s] notification was not sent.", typeOf[N]())
@@ -162,7 +164,7 @@ func AssertSentTo[N Notification](t TB, f *Fake, notifiable any, pred ...func(n 
 
 // AssertSentToTimes asserts a notification of type N was sent to
 // notifiable times times (assertSentToTimes).
-func AssertSentToTimes[N Notification](t TB, f *Fake, notifiable any, times int) {
+func AssertSentToTimes[N Notification](t TB, f *NotificationFake, notifiable any, times int) {
 	t.Helper()
 	if got := len(Sent[N](f, notifiable)); got != times {
 		t.Errorf("Expected [%s] to be sent %d times, but was sent %d times.", typeOf[N](), times, got)
@@ -171,7 +173,7 @@ func AssertSentToTimes[N Notification](t TB, f *Fake, notifiable any, times int)
 
 // AssertNotSentTo asserts no matching notification of type N was sent to
 // notifiable (assertNotSentTo).
-func AssertNotSentTo[N Notification](t TB, f *Fake, notifiable any, pred ...func(n N, channels []string) bool) {
+func AssertNotSentTo[N Notification](t TB, f *NotificationFake, notifiable any, pred ...func(n N, channels []string) bool) {
 	t.Helper()
 	if len(Sent(f, notifiable, pred...)) > 0 {
 		t.Errorf("The unexpected [%s] notification was sent.", typeOf[N]())
@@ -180,7 +182,7 @@ func AssertNotSentTo[N Notification](t TB, f *Fake, notifiable any, pred ...func
 
 // AssertSentTimes asserts notifications of type N were sent times times
 // in all (assertSentTimes).
-func AssertSentTimes[N Notification](t TB, f *Fake, times int) {
+func AssertSentTimes[N Notification](t TB, f *NotificationFake, times int) {
 	t.Helper()
 	if got := len(Sent[N](f, nil)); got != times {
 		t.Errorf("Expected [%s] to be sent %d times, but was sent %d times.", typeOf[N](), times, got)
@@ -189,7 +191,7 @@ func AssertSentTimes[N Notification](t TB, f *Fake, times int) {
 
 // AssertSentOnDemand asserts an on-demand notification matching every
 // predicate was sent (assertSentOnDemand).
-func AssertSentOnDemand(t TB, f *Fake, pred ...func(n Notification, a *AnonymousNotifiable) bool) {
+func AssertSentOnDemand(t TB, f *NotificationFake, pred ...func(n Notification, a *AnonymousNotifiable) bool) {
 	t.Helper()
 	if len(onDemand(f, pred)) == 0 {
 		t.Errorf("The expected on-demand notification was not sent.")
@@ -198,7 +200,7 @@ func AssertSentOnDemand(t TB, f *Fake, pred ...func(n Notification, a *Anonymous
 
 // AssertSentOnDemandTimes asserts on-demand notifications matching every
 // predicate were sent times times (assertSentOnDemandTimes).
-func AssertSentOnDemandTimes(t TB, f *Fake, times int, pred ...func(n Notification, a *AnonymousNotifiable) bool) {
+func AssertSentOnDemandTimes(t TB, f *NotificationFake, times int, pred ...func(n Notification, a *AnonymousNotifiable) bool) {
 	t.Helper()
 	if got := len(onDemand(f, pred)); got != times {
 		t.Errorf("Expected the on-demand notification to be sent %d times, but was sent %d times.", times, got)
@@ -206,7 +208,7 @@ func AssertSentOnDemandTimes(t TB, f *Fake, times int, pred ...func(n Notificati
 }
 
 // AssertNothingSent asserts no notification was sent (assertNothingSent).
-func AssertNothingSent(t TB, f *Fake) {
+func AssertNothingSent(t TB, f *NotificationFake) {
 	t.Helper()
 	if n := f.Count(); n > 0 {
 		t.Errorf("Notifications were sent unexpectedly (%d).", n)
@@ -215,7 +217,7 @@ func AssertNothingSent(t TB, f *Fake) {
 
 // AssertNothingSentTo asserts no notification was sent to notifiable
 // (assertNothingSentTo).
-func AssertNothingSentTo(t TB, f *Fake, notifiable any) {
+func AssertNothingSentTo(t TB, f *NotificationFake, notifiable any) {
 	t.Helper()
 	for _, s := range f.All() {
 		if sameNotifiable(s.Notifiable, notifiable) {
@@ -226,7 +228,7 @@ func AssertNothingSentTo(t TB, f *Fake, notifiable any) {
 }
 
 // AssertCount asserts the number of notifications sent (assertCount).
-func AssertCount(t TB, f *Fake, n int) {
+func AssertCount(t TB, f *NotificationFake, n int) {
 	t.Helper()
 	if got := f.Count(); got != n {
 		t.Errorf("Expected %d notifications to be sent, but %d were sent.", n, got)
@@ -241,3 +243,8 @@ func typeOf[N any]() string {
 	}
 	return name
 }
+
+// FakeOn is Fake.
+//
+// Deprecated: use Fake. FakeOn will be removed in 1.0.
+func FakeOn(t TB, m *Manager) *NotificationFake { return Fake(t, m) }

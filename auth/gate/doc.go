@@ -28,6 +28,6 @@
 // type.
 //
 // The package functions (Allows, Authorize, …) use the gate in the
-// context (WithGate), else the default one (Use), which the application
+// context (WithGate), else the default one (SetDefault), which the application
 // sets at boot. The "can" route middleware is Can / CanFactory.
 package gate

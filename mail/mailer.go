@@ -305,7 +305,7 @@ func (m *Mailer) dispatcher(ctx context.Context) *events.Dispatcher {
 	return events.From(ctx)
 }
 
-func (m *Mailer) fake() *Fake {
+func (m *Mailer) fake() *MailFake {
 	if m.manager == nil {
 		return nil
 	}

@@ -257,7 +257,7 @@ func (c *Connection) payload(ctx context.Context, job Handler, t *jobType, queue
 	}
 	opts := optionsOf(job)
 	p := &Payload{
-		UUID:                     str.UUID().String(),
+		UUID:                     str.UUIDFor(ctx).String(),
 		DisplayName:              t.name,
 		Job:                      HandlerMarker,
 		FailOnTimeout:            opts.FailOnTimeout,
