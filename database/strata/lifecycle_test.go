@@ -181,7 +181,9 @@ func (o allObserver) ForceDeleted(context.Context, *testPost) error  { return o.
 // Source: DatabaseEloquentModelTest::testObserversAreRegistered..., testWithoutEvents
 func TestListenersAndObservers(t *testing.T) {
 	setupLifecycle(t)
-	ctx := context.Background()
+	// A fixed clock: with the real one, Create and Save can fall in
+	// different timestamp ticks, and updated_at is dirty too.
+	ctx := chrono.WithClock(context.Background(), chrono.NewFake(time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)))
 	var log []string
 	On(Creating, func(_ context.Context, p *testPost) error {
 		log = append(log, "on:creating:"+p.Title)
