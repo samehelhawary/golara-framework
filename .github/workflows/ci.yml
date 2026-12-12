@@ -51,6 +51,21 @@ jobs:
         if: runner.os != 'Linux'
         run: go run ./internal/tools/dev test
 
+  compile-cost:
+    name: Compile cost
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      # Strata's generic types are compiled once per model: a package of
+      # 100 models with two relations each must stay cheap to build.
+      - name: Compile 100 models
+        run: go run ./internal/tools/dev compilecost -models 100 -max-seconds 90 -max-mb 3072
+
   vuln:
     name: Vulnerabilities
     runs-on: ubuntu-latest
