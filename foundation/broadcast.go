@@ -74,7 +74,7 @@ func (a *App) registerBroadcasting() {
 	m := broadcast.NewManager(broadcast.ConfigFromRepository(a.config),
 		broadcast.WithRedis(a.redis),
 		broadcast.WithLogger(a.logger),
-		broadcast.ReportTo(a.handler.Report),
+		broadcast.WithReporter(a.handler.Report),
 	)
 	m.Channels().SetBinder(a.router)
 	a.broadcast = m

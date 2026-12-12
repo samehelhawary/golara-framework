@@ -29,7 +29,7 @@ func (c *fakeClock) Add(d time.Duration) {
 func workerSetup(t *testing.T, opts WorkerOptions) (*Manager, *events.Dispatcher, *Connection, *Worker, *fakeClock, *[]time.Duration) {
 	t.Helper()
 	clk := &fakeClock{now: time.Unix(1700000000, 0)}
-	m, d := newTestManager(t, WithClock(clk.Now))
+	m, d := newTestManager(t, WithClock(clk))
 	c, _ := m.Connection("memory")
 	if opts.Connection == "" {
 		opts.Connection = "memory"
@@ -416,7 +416,7 @@ func (f *logFailer) Log(_ context.Context, conn, queue string, payload []byte, e
 func TestWorkerLogsFailedJobs(t *testing.T) {
 	f := &logFailer{err: errors.New("disk full")}
 	clk := &fakeClock{now: time.Unix(0, 0)}
-	m, _ := newTestManager(t, WithFailer(f), WithClock(clk.Now))
+	m, _ := newTestManager(t, WithFailer(f), WithClock(clk))
 	c, _ := m.Connection("memory")
 	push(t, c, failingJob{"bad"}, script(t, func(ctx context.Context) error { return Current(ctx).Fail(ctx, nil) }))
 	w := NewWorker(m, WorkerOptions{Connection: "memory", StopWhenEmpty: true})

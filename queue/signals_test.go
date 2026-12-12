@@ -12,6 +12,7 @@ import (
 	"github.com/samehelhawary/golara-framework/cache"
 	"github.com/samehelhawary/golara-framework/crypt"
 	"github.com/samehelhawary/golara-framework/queue/phpserial"
+	"github.com/samehelhawary/golara-framework/support/chrono"
 )
 
 // Jobs for unique, encrypted and MaxExceptions tests.
@@ -524,11 +525,11 @@ func TestCrashesCountAsExceptions(t *testing.T) {
 func TestRestartSignal(t *testing.T) {
 	// Source: QueueWorkerTest::testWorkerStopsWhenRestartSignalIsSet (the
 	// daemon checks the queue:restart timestamp)
-	now := time.Unix(1700000000, 0)
-	m, store := cachedManager(t, WithClock(func() time.Time { return now }))
+	clock := chrono.NewFake(time.Unix(1700000000, 0))
+	m, store := cachedManager(t, WithClock(clock))
 	c, _ := m.Connection("memory")
 	job := script(t, func(ctx context.Context) error {
-		now = now.Add(time.Second)
+		clock.Travel(time.Second)
 		return m.Restart(ctx)
 	})
 	_, _ = c.Push(context.Background(), job, "")

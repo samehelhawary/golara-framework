@@ -312,6 +312,10 @@ func Register[T any](m *Meta[T]) {
 
 // MetaOf returns the registered Meta of T. It returns an error telling
 // the developer to run "golara gen models" when T was never generated.
+//
+// The Meta is the one the runtime uses, shared by every caller: read it,
+// do not change it. Writing to its fields, slices or maps is a data race
+// with every query on T.
 func MetaOf[T any]() (*Meta[T], error) {
 	metasMu.RLock()
 	m, ok := metas[metaKey[T]()]

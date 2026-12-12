@@ -24,7 +24,7 @@ type durableEnv struct {
 func newDurableEnv(t *testing.T, cfg map[string]any, extend func(m *Manager)) durableEnv {
 	t.Helper()
 	clk := &fakeClock{now: time.Unix(1700000000, 0)}
-	m, _ := newTestManager(t, WithClock(clk.Now))
+	m, _ := newTestManager(t, WithClock(clk))
 	m.cfg.Connections["durable"] = cfg
 	extend(m)
 	c, err := m.Connection("durable")

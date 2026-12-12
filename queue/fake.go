@@ -9,14 +9,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/samehelhawary/golara-framework/support"
 )
 
-// TB is the part of testing.TB the fake uses.
-type TB interface {
-	Helper()
-	Errorf(format string, args ...any)
-	Cleanup(fn func())
-}
+// TB is the part of testing.TB the fakes and assertions use.
+type TB = support.TB
 
 // Selector picks jobs for FakeOnly and FakeExcept.
 type Selector func(job Handler) bool
@@ -90,12 +88,17 @@ func FakeExcept(sel ...Selector) FakeOption {
 func SerializeAndRestore() FakeOption { return func(f *QueueFake) { f.serialize = true } }
 
 // Fake makes every connection of m record its pushes instead of pushing
-// them, until the test ends.
+// them, until the test ends. The queue package has no default manager,
+// so a nil m fails the test.
 func Fake(t TB, m *Manager, opts ...FakeOption) *QueueFake {
 	t.Helper()
 	f := &QueueFake{m: m}
 	for _, o := range opts {
 		o(f)
+	}
+	if m == nil {
+		t.Errorf("queue: no manager to fake (pass the application's queue manager)")
+		return f
 	}
 	prev := m.fake.Swap(f)
 	t.Cleanup(func() { m.fake.Store(prev) })

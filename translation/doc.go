@@ -3,7 +3,7 @@
 // trans_choice()), file and in-memory loaders, and plural selection.
 //
 //	tr := translation.MustNew(translation.NewFileLoader(translation.DefaultLang(), os.DirFS("lang")), "en",
-//		translation.Fallback("en"))
+//		translation.WithFallback("en"))
 //	tr.Get(ctx, "validation.required", translation.Args{"attribute": "title"})
 //	tr.Choice(ctx, "messages.apples", 5, nil)
 //

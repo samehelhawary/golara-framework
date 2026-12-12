@@ -4,14 +4,12 @@ import (
 	"context"
 	"slices"
 	"sync"
+
+	"github.com/samehelhawary/golara-framework/support"
 )
 
-// TB is the part of testing.TB the fake uses.
-type TB interface {
-	Helper()
-	Errorf(format string, args ...any)
-	Cleanup(fn func())
-}
+// TB is the part of testing.TB the fakes and assertions use.
+type TB = support.TB
 
 // Record is one event a fake recorded: Event is the typed event, or the
 // payload of a named one.
@@ -33,13 +31,13 @@ type EventFake struct {
 // FakeOption narrows what a fake intercepts.
 type FakeOption func(f *EventFake)
 
-// Only fakes just the selected events; the others reach their listeners.
-func Only(sel ...Selector) FakeOption {
+// FakeOnly fakes just the selected events; the others reach their listeners.
+func FakeOnly(sel ...Selector) FakeOption {
 	return func(f *EventFake) { f.only = append(f.only, sel...) }
 }
 
-// Except fakes every event but the selected ones.
-func Except(sel ...Selector) FakeOption {
+// FakeExcept fakes every event but the selected ones.
+func FakeExcept(sel ...Selector) FakeOption {
 	return func(f *EventFake) { f.except = append(f.except, sel...) }
 }
 

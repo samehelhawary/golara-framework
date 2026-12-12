@@ -85,7 +85,7 @@ func (a *App) registerQueue() {
 		queue.WithEvents(a.events),
 		queue.WithContainer(a.container),
 		queue.WithReporter(a.handler.Report),
-		queue.WithClock(a.clock.Now),
+		queue.WithClock(a.clock),
 		queue.WithCache(a.queueCache),
 		queue.WithEncrypter(a.Encrypter),
 		queue.WithFailer(a.failedJobProvider()),

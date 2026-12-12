@@ -28,7 +28,7 @@ func (r *recorder) done() {
 // SupportTestingMailFakeTest.
 func TestFake(t *testing.T) {
 	m, tr, _ := queueSetup(t)
-	f := NewFake(t)
+	f := Fake(t, nil)
 	ctx := context.Background()
 	f.AssertNothingOutgoing(t)
 	if _, err := To("taylor@example.com").Send(ctx, OrderShipped{Name: "A"}); err != nil {
@@ -78,7 +78,7 @@ func TestFakeWithoutManager(t *testing.T) {
 	prev := def.Swap(nil)
 	t.Cleanup(func() { def.Store(prev) })
 	r := &recorder{}
-	f := NewFake(r)
+	f := Fake(r, nil)
 	if _, err := To("a@example.com").Send(context.Background(), WelcomeMail{}); err != nil {
 		t.Fatal(err)
 	}

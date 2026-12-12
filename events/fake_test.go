@@ -72,7 +72,7 @@ func TestFakeOnlyExcept(t *testing.T) {
 	var l log
 	Listen(d, func(context.Context, orderShipped) error { l.add("order"); return nil })
 	Respond(d, func(context.Context, userCreated) (string, error) { l.add("user"); return "resp", nil })
-	f := Fake(t, d, Only(Type[orderShipped]()))
+	f := Fake(t, d, FakeOnly(Type[orderShipped]()))
 	_ = DispatchTo(ctx, d, orderShipped{})
 	r, ok, err := Until[string](ctx, d, userCreated{})
 	if r != "resp" || !ok || err != nil {
@@ -91,7 +91,7 @@ func TestFakeOnlyExcept(t *testing.T) {
 	ListenName(d2, "a", func(context.Context, string, any) error { m.add("a"); return nil })
 	ListenName(d2, "b", func(context.Context, string, any) error { m.add("b"); return nil })
 	Listen(d2, func(context.Context, userCreated) error { m.add("user"); return nil })
-	f2 := Fake(t, d2, Except(Name("a"), Name("users.*")))
+	f2 := Fake(t, d2, FakeExcept(Name("a"), Name("users.*")))
 	_ = d2.DispatchName(ctx, "a", nil)
 	_ = d2.DispatchName(ctx, "b", nil)
 	_ = DispatchTo(ctx, d2, userCreated{})

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/samehelhawary/golara-framework/support"
 	"github.com/samehelhawary/golara-framework/support/str"
 )
 
@@ -143,10 +144,20 @@ func New(cfg Config) *Vite {
 	return &Vite{cfg: cfg}
 }
 
-// Fake returns a Vite that renders nothing and resolves every asset to ""
-// (the source framework's withoutVite), for tests of pages whose assets
-// are not built.
-func Fake() *Vite { return &Vite{cfg: New(Config{}).cfg, fake: true} }
+// NewFake returns a Vite that renders nothing and resolves every asset to
+// "" (the source framework's withoutVite), for tests of pages whose
+// assets are not built. Fake installs one as the default.
+func NewFake() *Vite { return &Vite{cfg: New(Config{}).cfg, fake: true} }
+
+// Fake makes a NewFake Vite the default until the test ends and returns
+// it. It is process-wide: not for parallel tests.
+func Fake(t support.TB) *Vite {
+	t.Helper()
+	f := NewFake()
+	prev := SetDefault(f)
+	t.Cleanup(func() { SetDefault(prev) })
+	return f
+}
 
 // Config returns the configuration, with defaults filled in.
 func (v *Vite) Config() Config { return v.cfg }

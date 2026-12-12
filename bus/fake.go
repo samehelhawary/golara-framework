@@ -8,14 +8,11 @@ import (
 	"time"
 
 	"github.com/samehelhawary/golara-framework/queue"
+	"github.com/samehelhawary/golara-framework/support"
 )
 
-// TB is the part of testing.TB the fake uses.
-type TB interface {
-	Helper()
-	Errorf(format string, args ...any)
-	Cleanup(fn func())
-}
+// TB is the part of testing.TB the fakes and assertions use.
+type TB = support.TB
 
 // Selector picks jobs for FakeOnly and FakeExcept: queue.Type[J]() or
 // queue.Where(fn).

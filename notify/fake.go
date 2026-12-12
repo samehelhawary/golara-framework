@@ -5,15 +5,12 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/samehelhawary/golara-framework/support"
 	"github.com/samehelhawary/golara-framework/support/str"
 )
 
-// TB is the part of testing.TB the assertions use.
-type TB interface {
-	Helper()
-	Errorf(format string, args ...any)
-	Cleanup(func())
-}
+// TB is the part of testing.TB the fakes and assertions use.
+type TB = support.TB
 
 // NotificationFake records notifications instead of sending them (the source
 // framework's NotificationFake, Notification::fake()).
@@ -31,22 +28,19 @@ type FakeNotification struct {
 	ID           string
 }
 
-// NewFake makes the default manager record notifications until the test
-// ends; it creates a default manager when none is installed.
-func NewFake(t TB) *NotificationFake {
-	m := Default()
-	if m == nil {
-		m = NewManager()
-		SetDefault(m)
-		t.Cleanup(func() { SetDefault(nil) })
-	}
-	return Fake(t, m)
-}
-
-// Fake makes m record notifications instead of sending them until the test ends,
-// like bus.Fake, events.Fake and queue.Fake. NewFake does the same for
-// the default manager.
+// Fake makes m record notifications instead of sending them until the
+// test ends, like bus.Fake, events.Fake and queue.Fake. A nil m is the
+// default manager; one is created when none is installed.
 func Fake(t TB, m *Manager) *NotificationFake {
+	t.Helper()
+	if m == nil {
+		if m = Default(); m == nil {
+			m = NewManager()
+			SetDefault(m)
+			created := m
+			t.Cleanup(func() { def.CompareAndSwap(created, nil) })
+		}
+	}
 	f := &NotificationFake{}
 	prev := m.fake.Swap(f)
 	t.Cleanup(func() { m.fake.Store(prev) })

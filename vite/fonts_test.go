@@ -307,7 +307,7 @@ func TestFilterVariables(t *testing.T) {
 
 // Source: FoundationViteFontsTest::testWithoutViteFontsRendersNothingWhenManifestExists
 func TestFontsFake(t *testing.T) {
-	h, err := Fake().Fonts(context.Background(), "sans")
+	h, err := NewFake().Fonts(context.Background(), "sans")
 	eq(t, string(h), "")
 	eq(t, err, nil)
 }
@@ -354,7 +354,7 @@ func TestFontsWithoutVite(t *testing.T) {
 	// Source: FoundationViteFontsTest::testWithViteRestoresFontsRendering
 	old := defaultVite.Load()
 	t.Cleanup(func() { defaultVite.Store(old) })
-	SetDefault(Fake())
+	SetDefault(NewFake())
 	w := katana.NewWriter(ctx)
 	if err := Fonts(w, "sans"); err != nil || w.String() != "" {
 		t.Errorf("fake: %q %v", w.String(), err)
@@ -364,7 +364,7 @@ func TestFontsWithoutVite(t *testing.T) {
 		t.Errorf("restored: %q %v", w.String(), err)
 	}
 	// Source: FoundationViteFontsTest::testFlushIsSafeWhenFontsWasNeverAccessed
-	Fake().Flush()
+	NewFake().Flush()
 	_, p := WithPreloads(ctx)
 	p.Flush()
 	eq(t, p.Len(), 0)

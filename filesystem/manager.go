@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/samehelhawary/golara-framework/config"
+	"github.com/samehelhawary/golara-framework/support"
 )
 
 // Config is the filesystems configuration: the source framework's
@@ -485,6 +486,40 @@ func (m *Manager) fake(name string, clean bool, extra []map[string]any) (*Adapte
 		return target, nil
 	})
 	return m.Set(name, a)
+}
+
+// Fake replaces a disk of m (the default manager when m is nil, the
+// default disk when name is empty) with an empty local disk until the
+// test ends, then puts the disk back and removes the fake's directory.
+// It is Manager.Fake for tests: an error fails the test. Not for
+// parallel tests that fake the same disk.
+func Fake(t support.TB, m *Manager, name string, cfg ...map[string]any) *Adapter {
+	t.Helper()
+	if m == nil {
+		m = Default()
+	}
+	if name == "" {
+		name = m.cfg.Default
+	}
+	m.mu.Lock()
+	prev, had := m.disks[name]
+	m.mu.Unlock()
+	a, err := m.fake(name, true, cfg)
+	if err != nil {
+		t.Errorf("filesystem: fake disk [%s]: %v", name, err)
+		return nil
+	}
+	t.Cleanup(func() {
+		m.mu.Lock()
+		if had {
+			m.disks[name] = prev
+		} else {
+			delete(m.disks, name)
+		}
+		m.mu.Unlock()
+		_ = os.RemoveAll(m.FakeRoot(name))
+	})
+	return a
 }
 
 // ----- package default -----

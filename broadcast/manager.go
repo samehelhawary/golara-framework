@@ -49,9 +49,9 @@ func WithLogger(l *slog.Logger) Option { return func(m *Manager) { m.logger = l 
 // by default).
 func WithBus(d *bus.Dispatcher) Option { return func(m *Manager) { m.bus = d } }
 
-// ReportTo sets where the errors of ShouldRescue events go (slog by
+// WithReporter sets where the errors of ShouldRescue events go (slog by
 // default).
-func ReportTo(fn func(ctx context.Context, err error)) Option {
+func WithReporter(fn func(ctx context.Context, err error)) Option {
 	return func(m *Manager) { m.report = fn }
 }
 

@@ -34,23 +34,25 @@ type MissingKeyHandler func(ctx context.Context, key string, args Args, locale s
 // Option configures a Translator.
 type Option func(t *Translator)
 
-// Fallback sets the fallback locale.
-func Fallback(locale string) Option { return func(t *Translator) { t.fallback = locale } }
+// WithFallback sets the fallback locale.
+func WithFallback(locale string) Option { return func(t *Translator) { t.fallback = locale } }
 
-// HandleMissingKeysUsing sets the missing-key handler.
-func HandleMissingKeysUsing(fn MissingKeyHandler) Option {
+// WithMissingKeyHandler sets the missing-key handler.
+func WithMissingKeyHandler(fn MissingKeyHandler) Option {
 	return func(t *Translator) { t.missing = fn }
 }
 
-// DetermineLocalesUsing sets the callback that turns the requested locale
+// WithLocaleResolver sets the callback that turns the requested locale
 // and the fallback into the list of locales to search.
-func DetermineLocalesUsing(fn func(locales []string) []string) Option {
+func WithLocaleResolver(fn func(locales []string) []string) Option {
 	return func(t *Translator) { t.determine = fn }
 }
 
-// OnLoadError sets a callback for catalog load errors (invalid JSON files).
+// WithLoadErrorHandler sets a callback for catalog load errors (invalid JSON files).
 // A catalog that fails to load is treated as empty and not retried.
-func OnLoadError(fn func(err error)) Option { return func(t *Translator) { t.onLoadError = fn } }
+func WithLoadErrorHandler(fn func(err error)) Option {
+	return func(t *Translator) { t.onLoadError = fn }
+}
 
 type catalogKey struct{ namespace, group, locale string }
 

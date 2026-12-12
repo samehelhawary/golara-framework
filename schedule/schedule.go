@@ -115,9 +115,11 @@ func WithCache(fn func(name string) (cache.LockStore, error)) Option {
 	return func(s *Schedule) { s.caches = fn }
 }
 
-// WithEvents sets the event dispatcher scheduler events go to; by default
+// WithEventsResolver sets the event dispatcher scheduler events go to; by default
 // the dispatcher in ctx or the events package default.
-func WithEvents(fn func() *events.Dispatcher) Option { return func(s *Schedule) { s.dispatcher = fn } }
+func WithEventsResolver(fn func() *events.Dispatcher) Option {
+	return func(s *Schedule) { s.dispatcher = fn }
+}
 
 // WithReporter sets where errors that do not stop a run are reported
 // (failed tasks, pings, locks); by default they are logged with slog.

@@ -442,3 +442,13 @@ func TestQueueFakeDefaultQueueName(t *testing.T) {
 		t.Errorf("oldest on the default queue")
 	}
 }
+
+func TestFakeNilManager(t *testing.T) {
+	tb := &fakeTB{T: t}
+	if f := Fake(tb, nil); f == nil {
+		t.Fatal("Fake returned nil")
+	}
+	if msgs := tb.take(); len(msgs) != 1 || !strings.Contains(msgs[0], "no manager to fake") {
+		t.Errorf("failures = %q", msgs)
+	}
+}

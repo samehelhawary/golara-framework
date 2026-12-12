@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/samehelhawary/golara-framework/queue/phpserial"
+	"github.com/samehelhawary/golara-framework/support/chrono"
 )
 
 func phpFixture(t *testing.T) []byte {
@@ -134,7 +135,7 @@ func TestDecodeErrors(t *testing.T) {
 
 // Source: QueueSyncQueueTest::testCreatesPayloadObject
 func TestCreatePayload(t *testing.T) {
-	m, _ := newTestManager(t, WithClock(func() time.Time { return time.Unix(1700000000, 0) }))
+	m, _ := newTestManager(t, WithClock(chrono.NewFake(time.Unix(1700000000, 0))))
 	m.CreatePayloadUsing(func(_ context.Context, conn, queue string, p *Payload) ([]Field, error) {
 		return []Field{{"custom", json.RawMessage(`"` + conn + ":" + queue + ":" + p.DisplayName + `"`)}}, nil
 	})
