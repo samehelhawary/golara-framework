@@ -177,7 +177,7 @@ var TaskFactory = factory.New(func(f *factory.F) *models.Task {
 
 ## 6. Token authentication
 
-Golara has no personal access token feature: there is no table of tokens, and tokens have no names, abilities or expiry dates. What the `auth` package offers for APIs is the `token` guard, the source framework's guard of the same name. It reads a token from the request (an `Authorization: Bearer` header, or an `api_token` query or input value) and finds the user whose column holds it. That gives each user one token at a time, which is enough for this API. An application that needs several tokens for a user, or tokens with limited rights, has to store them in a table of its own and resolve the user itself, with a guard registered through the auth manager's `ViaRequest`. [Authentication](../security/authentication.md) describes guards and user providers.
+This API uses the simplest form of token authentication that the core framework offers: the `token` guard, the source framework's guard of the same name. It reads a token from the request (an `Authorization: Bearer` header, or an `api_token` query or input value) and finds the user whose column holds it. That gives each user one token at a time, which is enough for this API. See also [API tokens](../security/api-tokens.md), the `contrib/apitokens` module, for several named tokens per user with abilities and expiry dates. [Authentication](../security/authentication.md) describes guards and user providers.
 
 In `config/config.go`, add an `api` guard and make it the default:
 
