@@ -9,9 +9,13 @@ import (
 // validation.Validated[{{ package }}.{{ class }}](c).
 type {{ class }} struct{}
 
-// Authorize determines if the user is authorized to make this request:
-// return nil to allow it, or validation.ErrUnauthorized (or any error) to
-// refuse it.
+// Authorize determines if the user is authorized to make this request.
+//
+// As generated it refuses every request with 403, so that a new form
+// request is not open by accident: write the check here and return nil to
+// allow the request, validation.ErrUnauthorized (or any error) to refuse
+// it. When the route's middleware or a policy already authorizes the
+// request, "return nil" (or deleting the method) allows everyone.
 func (r *{{ class }}) Authorize(c *http.Ctx) error {
 	return validation.ErrUnauthorized
 }

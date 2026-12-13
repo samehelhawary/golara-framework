@@ -20,6 +20,35 @@ func (a *App) queueCache() (cache.LockStore, error) {
 	return a.cache.Store()
 }
 
+// processLocalQueueCache returns the name of the default cache store when
+// its driver cannot carry a flag to another process: "array" keeps its
+// data in the memory of the process that wrote it and "null" stores
+// nothing. The check reads the configured driver name, so a custom driver
+// is taken to be shared.
+func (a *App) processLocalQueueCache() (string, bool) {
+	name, _ := a.config.Get("cache.default").(string)
+	if name == "" {
+		return "", false
+	}
+	switch driver, _ := a.config.Get("cache.stores." + name + ".driver").(string); driver {
+	case "array", "null":
+		return name, true
+	}
+	return "", false
+}
+
+// warnProcessLocalQueueCache tells the user of queue:restart, queue:pause
+// and queue:resume that the flag they just wrote stays in the command's
+// own process when the default cache store is in-memory: a worker running
+// elsewhere never sees it. The commands still succeed, because the flag
+// does reach workers started in the same process (tests, embedded
+// workers).
+func (a *App) warnProcessLocalQueueCache(io *console.IO) {
+	if name, local := a.processLocalQueueCache(); local {
+		io.Components().Warn("The default cache store [" + name + "] is not shared between processes, so this signal cannot reach workers in other processes. Set CACHE_STORE to a shared store such as database or redis.")
+	}
+}
+
 // queueSignalCommands are queue:restart, queue:pause and queue:resume.
 func queueSignalCommands(a *App) []console.Command {
 	return []console.Command{&queueRestartCommand{app: a}, &queuePauseCommand{app: a}, &queueResumeCommand{app: a}}
@@ -43,6 +72,7 @@ func (c *queueRestartCommand) Handle(ctx context.Context, io *console.IO) error 
 		return err
 	}
 	io.Components().Info("Broadcasting queue restart signal.")
+	c.app.warnProcessLocalQueueCache(io)
 	return nil
 }
 
@@ -83,6 +113,7 @@ func (c *queuePauseCommand) Handle(ctx context.Context, io *console.IO) error {
 			return err
 		}
 		io.Components().Info("Job processing on all queues across all connections has been paused.")
+		c.app.warnProcessLocalQueueCache(io)
 		return nil
 	}
 	if io.Argument("queue") == "" {
@@ -94,6 +125,7 @@ func (c *queuePauseCommand) Handle(ctx context.Context, io *console.IO) error {
 		return err
 	}
 	io.Components().Info("Job processing on queue [" + conn + ":" + q + "] has been paused.")
+	c.app.warnProcessLocalQueueCache(io)
 	return nil
 }
 
@@ -117,6 +149,7 @@ func (c *queueResumeCommand) Handle(ctx context.Context, io *console.IO) error {
 			return err
 		}
 		io.Components().Info("Job processing on all queues across all connections has been resumed.")
+		c.app.warnProcessLocalQueueCache(io)
 		return nil
 	}
 	if io.Argument("queue") == "" {
@@ -128,5 +161,6 @@ func (c *queueResumeCommand) Handle(ctx context.Context, io *console.IO) error {
 		return err
 	}
 	io.Components().Info("Job processing on queue [" + conn + ":" + q + "] has been resumed.")
+	c.app.warnProcessLocalQueueCache(io)
 	return nil
 }

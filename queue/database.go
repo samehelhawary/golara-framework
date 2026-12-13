@@ -21,7 +21,9 @@ type DatabaseOptions struct {
 	// Table is the jobs table ("jobs" by default).
 	Table string
 	// RetryAfter is how long a reserved job may run before it is handed
-	// out again (retry_after, 60 seconds by default).
+	// out again (retry_after, 60 seconds by default). The same fallback
+	// applies to a configured connection without the key, as in the
+	// source framework; the framework's default configuration sets 90.
 	RetryAfter time.Duration
 	// Now is the clock (time.Now when nil).
 	Now func() time.Time

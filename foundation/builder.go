@@ -200,6 +200,13 @@ func (b *Builder) inConsole() *Builder {
 	return b
 }
 
+// WithConsoleMode marks the application as running in the console, so
+// that App.RunningInConsole reports true: for a main function of your own
+// that runs console work without RunConsole (a worker, a one-off script).
+// RunConsole sets it itself, and APP_RUNNING_IN_CONSOLE=true in the
+// environment does the same without code.
+func (b *Builder) WithConsoleMode() *Builder { return b.inConsole() }
+
 // WithShutdownTimeout bounds the graceful shutdown: how long RunConsole
 // waits for deferred work and terminating callbacks after a command, and
 // how long Serve waits for in-flight requests and then for the same work.

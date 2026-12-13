@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -423,7 +424,18 @@ func TestEnumMakeInEnumerationsFolder(t *testing.T) {
 func TestEventMake(t *testing.T) {
 	e := newEnv(t)
 	e.ok("make:event", "FooCreated")
-	e.has("app/events/foo_created.go", "package events", "type FooCreated struct{}", "func (FooCreated) BroadcastOn() []broadcast.Channel")
+	e.has("app/events/foo_created.go", "package events", "type FooCreated struct{}")
+	// A method named BroadcastOn makes an event broadcast, so a plain
+	// event has none.
+	e.lacks("app/events/foo_created.go", "BroadcastOn", "broadcast")
+}
+
+func TestEventMakeBroadcast(t *testing.T) {
+	e := newEnv(t)
+	e.ok("make:event", "FooCreated", "--broadcast")
+	e.has("app/events/foo_created.go", "package events", "type FooCreated struct{}",
+		`"github.com/samehelhawary/golara-framework/broadcast"`,
+		"func (FooCreated) BroadcastOn() []broadcast.Channel")
 }
 
 // --- ExceptionMakeCommandTest ----------------------------------------------------
@@ -593,6 +605,19 @@ func TestMailMake(t *testing.T) {
 	e.has("app/mail/foo_mail.go", "package mail", "type FooMail struct{}", `Subject: "Foo Mail"`,
 		`mail.Content{View: mail.View("view.name")}`)
 	e.missing("tests/feature/mail/foo_mail_test.go")
+}
+
+// A queued mailable must be registered (mail.Register), as make:job
+// registers its job: every mail stub writes the registration.
+func TestMailMakeRegistersForQueueing(t *testing.T) {
+	for _, args := range [][]string{{"FooMail"}, {"FooMail", "--markdown=foo-mail"}, {"FooMail", "--view=foo-mail"}} {
+		e := newEnv(t)
+		e.ok("make:mail", args...)
+		e.has("app/mail/foo_mail.go", `func init() { mail.Register[FooMail]("mail.FooMail") }`)
+	}
+	e := newEnv(t)
+	e.ok("make:mail", "Orders/Shipped")
+	e.has("app/mail/orders/shipped.go", `func init() { mail.Register[Shipped]("orders.Shipped") }`)
 }
 
 func TestMailMakeMarkdown(t *testing.T) {
@@ -932,6 +957,89 @@ func TestPolicyMakeModel(t *testing.T) {
 		"ForceDelete(ctx context.Context, user *models.User, post *models.Post) bool")
 }
 
+// Source: PolicyMakeCommand::userProviderModel: --guard picks the user
+// model of the guard's provider in the "auth" configuration.
+func TestPolicyMakeGuard(t *testing.T) {
+	const authConfig = `package config
+
+import "github.com/samehelhawary/golara-framework/config"
+
+func Configure(r *config.Repository) error {
+	return r.Set("auth", map[string]any{
+		"defaults": map[string]any{"guard": "web", "passwords": "users"},
+		"guards": map[string]any{
+			"web":   map[string]any{"driver": "session", "provider": "users"},
+			"admin": map[string]any{"driver": "session", "provider": "admins"},
+			"ghost": map[string]any{"driver": "session", "provider": "ghosts"},
+		},
+		"providers": map[string]any{
+			"users":  map[string]any{"driver": "strata", "model": "User"},
+			"admins": map[string]any{"driver": "strata", "model": "Admin"},
+			"ghosts": map[string]any{"driver": "strata", "model": "Ghost"},
+		},
+	})
+}
+`
+	e := newEnv(t)
+	e.write("app/models/user.go", "package models\n\ntype User struct{}\n")
+	e.write("app/models/admin.go", "package models\n\ntype Admin struct{}\n")
+	e.write("config/config.go", authConfig)
+
+	e.ok("make:policy", "AdminPostPolicy", "--model=Post", "--guard=admin")
+	e.has("app/policies/admin_post_policy.go",
+		"ViewAny(ctx context.Context, user *models.Admin) bool",
+		"Update(ctx context.Context, user *models.Admin, post *models.Post) bool")
+
+	// The default guard and one given by name resolve the same way.
+	e.ok("make:policy", "WebPostPolicy", "--model=Post", "--guard=web")
+	e.has("app/policies/web_post_policy.go", "ViewAny(ctx context.Context, user *models.User) bool")
+	e.ok("make:policy", "PostPolicy", "--model=Post")
+	e.has("app/policies/post_policy.go", "ViewAny(ctx context.Context, user *models.User) bool")
+
+	// A guard that is not in the configuration is refused, with the
+	// source framework's message.
+	out, code := e.run("make:policy", "NopePolicy", "--model=Post", "--guard=nope")
+	if code == 0 || !strings.Contains(out, `The [nope] guard is not defined in your "auth" configuration file.`) {
+		t.Errorf("unknown guard: code %d\n%s", code, out)
+	}
+	e.missing("app/policies/nope_policy.go")
+
+	// A guard whose model is not a type of the models package cannot be
+	// named in the policy: it takes any user, with a warning.
+	out = e.ok("make:policy", "GhostPolicy", "--model=Post", "--guard=ghost")
+	if !strings.Contains(out, "The user model [Ghost] of the [ghost] guard") {
+		t.Errorf("guard without a model type:\n%s", out)
+	}
+	e.has("app/policies/ghost_policy.go", "ViewAny(ctx context.Context, user any) bool")
+
+	// A guard set with a dotted key is read too.
+	e.write("config/extra.go", `package config
+
+import "github.com/samehelhawary/golara-framework/config"
+
+func more(r *config.Repository) error {
+	if err := r.Set("auth.guards.staff", map[string]any{"driver": "token", "provider": "staff"}); err != nil {
+		return err
+	}
+	return r.Set("auth.providers.staff.model", "Admin")
+}
+`)
+	e.ok("make:policy", "StaffPolicy", "--model=Post", "--guard=staff")
+	e.has("app/policies/staff_policy.go", "ViewAny(ctx context.Context, user *models.Admin) bool")
+}
+
+// Without an auth section in config/, the framework's default
+// configuration applies: the "web" guard and the User model.
+func TestPolicyMakeGuardDefaultConfiguration(t *testing.T) {
+	e := newEnv(t)
+	e.write("app/models/user.go", "package models\n\ntype User struct{}\n")
+	e.ok("make:policy", "PostPolicy", "--model=Post", "--guard=web")
+	e.has("app/policies/post_policy.go", "ViewAny(ctx context.Context, user *models.User) bool")
+	if out, code := e.run("make:policy", "ApiPolicy", "--model=Post", "--guard=api"); code == 0 {
+		t.Errorf("an undefined guard was accepted:\n%s", out)
+	}
+}
+
 // --- ProviderMakeCommandTest -----------------------------------------------------
 
 func TestProviderMake(t *testing.T) {
@@ -998,6 +1106,10 @@ func TestRequestMake(t *testing.T) {
 	e.ok("make:request", "FooRequest")
 	e.has("app/http/requests/foo_request.go", "package requests", "func (r *FooRequest) Authorize(c *http.Ctx) error",
 		"func (r *FooRequest) Rules() validation.Rules")
+	// As in the source framework a new form request refuses every
+	// request until Authorize is written; the file says so.
+	e.has("app/http/requests/foo_request.go", "return validation.ErrUnauthorized",
+		"refuses every request", "return nil")
 }
 
 // --- ResourceMakeCommandTest -----------------------------------------------------
@@ -1225,4 +1337,22 @@ func TestMissingNameQuestions(t *testing.T) {
 		ExpectQuestion("What should the rule be named?", "Foo"))
 	e.ok("make:rule")
 	e.has("app/rules/foo.go")
+}
+
+// The stubs become application code: they say "the source framework" and
+// do not name it or its components.
+func TestStubsDoNotNameTheSourceFramework(t *testing.T) {
+	re := regexp.MustCompile(`(?i)laravel|eloquent|blade|artisan|breeze|illuminate`)
+	for name, b := range scaffold.Stubs() {
+		for i, line := range strings.Split(string(b), "\n") {
+			if m := re.FindString(line); m != "" {
+				t.Errorf("%s:%d names %q: %s", name, i+1, m, strings.TrimSpace(line))
+			}
+		}
+	}
+	for name, stub := range scaffold.TableStubs() {
+		if m := re.FindString(stub); m != "" {
+			t.Errorf("the %s stub names %q", name, m)
+		}
+	}
 }

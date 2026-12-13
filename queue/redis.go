@@ -148,7 +148,9 @@ return size`)
 // queue connection keys.
 type RedisOptions struct {
 	// RetryAfter is how long a reserved job may run before it is handed
-	// out again (retry_after, 60 seconds by default). Zero with
+	// out again (retry_after, 60 seconds by default; the same fallback
+	// applies to a configured connection without the key, as in the
+	// source framework, while the default configuration sets 90). Zero with
 	// NoRetryAfter set never hands reserved jobs out again (the source's
 	// null retry_after).
 	RetryAfter   time.Duration

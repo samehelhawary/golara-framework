@@ -327,6 +327,12 @@ func On[T any](e Event, fn Listener[T]) {
 //
 // as func(ctx context.Context, m T) error. It is an error for observer to
 // declare none of them.
+//
+// A method with one of these names and another signature (no error
+// result, no context, another model type) is not an event method and is
+// skipped without an error: one observer may serve several model types,
+// each with its own methods. When a handler never runs, check its
+// signature first.
 func Observe[T any](observer any) error {
 	n := 0
 	for e := range numEvents {

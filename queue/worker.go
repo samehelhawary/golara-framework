@@ -41,7 +41,10 @@ type WorkerOptions struct {
 	MaxTries int
 	// Force runs jobs in maintenance mode.
 	Force bool
-	// StopWhenEmpty stops the worker when the queues are empty.
+	// StopWhenEmpty stops the worker on the first pop that finds no
+	// available job, as in the source framework. Jobs that are not
+	// available yet (pushed with a delay, or released with a backoff
+	// after a failed attempt) stay queued for a later run.
 	StopWhenEmpty bool
 	// StopWhenEmptyFor stops the worker after the queues stayed empty
 	// that long.

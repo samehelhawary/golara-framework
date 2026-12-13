@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/samehelhawary/golara-framework/internal/reflectx"
@@ -161,6 +162,14 @@ type Meta[T any] struct {
 	// size is the size of the model struct, to step through a NewN
 	// block; Register sets it.
 	size uintptr
+	// zoneCols are the time fields converted to the SetLocation zone
+	// when a row is loaded; timeCols fills it on first use.
+	zoneOnce sync.Once
+	zoneCols []timeCol
+	// dbDefaults marks, by column index, the columns an insert leaves to
+	// their database default when the field is zero (UseDatabaseDefaults);
+	// nil when there are none.
+	dbDefaults atomic.Pointer[[]bool]
 }
 
 // modelState is the per-instance runtime state of a model, embedded through

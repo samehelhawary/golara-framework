@@ -2,11 +2,16 @@ package testing
 
 import (
 	"context"
+	"maps"
+	"os"
+	"strconv"
+	"time"
 
 	"github.com/samehelhawary/golara-framework/bus"
 	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/filesystem"
+	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/http/client"
 	"github.com/samehelhawary/golara-framework/mail"
 	"github.com/samehelhawary/golara-framework/notify"
@@ -56,16 +61,56 @@ func FakeNotifications(a *App) *notify.NotificationFake {
 }
 
 // FakeStorage replaces a disk (the default one when disk is empty) with
-// an empty local disk under the app's storage path, until the app shuts
-// down. cfg adds to the disk configuration.
+// an empty local disk in a temporary directory of its own, until the app
+// shuts down; the directory is removed when the test ends. cfg adds to
+// the disk configuration. Each call gets a new directory, so tests that
+// run in parallel may fake the same disk of the same application. Its
+// temporary URLs are plain URLs with an "expiration" query parameter, as
+// those of filesystem.Manager.Fake.
 func FakeStorage(a *App, disk string, cfg ...map[string]any) *filesystem.Adapter {
 	a.t.Helper()
-	d, err := a.Storage().Fake(disk, cfg...)
+	m := a.Storage()
+	if disk == "" {
+		disk = m.DefaultDisk()
+	}
+	d, err := a.fakeDisk(m, disk, cfg)
 	if err != nil {
 		a.t.Fatalf("testing: fake the %q disk: %v", disk, err)
 		return nil
 	}
 	return d
+}
+
+func (a *App) fakeDisk(m *filesystem.Manager, disk string, extra []map[string]any) (*filesystem.Adapter, error) {
+	// Not t.TempDir: its cleanup fails the test when a file of the disk
+	// is still open, which the shared directory never did.
+	root, err := os.MkdirTemp("", "golara-disk-*")
+	if err != nil {
+		return nil, err
+	}
+	a.t.Cleanup(func() { _ = os.RemoveAll(root) })
+	cfg := map[string]any{"throw": m.DiskConfig(disk)["throw"]}
+	for _, e := range extra {
+		maps.Copy(cfg, e)
+	}
+	cfg["driver"] = "local"
+	cfg["root"] = root
+	built, err := m.Build(cfg)
+	if err != nil {
+		return nil, err
+	}
+	// Build names its disks "ondemand": wrap the driver under the name of
+	// the disk it stands for.
+	d, err := filesystem.NewAdapter(disk, built.Driver(), cfg)
+	if err != nil {
+		return nil, err
+	}
+	d.ServeSignedURLs(false, nil)
+	d.BuildTemporaryURLsUsing(func(ctx context.Context, path string, expires time.Time, _ filesystem.URLOptions) (string, error) {
+		c, _ := ctx.(*http.Ctx)
+		return a.URL().For(c).To(path + "?expiration=" + strconv.FormatInt(expires.Unix(), 10)), nil
+	})
+	return m.Set(disk, d)
 }
 
 // FakeHTTP fakes the HTTP client for this application (see

@@ -16,6 +16,10 @@ import (
 // equivalent of a render() method on an exception. Returning nil without
 // writing anything lets the default rendering continue, as returning null
 // does in the source framework.
+//
+// The callbacks registered with Render are tried first, so an application
+// can replace the response of a self-rendering error, including the
+// framework's own (failed validation, unauthenticated requests, AbortWith).
 type Renderer interface {
 	error
 	Render(c *Ctx) error
@@ -41,8 +45,15 @@ func (e *ResponseError) Render(c *Ctx) error { return e.Handler(c) }
 // Render registers a renderer for errors of type T, the source framework's
 // $exceptions->render(fn (T $e, Request $request) => ...). A renderer that
 // returns nil without writing a response declines, and rendering continues
-// with the next renderer and then the default. An error it returns is
-// rendered with the default rendering in place of the original.
+// with the next renderer, then the error's own Render method (see
+// Renderer), then the default. An error it returns is rendered with the
+// default rendering in place of the original.
+//
+// Renderers run before the error's own Render method, so a renderer for a
+// broad type (error itself) also receives failed validations,
+// unauthenticated requests and AbortWith responses, as in the source
+// framework: decline (return nil) for the errors it does not mean to
+// replace.
 //
 //	http.Render(h, func(c *http.Ctx, err *billing.DeclinedError) error {
 //		return c.JSON(402, map[string]string{"message": err.Reason})
@@ -109,8 +120,9 @@ type RenderOptions struct {
 // exception handler:
 //
 //  1. The handler's Map callbacks are applied.
-//  2. An error implementing Renderer renders itself.
-//  3. Render callbacks registered with Render run in order.
+//  2. Render callbacks registered with Render run in order; the first
+//     that writes a response or returns an error ends the rendering.
+//  3. An error implementing Renderer renders itself.
 //  4. Otherwise the default response: JSON ({"message": ...}) when the
 //     request expects JSON (see ShouldRenderJSONWhen), else an HTML error
 //     page. Errors without an HTTP status are 500 "Server Error"; with
@@ -141,16 +153,16 @@ func RenderError(c *Ctx, h *errors.Handler, err error, o RenderOptions) {
 }
 
 func renderError(c *Ctx, h *errors.Handler, err error, o *RenderOptions) error {
-	if r, ok := errors.AsType[Renderer](err); ok {
-		if rerr := r.Render(c); rerr != nil || c.W.Written() {
-			return rerr
-		}
-	}
 	if h != nil {
 		for _, fn := range h.Renderers() {
 			if handled, rerr := fn(c, err); handled {
 				return rerr
 			}
+		}
+	}
+	if r, ok := errors.AsType[Renderer](err); ok {
+		if rerr := r.Render(c); rerr != nil || c.W.Written() {
+			return rerr
 		}
 	}
 	renderDefault(c, h, err, o)

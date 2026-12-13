@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/samehelhawary/golara-framework/database/strata"
 	"github.com/samehelhawary/golara-framework/support"
 	"github.com/samehelhawary/golara-framework/support/str"
 )
@@ -92,8 +93,14 @@ func (f *NotificationFake) Count() int {
 }
 
 // sameNotifiable compares notifiables: pointers and comparable values by
-// ==, other values never match.
-func sameNotifiable(a, b any) (same bool) {
+// ==, and two models of the same type by their key (strata.SameModel), so
+// a model loaded again from the database matches the one that was
+// notified. Other values never match.
+func sameNotifiable(a, b any) bool {
+	return identical(a, b) || strata.SameModel(a, b)
+}
+
+func identical(a, b any) (same bool) {
 	defer func() {
 		if recover() != nil {
 			same = false
@@ -104,7 +111,9 @@ func sameNotifiable(a, b any) (same bool) {
 
 // Sent returns the notifications of type N recorded for notifiable (nil
 // matches every notifiable) that match every predicate (the source
-// framework's sent()).
+// framework's sent()). A model notifiable matches by type and key, so
+// a copy of the row loaded after the notification was sent matches too;
+// other notifiables match by identity (==).
 func Sent[N Notification](f *NotificationFake, notifiable any, pred ...func(n N, channels []string) bool) []FakeNotification {
 	var out []FakeNotification
 	for _, s := range f.All() {

@@ -167,11 +167,21 @@ func simpleCommands(b base) []*gen {
 		newClass(b, class{
 			signature: `make:event
 				{name : The name of the event}
-				{--f|force : Create the class even if the event already exists}`,
+				{--f|force : Create the class even if the event already exists}
+				{--broadcast : Generate an event that is broadcast (with a BroadcastOn method)}`,
 			description: "Create a new event class",
 			typ:         "Event",
 			dir:         fixed("app/events"),
-			stub:        stubFile("event.go.stub"),
+			// A BroadcastOn method is what makes an event broadcast, so
+			// only --broadcast writes one (the source framework's stub
+			// always has it, where it does nothing without the
+			// ShouldBroadcast interface).
+			stub: func(r *run) string {
+				if r.io.OptionBool("broadcast") {
+					return "event.broadcast.go.stub"
+				}
+				return "event.go.stub"
+			},
 		}),
 		newClass(b, class{
 			signature: `make:exception
@@ -345,9 +355,9 @@ func simpleCommands(b base) []*gen {
 
 // eventType resolves --event: an event of the application (FooCreated, or
 // Admin/FooCreated under app/events), a Go type with its import path
-// (example.com/pkg.Type), or a source framework event class
-// (Illuminate\Auth\Events\Login is the framework's auth.Login). It returns
-// the import line and the qualified type.
+// (example.com/pkg.Type), or a source framework event class under its
+// vendor namespace (its Auth\Events\Login is the framework's auth.Login).
+// It returns the import line and the qualified type.
 func (r *run) eventType(ev string) (string, string, error) {
 	ev = strings.TrimSpace(ev)
 	if rest, ok := strings.CutPrefix(strings.ReplaceAll(ev, `\`, "/"), "Illuminate/"); ok {

@@ -149,3 +149,44 @@ func TestQueueCacheWithoutCacheManager(t *testing.T) {
 		t.Errorf("err %v", err)
 	}
 }
+
+// queue:restart, queue:pause and queue:resume write to the default cache
+// store. With an in-memory store ("array", the framework default) the
+// flag never leaves the process, so the commands say so; with a shared
+// store they stay quiet.
+func TestQueueSignalCommandsWarnOnProcessLocalCache(t *testing.T) {
+	const warning = "cannot reach workers in other processes"
+	lines := []string{
+		"queue:restart", "queue:pause memory:emails", "queue:pause --all",
+		"queue:resume memory:emails", "queue:continue --all",
+	}
+	app := consoleApp(t, withMemoryQueue)
+	for _, line := range lines {
+		out, code := call(t, app, line)
+		if code != 0 || !strings.Contains(out, warning) || !strings.Contains(out, "[array]") {
+			t.Errorf("%s on the array store: exit %d, no warning:\n%s", line, code, out)
+		}
+	}
+	for _, driver := range []string{"null"} {
+		app := consoleApp(t, withMemoryQueue, func(b *Builder) {
+			b.WithConfig(func(r *config.Repository) error { return r.Set("cache.default", driver) })
+		})
+		if out, _ := call(t, app, "queue:restart"); !strings.Contains(out, warning) {
+			t.Errorf("queue:restart on the %s store: no warning:\n%s", driver, out)
+		}
+	}
+	shared := consoleApp(t, withMemoryQueue, func(b *Builder) {
+		b.WithConfig(func(r *config.Repository) error {
+			if err := r.Set("cache.stores.file.path", t.TempDir()); err != nil {
+				return err
+			}
+			return r.Set("cache.default", "file")
+		})
+	})
+	for _, line := range lines {
+		out, code := call(t, shared, line)
+		if code != 0 || strings.Contains(out, warning) {
+			t.Errorf("%s on the file store: exit %d, unexpected warning:\n%s", line, code, out)
+		}
+	}
+}

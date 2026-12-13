@@ -169,6 +169,16 @@ func (SQLiteGrammar) CompileForeignKeys(_ *Compiler, schema, table string) strin
 		`group by id, "table", on_update, on_delete`, s, quoteString(table), s)
 }
 
+// SupportsSchemaTransactions returns false, as the source framework's
+// SQLite grammar does, so migrations run without a transaction on SQLite.
+// SQLite can roll DDL back, but it ignores "pragma foreign_keys" inside a
+// transaction, and the table rebuild behind a column change, a new
+// primary key or a foreign key change turns the foreign keys off around
+// its "drop table". In a transaction they would stay on, and dropping the
+// old table would run the ON DELETE actions of the tables that reference
+// it: a cascade would delete their rows.
+func (SQLiteGrammar) SupportsSchemaTransactions() bool { return false }
+
 // CompileEnableForeignKeyConstraints compiles "pragma foreign_keys = 1".
 func (g SQLiteGrammar) CompileEnableForeignKeyConstraints(*Compiler) string {
 	return g.Pragma("foreign_keys", 1)

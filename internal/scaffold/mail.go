@@ -75,12 +75,17 @@ func mailCommand(b base) *genAfter {
 			}
 			return "mail.go.stub"
 		},
-		extra: func(r *run, n name, _ string) (map[string]string, error) {
+		extra: func(r *run, n name, dir string) (map[string]string, error) {
 			view, ok := optionView(r.io, "markdown")
 			if !ok {
 				view, _ = optionView(r.io, "view")
 			}
-			return map[string]string{"subject": str.Headline(n.Class), "view": view}, nil
+			return map[string]string{
+				"subject": str.Headline(n.Class), "view": view,
+				// The name of the mailable for mail.Register, as
+				// make:job names its job.
+				"mailName": packageName(dir) + "." + n.Class,
+			}, nil
 		},
 	}
 	g := &gen{base: b, signature: c.signature, description: c.description, typ: c.typ}
