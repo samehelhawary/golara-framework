@@ -20,6 +20,47 @@ change the API.
   parallel; before, they shared `storage/framework/testing/disks/<disk>`
   and one test's cleanup deleted the other's files.
 
+### Added
+
+- `contrib/apitokens`: personal access tokens for APIs. Several named
+  tokens per user with abilities (`*` wildcard), optional expiry,
+  last-used tracking and an optional secret prefix; a `tokens` auth guard
+  with a session fallback for first-party single-page apps;
+  `abilities`/`ability` middleware; `apitokens.ActingAs` for tests; the
+  `tokens:prune-expired` and `make:tokens-table` commands.
+- `contrib/wsserver`: a WebSocket server speaking the Pusher Channels
+  protocol, so an application can run its own real-time server. Public,
+  private, presence and encrypted channels, client events, the signed
+  HTTP API (events, batch events, channels, users, terminate
+  connections), a `ws:start` command, and optional Redis pub/sub across
+  processes. The `pusher` broadcaster and pusher-js clients work against
+  it unchanged.
+- `contrib/mercure`: a Mercure broadcaster (driver `mercure`). It
+  publishes to a Mercure hub with HS256 publisher JWTs and answers
+  `/broadcasting/auth` with a subscriber JWT, set as the
+  `mercureAuthorization` cookie, for `EventSource` clients. The default
+  broadcasting configuration gains a `mercure` connection read from the
+  `MERCURE_*` variables.
+- `katana/dynamic`: render Katana templates from a string at run time
+  (stored e-mail templates, CMS snippets), with the escaping and output of
+  compiled views. Includes and layouts go through a loader; output size,
+  loop iterations, include depth and template size are limited; errors
+  carry name:line:col. `view.RenderInline` and `http.RenderTemplate` use
+  it.
+- `katana/expr`: the Katana expression language as a standalone,
+  reflection-free parser and evaluator, with built-in functions and a
+  pluggable environment. `katana.RuntimeValue`, `katana.ToData` and
+  `(*katana.Loop).KatanaField` give runtime templates their data.
+- A rich debug error page for HTML responses when `app.debug` is on: the
+  error chain, stack frames with source snippets (application frames
+  open), the request with sensitive headers, query and body fields
+  masked, the route and user id, runtime information, the query log and a
+  "Copy as Markdown" button. `APP_EDITOR` (`app.editor`) turns frames into
+  editor links. New `http.RenderOptions` fields `AppName`,
+  `Environment`, `Version`, `Editor`, `User` and `Queries`, and the
+  `http.DebugQuery` type. An error with a `Callers() []uintptr` method
+  shows its own stack.
+
 ### Documentation
 
 - `database/queries`: how times are written to and read from columns
