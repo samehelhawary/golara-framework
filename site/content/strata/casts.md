@@ -123,6 +123,8 @@ type Invoice struct {
 }
 ```
 
+For a nullable column, declare the field as a pointer, such as `Discount *Money`. A nil pointer is NULL everywhere, as `database/sql` binds it: it is written as NULL, compared as NULL by dirty tracking, and serialized as `null`, even though `Value` and `MarshalJSON` have value receivers. `strata.Fill` allocates the value and passes the input to `Scan`, and a nil input leaves the pointer nil.
+
 A cast that holds a map or slice can also implement `strata.CastSnapshotter`, so in-place changes count as changes. A cast whose stored form differs on every write can implement `strata.CastComparer`. `JSON` and `Encrypted` show how both are used.
 
 ## Accessors and mutators

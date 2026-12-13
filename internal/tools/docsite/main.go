@@ -86,7 +86,7 @@ func replay(s *Site, module, only string, keep bool) error {
 	if err != nil {
 		return err
 	}
-	r := &TutorialRunner{Root: root, CLI: cli, Log: os.Stdout}
+	r := &TutorialRunner{Root: root, CLI: cli, Log: os.Stdout, Site: s}
 	n := 0
 	for _, p := range s.Tutorials() {
 		if !strings.Contains(p.Path, only) {

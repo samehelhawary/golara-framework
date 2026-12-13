@@ -7,9 +7,14 @@ migration-guide.md
 = Tutorials
 ## Build an application
 tutorial.md
+tutorials/testing.md
+tutorials/deploying.md
+## Go further
 tutorials/json-api.md
 tutorials/auth.md
 tutorials/background-work.md
+tutorials/file-uploads.md
+tutorials/live-updates.md
 
 = Guides
 ## Getting started
@@ -83,6 +88,26 @@ testing/database.md
 testing/console.md
 testing/mocking.md
 testing/time.md
+
+= Recipes
+## Data and models
+recipes/validation-rule.md
+recipes/custom-cast.md
+recipes/second-database.md
+recipes/tenant-scope.md
+recipes/csv-download.md
+## HTTP
+recipes/middleware-parameters.md
+recipes/error-pages.md
+recipes/signed-links.md
+recipes/login-throttling.md
+recipes/health-check.md
+## Console, mail and drivers
+recipes/progress-bar-command.md
+recipes/daily-digest.md
+recipes/notification-channel.md
+recipes/cache-driver.md
+recipes/fake-external-api.md
 
 = Reference
 ## Reference

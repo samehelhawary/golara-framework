@@ -61,17 +61,29 @@ import (
 //		r.Resource("posts", controllers.PostController{})
 //	```
 //
+// A page that builds on the application of another tutorial names it
+// first, and that page is replayed before it, in the same directory:
+//
+//	<!-- tutorial-continues tutorial.md -->
+//
+// A step that needs Docker says so, and it is skipped (with a note in
+// the log) where no Docker daemon answers:
+//
+//	<!-- tutorial-step needs=docker -->
+//
 // Commands: "golara" is the CLI built from this checkout, and "golara
 // new" creates the application against this checkout. "go run ./cmd/app"
 // with no command is the server: it is started on a free port, later
 // curl commands to localhost:8000 are sent to it, and it is stopped when
-// the page ends (or restarted by the next such line). A command that
+// the page ends (or restarted by the next such line). A curl request
+// fails the replay when it is answered with a status of 400 or more. A command that
 // would not end (queue:work without a stopping flag, schedule:work) is
 // an error: give the step a body.
 
 // TutorialAction is one marked step of a tutorial page.
 type TutorialAction struct {
-	Kind    string   // "step", "file" or "patch"
+	Kind    string   // "step", "file", "patch" or "continues"
+	Needs   string   // step: "docker" when the step needs a Docker daemon
 	Line    int      // the marker's line in the page, 1-based
 	Path    string   // file, patch: the file, relative to the directory of the step
 	Lines   []string // step: the commands
@@ -80,7 +92,7 @@ type TutorialAction struct {
 	Visible string // patch: the block the page shows, "" when none
 }
 
-var tutorialMarkRe = regexp.MustCompile(`^<!--\s*tutorial-(step|file|patch)\b(.*)$`)
+var tutorialMarkRe = regexp.MustCompile(`^<!--\s*tutorial-(step|file|patch|continues)\b(.*)$`)
 
 // TutorialActions returns the marked steps of a page, in order.
 func TutorialActions(p *Page) ([]TutorialAction, error) {
@@ -130,9 +142,18 @@ func TutorialActions(p *Page) ([]TutorialAction, error) {
 			}
 		}
 		switch a.Kind {
+		case "continues":
+			if a.Path == "" || len(body) > 0 {
+				return nil, at("tutorial-continues needs a page and no body")
+			}
+			has = false // the block that follows is the page's own
 		case "step":
-			if a.Path != "" {
-				return nil, at("tutorial-step takes no argument on its line: %q", a.Path)
+			switch a.Path {
+			case "":
+			case "needs=docker":
+				a.Needs, a.Path = "docker", ""
+			default:
+				return nil, at("tutorial-step takes only needs=docker on its line: %q", a.Path)
 			}
 			src := block
 			if len(body) > 0 {
@@ -226,6 +247,9 @@ type TutorialRunner struct {
 	Root string    // the framework checkout, absolute
 	CLI  string    // the golara binary built from it
 	Log  io.Writer // progress and command output
+	Site *Site     // resolves tutorial-continues; nil: the marker is an error
+
+	docker *bool // whether a Docker daemon answers, once asked
 }
 
 // BuildCLI builds the golara CLI of root into dir.
@@ -259,25 +283,68 @@ func (r *TutorialRunner) Run(ctx context.Context, p *Page, work string) error {
 	}
 	run := &tutorialRun{TutorialRunner: r, page: p, work: work, cwd: work}
 	defer run.stopServer()
+	return run.replay(ctx, p, acts, map[string]bool{p.Path: true})
+}
+
+// replay performs the actions of page p; seen holds the pages being
+// replayed, to refuse a loop of tutorial-continues markers.
+func (r *tutorialRun) replay(ctx context.Context, p *Page, acts []TutorialAction, seen map[string]bool) error {
 	for _, a := range acts {
 		var err error
 		switch a.Kind {
+		case "continues":
+			err = r.continues(ctx, a, seen)
 		case "step":
+			if a.Needs == "docker" && !r.hasDocker(ctx) {
+				r.logf("  (skipped: needs Docker, and no Docker daemon answers)")
+				continue
+			}
 			for _, l := range a.Lines {
-				if err = run.command(ctx, l); err != nil {
+				if err = r.command(ctx, l); err != nil {
 					break
 				}
 			}
 		case "file":
-			err = run.writeFile(a)
+			err = r.writeFile(a)
 		case "patch":
-			err = run.patch(a)
+			err = r.patch(a)
 		}
 		if err != nil {
 			return fmt.Errorf("%s:%d: %w", p.Path, a.Line, err)
 		}
 	}
 	return nil
+}
+
+func (r *tutorialRun) continues(ctx context.Context, a TutorialAction, seen map[string]bool) error {
+	if r.Site == nil {
+		return errors.New("tutorial-continues needs the site's pages")
+	}
+	q, ok := r.Site.Pages[a.Path]
+	if !ok {
+		return fmt.Errorf("tutorial-continues: no page %s", a.Path)
+	}
+	if seen[q.Path] {
+		return fmt.Errorf("tutorial-continues: %s is already being replayed", q.Path)
+	}
+	acts, err := TutorialActions(q)
+	if err != nil {
+		return err
+	}
+	r.logf("  -- replaying %s first", q.Path)
+	seen[q.Path] = true
+	defer delete(seen, q.Path)
+	return r.replay(ctx, q, acts, seen)
+}
+
+func (r *TutorialRunner) hasDocker(ctx context.Context) bool {
+	if r.docker == nil {
+		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		ok := exec.CommandContext(ctx, "docker", "info").Run() == nil
+		r.docker = &ok
+	}
+	return *r.docker
 }
 
 func (r *tutorialRun) logf(format string, args ...any) {
@@ -410,7 +477,7 @@ func (r *tutorialRun) command(ctx context.Context, line string) error {
 				words[i] = w
 			}
 		}
-		words = append(words, "-sS")
+		words = append(words, "-sS", "--fail-with-body")
 	}
 	r.logf("  $ %s", line)
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)

@@ -33,7 +33,21 @@ func TestTutorialActions(t *testing.T) {
 		t.Errorf("actions:\n got %#v\nwant %#v", got, want)
 	}
 
+	more, err := TutorialActions(&Page{Path: "u.md", Src: []byte("<!-- tutorial-continues tutorial.md -->\n\n```sh\nnot a step\n```\n\n<!-- tutorial-step needs=docker -->\n```sh\ndocker build .\n```\n")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantMore := []TutorialAction{
+		{Kind: "continues", Line: 1, Path: "tutorial.md"},
+		{Kind: "step", Line: 7, Needs: "docker", Lines: []string{"docker build ."}},
+	}
+	if !reflect.DeepEqual(more, wantMore) {
+		t.Errorf("actions:\n got %#v\nwant %#v", more, wantMore)
+	}
+
 	for _, bad := range []string{
+		"<!-- tutorial-step needs=java -->\n```sh\nx\n```\n",
+		"<!-- tutorial-continues -->\n",
 		"<!-- tutorial-step -->\n\ntext\n",
 		"<!-- tutorial-file a.go -->\n\ntext\n",
 		"<!-- tutorial-patch a.go\n<<<<\nx\n-->\n",
@@ -103,13 +117,14 @@ func TestTutorials(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range loadSite(t).Tutorials() {
+	site := loadSite(t)
+	for _, p := range site.Tutorials() {
 		if !strings.Contains(p.Path, only) {
 			continue
 		}
 		t.Run(p.Path, func(t *testing.T) {
 			var log strings.Builder
-			r := &TutorialRunner{Root: root, CLI: cli, Log: &log}
+			r := &TutorialRunner{Root: root, CLI: cli, Log: &log, Site: site}
 			if err := r.Run(context.Background(), p, t.TempDir()); err != nil {
 				t.Fatalf("%v\n\nlog:\n%s", err, log.String())
 			}

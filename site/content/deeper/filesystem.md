@@ -31,6 +31,17 @@ Files on the `public` disk are meant to be reachable from the web. Link `public/
 go run ./cmd/app storage:link
 ```
 
+That link is for a web server or reverse proxy in front of the application: the Go server does not serve `public/` itself ([Static files](../getting-started/serving.md#static-files)). To have the application serve the public disk, turn `serve` on for it. Its route then answers `/storage/{path}` without a signature, because the disk's visibility is public. In a fresh application that path belongs to the private `local` disk, whose `serve` is on for [temporary URLs](#downloads-and-temporary-urls), so give one of the two another `url`, or turn `serve` off on `local`:
+
+```go ignore
+	if err := r.Set("filesystems.disks.public.serve", true); err != nil {
+		return err
+	}
+	return r.Set("filesystems.disks.local.serve", false)
+```
+
+The [file uploads tutorial](../tutorials/file-uploads.md) does this.
+
 ## Using disks
 
 `app.Storage()` returns the manager; `Disk()` returns the default disk, `Disk("public")` a named one.

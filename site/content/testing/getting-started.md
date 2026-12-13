@@ -153,7 +153,8 @@ Requests, `app.Context()` and console commands carry their application, so code 
 
 | Process-wide state | Consequence |
 |---|---|
-| The default application (`foundation.Default()`) and the default managers behind package functions called without an application context | The latest test application replaces them until its test ends. Code that uses `context.Background()` instead of the request's context reads whichever application booted last |
+| The default application (`foundation.Default()`) and the default managers behind package functions called without an application context | The latest test application replaces them until its test ends. Code that uses `context.Background()` instead of the request's context reads whichever application booted last. Strata models and seeders use the database of the application in their context |
+| Strata's settings: the encrypter of `Encrypted` casts and the time zone | Process-wide: the application that booted last sets them. Tests in parallel that need different keys or time zones must run one at a time |
 | The package-level fakes: `events.Fake(t, nil)`, `mail.Fake(t, nil)`, `client.Fake(t, ...)`, `process.Fake(t, ...)`, `support.FakeSleep(t)`, `chrono.SetDefault(t, clock)` | Not for parallel tests; use the `gtest.Fake*` functions, which act on one application |
 | `str.FreezeUUIDs` | Process-wide; `app.FreezeUUIDs()` and `app.FreezeULIDs()` freeze them for one application only |
 | A database on a server | Shared by every test in the process; see [Database](database.md) |

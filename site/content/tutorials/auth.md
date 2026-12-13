@@ -893,6 +893,7 @@ An ability without arguments works the same way. In `resources/views/layouts/app
 -->
 ```html
 <nav class="topbar">
+@auth
 <a class="brand" href="{{ route("dashboard") }}">{{ config("app.name") }}</a>
 <a href="{{ route("dashboard") }}" @class(["active" => routeIs(w, "dashboard")])>Dashboard</a>
 <a href="{{ route("members.index") }}" @class(["active" => routeIs(w, "members.index")])>Members</a>
@@ -902,7 +903,7 @@ An ability without arguments works the same way. In `resources/views/layouts/app
 <span class="spacer"></span>
 ```
 
-Every signed-in user sees "Members"; only administrators see "Users". `@cannot` and `@canany` are the other forms; see [checks in views](../security/authorization.md#checks-in-views). Hiding the link is a convenience, not protection: the middleware and the policy still decide, and the tests below check them, not the link alone.
+The links are inside the layout's `@auth` block, which guests do not see: they get "Log in" and "Register" instead. Every signed-in user sees "Members"; only administrators see "Users". `@cannot` and `@canany` are the other forms; see [checks in views](../security/authorization.md#checks-in-views). Hiding the link is a convenience, not protection: the middleware and the policy still decide, and the tests below check them, not the link alone.
 
 Compile the views and build:
 
