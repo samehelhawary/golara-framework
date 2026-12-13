@@ -62,6 +62,7 @@ deeper/rate-limiting.md
 deeper/scheduling.md
 ## Security
 security/authentication.md
+security/api-tokens.md
 security/passwords.md
 security/verification.md
 security/authorization.md
