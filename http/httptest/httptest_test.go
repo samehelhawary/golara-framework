@@ -65,6 +65,25 @@ func TestAssertionFailures(t *testing.T) {
 	}
 }
 
+// TestSharedAssertionNames checks the names this response shares with the
+// testing package's response: AssertOk and AssertJSONPath.
+func TestSharedAssertionNames(t *testing.T) {
+	Call(t, handler, JSONRequest("POST", "/json", map[string]string{"name": "Sameh"})).
+		AssertStatus(201).
+		AssertJSONPath("user.name", "Sameh").
+		AssertJSONPath("user.age", func(v any) bool { return v.(float64) > 18 })
+	Call(t, handler, NewRequest("GET", "/?name=sam", nil)).AssertOk()
+
+	ft := &fakeT{TB: t}
+	Serve(ft, http.StdHandler(handler, nil), JSONRequest("POST", "/json", nil)).
+		AssertOk().
+		AssertJSONPath("user.age", func(v any) bool { return v.(float64) > 40 }).
+		AssertJSONPath("user.missing", 1)
+	if len(ft.failed) != 3 {
+		t.Errorf("failures = %d, want 3: %v", len(ft.failed), ft.failed)
+	}
+}
+
 func TestPanicsOnBadInput(t *testing.T) {
 	for name, fn := range map[string]func(){
 		"body type": func() { NewRequest("GET", "/", 42) },

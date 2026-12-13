@@ -424,14 +424,14 @@ if err := show(c); err != nil || w.Body.String() != "post 7" {
 }
 ```
 
-`htest.Call(t, handler, request)` runs one handler and records the response; `htest.Serve` does the same for a standard `net/http` handler, such as a router. The recorded response has a small set of assertions of its own: `AssertStatus`, `AssertOK`, `AssertSee`, `AssertDontSee`, `AssertHeader(key, value)` and `AssertJSON(path, want)`.
+`htest.Call(t, handler, request)` runs one handler and records the response; `htest.Serve` does the same for a standard `net/http` handler, such as a router. The recorded response has a small set of assertions, named and called as on the `gtest` response: `AssertStatus`, `AssertOk`, `AssertSee`, `AssertDontSee`, `AssertHeader(key, value)` and `AssertJSONPath(path, want)`, where `want` is a value or a `func(v any) bool`. Its older names `AssertOK` and `AssertJSON(path, want)` still work; use `AssertJSONPath`, because `AssertJSON` on the `gtest` response matches a whole document instead.
 
 ```go
 ping := func(c *http.Ctx) error { return c.JSON(200, map[string]any{"pong": true}) }
 
 htest.Call(t, ping, htest.JSONRequest("POST", "/ping", map[string]any{"n": 1})).
-	AssertOK().
-	AssertJSON("pong", true)
+	AssertOk().
+	AssertJSONPath("pong", true)
 ```
 
 | Function | Builds |

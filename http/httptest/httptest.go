@@ -117,6 +117,13 @@ func (r *Response) AssertOK() *Response {
 	return r.AssertStatus(stdhttp.StatusOK)
 }
 
+// AssertOk asserts a 200 status. It is AssertOK spelled as the testing
+// package spells it, so the same chain works on both responses.
+func (r *Response) AssertOk() *Response {
+	r.t.Helper()
+	return r.AssertStatus(stdhttp.StatusOK)
+}
+
 // AssertHeader fails the test unless header key has value.
 func (r *Response) AssertHeader(key, value string) *Response {
 	r.t.Helper()
@@ -159,12 +166,29 @@ func (r *Response) JSON() any {
 }
 
 // AssertJSON fails the test unless the JSON value at the dotted path equals
-// want. Numbers decode as float64, so compare with float64 or int.
+// want. It is AssertJSONPath under its first name; the testing package's
+// AssertJSON matches a whole document instead, so prefer AssertJSONPath in
+// code that uses both.
 func (r *Response) AssertJSON(path string, want any) *Response {
+	r.t.Helper()
+	return r.AssertJSONPath(path, want)
+}
+
+// AssertJSONPath fails the test unless the JSON value at the dotted path
+// equals want, or satisfies it when want is a func(v any) bool. Numbers
+// decode as float64, so compare with float64 or int. It has the name and
+// arguments of the testing package's AssertJSONPath.
+func (r *Response) AssertJSONPath(path string, want any) *Response {
 	r.t.Helper()
 	got, ok := arr.Get(r.JSON(), path)
 	if !ok {
 		r.t.Errorf("JSON path %q is missing; body: %s", path, r.Body.String())
+		return r
+	}
+	if fn, isFn := want.(func(v any) bool); isFn {
+		if !fn(got) {
+			r.t.Errorf("JSON %s = %v does not satisfy the check", path, got)
+		}
 		return r
 	}
 	if n, isInt := want.(int); isInt {
