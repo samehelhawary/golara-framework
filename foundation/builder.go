@@ -310,6 +310,7 @@ func (b *Builder) loadConfiguration(_ context.Context, a *App) error {
 			"env":               a.envName,
 			"debug":             e.Bool("APP_DEBUG", false),
 			"url":               e.String("APP_URL", "http://localhost"),
+			"asset_url":         e.String("ASSET_URL", ""),
 			"timezone":          e.String("APP_TIMEZONE", "UTC"),
 			"locale":            e.String("APP_LOCALE", "en"),
 			"fallback_locale":   e.String("APP_FALLBACK_LOCALE", "en"),
@@ -453,6 +454,10 @@ func (b *Builder) registerProviders(ctx context.Context, a *App) error {
 		return err
 	}
 	a.registerImages()
+	if err := a.registerTranslation(); err != nil {
+		return err
+	}
+	a.registerVite()
 	a.registerMail()
 	a.registerRedisLimiters()
 	a.registerSessionDrivers()

@@ -23,20 +23,21 @@ A layout asks for its entry points with `@vite`:
 
 With `npm run dev` running, this prints the dev server's client and the two entries from it. After `npm run build` it prints the stylesheet, the module script and the preloads of the chunks they import, read from `public/build/manifest.json`.
 
-Without any configuration the package looks in `public` under the working directory. Applications usually set the paths at boot.
+The application builds its Vite at boot; `app.Vite()` returns it. It reads the hot file and the manifest from the application's public directory and takes the base URL of built assets from `ASSET_URL` (`app.asset_url`). In production it does not look for the hot file.
 
 ## Configuration
 
-A `*vite.Vite` is built once from a `vite.Config` and made the default, for example in a service provider:
+To set other options, build a `*vite.Vite` from a `vite.Config` and make it the default in a service provider:
 
 ```go
 type ViteServiceProvider struct{}
 
 func (ViteServiceProvider) Register(ctx context.Context, app *foundation.App) error {
 	vite.SetDefault(vite.New(vite.Config{
-		PublicPath: app.PublicPath(),
-		AssetURL:   config.Get[string](app.Config(), "app.asset_url"),
-		NoHotFile:  app.IsProduction(),
+		PublicPath:     app.PublicPath(),
+		BuildDirectory: "dist",
+		AssetURL:       config.Get[string](app.Config(), "app.asset_url"),
+		NoHotFile:      app.IsProduction(),
 	}))
 	return nil
 }

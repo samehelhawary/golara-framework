@@ -41,6 +41,8 @@ import (
 	"github.com/samehelhawary/golara-framework/session"
 	"github.com/samehelhawary/golara-framework/support/chrono"
 	"github.com/samehelhawary/golara-framework/support/str"
+	"github.com/samehelhawary/golara-framework/translation"
+	"github.com/samehelhawary/golara-framework/vite"
 )
 
 // VersionOverride replaces, when it is set, the framework version reported
@@ -135,6 +137,8 @@ type App struct {
 	hash        *hash.Manager
 	storage     *filesystem.Manager
 	images      *image.Manager
+	translator  *translation.Translator
+	vite        *vite.Vite
 	broadcast   *broadcast.Manager
 	auth        *authServices
 
