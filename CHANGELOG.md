@@ -4,6 +4,16 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Documentation
+
+- New guides: mail, notifications, jobs and batches, model factories,
+  seeding, API resources, query scopes and soft deletes, model events,
+  localization, frontend assets, Redis, images, concurrency, helpers,
+  password reset and email verification. The authentication guide gains
+  Registration and Starter sections.
+
 ## v1.0.0 (2026-12-13)
 
 ### Upgrading to 1.0
