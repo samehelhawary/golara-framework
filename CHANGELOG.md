@@ -51,7 +51,14 @@ change the API.
   HTTP API (events, batch events, channels, users, terminate
   connections), a `ws:start` command, and optional Redis pub/sub across
   processes. The `pusher` broadcaster and pusher-js clients work against
-  it unchanged.
+  it unchanged. With scaling enabled, presence members and the HTTP API's
+  channel counts are shared through Redis (`RedisPresenceStore`,
+  `WithPresenceStore`): a user connected through several nodes is one
+  member, `member_added`/`member_removed` follow its first and last
+  connection cluster-wide, and `/channels`, `/channels/{name}` and
+  `/channels/{name}/users` answer for the whole cluster. Nodes keep a
+  heartbeat (`WithHeartbeat`, 10s with a 30s TTL); the members of a node
+  that died are removed by the others.
 - `contrib/mercure`: a Mercure broadcaster (driver `mercure`). It
   publishes to a Mercure hub with HS256 publisher JWTs and answers
   `/broadcasting/auth` with a subscriber JWT, set as the
