@@ -92,7 +92,7 @@ func statementSetup(stmts []string) func(ctx context.Context, conn driver.Conn) 
 // connection. Connectors use it for session settings.
 func ExecDriverConn(ctx context.Context, conn driver.Conn, query string) error {
 	if ex, ok := conn.(driver.ExecerContext); ok {
-		_, err := ex.ExecContext(ctx, query, nil)
+		_, err := ex.ExecContext(sqlContext(ctx), query, nil)
 		if !errors.Is(err, driver.ErrSkip) {
 			return err
 		}
@@ -102,7 +102,7 @@ func ExecDriverConn(ctx context.Context, conn driver.Conn, query string) error {
 		err  error
 	)
 	if p, ok := conn.(driver.ConnPrepareContext); ok {
-		stmt, err = p.PrepareContext(ctx, query)
+		stmt, err = p.PrepareContext(sqlContext(ctx), query)
 	} else {
 		stmt, err = conn.Prepare(query)
 	}
@@ -111,7 +111,7 @@ func ExecDriverConn(ctx context.Context, conn driver.Conn, query string) error {
 	}
 	defer stmt.Close()
 	if se, ok := stmt.(driver.StmtExecContext); ok {
-		_, err = se.ExecContext(ctx, nil)
+		_, err = se.ExecContext(sqlContext(ctx), nil)
 		return err
 	}
 	_, err = stmt.Exec(nil) //nolint:staticcheck // fallback for drivers without StmtExecContext
@@ -125,7 +125,7 @@ func queryDriverString(ctx context.Context, conn driver.Conn, query string) (str
 	if !ok {
 		return "", fmt.Errorf("database: driver connection cannot run queries")
 	}
-	rows, err := q.QueryContext(ctx, query, nil)
+	rows, err := q.QueryContext(sqlContext(ctx), query, nil)
 	if err != nil {
 		return "", err
 	}

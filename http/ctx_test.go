@@ -313,3 +313,17 @@ func TestFromContext(t *testing.T) {
 		t.Error("FromContext should be nil for a context that does not come from a Ctx")
 	}
 }
+
+// The database layer hands database/sql a request's own context, through
+// Ctx.Context, because the Ctx is pooled and reset when the request ends.
+func TestCtxContextIsTheRequestContext(t *testing.T) {
+	type key struct{}
+	r := stdhttptest.NewRequest("GET", "/", nil)
+	r = r.WithContext(context.WithValue(r.Context(), key{}, "v"))
+	c := acquireCtx(newRecorder(), r)
+	got := c.Context()
+	releaseCtx(c)
+	if got != r.Context() || got.Value(key{}) != "v" {
+		t.Error("Ctx.Context is not the request's context")
+	}
+}

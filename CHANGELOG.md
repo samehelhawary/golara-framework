@@ -28,6 +28,11 @@ change the API.
   fails with "no such column". Raw SQL must quote strings with single
   quotes; the connection option `double_quoted_strings: true` restores
   the old reading.
+- A query run with the request's `*http.Ctx` as its context raced with
+  the end of the request: database/sql watches a query's rows and a
+  transaction in a goroutine that can run after the pooled Ctx was
+  reset (found by the race detector). The database layer now hands
+  database/sql the request's own context.
 - Katana rejected one-letter component tags such as `<x-a>` as
   malformed namespaced names.
 - `filesystem.Fake(t, m, disk)` gives each call a temporary directory of
