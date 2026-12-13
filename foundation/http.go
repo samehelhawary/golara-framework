@@ -6,13 +6,17 @@ import (
 	"fmt"
 	stdlog "log"
 	"log/slog"
+	"maps"
 	"net"
 	stdhttp "net/http"
 	"os"
 	"os/signal"
+	"slices"
+	"strconv"
 	"syscall"
 	"time"
 
+	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/database"
 
 	"github.com/samehelhawary/golara-framework/errors"
@@ -81,7 +85,70 @@ func (a *App) renderError(c *http.Ctx, err error) {
 	if c.W.Written() {
 		return
 	}
-	http.RenderError(c, a.handler, err, http.RenderOptions{Debug: a.debug, View: a.errorView})
+	opts := http.RenderOptions{Debug: a.debug, View: a.errorView}
+	if a.debug {
+		a.debugPageOptions(&opts)
+	}
+	http.RenderError(c, a.handler, err, opts)
+}
+
+// maxDebugQueries caps the logged queries the debug page lists per
+// connection.
+const maxDebugQueries = 100
+
+// debugPageOptions fills in what the debug page shows besides the error and
+// the request: the application, the app.editor setting, the authenticated
+// user when the request already loaded one, and the query log of the
+// connections that have it enabled.
+func (a *App) debugPageOptions(o *http.RenderOptions) {
+	o.AppName = config.Get[string](a.config, "app.name")
+	o.Environment = a.envName
+	o.Version = FrameworkVersion()
+	o.Editor = config.Get[string](a.config, "app.editor")
+	if m := a.Auth(); m != nil {
+		o.User = func(c *http.Ctx) string {
+			if !m.HasResolvedGuards(c) {
+				return ""
+			}
+			g, err := m.Guard(c)
+			if err != nil || !g.HasUser() {
+				return ""
+			}
+			u, err := g.User()
+			if err != nil || u == nil {
+				return ""
+			}
+			return fmt.Sprint(u.AuthIdentifier())
+		}
+	}
+	if a.db != nil {
+		o.Queries = func(*http.Ctx) []http.DebugQuery {
+			conns := a.db.Connections()
+			names := slices.Sorted(maps.Keys(conns))
+			var out []http.DebugQuery
+			for _, name := range names {
+				conn := conns[name]
+				if !conn.LoggingQueries() {
+					continue
+				}
+				log := conn.QueryLog()
+				if len(log) > maxDebugQueries {
+					log = log[len(log)-maxDebugQueries:]
+				}
+				// redact_bindings keeps bound values (tokens, session ids) out
+				// of the page, as it keeps them out of query error messages.
+				redact, _ := strconv.ParseBool(fmt.Sprint(conn.Config().Options["redact_bindings"]))
+				for _, q := range log {
+					dq := http.DebugQuery{Connection: name, SQL: q.SQL, Bindings: q.Bindings, Time: q.Time}
+					if redact {
+						dq.Bindings = nil
+					}
+					out = append(out, dq)
+				}
+			}
+			return out
+		}
+	}
 }
 
 // ServeOptions configures App.Serve.

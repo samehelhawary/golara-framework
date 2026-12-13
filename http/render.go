@@ -114,6 +114,21 @@ type RenderOptions struct {
 	// hook for the template engine. It reports whether it rendered one; when
 	// nil or declining, the built-in minimal page is used.
 	View func(c *Ctx, status int, err error) (bool, error)
+
+	// AppName, Environment and Version (the framework version) are shown
+	// in the debug page's header.
+	AppName, Environment, Version string
+	// Editor turns the file:line of each frame on the debug page into a
+	// link that opens the file in an editor: a name ("vscode", "cursor",
+	// "zed", "goland", "idea", "sublime", "textmate", "emacs", "macvim",
+	// "nova", "atom", "netbeans") or a URL template with {file} and {line}
+	// placeholders. Empty (the default) shows no links.
+	Editor string
+	// User returns the authenticated user's identifier for the debug page,
+	// "" for none. It must not resolve a user the request has not loaded.
+	User func(c *Ctx) string
+	// Queries returns the SQL queries the debug page lists; nil lists none.
+	Queries func(c *Ctx) []DebugQuery
 }
 
 // RenderError renders err for the request, following the source framework's
@@ -189,7 +204,7 @@ func renderDefault(c *Ctx, h *errors.Handler, err error, o *RenderOptions) {
 		return
 	}
 	if !isHTTP && o.Debug {
-		_ = c.HTML(status, debugPage(c, err, status))
+		_ = c.HTML(status, debugPage(c, err, status, o))
 		return
 	}
 	if o.View != nil {
@@ -290,80 +305,6 @@ func minimalPage(status int, err error, isHTTP bool) string {
 	}
 	var buf bytes.Buffer
 	_ = minimalTmpl.Execute(&buf, map[string]any{"Title": msg, "Status": status, "Message": msg})
-	return buf.String()
-}
-
-var debugTmpl = template.Must(template.New("debug").Parse(`<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.Message}}</title>
-<style>
-body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f3f4f6;color:#111827}
-header{background:#fff;padding:2rem;border-bottom:1px solid #e5e7eb}
-.type{font-size:.875rem;color:#dc2626;font-family:ui-monospace,Menlo,Consolas,monospace}
-h1{margin:.5rem 0 0;font-size:1.5rem;font-weight:600;word-break:break-word}
-.meta{margin-top:.75rem;font-size:.875rem;color:#6b7280}
-section{background:#fff;margin:1.5rem 2rem;padding:1.25rem 1.5rem;border-radius:.5rem;box-shadow:0 1px 2px rgba(0,0,0,.06)}
-h2{margin:0 0 .75rem;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:#6b7280}
-pre{margin:0;font-size:.8125rem;line-height:1.5;overflow-x:auto;font-family:ui-monospace,Menlo,Consolas,monospace}
-table{border-collapse:collapse;font-size:.8125rem;width:100%}
-td{padding:.25rem .5rem;vertical-align:top;border-top:1px solid #f3f4f6;font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
-td:first-child{width:14rem;color:#6b7280}
-</style>
-</head>
-<body>
-<header>
-<div class="type">{{.Type}}</div>
-<h1>{{.Message}}</h1>
-<div class="meta">{{.Status}} · {{.Method}} {{.URL}}{{if .Route}} · route {{.Route}}{{end}}</div>
-</header>
-{{if .Chain}}<section><h2>Error chain</h2><table>{{range .Chain}}<tr><td>{{.Type}}</td><td>{{.Message}}</td></tr>{{end}}</table></section>{{end}}
-{{if .Stack}}<section><h2>Stack</h2><pre>{{.Stack}}</pre></section>{{end}}
-<section><h2>Request headers</h2><table>{{range .Headers}}<tr><td>{{.Name}}</td><td>{{.Value}}</td></tr>{{end}}</table></section>
-</body>
-</html>
-`))
-
-type debugRow struct{ Type, Message string }
-type headerRow struct{ Name, Value string }
-
-// redactedHeaders are never shown on the debug page.
-var redactedHeaders = []string{"Authorization", "Cookie", "Proxy-Authorization", "X-Csrf-Token", "X-Xsrf-Token"}
-
-func debugPage(c *Ctx, err error, status int) string {
-	var chain []debugRow
-	for e := errors.Unwrap(err); e != nil; e = errors.Unwrap(e) {
-		chain = append(chain, debugRow{Type: fmt.Sprintf("%T", e), Message: e.Error()})
-	}
-	var stack string
-	if pe, ok := errors.AsType[*errors.PanicError](err); ok {
-		stack = string(pe.Stack)
-	}
-	names := make([]string, 0, len(c.R.Header))
-	for k := range c.R.Header {
-		names = append(names, k)
-	}
-	slices.Sort(names)
-	headers := make([]headerRow, 0, len(names))
-	for _, k := range names {
-		v := strings.Join(c.R.Header[k], ", ")
-		if slices.Contains(redactedHeaders, k) {
-			v = "[redacted]"
-		}
-		headers = append(headers, headerRow{Name: k, Value: v})
-	}
-	route := ""
-	if r := c.Route(); r != nil {
-		route = r.Name()
-	}
-	var buf bytes.Buffer
-	_ = debugTmpl.Execute(&buf, map[string]any{
-		"Type": fmt.Sprintf("%T", err), "Message": err.Error(), "Status": status,
-		"Method": c.R.Method, "URL": c.R.URL.String(), "Route": route,
-		"Chain": chain, "Stack": stack, "Headers": headers,
-	})
 	return buf.String()
 }
 
