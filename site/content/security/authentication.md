@@ -91,6 +91,8 @@ func Routes(r *routing.Router) {
 
 A guest is redirected to the `login` route (or gets 401 for JSON requests). Change the target with `m.RedirectGuestsTo(...)` in the middleware configuration.
 
+To authenticate API clients with personal access tokens (several per user, with abilities and expiry dates), use the `contrib/apitokens` module described in [API tokens](api-tokens.md).
+
 ## Registration
 
 The framework has no registration endpoint of its own: creating a user is application code. A registration handler validates the input, hashes the password, creates the user, dispatches the `auth.Registered` event and logs the user in.
