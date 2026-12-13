@@ -120,7 +120,9 @@ func (meta *Meta[T]) stampInsert(ctx context.Context, m T, now any) error {
 }
 
 // insertRow returns m's columns for an insert: every column but the
-// ReadOnly ones, and the key when omitKey is set.
+// ReadOnly ones, and the key when omitKey is set. Times are converted to
+// the SetLocation zone, as query bindings are, so that SQLite, which
+// stores times as text, holds every time of a model in one zone.
 func (meta *Meta[T]) insertRow(m T, pk int, omitKey bool) query.Row {
 	ro := meta.readOnlyMask()
 	row := make(query.Row, 0, len(meta.Columns))
@@ -128,7 +130,7 @@ func (meta *Meta[T]) insertRow(m T, pk int, omitKey bool) query.Row {
 		if (ro != nil && ro[i]) || (omitKey && i == pk) {
 			continue
 		}
-		row = append(row, query.Pair{Column: c, Value: meta.Value(m, i)})
+		row = append(row, query.Pair{Column: c, Value: zoneBinding(meta.Value(m, i))})
 	}
 	return row
 }
