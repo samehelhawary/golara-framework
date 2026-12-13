@@ -353,6 +353,29 @@ func (r *Router) ResolveMiddleware(entries ...any) (http.Middleware, error) {
 	return func(next http.Handler) http.Handler { return compose(mws, next) }, nil
 }
 
+// routeHandler returns rt's handler, wrapped to record where it returns an
+// error when the router records error stacks (SetErrorStacks).
+func (r *Router) routeHandler(rt *Route) http.Handler {
+	if !r.errorStacks {
+		return rt.handler
+	}
+	return recordReturns(rt.handler)
+}
+
+// recordReturns wraps h so an error it returns is recorded for the debug
+// page with the handler and the stack of its caller. On a request that
+// succeeds, the wrapper costs one function call and no allocation.
+func recordReturns(h http.Handler) http.Handler {
+	pc := funcPC(h)
+	return func(c *http.Ctx) error {
+		err := h(c)
+		if err != nil {
+			httpKit.RecordReturn(c, err, pc)
+		}
+		return err
+	}
+}
+
 // compose wraps h with mws so mws[0] runs first.
 func compose(mws []http.Middleware, h http.Handler) http.Handler {
 	for i := len(mws) - 1; i >= 0; i-- {

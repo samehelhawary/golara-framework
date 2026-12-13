@@ -124,3 +124,16 @@ func FuzzRouterMatch(f *testing.F) {
 		}
 	})
 }
+
+// BenchmarkErrorStacks serves a request that succeeds with error stacks off
+// (production) and on (app.debug): recording where handlers return errors
+// must not add allocations to the success path.
+func BenchmarkErrorStacks(b *testing.B) {
+	for _, on := range []bool{false, true} {
+		b.Run("on="+strconv.FormatBool(on), func(b *testing.B) {
+			r := New(WithErrorStacks(on))
+			r.Middleware(passThrough).Get("/users/{user}", noop)
+			benchRouter(b, r, "GET", "/users/42")
+		})
+	}
+}

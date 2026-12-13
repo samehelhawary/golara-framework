@@ -34,6 +34,7 @@ type Router struct {
 	resources resourceConfig
 
 	errorHandler func(c *http.Ctx, err error)
+	errorStacks  bool
 	binders      map[string]binder
 	urlGen       atomic.Pointer[URLGenerator]
 
@@ -60,6 +61,13 @@ func WithErrorHandler(fn http.ErrorWriter) Option {
 	return func(r *Router) { r.errorHandler = fn }
 }
 
+// WithErrorStacks makes the router record, for the debug page, where a
+// route handler returned an error: the handler and the stack of the
+// middleware and router that received the error. See SetErrorStacks.
+func WithErrorStacks(on bool) Option {
+	return func(r *Router) { r.errorStacks = on }
+}
+
 // New returns an empty router with the default middleware priority list.
 func New(opts ...Option) *Router {
 	r := &Router{
@@ -80,6 +88,18 @@ func New(opts ...Option) *Router {
 func (r *Router) SetErrorHandler(fn http.ErrorWriter) {
 	r.mustNotBeCompiled()
 	r.errorHandler = fn
+}
+
+// SetErrorStacks turns on or off the recording of where route handlers
+// return errors, which the debug page shows under "Returned to the
+// framework at". The application turns it on when app.debug is set. It
+// must be called before Compile; when off (the default) the handlers run
+// unwrapped, and when on the success path is unchanged except for one
+// extra function call: the stack is captured only when a handler returns
+// an error.
+func (r *Router) SetErrorStacks(on bool) {
+	r.mustNotBeCompiled()
+	r.errorStacks = on
 }
 
 func (r *Router) mustNotBeCompiled() {

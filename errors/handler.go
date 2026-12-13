@@ -330,8 +330,10 @@ func sameValue(a, b error) (same bool) {
 	return a == b //nolint:errorlint // identity of the value is the point, not error matching
 }
 
+// typeName returns the type of err for reports, ignoring the *StackError
+// annotations WithStack adds.
 func typeName(err error) string {
-	return fmt.Sprintf("%T", err)
+	return fmt.Sprintf("%T", withoutStack(err))
 }
 
 // MapError applies the Map callbacks to err, as Report and rendering do.

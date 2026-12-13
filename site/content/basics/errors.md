@@ -9,7 +9,7 @@ func (e *PaymentDeclinedError) Error() string { return e.Reason }
 
 A handler that fails returns an `error`. The application's error handler, `*errors.Handler`, decides whether to **report** it (log it) and how to **render** it (an HTTP response). Panics in handlers are recovered and handled the same way.
 
-Import Golara's `errors` package in place of the standard one: it re-exports `New`, `Is`, `As`, `Join`, `Errorf` and `Unwrap`, and adds HTTP errors.
+Import Golara's `errors` package in place of the standard one: it re-exports `New`, `Is`, `As`, `Join`, `Errorf` and `Unwrap`, and adds HTTP errors and `WithStack`, which records where an error was created (see [the debug page](#the-debug-page)).
 
 ## HTTP errors
 
@@ -45,15 +45,33 @@ An error with an HTTP status shows its message. Any other error is a 500 with th
 
 With `APP_DEBUG=true`, an HTML request whose error has no HTTP status gets the debug page instead of "Server Error". It is one self-contained page (no external assets, light and dark themes) with three tabs:
 
-- **Stack**: the error's Go type, message and status, the request method and URL, the Go, application and framework versions; the error chain (every error reached through `Unwrap() error` and `Unwrap() []error`, indented by depth); and the stack frames, each with its function, `file:line` and the source around the line (eight lines either side, the line highlighted). Application frames are expanded; framework, standard library and dependency frames are collapsed.
+- **Stack**: the error's Go type, message and status, the request method and URL, the Go, application and framework versions; the error chain (every error reached through `Unwrap() error` and `Unwrap() []error`, indented by depth); and the stacks described below, each frame with its function, `file:line` and the source around the line (eight lines either side, the line highlighted). Application frames are expanded; framework, standard library and dependency frames are collapsed.
 - **Request**: the headers, the query string, the body fields when the request already parsed its body (the page never reads an unread body), the route name, pattern and parameters, and the identifier of the authenticated user when the request already loaded one.
 - **Context**: the application name and environment, the Go runtime (version, OS and architecture, CPUs, goroutines), and the query log of every database connection that has it enabled (`conn.EnableQueryLog()`). That log belongs to the connection, not to the request: flush it in a middleware to see one request's queries. Connections with `redact_bindings` on show the SQL without the bound values.
 
-A **Copy as Markdown** button copies a text report (the error, its chain and the top frames) for an issue or a chat.
+A **Copy as Markdown** button copies a text report (the error, its chain and the top frames of each stack) for an issue or a chat.
 
 Sensitive values are masked as `[redacted]`: the `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-CSRF-Token` and `X-XSRF-Token` headers, and every header, query parameter or body field whose name contains `token`, `secret`, `password` or `key`. The page shows no configuration and no environment variables.
 
-Go errors carry no stack trace, so frames are shown for recovered panics (the stack is captured where the kernel recovers them, and the frames above the panic are dropped) and for errors that record their own: an error type with a `Callers() []uintptr` method, filled from `runtime.Callers`, is shown with those frames.
+Go errors carry no stack trace, so the page shows the stacks the framework can know:
+
+- **Stack** is where the error came from. For a recovered panic it is the stack captured where the kernel recovered it (the frames above the panic are dropped). For an error wrapped with `errors.WithStack`, or of a type with a `Callers() []uintptr` method filled from `runtime.Callers`, it is the frames recorded there. A plain `return fmt.Errorf(...)` has none.
+- **Returned to the framework at** is where a route handler handed the error back. The first frame is the handler, marked "returned the error" and always expanded. It is shown at its declaration, because Go keeps no record of the line that returned. The route's middleware, the router and the kernel follow. With `app.debug` on, the router wraps each route handler to record this when it returns an error. With debug off the handlers run unwrapped and nothing is recorded, so production requests pay nothing. When the router did not record the error (a middleware returned it, or it was rendered outside the router), the section shows the stack where it reached the error renderer. Panics do not get this section.
+
+To see where an error was created, wrap it with `errors.WithStack` there:
+
+```go
+func chargeCard(amount int) error {
+	if amount <= 0 {
+		return errors.WithStack(fmt.Errorf("charge %d: invalid amount", amount))
+	}
+	return nil
+}
+```
+
+`errors.WithStack` records its caller's stack and changes nothing else. The message is the same. `errors.Is`, `errors.As` and `errors.AsType` see through it. The error handler's type rules (`DontReport`, `Report`, `Level`, `Map`, `ThrottleUsing`) match the wrapped error, and the logged `error_type` and the debug JSON `exception` name the wrapped type. It returns nil for a nil error, and the error unchanged when it already carries a stack, so wrapping again on the way up keeps the deepest origin. The error chain marks the wrapped error "with stack" instead of listing the wrapper (`*errors.StackError`). With debug on, a JSON error response's `trace` lists the recorded frames, one `function file:line` per entry.
+
+An error type can also record its own stack:
 
 ```go
 type TracedError struct {

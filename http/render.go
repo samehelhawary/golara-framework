@@ -3,13 +3,13 @@ package http
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"html/template"
 	stdhttp "net/http"
 	"slices"
 	"strings"
 
 	"github.com/samehelhawary/golara-framework/errors"
+	"github.com/samehelhawary/golara-framework/http/internal/debugpage"
 )
 
 // Renderer is implemented by errors that render their own response, the
@@ -153,6 +153,13 @@ func RenderError(c *Ctx, h *errors.Handler, err error, o RenderOptions) {
 		err = h.MapError(err)
 		c.Set(errorHandlerKey{}, h)
 	}
+	if o.Debug && !ownStack(err) && returnedAtFor(c, err) == nil {
+		// The router did not record where the error was returned (it was
+		// not a route handler's, or the router does not capture stacks):
+		// record where it reached the renderer. Skip runtime.Callers,
+		// captureReturn and RenderError.
+		captureReturn(c, err, 0, 3, true)
+	}
 	render := func() error { return renderError(c, h, err, &o) }
 	if h != nil {
 		if respond := h.Responder(); respond != nil {
@@ -244,18 +251,26 @@ func errorJSON(err error, isHTTP, debug bool) map[string]any {
 	}
 	out := map[string]any{
 		"message":   err.Error(),
-		"exception": fmt.Sprintf("%T", err),
+		"exception": errorType(err),
 		"trace":     traceLines(err),
 	}
 	return out
 }
 
-// traceLines returns the stack of a recovered panic, one frame per entry,
-// or an empty list: Go errors carry no stack of their own.
+// traceLines returns the stack of a recovered panic, one line per entry,
+// or the frames an error recorded (errors.WithStack, a Callers method),
+// one "function file:line" per entry, or an empty list: Go errors carry no
+// stack of their own.
 func traceLines(err error) []string {
 	pe, ok := errors.AsType[*errors.PanicError](err)
 	if !ok || len(pe.Stack) == 0 {
-		return []string{}
+		lines := []string{}
+		if ce, ok := errors.AsType[callersError](err); ok {
+			for _, f := range debugpage.CallerFrames(ce.Callers()) {
+				lines = append(lines, f.Func+" "+f.Location())
+			}
+		}
+		return lines
 	}
 	lines := strings.Split(strings.TrimSpace(string(pe.Stack)), "\n")
 	return slices.DeleteFunc(lines, func(s string) bool { return strings.TrimSpace(s) == "" })

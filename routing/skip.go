@@ -175,7 +175,7 @@ func (r *Router) chainFor(rt *Route, s *MiddlewareSkip) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	h := compose(mws, rt.handler)
+	h := compose(mws, r.routeHandler(rt))
 	if r.skip.routes == nil {
 		r.skip.routes = map[routeSkip]http.Handler{}
 	}

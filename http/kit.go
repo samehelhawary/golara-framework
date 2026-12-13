@@ -17,5 +17,6 @@ func init() {
 		SetCookieEncoder: (*Ctx).setCookieEncoder,
 		SetCookieDecoder: (*Ctx).setCookieDecoder,
 		Finish:           finish,
+		RecordReturn:     recordReturn,
 	})
 }

@@ -493,6 +493,9 @@ func (b *Builder) loadRoutes(_ context.Context, a *App) error {
 	for _, fn := range b.routing {
 		fn(a.router)
 	}
+	// With app.debug, the debug page shows where a handler returned its
+	// error; in production the handlers run unwrapped.
+	a.router.SetErrorStacks(a.debug)
 	if err := a.router.Compile(); err != nil {
 		return fmt.Errorf("foundation: routes: %w", err)
 	}

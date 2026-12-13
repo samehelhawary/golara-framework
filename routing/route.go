@@ -321,15 +321,23 @@ func stripBindingFields(uri string) (string, map[string]string) {
 	return b.String(), fields
 }
 
-// funcName returns the name of a function value, for route listings. It
-// reads the code pointer from fmt's %p formatting, so no reflection is needed
-// here.
-func funcName(f any) string {
+// funcPC returns the code pointer of a function value, 0 when it has none.
+// It reads it from fmt's %p formatting, so no reflection is needed here.
+func funcPC(f any) uintptr {
 	pc, err := strconv.ParseUint(strings.TrimPrefix(fmt.Sprintf("%p", f), "0x"), 16, 64)
-	if err != nil || pc == 0 {
+	if err != nil {
+		return 0
+	}
+	return uintptr(pc)
+}
+
+// funcName returns the name of a function value, for route listings.
+func funcName(f any) string {
+	pc := funcPC(f)
+	if pc == 0 {
 		return "Closure"
 	}
-	fn := runtime.FuncForPC(uintptr(pc))
+	fn := runtime.FuncForPC(pc)
 	if fn == nil {
 		return "Closure"
 	}
