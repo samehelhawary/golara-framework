@@ -35,6 +35,10 @@ type conn struct {
 	// guarded by app.mu.
 	channels map[string]string
 	user     string
+
+	// node is the ID the connection's subscriptions are recorded under
+	// in the PresenceStore.
+	node string
 }
 
 // newSocketID returns a socket ID in the protocol's "digits.digits" form.
@@ -157,11 +161,13 @@ func (c *conn) handle(ctx context.Context, data []byte) {
 		c.enqueue(encodeFrame(frame{Event: "pusher:pong", Data: jsonString("{}")}))
 	case "pusher:pong":
 	case "pusher:subscribe":
-		c.subscribe(in.Data)
+		c.subscribe(ctx, in.Data)
 	case "pusher:unsubscribe":
 		var d subscribeData
 		_ = json.Unmarshal(in.Data, &d)
-		c.app.leave(c, d.Channel)
+		if user, ok := c.app.leave(c, d.Channel); ok && c.srv.store != nil {
+			c.srv.leaveShared(ctx, c.node, c.app.ID, d.Channel, user)
+		}
 	case "pusher:signin":
 		c.signin(in.Data)
 	default:
@@ -174,7 +180,7 @@ func (c *conn) handle(ctx context.Context, data []byte) {
 }
 
 // subscribe joins a channel after checking its authorization.
-func (c *conn) subscribe(raw json.RawMessage) {
+func (c *conn) subscribe(ctx context.Context, raw json.RawMessage) {
 	var d subscribeData
 	if err := json.Unmarshal(raw, &d); err != nil || !validChannel(d.Channel) {
 		c.enqueue(errorFrame(CodeUnauthorized, "Invalid channel name"))
@@ -214,6 +220,13 @@ func (c *conn) subscribe(raw json.RawMessage) {
 	data := jsonString("{}")
 	if snap != nil {
 		data = jsonOf(snap)
+	}
+	if c.srv.store != nil {
+		// The store has the cluster's members; events of the channel may
+		// reach the client before subscription_succeeded meanwhile.
+		if data, ok = c.srv.joinShared(ctx, c, d.Channel, user, info); !ok {
+			return
+		}
 	}
 	c.enqueue(encodeFrame(frame{Event: "pusher_internal:subscription_succeeded", Channel: d.Channel, Data: data}))
 }

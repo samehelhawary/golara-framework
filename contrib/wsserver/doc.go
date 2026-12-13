@@ -23,9 +23,10 @@
 //	...
 //	err = srv.Run(ctx) // or mount srv.Handler()
 //
-// Several processes share events through a PubSub (RedisPubSub); the
-// presence members and the channel counts of the HTTP API stay per
-// process.
+// Several processes share events through a PubSub (RedisPubSub), and
+// the presence members and the channel counts of the HTTP API through a
+// PresenceStore (RedisPresenceStore), where each process keeps a
+// heartbeat so that the members of a process that died are removed.
 //
 // It is a separate Go module, so applications that do not use it do not
 // build it.

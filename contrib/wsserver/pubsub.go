@@ -90,9 +90,18 @@ func (s *Server) apply(env envelope) {
 }
 
 // Subscribe receives the envelopes the other processes publish, until
-// ctx is done, resubscribing after a failure. Run calls it; call it when
-// serving Handler yourself with a PubSub.
+// ctx is done, resubscribing after a failure. With a PresenceStore it
+// also renews the node's heartbeat and removes dead nodes. Run calls it;
+// call it when serving Handler yourself with a PubSub or a
+// PresenceStore.
 func (s *Server) Subscribe(ctx context.Context) error {
+	if s.store != nil {
+		if s.pubsub == nil {
+			s.maintain(ctx)
+			return ctx.Err()
+		}
+		go s.maintain(ctx)
+	}
 	if s.pubsub == nil {
 		return nil
 	}

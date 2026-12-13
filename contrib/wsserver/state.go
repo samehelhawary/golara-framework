@@ -12,6 +12,11 @@ import (
 type appState struct {
 	App
 
+	// shared is set when a PresenceStore keeps the presence members:
+	// the server then announces member_added and member_removed itself,
+	// and join returns no snapshot.
+	shared bool
+
 	mu       sync.RWMutex
 	conns    map[string]*conn
 	channels map[string]*channelState
@@ -42,18 +47,25 @@ func (a *appState) addConn(c *conn) bool {
 	if a.MaxConnections > 0 && len(a.conns) >= a.MaxConnections {
 		return false
 	}
+	// Read under a.mu: a restart that changes the node ID closes the
+	// connections registered before, and this one sees the new ID.
+	c.node = c.srv.presenceNode()
 	a.conns[c.id] = c
 	return true
 }
 
-// removeConn leaves every channel of c and forgets it.
-func (a *appState) removeConn(c *conn) {
+// removeConn leaves every channel of c and forgets it. It returns the
+// channels c had joined, with the presence user IDs.
+func (a *appState) removeConn(c *conn) map[string]string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	for name := range c.channels {
+	left := make(map[string]string, len(c.channels))
+	for name, user := range c.channels {
+		left[name] = user
 		a.leaveLocked(c, name)
 	}
 	delete(a.conns, c.id)
+	return left
 }
 
 // presenceSnapshot is the data of a presence subscription_succeeded.
@@ -68,7 +80,8 @@ type presenceSnapshot struct {
 // join subscribes c to a channel. For a presence channel, user and info
 // identify the member: the other subscribers hear member_added when the
 // user had no connection there yet. It returns the presence members
-// (nil for other channels) and false when c was already subscribed.
+// (nil for other channels, and when the application is shared) and false
+// when c was already subscribed.
 func (a *appState) join(c *conn, name, user string, info json.RawMessage) (*presenceSnapshot, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -85,6 +98,13 @@ func (a *appState) join(c *conn, name, user string, info json.RawMessage) (*pres
 	if kindOf(name) != presence {
 		return nil, true
 	}
+	return a.addMemberLocked(c, ch, name, user, info), true
+}
+
+// addMemberLocked counts a connection of a presence member and, unless
+// the application is shared, announces a new member and returns the
+// members.
+func (a *appState) addMemberLocked(c *conn, ch *channelState, name, user string, info json.RawMessage) *presenceSnapshot {
 	if ch.members == nil {
 		ch.members = map[string]*member{}
 	}
@@ -92,6 +112,12 @@ func (a *appState) join(c *conn, name, user string, info json.RawMessage) (*pres
 	if m == nil {
 		m = &member{info: info}
 		ch.members[user] = m
+	}
+	m.count++
+	if a.shared {
+		return nil
+	}
+	if m.count == 1 {
 		added := encodeFrame(frame{Event: "pusher_internal:member_added", Channel: name,
 			Data: jsonOf(struct {
 				UserID   string          `json:"user_id"`
@@ -103,27 +129,34 @@ func (a *appState) join(c *conn, name, user string, info json.RawMessage) (*pres
 			}
 		}
 	}
-	m.count++
-	snap := &presenceSnapshot{}
-	snap.Presence.Hash = make(map[string]json.RawMessage, len(ch.members))
+	members := make(map[string]json.RawMessage, len(ch.members))
 	for id, m := range ch.members {
-		snap.Presence.IDs = append(snap.Presence.IDs, id)
-		info := m.info
-		if len(info) == 0 {
-			info = json.RawMessage("null")
-		}
-		snap.Presence.Hash[id] = info
+		members[id] = m.info
 	}
-	slices.Sort(snap.Presence.IDs)
-	snap.Presence.Count = len(ch.members)
-	return snap, true
+	return snapshotOf(members)
 }
 
-// leave unsubscribes c from a channel.
-func (a *appState) leave(c *conn, name string) {
+// snapshotOf is the presence data of members: user ID to user_info.
+func snapshotOf(members map[string]json.RawMessage) *presenceSnapshot {
+	snap := &presenceSnapshot{}
+	snap.Presence.Hash = make(map[string]json.RawMessage, len(members))
+	for id, info := range members {
+		snap.Presence.IDs = append(snap.Presence.IDs, id)
+		snap.Presence.Hash[id] = orNull(info)
+	}
+	slices.Sort(snap.Presence.IDs)
+	snap.Presence.Count = len(members)
+	return snap
+}
+
+// leave unsubscribes c from a channel. It returns the presence user ID
+// c had joined as, and false when c was not subscribed.
+func (a *appState) leave(c *conn, name string) (string, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	user, ok := c.channels[name]
 	a.leaveLocked(c, name)
+	return user, ok
 }
 
 func (a *appState) leaveLocked(c *conn, name string) {
@@ -141,6 +174,8 @@ func (a *appState) leaveLocked(c *conn, name string) {
 		m.count--
 		if m.count <= 0 {
 			delete(ch.members, user)
+		}
+		if m.count <= 0 && !a.shared {
 			removed := encodeFrame(frame{Event: "pusher_internal:member_removed", Channel: name,
 				Data: jsonOf(struct {
 					UserID string `json:"user_id"`

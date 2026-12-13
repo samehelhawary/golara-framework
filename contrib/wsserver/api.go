@@ -177,7 +177,11 @@ func (s *Server) postEvent(r *http.Request, a *appState, body []byte) (any, erro
 	if e.Info == "" {
 		return struct{}{}, nil
 	}
-	return map[string]any{"channels": a.attributes(channels, e.Info)}, nil
+	attrs, err := s.attributes(r, a, channels, e.Info)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"channels": attrs}, nil
 }
 
 func (s *Server) postBatch(r *http.Request, a *appState, body []byte) (any, error) {
@@ -209,7 +213,11 @@ func (s *Server) postBatch(r *http.Request, a *appState, body []byte) (any, erro
 	for i, e := range b.Batch {
 		out[i] = map[string]any{}
 		if e.Info != "" {
-			out[i] = a.attributes(envs[i].Channels[:1], e.Info)[envs[i].Channels[0]]
+			attrs, err := s.attributes(r, a, envs[i].Channels[:1], e.Info)
+			if err != nil {
+				return nil, err
+			}
+			out[i] = attrs[envs[i].Channels[0]]
 		}
 	}
 	return map[string]any{"batch": out}, nil
@@ -217,10 +225,14 @@ func (s *Server) postBatch(r *http.Request, a *appState, body []byte) (any, erro
 
 // attributes describes channels with the attributes info asks for
 // (user_count, subscription_count).
-func (a *appState) attributes(channels []string, info string) map[string]map[string]any {
+func (s *Server) attributes(r *http.Request, a *appState, channels []string, info string) (map[string]map[string]any, error) {
 	want := strings.Split(info, ",")
+	infos, err := s.channelInfos(r.Context(), a, "")
+	if err != nil {
+		return nil, err
+	}
 	byName := map[string]ChannelInfo{}
-	for _, ci := range a.channelInfos("") {
+	for _, ci := range infos {
 		byName[ci.Name] = ci
 	}
 	out := make(map[string]map[string]any, len(channels))
@@ -235,7 +247,7 @@ func (a *appState) attributes(channels []string, info string) map[string]map[str
 		}
 		out[ch] = attrs
 	}
-	return out
+	return out, nil
 }
 
 func (s *Server) getChannels(r *http.Request, a *appState, _ []byte) (any, error) {
@@ -245,8 +257,12 @@ func (s *Server) getChannels(r *http.Request, a *appState, _ []byte) (any, error
 	if userCount && !strings.HasPrefix(prefix, "presence-") {
 		return nil, badRequest("info=user_count needs filter_by_prefix=presence-")
 	}
+	infos, err := s.channelInfos(r.Context(), a, prefix)
+	if err != nil {
+		return nil, err
+	}
 	out := map[string]map[string]any{}
-	for _, ci := range a.channelInfos(prefix) {
+	for _, ci := range infos {
 		attrs := map[string]any{}
 		if userCount {
 			attrs["user_count"] = ci.Users
@@ -262,11 +278,9 @@ func (s *Server) getChannel(r *http.Request, a *appState, _ []byte) (any, error)
 	if slices.Contains(want, "user_count") && kindOf(name) != presence {
 		return nil, badRequest("info=user_count needs a presence channel")
 	}
-	var ci ChannelInfo
-	for _, c := range a.channelInfos(name) {
-		if c.Name == name {
-			ci = c
-		}
+	ci, err := s.channelInfo(r.Context(), a, name)
+	if err != nil {
+		return nil, err
 	}
 	res := map[string]any{"occupied": ci.Subscriptions > 0}
 	if slices.Contains(want, "user_count") {
@@ -283,7 +297,10 @@ func (s *Server) getUsers(r *http.Request, a *appState, _ []byte) (any, error) {
 	if kindOf(name) != presence {
 		return nil, badRequest("Users are only listed for presence channels")
 	}
-	ids := a.users(name)
+	ids, err := s.users(r.Context(), a, name)
+	if err != nil {
+		return nil, err
+	}
 	users := make([]map[string]string, len(ids))
 	for i, id := range ids {
 		users[i] = map[string]string{"id": id}

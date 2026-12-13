@@ -30,14 +30,17 @@ type Config struct {
 }
 
 // Scaling configures the Redis pub/sub that carries events between
-// server processes.
+// server processes, and the Redis keys where they share presence
+// members and channel counts.
 type Scaling struct {
 	// Enabled turns scaling on; the command then subscribes through the
-	// application's Redis connection.
+	// application's Redis connection and keeps the shared state there
+	// (RedisPresenceStore).
 	Enabled bool
 	// Connection is the Redis connection name ("default" when empty).
 	Connection string
-	// Channel is the Redis channel ("golara-websockets" when empty).
+	// Channel is the Redis channel ("golara-websockets" when empty), also
+	// the prefix of the shared state's keys.
 	Channel string
 }
 

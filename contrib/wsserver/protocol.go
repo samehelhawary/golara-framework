@@ -20,6 +20,9 @@ const (
 	CodeUnauthorized = 4009
 	// CodeOverCapacity: the application has MaxConnections connections.
 	CodeOverCapacity = 4100
+	// CodeUnavailable: the state the server processes share (see
+	// PresenceStore) could not be reached; reconnect after a pause.
+	CodeUnavailable = 4101
 	// CodeReconnect: the server is shutting down, or the client was too
 	// slow to read its messages; reconnect.
 	CodeReconnect = 4200
