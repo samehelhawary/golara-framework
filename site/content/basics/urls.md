@@ -56,7 +56,7 @@ if err := routing.URLFor(c).VerifySignature(routing.Ignore("utm_source")); err !
 }
 ```
 
-Signatures use `APP_KEY`, so changing the key invalidates every signed URL.
+Signatures use `APP_KEY`, so changing the key invalidates every signed URL. Email verification links are signed this way; see [Email verification](../security/verification.md).
 
 ## Default values
 
