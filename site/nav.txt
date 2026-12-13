@@ -61,6 +61,7 @@ deeper/processes.md
 deeper/queues.md
 deeper/rate-limiting.md
 deeper/scheduling.md
+deeper/tinker.md
 ## Security
 security/authentication.md
 security/api-tokens.md
