@@ -133,7 +133,7 @@ func registerObservers() {
 }
 ```
 
-`strata.Observe[*Post](observer)` registers every event method the observer has, as `strata.On` would. It returns an error when the observer has none for that model type, which catches an observer registered for the wrong model type. A single method with a wrong signature is skipped without an error, so check the signatures when a handler does not run; `strata.MustObserve` panics instead, for boot code. An observer is an ordinary value, so it can hold the services it needs in fields.
+`strata.Observe[*Post](observer)` registers every event method the observer has, as `strata.On` would. It returns an error when the observer has none for that model type, which catches an observer registered for the wrong model type. A method named after an event but with another signature (no `error` result, no context, another model type) is not an event method: it is skipped without an error, because one observer may serve several model types, each with its own methods. When a handler does not run, check that its signature is exactly `func(ctx context.Context, p *Post) error`. `strata.MustObserve` is `Observe` that panics on an error, for boot code. An observer is an ordinary value, so it can hold the services it needs in fields.
 
 ### Generating an observer
 

@@ -60,6 +60,44 @@ change the API.
   rendered from a handler. Before, they always denied.
 - `@auth` and `@guest` are right on pages without auth middleware.
   Before, a signed-in user was shown as a guest there.
+- Renderers registered with `http.Render` run before an error's own
+  `Render` method, so an application can replace the response of failed
+  validation, unauthenticated requests and `http.AbortWith`. A renderer
+  that returns nil without writing falls through to the error's own
+  `Render`. A catch-all renderer for `error` now receives these errors
+  too and should return nil for the ones it does not replace.
+- Model timestamps are set in the application timezone (`app.timezone`)
+  and the times of loaded models are converted to it, without changing
+  their instants. Before, they were in the machine's zone.
+- The notification fake matches a model notifiable by its type and key,
+  so an assertion accepts a copy of the row that was loaded again.
+- `gtest.FakeStorage` keeps each fake disk in a temporary directory of
+  its own and removes it when the test ends, so parallel tests may fake
+  the same disk.
+- `gtest.DatabaseTransactions(gtest.Seed())` runs the seeder inside the
+  test transaction. Before, the option was ignored.
+- Under `concurrency.WithSync`, the tasks of one `concurrency.Defer` call
+  inside an application run in order as one deferred callback. Before,
+  they ran concurrently.
+- `golara gen views` reports a compile error when a branch or closer of
+  the open block is glued to a word (`@if(ok)yes@else no@endif`). Before,
+  it was printed as text and the branch was lost without a message.
+  E-mail addresses such as `joe@else.com` are still text.
+- `make:mail` writes the `mail.Register` line a queued mailable needs.
+- `make:event` no longer generates a `BroadcastOn` method, which made
+  every generated event broadcast; `make:event --broadcast` generates
+  one.
+- `make:policy --guard=name` types the policy's user as the user model of
+  that guard. Before, the flag was ignored. An undefined guard is
+  refused.
+- A new application's `serve` binds the port before printing "Server
+  running", so an address in use is reported as an error. Existing
+  applications can copy the change into `cmd/app/main.go`.
+- `queue:restart`, `queue:pause` and `queue:resume` warn when the default
+  cache store uses the `array` or `null` driver, because the signal
+  cannot reach workers in other processes.
+- Generated applications no longer name the source framework's starter
+  kit or console script in comments.
 - Stale package comments in `bus`, `mail`, `notify`, `queue`, `redis`, `session`, `database/schema`,
   `auth` and `foundation/maintenance`.
 
@@ -71,6 +109,23 @@ change the API.
 - `strata.EventsDisabled(ctx)` reports whether a context was made with
   `strata.WithoutEvents`.
 - The `ASSET_URL` environment variable sets `app.asset_url`.
+- `middleware.SetLocale(middleware.LocaleOptions{...})` sets the locale
+  of each request from a callback or the `Accept-Language` header,
+  restricted to a list of supported locales. Handlers, views and
+  validation messages translate into it.
+- `strata.UseDatabaseDefaults[T](columns...)` names columns that are left
+  to their database default when a model is inserted with the zero value
+  in them; the stored value is read back into the model.
+- `strata.SetLocation` and `strata.Location`: the time zone of model
+  timestamps outside an application.
+- `strata.SameModel(a, b)` compares two models held as interfaces by
+  type and key.
+- `foundation.Builder.WithConsoleMode` marks console mode for a custom
+  `main`.
+- The `golara` CLI has the `make:cache-table`, `make:session-table`,
+  `make:notifications-table`, `make:queue-table`,
+  `make:queue-failed-table` and `make:queue-batches-table` commands of
+  the application binary; `--table=name` names a renamed table.
 
 ### Documentation
 
@@ -84,6 +139,21 @@ change the API.
 - Three new tutorials, each built and run end to end: a JSON API,
   authentication and roles, and background work. The blog tutorial's test
   listing is corrected (it did not compile).
+- The four tutorials are replayed from their own pages on every change:
+  `go run ./internal/tools/docsite tutorial` creates each application
+  from the page's commands and listings, builds it and runs its tests.
+  The background-work tutorial ran a command two steps before creating
+  it; that is corrected.
+- `docsite check` also checks the API names in prose against the
+  packages' exported names.
+- The sidebar is grouped into Tutorials, Guides and Reference, with a new
+  page listing every package, its guide and its API reference.
+- Stated where behaviour is deliberate: `queue:work --stop-when-empty`
+  leaves delayed jobs queued; the `sync` connection runs a job once; a
+  connection without `retry_after` uses 60 seconds; `auth` runs before
+  `throttle`; encrypted casts serialize decrypted; `strata.Observe` skips
+  methods with another signature; SQLite migrations run without a
+  transaction; `make:request` generates an `Authorize` that refuses.
 
 ## v1.0.0 (2026-12-13)
 

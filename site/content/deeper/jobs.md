@@ -424,3 +424,5 @@ func bootstrapApp() *foundation.Builder { return foundation.Configure() }
 - [Scheduling](scheduling.md) and [Mocking](../testing/mocking.md).
 
 Package reference: [pkg.go.dev/github.com/samehelhawary/golara-framework/bus](https://pkg.go.dev/github.com/samehelhawary/golara-framework/bus)
+
+API reference: [`queue/middleware`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/queue/middleware).

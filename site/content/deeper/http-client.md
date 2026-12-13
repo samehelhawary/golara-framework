@@ -110,3 +110,5 @@ func TestFetch(t *testing.T) {
 ```
 
 `client.Sequence().Push(...).PushStatus(500)` answers successive requests with different responses, and `client.FailedConnection()` simulates a network failure. Fakes act at the transport level, so retries, middleware and `Throw` behave as with real requests.
+
+API reference: [`http/client`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/http/client).

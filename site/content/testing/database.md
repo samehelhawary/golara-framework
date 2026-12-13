@@ -110,14 +110,14 @@ Each strategy takes the same options.
 
 | Option | Effect |
 |---|---|
-| `gtest.Seed(seeder...)` | Run `DatabaseSeeder`, or the named seeder, after migrating |
+| `gtest.Seed(seeder...)` | Run `DatabaseSeeder`, or the named seeder, after migrating; with `DatabaseTransactions`, inside the test transaction |
 | `gtest.Connections(names...)` | Prepare these connections instead of the default one |
-| `gtest.MigrateArgs(args...)` | Add arguments to the `migrate:fresh` call, such as `--path=database/migrations/testing` or `--drop-views` |
-| `gtest.ExceptTables(tables...)` | Tables `DatabaseTruncation` leaves alone |
+| `gtest.MigrateArgs(args...)` | Add arguments to the `migrate:fresh` call, such as `--path=database/migrations/testing` or `--drop-views`. No effect on `DatabaseTransactions`, which does not migrate |
+| `gtest.ExceptTables(tables...)` | Tables `DatabaseTruncation` leaves alone. No effect on the other strategies |
 
 ## Seeding
 
-`gtest.Seed()` seeds as part of migrating. With `RefreshDatabase` on a server that happens once per test process, outside the test transaction, so the seeded rows are there for every test and are not rolled back. With `DatabaseTruncation` the seeder runs again after each truncation. `DatabaseTransactions` does not migrate, so it does not seed.
+`gtest.Seed()` seeds as part of migrating. With `RefreshDatabase` on a server that happens once per test process, outside the test transaction, so the seeded rows are there for every test and are not rolled back. With `DatabaseTruncation` the seeder runs again after each truncation. `DatabaseTransactions` does not migrate, so `gtest.DatabaseTransactions(gtest.Seed())` runs the seeder for every test inside the test transaction, and the seeded rows are rolled back with the test.
 
 `app.Seed(seeders...)` runs `DatabaseSeeder`, or the named seeders, during a test and inside its transaction:
 

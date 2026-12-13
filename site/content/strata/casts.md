@@ -32,7 +32,7 @@ type Account struct {
 |---|---|
 | `array`, `json`, `object`, `collection`, `AsArrayObject`, `AsCollection` | `strata.JSON[T]`, with `T` a map, slice, struct or `collection.Collection[E]` |
 | `encrypted`, `encrypted:array`, `AsEncryptedCollection` | `strata.Encrypted[T]` |
-| `decimal:N` | `strata.Decimal[strata.ScaleN]` (`Scale0` to `Scale8`, or your own `Scale`) |
+| `decimal:N` | `strata.Decimal[S]`, where `S` is `strata.Scale0` to `strata.Scale8` or your own `Scale` |
 | `date` | `strata.Date` |
 | `datetime`, `immutable_datetime` | `time.Time`, or `*time.Time` when nullable |
 | `timestamp` | `strata.Timestamp` |

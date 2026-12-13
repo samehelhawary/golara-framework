@@ -53,6 +53,8 @@ func ship(c *http.Ctx) error {
 }
 ```
 
+`golara make:event OrderShipped --broadcast` creates such an event; without `--broadcast` the generated event has no `BroadcastOn` method and is not broadcast.
+
 The broadcast is queued as a job, so run a [queue worker](queues.md). The payload is the event's JSON encoding. Optional methods change the defaults:
 
 - `BroadcastWith() map[string]any`: the payload;
@@ -142,3 +144,5 @@ Echo.private('orders.1').listen('.order.shipped', (e) => console.log(e.status));
 ## Testing
 
 `broadcast.Recorder` records broadcasts instead of sending them; with `events.Fake`, assert that the event was dispatched.
+
+API reference: [`broadcast`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/broadcast).

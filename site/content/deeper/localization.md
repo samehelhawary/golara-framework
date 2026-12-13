@@ -158,7 +158,30 @@ The `:count` placeholder is the number unless you pass your own. The number may 
 
 The translator is created with a default locale. A lookup uses, in this order: the locale passed to the method, the locale stored in the context, the translator's default.
 
-`translation.WithLocale` stores a locale in a context. To set it for a whole request, put it in the request's context from a middleware:
+`translation.WithLocale` stores a locale in a context. The translator is shared by every request, so this is the per-request form of the source framework's `App::setLocale`: the locale travels with the request instead of being set on the application.
+
+### The locale of a request
+
+The `middleware.SetLocale` middleware chooses the locale of each request and puts it in the request's context:
+
+```go
+func Routes(r *routing.Router) {
+	r.Use(middleware.SetLocale(middleware.LocaleOptions{
+		Supported: []string{"en", "fr", "pt_BR"},
+		// Optional: the "lang" cookie wins over the Accept-Language header.
+		Resolve: func(c *http.Ctx) string {
+			lang, _ := c.Cookie("lang")
+			return lang
+		},
+	}))
+}
+```
+
+The locale is the one `Resolve` returns, else the best match of the `Accept-Language` header (by its `q` values), and in both cases only a locale of `Supported`, spelled as it is listed there. `fr-CA` matches a listed `fr_CA`, then `fr`; `pt` matches `pt_BR` when `pt` itself is not listed. A request that matches nothing keeps the translator's default locale. `Resolve` may read a cookie, the session, a route parameter or the signed-in user, provided the middleware runs after the one that loads it; `IgnoreHeader: true` leaves the choice to `Resolve` alone.
+
+Everything that receives the request's context after that (handlers, views, validation) translates into that locale: `translation.T(c, "messages.welcome")` in a handler, `__()` and `@lang` in a view, and the messages of a failed validation.
+
+To choose the locale by other means, write the middleware yourself:
 
 ```go
 // SetLocale takes the locale from the "lang" cookie.
@@ -172,7 +195,7 @@ func SetLocale(next http.Handler) http.Handler {
 }
 ```
 
-Everything that receives the request's context after that (handlers, views, validation) translates into that locale. Check the value against the locales you support, as above: it becomes part of a file name. The loader refuses locales with path characters in any case.
+Check the value against the locales you support, as above: it becomes part of a file name. The loader refuses locales with path characters in any case.
 
 `translation.LocaleFrom(ctx)` returns the locale of a context. `tr.SetLocale(locale)` changes the default of the whole process; it returns `translation.ErrInvalidLocale` for a locale with path characters. Mail and notifications sent with a locale render their views in a context that carries it.
 

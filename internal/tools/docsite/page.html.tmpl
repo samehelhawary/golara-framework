@@ -10,6 +10,7 @@
 body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); display: flex; }
 nav { width: 270px; flex: none; height: 100vh; position: sticky; top: 0; overflow-y: auto; border-right: 1px solid var(--line); padding: 1.25rem 1rem 3rem; font-size: 14px; }
 nav .brand { font-weight: 700; font-size: 18px; color: var(--accent); text-decoration: none; display: block; margin-bottom: 1rem; }
+nav .group { font-weight: 700; font-size: 15px; margin: 1.75rem 0 -.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 nav h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 1.25rem 0 .35rem; }
 nav a { display: block; color: var(--fg); text-decoration: none; padding: .15rem .5rem; border-radius: 4px; }
 nav a:hover { background: var(--code); }
@@ -31,7 +32,8 @@ blockquote { margin: 1rem 0; padding: .5rem 1rem; border-left: 4px solid var(--a
 <body>
 <nav>
 <a class="brand" href="{{.Root}}index.html">Golara</a>
-{{range .Nav}}<h2>{{.Title}}</h2>
+{{range .Nav}}{{if .Group}}<div class="group">{{.Group}}</div>
+{{end}}<h2>{{.Title}}</h2>
 {{range .Links}}<a href="{{.Href}}"{{if .Current}} class="current"{{end}}>{{.Title}}</a>
 {{end}}{{end}}</nav>
 <main>

@@ -28,6 +28,7 @@ var pageTemplate string
 // Section is one group of the sidebar.
 type Section struct {
 	Title string
+	Group string // the group the section opens, "" when it continues one
 	Pages []*Page
 }
 
@@ -48,9 +49,10 @@ type Site struct {
 	Pages    map[string]*Page // by Path
 }
 
-// Load reads the navigation file nav (lines "## Section" and "page.md";
-// blank lines and lines starting with "#" plus a space are comments) and
-// every Markdown file under dir.
+// Load reads the navigation file nav and every Markdown file under dir.
+// The navigation's lines are "= Group" (a heading over the sections that
+// follow), "## Section" and "page.md"; blank lines and lines starting
+// with "#" plus a space are comments.
 func Load(dir, nav string) (*Site, error) {
 	s := &Site{Dir: dir, Pages: map[string]*Page{}}
 	err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
@@ -75,12 +77,16 @@ func Load(dir, nav string) (*Site, error) {
 	}
 	defer f.Close()
 	sc := bufio.NewScanner(f)
+	group := ""
 	for line := 1; sc.Scan(); line++ {
 		l := strings.TrimSpace(sc.Text())
 		switch {
 		case l == "" || strings.HasPrefix(l, "# "):
+		case strings.HasPrefix(l, "= "):
+			group = strings.TrimPrefix(l, "= ")
 		case strings.HasPrefix(l, "## "):
-			s.Sections = append(s.Sections, Section{Title: strings.TrimPrefix(l, "## ")})
+			s.Sections = append(s.Sections, Section{Title: strings.TrimPrefix(l, "## "), Group: group})
+			group = ""
 		default:
 			p, ok := s.Pages[l]
 			if !ok {
@@ -203,8 +209,8 @@ type navLink struct {
 }
 
 type navSection struct {
-	Title string
-	Links []navLink
+	Title, Group string
+	Links        []navLink
 }
 
 // Build renders every page into out.
@@ -225,7 +231,7 @@ func (s *Site) Build(out string) error {
 		root := strings.Repeat("../", strings.Count(p.Path, "/"))
 		var nav []navSection
 		for _, sec := range s.Sections {
-			ns := navSection{Title: sec.Title}
+			ns := navSection{Title: sec.Title, Group: sec.Group}
 			for _, q := range sec.Pages {
 				ns.Links = append(ns.Links, navLink{Title: q.Title, Href: root + q.URL(), Current: q == p})
 			}

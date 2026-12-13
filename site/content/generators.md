@@ -13,16 +13,17 @@ Run them in the application root. Each writes a file into the conventional direc
 | `make:migration create_posts_table` | A migration in `database/migrations` |
 | `make:request StorePostRequest` | A form request |
 | `make:middleware EnsureTokenIsValid` | A middleware |
-| `make:policy PostPolicy --model=Post` | A policy |
-| `make:event`, `make:listener --event=E` | An event, a listener |
+| `make:policy PostPolicy --model=Post` | A policy (`--guard=admin` for the user model of another guard) |
+| `make:event`, `make:listener --event=E` | An event (`--broadcast` for one that is broadcast), a listener |
 | `make:job ProcessPodcast` | A queued job (`--sync` for a synchronous one) |
 | `make:command SendEmails` | A console command |
-| `make:mail`, `make:notification` | A mailable, a notification |
+| `make:mail`, `make:notification` | A mailable (registered for queueing), a notification |
+| `make:cache-table`, `make:session-table`, `make:notifications-table`, `make:queue-table`, `make:queue-failed-table`, `make:queue-batches-table` | The migration of a table that a database driver of the framework uses |
 | `make:factory`, `make:seeder` | A model factory, a seeder |
 | `make:rule Uppercase` | A validation rule |
 | `make:provider`, `make:resource`, `make:observer`, `make:scope`, `make:cast`, `make:channel`, `make:enum`, `make:exception`, `make:view`, `make:component`, `make:test`, `make:config`, `make:class`, `make:interface`, `make:trait`, `make:job-middleware` | The other building blocks |
 
-`golara help make:model` lists a command's options. The application binary has its own `make:*-table` commands (`go run ./cmd/app make:session-table`, `make:cache-table`, `make:queue-table`), which need the application's configuration.
+`golara help make:model` lists a command's options. The `make:*-table` commands are also commands of the application binary (`go run ./cmd/app make:session-table`). The binary reads the names of the queue and session tables from the application's configuration; `golara` does not boot the application, so it uses the default names (`jobs`, `failed_jobs`, `job_batches`, `sessions`) and takes `--table=name` for a table the configuration renames.
 
 ### Customizing stubs
 

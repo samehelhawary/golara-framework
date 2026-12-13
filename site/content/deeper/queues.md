@@ -12,7 +12,7 @@ These connections are configured out of the box, under `queue.connections`:
 
 | Connection | Driver | What it does |
 |---|---|---|
-| `sync` | `sync` | runs the job at once, in the dispatching goroutine, and returns its error. No worker is needed. |
+| `sync` | `sync` | runs the job at once, in the dispatching goroutine, and returns its error. No worker is needed, and the job runs once: `Tries` and `Backoff` are not applied. |
 | `database` | `database` | stores jobs in a table of the application's database |
 | `redis` | `redis` | stores jobs in Redis lists and sorted sets |
 | `deferred` | `deferred` | runs the job after the response has been sent, in the web process |
@@ -34,6 +34,8 @@ Every connection accepts two common keys: `queue`, the queue used when a dispatc
 | `table` | `DB_QUEUE_TABLE` | `jobs` | the jobs table |
 | `queue` | `DB_QUEUE` | `default` | the default queue |
 | `retry_after` | `DB_QUEUE_RETRY_AFTER` | `90` | seconds after which a reserved job is handed out again |
+
+The defaults in these tables are those of the built-in configuration. A connection you define yourself without `retry_after` gets 60 seconds, on the `database`, `redis` and `beanstalkd` drivers alike; set the key rather than rely on either number.
 
 The driver needs its table. An application made with `golara new` already has the migration; otherwise create it:
 
@@ -132,7 +134,7 @@ The optional argument is the connection; without it the worker uses the default 
 | `--sleep=` | `3` | seconds to wait when no job is available |
 | `--rest=` | `0` | seconds to rest after each job |
 | `--once` | | run one job, then exit |
-| `--stop-when-empty` | | exit when the queues are empty |
+| `--stop-when-empty` | | exit when no job is available |
 | `--stop-when-empty-for=` | `0` | exit after the queues stayed empty that many seconds |
 | `--max-jobs=` | `0` | exit after that many jobs |
 | `--max-time=` | `0` | exit after running that many seconds |
@@ -140,6 +142,8 @@ The optional argument is the connection; without it the worker uses the default 
 | `--force` | | run jobs while the application is in maintenance mode |
 | `--name=` | `default` | the worker's name |
 | `--json` | | write one JSON object per job event instead of the formatted lines |
+
+`--stop-when-empty` exits on the first pop that finds no job *available*. A job pushed with a delay, or one released after a failed attempt and waiting for its backoff, is not available yet: it stays queued and the worker exits without it. A run that must retry failures before it ends needs `--backoff=0` (and jobs without a `Backoff`), or a second run after the delay. A paused queue counts as empty too.
 
 The flags that take seconds accept fractions (`--sleep=0.5`). A worker that exits because of `--max-jobs`, `--max-time` or `--memory` finishes the job in hand first; the process supervisor then starts a new one.
 
@@ -158,7 +162,7 @@ Each job runs in a [container](container.md) scope of its own, and work a job de
 | `queue:clear [connection] --queue=a,b` | deletes every job of the queues; asks for confirmation in production unless `--force` |
 | `make:queue-table`, `make:queue-failed-table`, `make:queue-batches-table` | write the migrations of the jobs, failed jobs and batches tables |
 
-`queue:restart`, `queue:pause` and `queue:resume` write a flag to the application's default [cache](cache.md) store, which the workers read between jobs. They only reach other processes when that store is shared: with `CACHE_STORE=array`, the framework default, they have no effect on a running worker. `queue:clear` works on the `database`, `redis`, `failover` and `sqs` drivers.
+`queue:restart`, `queue:pause` and `queue:resume` write a flag to the application's default [cache](cache.md) store, which the workers read between jobs. They only reach other processes when that store is shared: with `CACHE_STORE=array`, the framework default, they have no effect on a running worker. The three commands print a warning when the default store uses the `array` or `null` driver; they still exit with 0, because a worker started in the same process (in a test, for example) does see the flag. `queue:clear` works on the `database`, `redis`, `failover` and `sqs` drivers.
 
 `app.Queue()` returns the manager behind the commands: `Pause`, `PauseFor` (a pause that ends by itself), `Resume`, `PauseAll`, `ResumeAll`, `IsPaused` and `Restart`.
 
@@ -169,6 +173,7 @@ An attempt that returns an error (or panics) is retried until the job has used i
 - **Attempts.** The job's `Options().Tries` decides, else the worker's `--tries`. `RetryUntil` replaces the count with a deadline. Note that `--tries` defaults to 1: without either setting, the first error fails the job.
 - **Backoff.** The job is released back onto the queue and becomes available after the delay for that attempt: `Backoff[0]` after the first error, `Backoff[1]` after the second, the last value from then on. A job without `Backoff` uses `--backoff`.
 - **Timeout.** Each attempt gets a context that is cancelled after the job's `Timeout`, else `--timeout`. A job that then returns an error is retried like any failed attempt, or failed at once with `FailOnTimeout`. Go cannot stop a goroutine, so a job that ignores its context for 5 more seconds is failed and left running. Pass `ctx` to everything that can block.
+- **The `sync` connection.** None of this applies there: the job runs once in the caller's goroutine, a failed attempt fails the job (its `Failed` method runs and `queue.JobFailed` is dispatched; nothing is written to the failed-job store) and the error goes back to the code that dispatched it. Retries need a connection with a worker.
 - **Stopping early.** An error with a `StopRetries() bool` method that returns true (`queue.RetryStopper`) fails the job at once. So does `MaxExceptions`, described in [Jobs](jobs.md#job-options).
 
 Inside `Handle`, `queue.Current(ctx)` is the job's queue record. It reports `Attempts()`, and lets the job decide for itself:

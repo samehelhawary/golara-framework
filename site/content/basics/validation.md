@@ -67,7 +67,7 @@ var orderRules = validation.Rules{
 
 ## Form requests
 
-A form request is a struct type that describes the input, its rules and its authorization. `golara make:request StorePostRequest` creates one. `validation.Validated` authorizes the request, validates it and returns the struct filled with the validated data:
+A form request is a struct type that describes the input, its rules and its authorization. `golara make:request StorePostRequest` creates one. As in the source framework, the generated `Authorize` method refuses every request (403) until you write the check: return `nil` to allow the request, or delete the method when middleware or a policy already authorizes it. `validation.Validated` authorizes the request, validates it and returns the struct filled with the validated data:
 
 ```go
 type StorePostRequest struct {
@@ -164,3 +164,5 @@ A named rule, usable in rule strings, is registered with `validation.Extend("nam
 ## Messages
 
 Messages come from the `validation` translation file of the current locale, as in the source framework. See [Localization](../deeper/localization.md#validation-messages). Override them per rule set with `validation.WithMessages(map[string]string{"title.required": "..."})`, or per form request with `Messages()`.
+
+API reference: [`validation`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/validation), [`validation/rule`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/validation/rule).

@@ -144,3 +144,5 @@ func Configure(m *foundation.Middleware) {
 	m.TrustProxies("10.0.0.0/8", "172.16.0.0/12")
 }
 ```
+
+API reference: [`http`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/http).

@@ -128,3 +128,5 @@ func processPodcast(ctx context.Context, app *foundation.App) error {
 go run ./cmd/app cache:clear
 go run ./cmd/app cache:forget greeting
 ```
+
+API reference: [`cache`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/cache).

@@ -213,7 +213,7 @@ func queueShipped(ctx context.Context, u *User) error {
 }
 ```
 
-`mail.Register` names the type so that the worker can decode it. The mailable is stored as JSON, so the fields it renders from must be exported. Queueing an unregistered type returns `mail.ErrNotQueueable`. The package functions `mail.Queue(ctx, mailable)` and `mail.Later(ctx, delay, mailable)` queue a mailable that addresses itself.
+`mail.Register` names the type so that the worker can decode it; `golara make:mail OrderShipped` writes the line, with the name `mail.OrderShipped`. Keep a name once mail has been queued under it. The mailable is stored as JSON, so the fields it renders from must be exported. Queueing an unregistered type returns `mail.ErrNotQueueable`. The package functions `mail.Queue(ctx, mailable)` and `mail.Later(ctx, delay, mailable)` queue a mailable that addresses itself.
 
 A mailable with a `ShouldQueue()` method is always queued, even by `Send` (which then returns a nil `*mail.SentMessage`); `SendNow` sends it at once anyway:
 
@@ -402,3 +402,5 @@ func bootstrapApp() *foundation.Builder { return foundation.Configure() }
 - [Mocking](../testing/mocking.md) lists the other fakes.
 
 Package reference: [pkg.go.dev/github.com/samehelhawary/golara-framework/mail](https://pkg.go.dev/github.com/samehelhawary/golara-framework/mail)
+
+<!-- names:ignore mail.OrderShipped -->

@@ -91,3 +91,5 @@ flat := arr.Dot(data)                           // {"user.name": "Ann", "user.ad
 | `retry()` | write a loop, or use the HTTP client's `Retry` |
 | `tap()`, `with()`, `value()` | plain Go |
 | `dd()`, `dump()` | `fmt.Printf("%#v\n", v)`; in templates, `@dump` |
+
+API reference: [`support/collection`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/support/collection), [`support/seq`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/support/seq).

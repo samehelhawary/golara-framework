@@ -368,3 +368,5 @@ if err != nil {
 - [URLs](../basics/urls.md): URLs of the application's routes
 
 Packages: [arr](https://pkg.go.dev/github.com/samehelhawary/golara-framework/support/arr), [number](https://pkg.go.dev/github.com/samehelhawary/golara-framework/support/number), [uri](https://pkg.go.dev/github.com/samehelhawary/golara-framework/support/uri), [fluent](https://pkg.go.dev/github.com/samehelhawary/golara-framework/support/fluent), [chrono](https://pkg.go.dev/github.com/samehelhawary/golara-framework/support/chrono).
+
+API reference: [`support`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/support).

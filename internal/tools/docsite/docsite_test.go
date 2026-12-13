@@ -25,6 +25,14 @@ func TestLinks(t *testing.T) {
 	}
 }
 
+// TestProseNames checks the API names in the pages' code spans against
+// the packages' exported names.
+func TestProseNames(t *testing.T) {
+	for _, err := range loadSite(t).CheckNames(filepath.Join("..", "..", "..")) {
+		t.Error(err)
+	}
+}
+
 func TestBuild(t *testing.T) {
 	s := loadSite(t)
 	out := t.TempDir()

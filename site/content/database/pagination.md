@@ -137,3 +137,5 @@ func manual(c *http.Ctx, all []string) error {
 	return c.JSON(200, p)
 }
 ```
+
+API reference: [`pagination`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/pagination).

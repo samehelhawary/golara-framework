@@ -117,6 +117,21 @@ func writes(ctx context.Context) error {
 
 `strata.Query[*Post](ctx).Create(ctx, attrs)` fills and saves in one call; `strata.Create(ctx, post)` inserts a model you built yourself. `strata.Query[*Post](ctx).Where(...).Update(ctx, values)` and `.Delete(ctx)` change many rows at once.
 
+### Column defaults
+
+An insert writes every column of the model. A Go field always has a value, so a field you did not set is written as its zero value (`""`, `0`, `false`), and the default of the column in the migration does not apply. This differs from the source framework, which inserts only the attributes that were assigned.
+
+To let the database default apply, name the columns once at boot:
+
+```go group=models
+func registerDefaults() error {
+	// posts.title is t.String("title").Default("Untitled") in the migration.
+	return strata.UseDatabaseDefaults[*Post](PostColTitle)
+}
+```
+
+When an insert finds the zero value in one of these columns, it leaves the column out of the `INSERT`, and reads the stored value back into the model before the `created` event, at the cost of one more query by key. A value you set is written as usual. The zero value itself can then no longer be inserted into such a column through a model; write it with an update, or with `strata.Query[*Post](ctx).Insert`. For a nullable column with a default, a nil pointer counts as the zero value. The bulk helpers such as `FillAndInsert` still write every column.
+
 ## Relationships
 
 The generated `PostRel` and `UserRel` values hold the relations:
@@ -147,3 +162,5 @@ Relation kinds: `belongsTo` and `hasOne` (`*Related` fields), `hasMany` and `bel
 ## Events
 
 Models fire `creating`, `created`, `updating`, `updated`, `saving`, `saved`, `deleting` and `deleted` events. Register callbacks with `strata.On` or an observer type with `strata.Observe` ([Model events](events.md) has the full list and the details); `golara make:observer` creates one.
+
+API reference: [`database/strata`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/database/strata).

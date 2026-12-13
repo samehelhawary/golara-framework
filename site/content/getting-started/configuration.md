@@ -131,3 +131,5 @@ env := app.Environment() // "production" when APP_ENV is not set
 ## Debug mode
 
 `APP_DEBUG=true` shows the error type, message and stack trace on error pages and in JSON error responses. Never enable it in production: the error page would show your configuration and code to anyone.
+
+API reference: [`config`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/config), [`config/env`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/config/env).

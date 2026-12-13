@@ -139,3 +139,5 @@ func handleSignals(io *console.IO) {
 	}, syscall.SIGINT, syscall.SIGTERM)
 }
 ```
+
+API reference: [`console`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/console).

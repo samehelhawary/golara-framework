@@ -1,13 +1,17 @@
-# The sidebar: "## Section" lines, then pages relative to content/.
+# The sidebar: "= Group" headings, "## Section" lines under them, then
+# pages relative to content/.
 ## Prologue
 index.md
-tutorial.md
 migration-guide.md
-## Tutorials
+
+= Tutorials
+## Build an application
+tutorial.md
 tutorials/json-api.md
 tutorials/auth.md
 tutorials/background-work.md
 
+= Guides
 ## Getting started
 getting-started/installation.md
 getting-started/structure.md
@@ -79,5 +83,8 @@ testing/database.md
 testing/console.md
 testing/mocking.md
 testing/time.md
-## Generators
+
+= Reference
+## Reference
 generators.md
+reference/packages.md

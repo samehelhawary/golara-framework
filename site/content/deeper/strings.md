@@ -80,3 +80,5 @@ number.Spell(42)                                // "forty-two"
 <!-- go:prelude
 func bootstrapApp() *foundation.Builder { return foundation.Configure() }
 -->
+
+API reference: [`support/str`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/support/str).

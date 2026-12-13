@@ -70,3 +70,5 @@ A Strata model field of type `strata.Encrypted[T]` is stored encrypted and decry
 ## Cookies
 
 Cookies the application sets are encrypted by the `EncryptCookies` middleware of the `web` group, with the same key. See [Responses](../basics/responses.md).
+
+API reference: [`crypt`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/crypt).

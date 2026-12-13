@@ -2,7 +2,7 @@
 
 This tutorial builds a small blog: anyone can read posts, signed-in users write them, and only a post's author can edit or delete it. It takes about half an hour and touches the main parts of Golara: the starter application, models and migrations, routes and controllers, validation, Katana views, authorization and tests.
 
-You need Go 1.27 and the `golara` CLI ([Installation](getting-started/installation.md)). Commands marked `<!-- tutorial-step -->` in this page's source are meant to be run in order, starting from an empty directory.
+You need Go 1.27 and the `golara` CLI ([Installation](getting-started/installation.md)). This page is replayed automatically, from its own commands and listings, every time the framework or the page changes, so what it shows is what runs.
 
 ## 1. Create the application
 
@@ -35,6 +35,18 @@ This creates the model (`app/models/post.go`), a migration, a factory, a seeder,
 
 Edit the new file in `database/migrations` (its name starts with today's date) so the table has an author, a title and a body:
 
+<!-- tutorial-patch database/migrations/*_create_posts_table.go
+<<<<
+				t.ID()
+				t.Timestamps()
+====
+				t.ID()
+				t.ForeignID("user_id").Constrained().CascadeOnDelete()
+				t.String("title")
+				t.Text("body")
+				t.Timestamps()
+>>>>
+-->
 ```go ignore
 			return s.Create(ctx, "posts", func(t *schema.Blueprint) {
 				t.ID()
@@ -49,6 +61,7 @@ Edit the new file in `database/migrations` (its name starts with today's date) s
 
 Replace `app/models/post.go`:
 
+<!-- tutorial-file app/models/post.go -->
 ```go ignore
 package models
 
@@ -80,6 +93,7 @@ go run ./cmd/app migrate
 
 Create `app/http/requests/post_request.go`, a [form request](basics/validation.md#form-requests):
 
+<!-- tutorial-file app/http/requests/post_request.go -->
 ```go ignore
 package requests
 
@@ -104,6 +118,7 @@ func (r *PostRequest) Rules() validation.Rules {
 
 Replace `app/http/controllers/post_controller.go`:
 
+<!-- tutorial-file app/http/controllers/post_controller.go -->
 ```go ignore
 package controllers
 
@@ -211,6 +226,7 @@ func (PostController) Destroy(c *http.Ctx) error {
 
 Create `resources/views/posts/index.katana.html`:
 
+<!-- tutorial-file resources/views/posts/index.katana.html -->
 ```html
 @use("example.com/blog/app/models")
 @props(posts []*models.Post)
@@ -237,6 +253,7 @@ Create `resources/views/posts/index.katana.html`:
 
 `resources/views/posts/show.katana.html`:
 
+<!-- tutorial-file resources/views/posts/show.katana.html -->
 ```html
 @use("example.com/blog/app/models")
 @props(post models.Post)
@@ -262,6 +279,7 @@ Create `resources/views/posts/index.katana.html`:
 
 `resources/views/posts/form.katana.html`, used to create and to edit:
 
+<!-- tutorial-file resources/views/posts/form.katana.html -->
 ```html
 @use("example.com/blog/app/models")
 @props(post models.Post, action string, method string)
@@ -296,6 +314,7 @@ golara gen views resources/views
 
 Replace `app/policies/post_policy.go`:
 
+<!-- tutorial-file app/policies/post_policy.go -->
 ```go ignore
 package policies
 
@@ -330,6 +349,18 @@ The starter's `models.User` implements `auth.Authenticatable`, so policy methods
 
 In `routes/web.go`, before `Auth(r)`, register the resource: reading is public, writing needs a signed-in user:
 
+<!-- tutorial-patch routes/web.go
+<<<<
+	Auth(r)
+====
+	r.Resource("posts", controllers.PostController{}).Only("index", "show")
+	r.Group(func(r *routing.Router) {
+		r.Resource("posts", controllers.PostController{}).Except("index", "show")
+	}, routing.Middleware("auth"))
+
+	Auth(r)
+>>>>
+-->
 ```go ignore
 	r.Resource("posts", controllers.PostController{}).Only("index", "show")
 	r.Group(func(r *routing.Router) {
@@ -340,6 +371,32 @@ In `routes/web.go`, before `Auth(r)`, register the resource: reading is public, 
 
 In `app/providers/app_service_provider.go`, register the policies and the route model binding (import `routebind` and the `policies` package):
 
+<!-- tutorial-patch app/providers/app_service_provider.go
+<<<<
+	"github.com/samehelhawary/golara-framework/foundation"
+
+	"example.com/blog/app/models"
+====
+	"github.com/samehelhawary/golara-framework/database/strata/routebind"
+	"github.com/samehelhawary/golara-framework/foundation"
+
+	"example.com/blog/app/models"
+	"example.com/blog/app/policies"
+>>>>
+<<<<
+// Boot bootstraps services.
+func (AppServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
+	return nil
+}
+====
+// Boot bootstraps services.
+func (AppServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
+	policies.RegisterPolicies(app.Gate())
+	routebind.Model[*models.Post](app.Router(), "post")
+	return nil
+}
+>>>>
+-->
 ```go ignore
 func (AppServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
 	policies.RegisterPolicies(app.Gate())
@@ -360,6 +417,7 @@ Visit http://localhost:8000/posts, sign in and write a post.
 
 Create `tests/feature/post_test.go`:
 
+<!-- tutorial-file tests/feature/post_test.go -->
 ```go ignore
 package feature
 

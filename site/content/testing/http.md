@@ -78,7 +78,7 @@ These methods return the application, so they chain into a request. What they se
 | `From(uri)` | Send `uri` as the `Referer`, so a redirect back returns to it |
 | `WithServerVariables(map)` | Set `REMOTE_ADDR`, `HTTP_HOST` (or `SERVER_NAME`), `HTTPS` (`on` or `1`), and `HTTP_*` headers |
 | `WithContext(func(ctx) ctx)` | Decorate the context of every later request |
-| `BeforeEachRequest(func(r *http.Request))` | Change each request before the application handles it |
+| `BeforeEachRequest(func(r *stdhttp.Request))` | Change each request before the application handles it (`stdhttp` is the standard library's `net/http`) |
 
 ### Cookies
 

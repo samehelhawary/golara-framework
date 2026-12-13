@@ -162,3 +162,5 @@ func isHoliday(ctx context.Context) bool { return false }
 type ReportJob struct{ Kind string }
 func (ReportJob) Handle(ctx context.Context) error { return nil }
 -->
+
+API reference: [`schedule`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/schedule).

@@ -262,7 +262,7 @@ notify.AssertCount(t, sent, 1)
 | `notify.AssertCount(t, fake, n)` | `n` notifications were sent in all |
 | `notify.AssertNothingSent(t, fake)` | None was sent |
 
-`notify.Sent[N](fake, notifiable)` returns the records for one notifiable, or for every notifiable when it is `nil`, and `fake.All()` every record. A record holds the notifiable, the notification, its channels, locale and ID. The application often loads its own copy of a model, so match a recorded notifiable by its key, as the authentication starter's tests do.
+`notify.Sent[N](fake, notifiable)` returns the records for one notifiable, or for every notifiable when it is `nil`, and `fake.All()` every record. A record holds the notifiable, the notification, its channels, locale and ID. A model notifiable matches by its type and key, so the assertions accept a copy of the row loaded again after the notification was sent; any other notifiable matches by identity (`==`).
 
 ## Storage
 
@@ -291,7 +291,7 @@ The fake is an empty local disk, whatever driver the real disk uses; an empty na
 | `disk.AssertDirectoryEmpty(t, path)` | The directory has no files |
 | `disk.AssertEmpty(t)` | The disk has no files |
 
-The fake keeps its files under the application's storage path, in `storage/framework/testing/disks/<disk>`, and empties that directory when it is installed. Two tests of the same application that fake the same disk therefore share a directory: do not run them in parallel. See [File storage](../deeper/filesystem.md).
+The fake keeps its files in a temporary directory of its own, which is removed when the test ends, so parallel tests may fake the same disk. Faking a disk again in one test gives a new, empty one. See [File storage](../deeper/filesystem.md).
 
 ## HTTP client
 

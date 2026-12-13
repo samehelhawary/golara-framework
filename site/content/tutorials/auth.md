@@ -2,7 +2,7 @@
 
 This tutorial has two parts. Part one creates an application with the authentication starter and reads what was generated, file by file, so you know which code answers each request. Part two extends it: a page for members with a verified email address, a `role` column, an admin area that only administrators can open, navigation links that follow the user's abilities, and tests for all of it.
 
-You need Go 1.27 and the `golara` CLI ([Installation](../getting-started/installation.md)). Commands marked `<!-- tutorial-step -->` in this page's source run in order from an empty directory. The short [blog tutorial](../tutorial.md) is a better first read if you have not used Golara before.
+You need Go 1.27 and the `golara` CLI ([Installation](../getting-started/installation.md)). This page is replayed automatically from its own commands and listings on every change, so what it shows is what runs. The short [blog tutorial](../tutorial.md) is a better first read if you have not used Golara before.
 
 ## Part one: what the starter generates
 
@@ -401,6 +401,30 @@ golara make:migration add_role_to_users_table
 
 Edit the new file in `database/migrations` (its name starts with today's date). The first function adds the column and the second removes it again:
 
+<!-- tutorial-patch database/migrations/*_add_role_to_users_table.go
+<<<<
+		// Run the migrations.
+		func(ctx context.Context, s *schema.Builder) error {
+			return s.Table(ctx, "users", func(t *schema.Blueprint) {
+				//
+====
+		// Run the migrations.
+		func(ctx context.Context, s *schema.Builder) error {
+			return s.Table(ctx, "users", func(t *schema.Blueprint) {
+				t.String("role").Default("member")
+>>>>
+<<<<
+		// Reverse the migrations.
+		func(ctx context.Context, s *schema.Builder) error {
+			return s.Table(ctx, "users", func(t *schema.Blueprint) {
+				//
+====
+		// Reverse the migrations.
+		func(ctx context.Context, s *schema.Builder) error {
+			return s.Table(ctx, "users", func(t *schema.Blueprint) {
+				t.DropColumn("role")
+>>>>
+-->
 ```go ignore
 		// Run the migrations.
 		func(ctx context.Context, s *schema.Builder) error {
@@ -423,6 +447,25 @@ The default gives the rows that already exist the role `member`.
 
 In `app/models/user.go`, add the field to the struct, and below it the role names and a method that reads better than a string comparison:
 
+<!-- tutorial-patch app/models/user.go
+<<<<
+	Remember        *string    `db:"remember_token" hidden:""`
+}
+====
+	Remember        *string    `db:"remember_token" hidden:""`
+	Role            string     `db:"role"`
+}
+
+// The roles a user can have.
+const (
+	RoleMember = "member"
+	RoleAdmin  = "admin"
+)
+
+// IsAdmin reports whether the user is an administrator.
+func (u *User) IsAdmin() bool { return u.Role == RoleAdmin }
+>>>>
+-->
 ```go ignore
 	Remember        *string    `db:"remember_token" hidden:""`
 	Role            string     `db:"role"`
@@ -448,8 +491,16 @@ golara gen models app/models
 go run ./cmd/app migrate
 ```
 
-The column default applies only to rows inserted without a `role` value. Strata inserts every field of the model, and the zero value of `Role` is the empty string, so code that creates users must set the role. There is one such place in the application. In `app/http/controllers/auth/registered_user_controller.go`, add the line to the model that `Store` creates:
+The column default applies only to rows inserted without a `role` value. Strata inserts every field of the model, and the zero value of `Role` is the empty string, so code that creates users must set the role. ([Column defaults](../strata/models.md#column-defaults) shows how to leave a column to the database instead.) There is one such place in the application. In `app/http/controllers/auth/registered_user_controller.go`, add the line to the model that `Store` creates:
 
+<!-- tutorial-patch app/http/controllers/auth/registered_user_controller.go
+<<<<
+		Password: hash,
+====
+		Password: hash,
+		Role:     models.RoleMember,
+>>>>
+-->
 ```go ignore
 	u := &models.User{
 		Name:     data["name"].(string),
@@ -461,6 +512,24 @@ The column default applies only to rows inserted without a `role` value. Strata 
 
 The factory creates users for the tests and the seeder. In `database/factories/user_factory.go`, set the role in the definition and add a named state for administrators next to the generated `unverified` state:
 
+<!-- tutorial-patch database/factories/user_factory.go
+<<<<
+		Remember:        &token,
+====
+		Remember:        &token,
+		Role:            models.RoleMember,
+>>>>
+<<<<
+	m.EmailVerifiedAt = nil
+})
+====
+	m.EmailVerifiedAt = nil
+}).Define("admin", func(m *models.User) {
+	// The model is an administrator.
+	m.Role = models.RoleAdmin
+})
+>>>>
+-->
 ```go ignore
 	return &models.User{
 		Name:            f.Name(),
@@ -483,6 +552,21 @@ The factory creates users for the tests and the seeder. In `database/factories/u
 
 Nobody can become the first administrator through the site, so the seeder creates one. In `database/seeders/database_seeder.go`, replace the `Run` method:
 
+<!-- tutorial-patch database/seeders/database_seeder.go
+<<<<
+	// _, err := factories.UserFactory.Count(10).Create(ctx)
+
+	_, err := factories.UserFactory.CreateOne(ctx, map[string]any{
+====
+	if _, err := factories.UserFactory.CreateOne(ctx, "admin", map[string]any{
+		"name":  "Admin User",
+		"email": "admin@example.com",
+	}); err != nil {
+		return err
+	}
+	_, err := factories.UserFactory.CreateOne(ctx, map[string]any{
+>>>>
+-->
 ```go ignore
 // Run seeds the database.
 func (DatabaseSeeder) Run(ctx context.Context) error {
@@ -518,6 +602,7 @@ golara make:controller MemberController
 
 Replace `app/http/controllers/member_controller.go`:
 
+<!-- tutorial-file app/http/controllers/member_controller.go -->
 ```go ignore
 package controllers
 
@@ -547,6 +632,7 @@ func (MemberController) Index(c *http.Ctx) error {
 
 Create `resources/views/members/index.katana.html`:
 
+<!-- tutorial-file resources/views/members/index.katana.html -->
 ```html
 @use("example.com/members/app/models")
 @props(members []*models.User)
@@ -564,6 +650,16 @@ Create `resources/views/members/index.katana.html`:
 
 In `routes/web.go`, register the route before `Auth(r)`:
 
+<!-- tutorial-patch routes/web.go
+<<<<
+	Auth(r)
+====
+	r.Get("/members", controllers.MemberController{}.Index).
+		Middleware("auth", "verified").As("members.index")
+
+	Auth(r)
+>>>>
+-->
 ```go ignore
 	r.Get("/members", controllers.MemberController{}.Index).
 		Middleware("auth", "verified").As("members.index")
@@ -587,6 +683,7 @@ golara make:policy UserPolicy --model=User
 
 The generated file has a method for each conventional action, each returning `false`. This application needs one rule of its own, so replace `app/policies/user_policy.go`:
 
+<!-- tutorial-file app/policies/user_policy.go -->
 ```go ignore
 package policies
 
@@ -615,6 +712,33 @@ golara gen policies app/policies
 
 In `app/providers/app_service_provider.go`, add three imports (`github.com/samehelhawary/golara-framework/auth/gate`, `github.com/samehelhawary/golara-framework/database/strata/routebind` and `example.com/members/app/policies`), then define the ability and register the policy in `Boot`:
 
+<!-- tutorial-patch app/providers/app_service_provider.go
+<<<<
+	"github.com/samehelhawary/golara-framework/foundation"
+
+	"example.com/members/app/models"
+====
+	"github.com/samehelhawary/golara-framework/auth/gate"
+	"github.com/samehelhawary/golara-framework/database/strata/routebind"
+	"github.com/samehelhawary/golara-framework/foundation"
+
+	"example.com/members/app/models"
+	"example.com/members/app/policies"
+>>>>
+<<<<
+func (AppServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
+	return nil
+====
+func (AppServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
+	// Only administrators may enter the admin area.
+	app.Gate().Define("access-admin", gate.Func(func(ctx context.Context, u *models.User) gate.Response {
+		return gate.When(u.IsAdmin())
+	}))
+	policies.RegisterPolicies(app.Gate())
+	routebind.Model[*models.User](app.Router(), "user")
+	return nil
+>>>>
+-->
 ```go ignore
 func (AppServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
 	// Only administrators may enter the admin area.
@@ -638,6 +762,7 @@ golara make:controller Admin/UserController
 
 Replace `app/http/controllers/admin/user_controller.go`:
 
+<!-- tutorial-file app/http/controllers/admin/user_controller.go -->
 ```go ignore
 package admin
 
@@ -683,6 +808,24 @@ func (UserController) Promote(c *http.Ctx) error {
 
 In `routes/web.go`, import `example.com/members/app/http/controllers/admin` and add the group below the members route:
 
+<!-- tutorial-patch routes/web.go
+<<<<
+	"example.com/members/app/http/controllers"
+====
+	"example.com/members/app/http/controllers"
+	"example.com/members/app/http/controllers/admin"
+>>>>
+<<<<
+	Auth(r)
+====
+	r.Group(func(r *routing.Router) {
+		r.Get("/users", admin.UserController{}.Index).As("admin.users.index")
+		r.Post("/users/{user}/promote", admin.UserController{}.Promote).As("admin.users.promote")
+	}, routing.Prefix("admin"), routing.Middleware("auth", "verified", "can:access-admin"))
+
+	Auth(r)
+>>>>
+-->
 ```go ignore
 	r.Group(func(r *routing.Router) {
 		r.Get("/users", admin.UserController{}.Index).As("admin.users.index")
@@ -694,6 +837,7 @@ Three middleware guard every route of the group, in order: `auth` (signed in), `
 
 Create `resources/views/admin/users/index.katana.html`:
 
+<!-- tutorial-file resources/views/admin/users/index.katana.html -->
 ```html
 @use("example.com/members/app/models")
 @props(users []*models.User)
@@ -736,6 +880,17 @@ A link that leads to a 403 page should not be shown. Katana's `@can` directive a
 
 An ability without arguments works the same way. In `resources/views/layouts/app.katana.html`, add the two links after the dashboard link:
 
+<!-- tutorial-patch resources/views/layouts/app.katana.html
+<<<<
+<a href="{{ route("dashboard") }}" @class(["active" => routeIs(w, "dashboard")])>Dashboard</a>
+====
+<a href="{{ route("dashboard") }}" @class(["active" => routeIs(w, "dashboard")])>Dashboard</a>
+<a href="{{ route("members.index") }}" @class(["active" => routeIs(w, "members.index")])>Members</a>
+@can("access-admin")
+<a href="{{ route("admin.users.index") }}" @class(["active" => routeIs(w, "admin.users.*")])>Users</a>
+@endcan
+>>>>
+-->
 ```html
 <nav class="topbar">
 <a class="brand" href="{{ route("dashboard") }}">{{ config("app.name") }}</a>
@@ -762,6 +917,7 @@ go vet ./...
 
 Create `tests/feature/admin_test.go`. Each test names one rule from the steps above:
 
+<!-- tutorial-file tests/feature/admin_test.go -->
 ```go ignore
 package feature
 
