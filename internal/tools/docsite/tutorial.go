@@ -72,6 +72,13 @@ import (
 //
 //	<!-- tutorial-step needs=docker -->
 //
+// Docker commands run with a compose project name of their own
+// (COMPOSE_PROJECT_NAME), so a replay never touches a project of the same
+// directory name, and when the page ends, failed or not, "docker compose
+// down --volumes" removes the containers, networks and volumes of every
+// directory a "docker compose" command ran in. Images built by the page
+// stay, under the names the page gives them.
+//
 // A step whose curl requests must be answered with a given status, such
 // as a page showing a 422, names it; the request then does not fail on
 // that status, and fails on any other:
@@ -310,6 +317,9 @@ type tutorialRun struct {
 	server *exec.Cmd
 	port   int
 	vars   map[string]string // set by set=NAME=field steps
+
+	composeProject string          // COMPOSE_PROJECT_NAME of the docker commands
+	composeDirs    map[string]bool // where "docker compose" ran, to take down
 }
 
 // Run replays the page in the empty directory work.
@@ -318,8 +328,10 @@ func (r *TutorialRunner) Run(ctx context.Context, p *Page, work string) error {
 	if err != nil {
 		return err
 	}
-	run := &tutorialRun{TutorialRunner: r, page: p, work: work, cwd: work, vars: map[string]string{}}
+	run := &tutorialRun{TutorialRunner: r, page: p, work: work, cwd: work, vars: map[string]string{},
+		composeProject: composeProjectName(p.Path), composeDirs: map[string]bool{}}
 	defer run.stopServer()
+	defer run.composeDown()
 	return run.replay(ctx, p, acts, map[string]bool{p.Path: true})
 }
 
@@ -547,6 +559,12 @@ func (r *tutorialRun) command(ctx context.Context, line string, status int) ([]b
 			words = append(words, "-sS", "-w", statusMark+"%{http_code}")
 		}
 	}
+	if words[0] == "docker" {
+		env = append([]string{"COMPOSE_PROJECT_NAME=" + r.composeProject}, env...)
+		if len(words) > 1 && words[1] == "compose" {
+			r.composeDirs[r.cwd] = true
+		}
+	}
 	r.logf("  $ %s", line)
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 	defer cancel()
@@ -640,6 +658,46 @@ func (r *tutorialRun) startServer(ctx context.Context, env []string) error {
 	}
 	r.server, r.port = cmd, port
 	return nil
+}
+
+// composeProjectName is the compose project of a page's replay: the
+// page's name and the process id, so concurrent and earlier replays and
+// the user's own projects do not share containers or volumes.
+func composeProjectName(page string) string {
+	var b strings.Builder
+	b.WriteString("golara-tutorial-")
+	for _, c := range strings.ToLower(strings.TrimSuffix(page, ".md")) {
+		if c >= 'a' && c <= 'z' || c >= '0' && c <= '9' {
+			b.WriteRune(c)
+		} else {
+			b.WriteByte('-')
+		}
+	}
+	b.WriteByte('-')
+	b.WriteString(strconv.Itoa(os.Getpid()))
+	return b.String()
+}
+
+// composeDown takes down what the page's "docker compose" commands
+// started, volumes included.
+func (r *tutorialRun) composeDown() {
+	dirs := make([]string, 0, len(r.composeDirs))
+	for d := range r.composeDirs {
+		dirs = append(dirs, d)
+	}
+	slices.Sort(dirs)
+	for _, d := range dirs {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		cmd := exec.CommandContext(ctx, "docker", "compose", "down", "--volumes", "--remove-orphans")
+		cmd.Dir = d
+		cmd.Env = append(os.Environ(), "COMPOSE_PROJECT_NAME="+r.composeProject)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			r.logf("  (docker compose down in %s failed: %v)\n%s", d, err, indent(out))
+		} else {
+			r.logf("  (docker compose down --volumes in %s)", filepath.Base(d))
+		}
+		cancel()
+	}
 }
 
 func (r *tutorialRun) stopServer() {
