@@ -212,7 +212,25 @@ func (c *Ctx) Value(key any) any {
 	if v, ok := c.values[key]; ok {
 		return v
 	}
+	if _, ok := key.(ctxSelfKey); ok {
+		return c
+	}
 	return c.reqContext().Value(key)
+}
+
+type ctxSelfKey struct{}
+
+// FromContext returns the Ctx that ctx is or derives from, or nil. It finds
+// the Ctx when a handler passed it (or a context made from it) as the
+// context; a context made from Ctx.Context does not lead back to it.
+//
+// Like the Ctx itself, the result is only valid until the request ends.
+func FromContext(ctx context.Context) *Ctx {
+	if c, ok := ctx.(*Ctx); ok {
+		return c
+	}
+	c, _ := ctx.Value(ctxSelfKey{}).(*Ctx)
+	return c
 }
 
 // Context returns the request's context.Context. Prefer passing c itself;

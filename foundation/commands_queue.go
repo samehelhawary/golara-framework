@@ -177,6 +177,12 @@ func (c *queueWorkCommand) listen() {
 	c.once.Do(func() {
 		c.started = map[*queue.Job]time.Time{}
 		d := c.app.events
+		// Work a job deferred runs once the job was attempted, not when
+		// the worker exits.
+		events.Listen(d, func(ctx context.Context, e queue.JobAttempted) error {
+			c.app.flushDeferred(ctx, e.Err != nil)
+			return nil
+		})
 		events.Listen(d, func(_ context.Context, e queue.JobProcessing) error { c.write(e.Job, "starting", nil); return nil })
 		events.Listen(d, func(_ context.Context, e queue.JobProcessed) error {
 			if !e.Job.HasFailed() {
