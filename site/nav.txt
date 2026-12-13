@@ -3,6 +3,11 @@
 index.md
 tutorial.md
 migration-guide.md
+## Tutorials
+tutorials/json-api.md
+tutorials/auth.md
+tutorials/background-work.md
+
 ## Getting started
 getting-started/installation.md
 getting-started/structure.md

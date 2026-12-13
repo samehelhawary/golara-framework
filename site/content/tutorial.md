@@ -2,7 +2,7 @@
 
 This tutorial builds a small blog: anyone can read posts, signed-in users write them, and only a post's author can edit or delete it. It takes about half an hour and touches the main parts of Golara: the starter application, models and migrations, routes and controllers, validation, Katana views, authorization and tests.
 
-You need Go 1.27 and the `golara` CLI ([Installation](getting-started/installation.md)). Commands marked `<!-- tutorial-step -->` in this page's source run in order from an empty directory.
+You need Go 1.27 and the `golara` CLI ([Installation](getting-started/installation.md)). Commands marked `<!-- tutorial-step -->` in this page's source are meant to be run in order, starting from an empty directory.
 
 ## 1. Create the application
 
@@ -382,7 +382,7 @@ func newPostApp(t *testing.T) (*gtest.App, *models.User) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return app, &u
+	return app, u
 }
 
 func TestGuestsCanReadPosts(t *testing.T) {
@@ -428,7 +428,7 @@ func TestOnlyTheAuthorCanEditAPost(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	app.ActingAs(&other).Get(fmt.Sprintf("/posts/%d/edit", post.ID)).AssertForbidden()
+	app.ActingAs(other).Get(fmt.Sprintf("/posts/%d/edit", post.ID)).AssertForbidden()
 	app.ActingAs(author).Get(fmt.Sprintf("/posts/%d/edit", post.ID)).AssertOk()
 }
 ```
