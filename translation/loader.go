@@ -143,6 +143,14 @@ func unsafeSegment(v string, allowSlashes bool) bool {
 		(!allowSlashes && strings.Contains(v, "/"))
 }
 
+// noSuchFile reports whether err means the file is not there. A name the
+// file system rejects (fs.ErrInvalid: a key such as "(and :count more
+// errors)" has a colon, which Windows does not allow) cannot name a file
+// either.
+func noSuchFile(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrInvalid)
+}
+
 // loadPaths merges name from every root, later roots winning
 // (array_replace_recursive).
 func loadPaths(roots []fs.FS, name string) (map[string]any, error) {
@@ -154,7 +162,7 @@ func loadPaths(roots []fs.FS, name string) (map[string]any, error) {
 	for _, root := range roots {
 		data, err := fs.ReadFile(root, name)
 		if err != nil {
-			if !errors.Is(err, fs.ErrNotExist) {
+			if !noSuchFile(err) {
 				errs = append(errs, err)
 			}
 			continue
@@ -180,7 +188,7 @@ func loadJSON(roots []fs.FS, locale string) (map[string]any, error) {
 	for _, root := range roots {
 		data, err := fs.ReadFile(root, name)
 		if err != nil {
-			if !errors.Is(err, fs.ErrNotExist) {
+			if !noSuchFile(err) {
 				errs = append(errs, err)
 			}
 			continue

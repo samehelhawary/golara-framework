@@ -235,6 +235,37 @@ func (r *Router) Handle(c *http.Ctx) {
 	}
 }
 
+// spoofMethod lets an HTML form, which can only send GET and POST, reach
+// a PUT, PATCH or DELETE route: a POST request whose form has a _method
+// field (the @method view directive writes it), or that carries an
+// X-HTTP-Method-Override header, is handled as that method. It reports
+// whether it changed the request's method.
+//
+// dispatch calls it only when no POST route matches the path, so a
+// request that a POST route handles is never touched (its body is not
+// read early); a path with both a POST route and a PUT, PATCH or DELETE
+// route is therefore not reachable through spoofing. Other values are
+// ignored, so a POST cannot become a method that skips CSRF protection.
+func spoofMethod(c *http.Ctx) bool {
+	if c.R.Method != stdhttp.MethodPost {
+		return false
+	}
+	method := c.R.Header.Get("X-HTTP-Method-Override")
+	if method == "" {
+		ct := c.R.Header.Get("Content-Type")
+		if !strings.HasPrefix(ct, "application/x-www-form-urlencoded") && !strings.HasPrefix(ct, "multipart/form-data") {
+			return false
+		}
+		method = c.InputString("_method")
+	}
+	switch method = strings.ToUpper(method); method {
+	case stdhttp.MethodPut, stdhttp.MethodPatch, stdhttp.MethodDelete:
+		c.R.Method = method
+		return true
+	}
+	return false
+}
+
 // dispatch matches the request and runs the route's handler chain.
 func (r *Router) dispatch(c *http.Ctx) error { return r.dispatchSkip(c, nil) }
 
@@ -264,6 +295,10 @@ func (r *Router) dispatchSkip(c *http.Ctx, s *MiddlewareSkip) error {
 	}
 	if e := r.table.root.match(path, 0, &m); e != nil {
 		return r.run(c, e, &m, s)
+	}
+	if spoofMethod(c) {
+		// The method is no longer POST, so this happens once.
+		return r.dispatchSkip(c, s)
 	}
 	return r.noMatch(c, path)
 }

@@ -388,7 +388,8 @@ func (m *Manager) User(c *http.Ctx, guard ...string) (Authenticatable, error) {
 }
 
 // RequestFrom returns the request ctx belongs to: ctx is the request's
-// *http.Ctx, or a context derived from it after the request used a guard.
+// *http.Ctx or a context derived from it (the context views render
+// with, for one).
 func (m *Manager) RequestFrom(ctx context.Context) (*http.Ctx, bool) {
 	if ctx == nil {
 		return nil, false
@@ -396,8 +397,8 @@ func (m *Manager) RequestFrom(ctx context.Context) (*http.Ctx, bool) {
 	if st, ok := ctx.Value(stateKey{m}).(*requestState); ok {
 		return st.c, true
 	}
-	c, ok := ctx.(*http.Ctx)
-	return c, ok
+	c := http.FromContext(ctx)
+	return c, c != nil
 }
 
 // CheckFrom reports whether the request ctx belongs to is authenticated

@@ -79,7 +79,9 @@ func (e *AuthenticationError) Target(c *http.Ctx) string {
 // Render writes the response, the source framework's
 // Handler::unauthenticated.
 func (e *AuthenticationError) Render(c *http.Ctx) error {
-	if c.ExpectsJSON() {
+	// JSON when the request expects it or the application's
+	// ShouldRenderJSONWhen callback says so, as for every other error.
+	if http.ErrorWantsJSON(c, e) {
 		return c.JSON(stdhttp.StatusUnauthorized, map[string]any{"message": e.Error()})
 	}
 	r := routing.Redirect(c)

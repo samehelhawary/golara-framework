@@ -236,7 +236,7 @@ func (c *queueFailedCommand) Handle(ctx context.Context, io *console.IO) error {
 	io.NewLine()
 	for _, r := range rows {
 		io.Components().TwoColumnDetail(
-			fmt.Sprintf("<fg=gray>%s</> %s</>", r.FailedAt, r.ID),
+			fmt.Sprintf("<fg=gray>%s</> %s", r.FailedAt, r.ID),
 			fmt.Sprintf("<fg=gray>%s@%s</> %s", r.Connection, r.Queue, r.Class),
 		)
 	}
