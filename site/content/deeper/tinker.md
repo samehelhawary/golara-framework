@@ -67,7 +67,7 @@ When both the standard input and the standard output are terminals, the console 
 | Ctrl+D | Leave, on an empty line; otherwise delete the character under the cursor |
 | Enter | Submit the line |
 
-Every line entered goes into the history, which is kept in `storage/framework/tinker_history`, one line per line of the file, and read again by the next session: the last 1000 distinct lines, a repeated line moving to the end. The editor edits one terminal row, so a line wider than the terminal is not redrawn correctly.
+Every line entered goes into the history, which is kept in `storage/framework/tinker_history`, one line per line of the file, and read again by the next session: the last 1000 distinct lines, a repeated line moving to the end. The editor edits one terminal row: a line wider than the terminal scrolls sideways to keep the cursor in view, with `<` and `>` marking the hidden parts.
 
 Options:
 
@@ -228,5 +228,4 @@ func TestUserCount(t *testing.T) {
 
 - It evaluates expressions, not Go: there are no statements, loops or function definitions, and methods of Go values cannot be called.
 - Strata models are read, not written, and without their relations. `rows`, `find` and `sql` read their tables directly, hidden fields included.
-- The line editor edits one terminal row: long lines wrap and are not redrawn correctly.
 - Values read from the cache come back as JSON values (numbers are floats).

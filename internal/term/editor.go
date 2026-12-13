@@ -30,10 +30,17 @@ func WithHistory(h *History) EditorOption { return func(e *Editor) { e.history =
 // WithCompleter completes the word before the cursor with c on Tab.
 func WithCompleter(c Completer) EditorOption { return func(e *Editor) { e.complete = c } }
 
+// WithWidth gives the editor the terminal's width in columns, asked on
+// every redraw so a resized terminal is followed (Width does that for a
+// terminal). A line too long for the width scrolls sideways to keep the
+// cursor in view, with "<" and ">" marking the hidden parts. Without it,
+// or when it returns 0, the line is drawn whole.
+func WithWidth(cols func() int) EditorOption { return func(e *Editor) { e.cols = cols } }
+
 // Editor reads lines from a reader of keys, as a terminal in raw mode
 // sends them, and draws the line being edited on a writer with ANSI
-// escape sequences. It edits one line of the terminal: a line longer
-// than the terminal is wide is not redrawn correctly.
+// escape sequences. It edits one row of the terminal: with WithWidth, a
+// line longer than the row scrolls sideways.
 //
 // Keys: printable characters insert; Left, Right, Ctrl+B and Ctrl+F
 // move by a character, Ctrl+Left, Ctrl+Right, Alt+B and Alt+F by a word;
@@ -56,6 +63,9 @@ type Editor struct {
 	hist   int    // the history entry shown; len(entries) is the edited line
 	saved  []rune // the edited line while the history is browsed
 	lastCR bool
+
+	cols   func() int // the terminal's width, or nil
+	offset int        // the first rune of buf shown, when the line scrolls
 }
 
 // NewEditor returns an editor reading keys from in and drawing on out.
@@ -78,7 +88,7 @@ func (e *Editor) History() *History { return e.history }
 // io.EOF for Ctrl+D on an empty line and at the end of the input, and
 // ErrInterrupted for Ctrl+C.
 func (e *Editor) ReadLine(prompt string) (string, error) {
-	e.prompt, e.buf, e.pos, e.saved = prompt, e.buf[:0], 0, nil
+	e.prompt, e.buf, e.pos, e.saved, e.offset = prompt, e.buf[:0], 0, nil, 0
 	e.hist = len(e.history.Entries())
 	e.refresh()
 	if err := e.flush(); err != nil {
@@ -381,13 +391,51 @@ func (e *Editor) submit() string {
 
 // refresh redraws the prompt and the line and places the cursor.
 func (e *Editor) refresh() {
+	start, end := e.window()
 	e.w.WriteString("\r")
 	e.w.WriteString(e.prompt)
-	e.w.WriteString(string(e.buf))
+	if start > 0 {
+		e.w.WriteString("<")
+	}
+	e.w.WriteString(string(e.buf[start:end]))
+	after := 0
+	if end < len(e.buf) {
+		e.w.WriteString(">")
+		after = 1
+	}
 	e.w.WriteString("\x1b[K")
-	if n := width(e.buf[e.pos:]); n > 0 {
+	if n := width(e.buf[e.pos:end]) + after; n > 0 {
 		e.w.WriteString("\x1b[" + strconv.Itoa(n) + "D")
 	}
+}
+
+// window returns the part of the line that fits on the terminal's row
+// after the prompt, moving the scroll offset so the cursor is inside it.
+// One column is kept free at the end of the row, so the cursor never
+// wraps, and one at each scrolled side for the "<" and ">" marks.
+func (e *Editor) window() (start, end int) {
+	cols := 0
+	if e.cols != nil {
+		cols = e.cols()
+	}
+	room := cols - width([]rune(e.prompt)) - 1
+	if cols <= 0 || width(e.buf) <= room {
+		e.offset = 0
+		return 0, len(e.buf)
+	}
+	room -= 2 // the marks
+	if room < 1 {
+		room = 1
+	}
+	e.offset = min(e.offset, e.pos, len(e.buf))
+	for e.offset < e.pos && width(e.buf[e.offset:e.pos]) >= room {
+		e.offset++
+	}
+	end = e.offset
+	for end < len(e.buf) && width(e.buf[e.offset:end+1]) <= room {
+		end++
+	}
+	return e.offset, end
 }
 
 func (e *Editor) flush() error {

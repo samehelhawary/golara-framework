@@ -28,6 +28,14 @@ func makeRaw(in, _ *os.File) (func() error, error) {
 	return func() error { return ioctl(fd, ioctlSet, &old) }, nil
 }
 
+func termWidth(f *os.File) int {
+	var ws struct{ Row, Col, X, Y uint16 }
+	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, f.Fd(), syscall.TIOCGWINSZ, uintptr(unsafe.Pointer(&ws))); e != 0 {
+		return 0
+	}
+	return int(ws.Col)
+}
+
 func ioctl(fd, req uintptr, t *syscall.Termios) error {
 	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, fd, req, uintptr(unsafe.Pointer(t))); e != 0 {
 		return e

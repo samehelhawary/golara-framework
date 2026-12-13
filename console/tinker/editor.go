@@ -35,7 +35,8 @@ func editorLines(in io.Reader, out io.Writer, h *term.History, complete term.Com
 		return nil
 	}
 	_ = restore()
-	ed := term.NewEditor(inF, outF, term.WithHistory(h), term.WithCompleter(complete))
+	ed := term.NewEditor(inF, outF, term.WithHistory(h), term.WithCompleter(complete),
+		term.WithWidth(func() int { return term.Width(outF) }))
 	return func(prompt string) (string, error) {
 		restore, err := term.MakeRaw(inF, outF)
 		if err != nil {

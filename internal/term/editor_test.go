@@ -340,3 +340,126 @@ func TestMakeRawNotATerminal(t *testing.T) {
 		t.Fatal("MakeRaw of a regular file: no error")
 	}
 }
+
+// row is a one-row terminal: it follows \r, ESC [ K, ESC [ n D and
+// printable runes, and records the widest column ever written.
+type row struct {
+	cells  []rune
+	col    int
+	widest int
+}
+
+func (r *row) Write(p []byte) (int, error) {
+	s := []rune(string(p))
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == '\r':
+			r.col = 0
+		case c == '\n':
+		case c == 0x1b && i+1 < len(s) && s[i+1] == '[':
+			j := i + 2
+			n := 0
+			for j < len(s) && s[j] >= '0' && s[j] <= '9' {
+				n = n*10 + int(s[j]-'0')
+				j++
+			}
+			switch s[j] {
+			case 'K':
+				r.cells = r.cells[:min(r.col, len(r.cells))]
+			case 'D':
+				r.col -= max(n, 1)
+			}
+			i = j
+		default:
+			for len(r.cells) <= r.col {
+				r.cells = append(r.cells, ' ')
+			}
+			r.cells[r.col] = c
+			r.col++
+			r.widest = max(r.widest, r.col)
+		}
+	}
+	return len(p), nil
+}
+
+func TestReadLineScrollsLongLines(t *testing.T) {
+	const cols = 20
+	long := "abcdefghijklmnopqrstuvwxyz0123456789"
+	var keys strings.Builder
+	keys.WriteString(long)
+	var term row
+	check := func(at string) {
+		t.Helper()
+		if term.widest > cols-1 {
+			t.Fatalf("%s: drew up to column %d on a %d-column row: %q", at, term.widest, cols, string(term.cells))
+		}
+	}
+	e := NewEditor(strings.NewReader(long+"\x1b[H"+"\x1b[C\x1b[C"+"X"+"\x1b[F"+"\r"), &term, WithWidth(func() int { return cols }))
+	line, err := e.ReadLine("> ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "abXcdefghijklmnopqrstuvwxyz0123456789"; line != want {
+		t.Errorf("line = %q, want %q", line, want)
+	}
+	check("typed and edited")
+	// At the end the row shows the line's tail, marked, with the cursor
+	// after its last rune.
+	if got := string(term.cells); !strings.HasPrefix(got, "> <") || !strings.HasSuffix(got, "789") {
+		t.Errorf("row at the end = %q", got)
+	}
+
+	// At the start the row shows the head and the cursor is on its first rune.
+	term = row{}
+	e = NewEditor(strings.NewReader(""), &term, WithWidth(func() int { return cols }))
+	e.prompt, e.buf, e.pos = "> ", []rune(long), len(long)
+	e.refresh()
+	if err := e.flush(); err != nil {
+		t.Fatal(err)
+	}
+	if term.col != len(term.cells) || term.cells[term.col-1] != '9' {
+		t.Errorf("cursor at %d of %q, want after the last rune", term.col, string(term.cells))
+	}
+	e.pos = 0
+	e.refresh()
+	if err := e.flush(); err != nil {
+		t.Fatal(err)
+	}
+	check("home")
+	if got := string(term.cells); !strings.HasPrefix(got, "> abc") || !strings.HasSuffix(got, ">") {
+		t.Errorf("row at home = %q", got)
+	}
+	if term.cells[term.col] != 'a' {
+		t.Errorf("cursor on %q, want 'a'", term.cells[term.col])
+	}
+
+	// A line that fits is drawn whole, and an unknown width draws all.
+	for _, w := range []int{0, 80} {
+		term = row{}
+		e = NewEditor(strings.NewReader("short\r"), &term, WithWidth(func() int { return w }))
+		_, _ = e.ReadLine("> ")
+		if got := string(term.cells); got != "> short" {
+			t.Errorf("width %d: row = %q", w, got)
+		}
+	}
+	// A row narrower than the prompt still shows the cursor's rune.
+	term = row{}
+	e = NewEditor(strings.NewReader("abcdef\r"), &term, WithWidth(func() int { return 3 }))
+	if line, _ := e.ReadLine("> "); line != "abcdef" {
+		t.Errorf("tiny row line = %q", line)
+	}
+}
+
+func TestWidthOfNonTerminal(t *testing.T) {
+	if Width(nil) != 0 {
+		t.Error("Width(nil)")
+	}
+	f, err := os.CreateTemp(t.TempDir(), "w")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if Width(f) != 0 {
+		t.Error("a file has a width")
+	}
+}
