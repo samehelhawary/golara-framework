@@ -25,6 +25,14 @@ change the API.
   `public` under the working directory and ignored the asset URL.
 - A seeder marked `seed.WithoutModelEvents` now runs without model events;
   the marker had no effect.
+- A Strata user model wrapped by `authprovider` (one without its own
+  `Authenticatable` methods) can reset its password: the wrapper
+  implements `passwords.CanResetPassword` with the `email` column, or the
+  model's own `EmailForPasswordReset`. Before, the broker returned
+  `ErrCannotReset`.
+- The error for a mail transport that comes from a contrib module
+  (`ses`, `postmark`, `resend`, `mailgun`, `cloudflare`) says which module
+  registers it.
 - Stale package comments in `bus`, `mail`, `notify`, `redis`, `session`,
   `auth` and `foundation/maintenance`.
 

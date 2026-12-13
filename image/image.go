@@ -155,7 +155,9 @@ func (i *Image) Flip() *Image { return i.FlipVertically() }
 func (i *Image) Flop() *Image { return i.FlipHorizontally() }
 
 // Optimize sets the output format (WebP when omitted) and the default
-// quality.
+// quality. The default "pure" driver does not encode WebP: with it, pass
+// a format it encodes (Optimize(image.JPEG)) or the output fails with
+// ErrUnsupportedFormat.
 func (i *Image) Optimize(format ...Format) *Image {
 	f := WebP
 	if len(format) > 0 {

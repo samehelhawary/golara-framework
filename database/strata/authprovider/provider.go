@@ -260,6 +260,22 @@ func (u *User[T]) RememberTokenName() string {
 	return ""
 }
 
+// EmailColumn is the column password reset links are sent to and stored
+// under (the source's CanResetPassword trait).
+const EmailColumn = "email"
+
+// EmailForPasswordReset returns the address a password reset link goes
+// to: the model's own EmailForPasswordReset when it declares one, else
+// its email column. With it a wrapped model can reset its password
+// (passwords.CanResetPassword), as every user model can in the source
+// framework.
+func (u *User[T]) EmailForPasswordReset() string {
+	if m, ok := any(u.Model).(interface{ EmailForPasswordReset() string }); ok {
+		return m.EmailForPasswordReset()
+	}
+	return u.text(EmailColumn)
+}
+
 func (u *User[T]) column(name string) (int, bool) {
 	meta, err := strata.MetaOf[T]()
 	if err != nil {

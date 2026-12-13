@@ -9,6 +9,7 @@ import (
 
 	"github.com/samehelhawary/golara-framework/auth"
 	"github.com/samehelhawary/golara-framework/auth/gate"
+	"github.com/samehelhawary/golara-framework/auth/passwords"
 	"github.com/samehelhawary/golara-framework/database"
 	"github.com/samehelhawary/golara-framework/database/strata"
 	"github.com/samehelhawary/golara-framework/support/chrono"
@@ -363,5 +364,26 @@ func TestGateReceivesWrappedModel(t *testing.T) {
 	}
 	if u, ok := gate.AsUser[*User[*apUser]](user); !ok || u.Model != model {
 		t.Error("the wrapper itself should still match")
+	}
+}
+
+type apResetAddress struct{ apUser }
+
+func (m *apResetAddress) EmailForPasswordReset() string { return "reset+" + m.Email }
+
+// A wrapped model can reset its password: the reset address is its email
+// column, or its own EmailForPasswordReset.
+func TestWrappedModelCanResetPassword(t *testing.T) {
+	var user auth.Authenticatable = &User[*apUser]{Model: &apUser{ID: 7, Email: "taylor@example.com"}}
+	r, ok := user.(passwords.CanResetPassword)
+	if !ok {
+		t.Fatal("a wrapped model should implement passwords.CanResetPassword")
+	}
+	if got := r.EmailForPasswordReset(); got != "taylor@example.com" {
+		t.Errorf("EmailForPasswordReset = %q", got)
+	}
+	own := &User[*apResetAddress]{Model: &apResetAddress{apUser{Email: "a@example.com"}}}
+	if got := own.EmailForPasswordReset(); got != "reset+a@example.com" {
+		t.Errorf("the model's own method should win: %q", got)
 	}
 }
