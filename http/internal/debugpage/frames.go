@@ -340,8 +340,9 @@ func EditorURL(editor, file string, line int) string {
 	if !strings.HasPrefix(file, "/") && !filepath.IsAbs(filepath.FromSlash(file)) {
 		return ""
 	}
-	if strings.Contains(tmpl, "/{file}") {
-		// "scheme://file/{file}" takes the path without its leading slash.
+	if strings.Contains(tmpl, "/{file}") && !strings.Contains(tmpl, "//{file}") {
+		// "scheme://file/{file}" takes the path without its leading slash;
+		// "scheme://{file}" takes it whole, so a Unix path keeps its root.
 		file = strings.TrimPrefix(file, "/")
 	}
 	file = strings.ReplaceAll(file, " ", "%20")
