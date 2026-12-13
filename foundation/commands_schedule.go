@@ -61,6 +61,9 @@ func (*scheduleWorkCommand) Signature() string {
 func (*scheduleWorkCommand) Description() string { return "Start the schedule worker" }
 
 func (c *scheduleWorkCommand) Handle(ctx context.Context, io *console.IO) error {
+	// Ctrl+C or SIGTERM stops the worker once the runs in flight are done.
+	ctx, stop := stopOnSignal(ctx)
+	defer stop()
 	if c.app.Environment() == "local" || io.IsVerbose() {
 		io.Components().Info("Running scheduled tasks.")
 	}

@@ -139,6 +139,10 @@ func (c *queueWorkCommand) options(io *console.IO) (queue.WorkerOptions, error) 
 }
 
 func (c *queueWorkCommand) Handle(ctx context.Context, io *console.IO) error {
+	// Ctrl+C or SIGTERM stops the worker gracefully: the jobs that are
+	// running finish first.
+	ctx, stop := stopOnSignal(ctx)
+	defer stop()
 	opts, err := c.options(io)
 	if err != nil {
 		return err

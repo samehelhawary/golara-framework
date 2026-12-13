@@ -25,10 +25,10 @@
 // Drivers: sync (runs the job at once and returns its error), null,
 // background (a goroutine), deferred (after the response, with
 // concurrency.Defer) and memory (an in-process queue, a Go addition for
-// tests and development). The database, redis and failover drivers,
-// unique and encrypted jobs, job middleware such as WithoutOverlapping,
-// failed-job storage and the restart and pause signals arrive in later
-// slices of the port.
+// tests and development), database, redis and failover. Unique and
+// encrypted jobs, failed-job storage and the restart and pause signals are
+// here too; job middleware such as WithoutOverlapping is in
+// queue/middleware.
 //
 // The Worker runs Concurrency jobs at once. Each attempt gets a ctx with
 // the job's timeout; a job that ignores its ctx past the timeout and a
