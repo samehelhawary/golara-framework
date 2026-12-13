@@ -9,6 +9,7 @@
 </head>
 <body>
 <nav class="topbar">
+@auth
 <a class="brand" href="{{ route("dashboard") }}">{{ config("app.name") }}</a>
 <a href="{{ route("dashboard") }}" @class(["active" => routeIs(w, "dashboard")])>Dashboard</a>
 <span class="spacer"></span>
@@ -17,6 +18,12 @@
 @csrf
 <button type="submit" class="link">Log Out</button>
 </form>
+@else
+<a class="brand" href="{{ route("home") }}">{{ config("app.name") }}</a>
+<span class="spacer"></span>
+<a href="{{ route("login") }}">Log in</a>
+<a href="{{ route("register") }}">Register</a>
+@endauth
 </nav>
 @if(title != "")
 <header><h2>{{ title }}</h2></header>

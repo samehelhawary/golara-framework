@@ -293,6 +293,40 @@ func SetDefault(m *Manager) *Manager { return defaultManager.Swap(m) }
 // Default returns the manager set with SetDefault, or nil.
 func Default() *Manager { return defaultManager.Load() }
 
+type managerKey struct{}
+
+// WithManager returns a copy of ctx that carries m. Code that takes a
+// context (Strata, seeders) uses the manager of the context before the
+// package default, so applications that run side by side in one process
+// (parallel tests) each use their own databases. A nil m is ignored.
+func WithManager(ctx context.Context, m *Manager) context.Context {
+	if m == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, managerKey{}, m)
+}
+
+// ManagerIn returns the manager carried by ctx (WithManager), and whether
+// there is one.
+func ManagerIn(ctx context.Context) (*Manager, bool) {
+	if ctx == nil {
+		return nil, false
+	}
+	m, ok := ctx.Value(managerKey{}).(*Manager)
+	return m, ok
+}
+
+// ManagerFrom returns the manager carried by ctx (WithManager), else
+// Default.
+func ManagerFrom(ctx context.Context) *Manager {
+	if ctx != nil {
+		if m, ok := ctx.Value(managerKey{}).(*Manager); ok {
+			return m
+		}
+	}
+	return Default()
+}
+
 // ErrNoManager is returned by the package functions before SetDefault.
 var ErrNoManager = errors.New("database: no default manager is set")
 

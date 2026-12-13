@@ -637,7 +637,7 @@ func (pr *pivotRelation[P, R]) table(ctx context.Context) (*query.Builder, error
 	if err != nil {
 		return nil, err
 	}
-	return query.Table(conn, pr.keys.table), nil
+	return table(conn, pr.keys.table), nil
 }
 
 // newPivotQuery returns a builder on the pivot rows of p (the source's

@@ -65,7 +65,7 @@ func QueryOn[T any](conn *database.Connection) *Q[T] {
 }
 
 func newQ[T any](meta *Meta[T], conn *database.Connection) *Q[T] {
-	return &Q[T]{meta: meta, conn: conn, b: query.Table(conn, meta.Table)}
+	return &Q[T]{meta: meta, conn: conn, b: table(conn, meta.Table)}
 }
 
 // Builder returns the underlying query builder.

@@ -9,22 +9,23 @@ import (
 // equivalent reports whether two column values are the same, the
 // source framework's originalIsEquivalent without casts: comparable
 // values compare with ==, bytes with bytes.Equal, times with Equal and
-// driver.Valuer values by their database value; casts implementing
+// driver.Valuer values by their database value (a nil pointer to a cast
+// is NULL, as database/sql binds it); casts implementing
 // CastComparer decide for themselves. Values of other kinds
 // (slices, maps...) are never equivalent, so they always count as dirty.
 func equivalent(a, b any) bool {
-	if c, ok := a.(CastComparer); ok {
+	if c, ok := a.(CastComparer); ok && !nilPointer(a) {
 		return c.StrataEquivalent(b)
 	}
 	if va, ok := a.(driver.Valuer); ok {
-		x, err := va.Value()
+		x, err := callValuer(va)
 		if err != nil {
 			return false
 		}
 		a = x
 	}
 	if vb, ok := b.(driver.Valuer); ok {
-		x, err := vb.Value()
+		x, err := callValuer(vb)
 		if err != nil {
 			return false
 		}

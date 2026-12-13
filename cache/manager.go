@@ -219,20 +219,29 @@ func (m *Manager) Set(name string, s LockStore) {
 func (m *Manager) Store(name ...string) (LockStore, error) {
 	n := m.storeName(name)
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	if s, ok := m.stores[n]; ok {
+		m.mu.Unlock()
 		return s, nil
 	}
 	cfg, ok := m.cfg.Stores[n]
+	m.mu.Unlock()
 	if !ok {
 		if n != "array" && n != "memory" {
 			return nil, fmt.Errorf("cache: store [%s] is not defined", n)
 		}
 		cfg = map[string]any{"driver": "array"}
 	}
+	// The store is built without the lock held, so a factory may resolve
+	// other stores of the manager. When two goroutines build the same
+	// store at once, the first one stored wins.
 	s, err := m.build(n, cfg)
 	if err != nil {
 		return nil, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if prev, ok := m.stores[n]; ok {
+		return prev, nil
 	}
 	m.stores[n] = s
 	return s, nil
@@ -249,7 +258,10 @@ func (m *Manager) Lock(name string, ttl time.Duration, owner ...string) (Lock, e
 
 func (m *Manager) build(name string, cfg map[string]any) (LockStore, error) {
 	driver := strOf(cfg["driver"])
-	if f, ok := m.factories[driver]; ok {
+	m.mu.Lock()
+	f, ok := m.factories[driver]
+	m.mu.Unlock()
+	if ok {
 		return f(m, name, cfg)
 	}
 	prefix := m.cfg.Prefix

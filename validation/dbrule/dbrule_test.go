@@ -452,3 +452,20 @@ func TestHelpers(t *testing.T) {
 		t.Error("[]int64")
 	}
 }
+
+// A query whose context carries a database manager counts the rows of
+// that manager's database, not of the verifier's: applications in one
+// process (parallel tests) check their own data.
+func TestVerifierUsesTheManagerOfTheContext(t *testing.T) {
+	mA, _ := testDB(t)
+	mB, connB := testDB(t)
+	insert(t, connB, "users", map[string]any{"id": 1, "type": "admin"})
+	v := NewVerifier(mA)
+	q := validation.PresenceQuery{Table: "users", Column: "type", Value: "admin"}
+	if n, err := v.GetCount(context.Background(), q); err != nil || n != 0 {
+		t.Errorf("without a manager in the context: %d, %v; want 0 (the verifier's database)", n, err)
+	}
+	if n, err := v.GetCount(database.WithManager(context.Background(), mB), q); err != nil || n != 1 {
+		t.Errorf("with the other manager in the context: %d, %v; want 1", n, err)
+	}
+}

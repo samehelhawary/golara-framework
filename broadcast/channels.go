@@ -10,6 +10,7 @@ import (
 	"github.com/samehelhawary/golara-framework/auth"
 	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/routing"
 )
 
 // ErrAccessDenied is returned when a channel authorization fails: a 403,
@@ -363,7 +364,7 @@ func (r *Channels) params(c *http.Ctx, e *channelEntry, channel string, binder B
 }
 
 func isNotFound(err error) bool {
-	if stderrors.Is(err, ErrNotFound) {
+	if stderrors.Is(err, ErrNotFound) || stderrors.Is(err, routing.ErrModelNotFound) {
 		return true
 	}
 	var he *errors.HTTPError

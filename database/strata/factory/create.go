@@ -3,6 +3,7 @@ package factory
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/brianvoe/gofakeit/v7"
 
@@ -54,8 +55,11 @@ func (f *Factory[T]) size() int {
 
 // makeModels makes n models: the definition, the states, the extra states
 // of the call, the parents, then fk (a child relationship's foreign key);
-// then the AfterMaking callbacks.
-func (f *Factory[T]) makeModels(ctx context.Context, r *run, n int, parent any, extra []state[T], fk func(T) error) ([]T, error) {
+// then the AfterMaking callbacks. A parent relationship setting one of
+// the fkCols columns is left out: fk sets them (the source's has() sets
+// the foreign key with a state, so the child's for() parent is never
+// resolved).
+func (f *Factory[T]) makeModels(ctx context.Context, r *run, n int, parent any, extra []state[T], fk func(T) error, fkCols []string) ([]T, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -77,7 +81,7 @@ func (f *Factory[T]) makeModels(ctx context.Context, r *run, n int, parent any, 
 				return nil, err
 			}
 		}
-		if err := f.applyParents(ctx, r, m, before); err != nil {
+		if err := f.applyParents(ctx, r, m, before, fkCols); err != nil {
 			return nil, err
 		}
 		if fk != nil {
@@ -113,9 +117,9 @@ func (f *Factory[T]) parentValues(m T) [][]any {
 // applyParents resolves and associates the parents, the last one of each
 // relation winning; a parent whose foreign key a state changed is left
 // out, as a state overrides a for() parent in the source.
-func (f *Factory[T]) applyParents(ctx context.Context, r *run, m T, before [][]any) error {
+func (f *Factory[T]) applyParents(ctx context.Context, r *run, m T, before [][]any, fkCols []string) error {
 	for i, p := range f.parents {
-		if laterSameRelation(f.parents, i) || !sameValues(before[i], p.values(m)) {
+		if laterSameRelation(f.parents, i) || !sameValues(before[i], p.values(m)) || setsColumn(p, fkCols) {
 			continue
 		}
 		if err := p.apply(ctx, r, m); err != nil {
@@ -123,6 +127,23 @@ func (f *Factory[T]) applyParents(ctx context.Context, r *run, m T, before [][]a
 		}
 	}
 	return nil
+}
+
+// setsColumn reports whether parent p sets one of cols.
+func setsColumn(p any, cols []string) bool {
+	if len(cols) == 0 {
+		return false
+	}
+	o, ok := p.(interface{ keyColumns() []string })
+	if !ok {
+		return false
+	}
+	for _, c := range o.keyColumns() {
+		if c != "" && slices.Contains(cols, c) {
+			return true
+		}
+	}
+	return false
 }
 
 func laterSameRelation[T any](ps []Owner[T], i int) bool {
@@ -148,8 +169,8 @@ func sameValues(a, b []any) bool {
 
 // createModels makes n models, saves each and creates its children, then
 // runs the AfterCreating callbacks (the source's create and store).
-func (f *Factory[T]) createModels(ctx context.Context, r *run, n int, parent any, extra []state[T], fk func(T) error) ([]T, error) {
-	out, err := f.makeModels(ctx, r, n, parent, extra, fk)
+func (f *Factory[T]) createModels(ctx context.Context, r *run, n int, parent any, extra []state[T], fk func(T) error, fkCols []string) ([]T, error) {
+	out, err := f.makeModels(ctx, r, n, parent, extra, fk, fkCols)
 	if err != nil {
 		return nil, err
 	}
@@ -204,7 +225,7 @@ func (f *Factory[T]) Make(ctx context.Context, states ...any) ([]T, error) {
 		return nil, err
 	}
 	ctx, r := f.begin(ctx)
-	return f.makeModels(ctx, r, f.size(), nil, extra, nil)
+	return f.makeModels(ctx, r, f.size(), nil, extra, nil, nil)
 }
 
 // MakeOne makes one model, ignoring Count (the source's makeOne).
@@ -232,7 +253,7 @@ func (f *Factory[T]) Create(ctx context.Context, states ...any) ([]T, error) {
 		return nil, err
 	}
 	ctx, r := f.begin(ctx)
-	return f.createModels(ctx, r, f.size(), nil, extra, nil)
+	return f.createModels(ctx, r, f.size(), nil, extra, nil, nil)
 }
 
 // CreateOne creates one model, ignoring Count (the source's createOne).

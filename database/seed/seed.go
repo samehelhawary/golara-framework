@@ -241,12 +241,12 @@ func Container(ctx context.Context) *container.Container {
 }
 
 // DB returns the database manager of the runner in ctx, falling back to
-// database.Default().
+// the manager of ctx (database.WithManager), then database.Default().
 func DB(ctx context.Context) *database.Manager {
 	if r := RunnerFrom(ctx); r != nil && r.db != nil {
 		return r.db
 	}
-	return database.Default()
+	return database.ManagerFrom(ctx)
 }
 
 type resolved struct {

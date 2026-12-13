@@ -426,6 +426,11 @@ func TestBindingString(t *testing.T) {
 	if bindingString(valuer{}) != "v" || bindingString(valuer{err: errors.New("x")}) != "?" {
 		t.Fatal("valuer")
 	}
+	// A nil pointer to a value-receiver Valuer is NULL, as database/sql
+	// binds it, not a panic.
+	if bindingString((*valuer)(nil)) != "null" {
+		t.Fatal("nil valuer pointer")
+	}
 }
 
 type valuer struct{ err error }

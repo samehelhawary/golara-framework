@@ -315,6 +315,24 @@ func TestMigrateFreshCommand(t *testing.T) {
 	}
 }
 
+// A connection without a migrations table can still hold tables, such as
+// those of migrations pinned to it while another connection was migrated:
+// migrate:fresh drops them before migrating.
+func TestMigrateFreshDropsTablesWithoutRepository(t *testing.T) {
+	a, _ := migrateApp(t, testMigrations(), nil)
+	c, _ := a.DB().Connection()
+	ctx := context.Background()
+	if err := c.Statement(ctx, "create table users (id integer)"); err != nil {
+		t.Fatal(err)
+	}
+	out, code := call(t, a, "migrate:fresh")
+	wantCode(t, code, 0, out)
+	wantContains(t, out, "Dropping all tables", "Running migrations.")
+	if !tableExists(t, a, "users") {
+		t.Errorf("fresh:\n%s", out)
+	}
+}
+
 func TestDBWipeCommand(t *testing.T) {
 	a, _ := migrateApp(t, testMigrations(), nil)
 	_, _ = call(t, a, "migrate")
