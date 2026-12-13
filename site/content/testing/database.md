@@ -273,7 +273,7 @@ A new application's `.env.testing` uses an in-memory SQLite database (`DB_CONNEC
 | Setup | None | A running server and a test database |
 | Scope of a database | One test application: every `NewApp` gets its own, empty database | Shared by every test of the run |
 | `RefreshDatabase` | Migrates for every test | Migrates once per test process |
-| Parallel tests | Safe: nothing is shared | Each test has its own transaction, but they share the tables and may wait on each other's locks |
+| Parallel tests | Safe: each application uses its own database; Strata, seeders and the `exists` and `unique` rules find it through the test's context | Each test has its own transaction, but they share the tables and may wait on each other's locks |
 | Fidelity | SQLite's types, constraints and SQL dialect | The production database's |
 
 In-memory SQLite is the fast default, and it suits tests whose queries go through Strata and the query builder. Run the suite against the production database as well when the application uses raw SQL, database-specific column types or locking. The environment decides, so the tests do not change:

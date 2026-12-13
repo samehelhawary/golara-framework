@@ -98,6 +98,41 @@ change the API.
   cannot reach workers in other processes.
 - Generated applications no longer name the source framework's starter
   kit or console script in comments.
+- `mimes:docx` (and `xlsx`, `pptx`, `odt`, `ods`, `odp`, `epub`) accepts
+  real files of that type: `UploadedFile.MimeType` looks inside a zip
+  archive for the document format it holds. Before, every such file was
+  `application/zip` and failed the rule.
+- A cache store factory may resolve another store of its manager. Before,
+  `Manager.Store` held its lock while the factory ran, and the call never
+  returned.
+- Channel authorization denies access (403) when a channel parameter is
+  bound to a model that does not exist through the router's model
+  binding. Before, it answered 404.
+- `down --render=<view>` renders the view when the application goes down
+  and serves that page. Before, the page was the view's name. The view
+  receives the props `status`, `message` and `retryAfter`; a missing view
+  is an error and the application stays up.
+- The `--auth` starter's layout shows "Log in" and "Register" to guests,
+  instead of the signed-in links and a "Log Out" button.
+- Parallel tests no longer share a database. Strata models, seeders and
+  the `exists` and `unique` validation rules use the database of the
+  application in their context (`database.WithManager`, set by
+  `foundation.WithApp` and the testing package). Before, they used the
+  application that booted last, so parallel `gtest.NewApp` tests wrote
+  to each other's databases.
+- With `strata.SetLocation` (or `app.timezone`), `time.Time` bindings of
+  Strata queries are converted to that zone, so on SQLite they compare
+  with the stored times by instant.
+- A nil pointer to a custom cast (`Discount *Money`) is NULL: it
+  serializes as `null` and is saved and compared without calling the
+  cast's value-receiver methods, which panicked. `Fill` assigns to such a
+  field.
+- `Has(factory.Children(rel, f))` no longer creates an extra parent when
+  `f` has its own parent for the same relation.
+- `migrate:fresh` drops the tables of a connection that has tables but no
+  migrations table, such as those of migrations pinned to it while
+  another connection was migrated. Before, it skipped the drop and the
+  migrations failed with "table already exists".
 - Stale package comments in `bus`, `mail`, `notify`, `queue`, `redis`, `session`, `database/schema`,
   `auth` and `foundation/maintenance`.
 
@@ -126,6 +161,10 @@ change the API.
   `make:notifications-table`, `make:queue-table`,
   `make:queue-failed-table` and `make:queue-batches-table` commands of
   the application binary; `--table=name` names a renamed table.
+- `database.WithManager`, `database.ManagerFrom` and `database.ManagerIn`
+  carry a database manager in a context.
+- `query.Builder.MapBindings` maps the bindings of a query as they are
+  added.
 
 ### Documentation
 
@@ -148,6 +187,16 @@ change the API.
   packages' exported names.
 - The sidebar is grouped into Tutorials, Guides and Reference, with a new
   page listing every package, its guide and its API reference.
+- Four more tutorials, replayed like the others: testing the blog,
+  deploying it (with a Dockerfile and a compose file), file uploads, and
+  live updates with server-sent events.
+- Fifteen recipes: custom validation rules, casts and cache drivers, a
+  second database, tenant scoping, CSV downloads, middleware parameters,
+  error pages, signed links, login throttling, health checks, a console
+  command with a progress bar, a daily digest, a custom notification
+  channel and faking an external API.
+- The filesystem guide says how to serve the `public` disk from the
+  application.
 - Stated where behaviour is deliberate: `queue:work --stop-when-empty`
   leaves delayed jobs queued; the `sync` connection runs a job once; a
   connection without `retry_after` uses 60 seconds; `auth` runs before

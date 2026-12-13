@@ -145,4 +145,6 @@ Echo.private('orders.1').listen('.order.shipped', (e) => console.log(e.status));
 
 `broadcast.Recorder` records broadcasts instead of sending them; with `events.Fake`, assert that the event was dispatched.
 
+The [live updates tutorial](../tutorials/live-updates.md) builds a page that updates over server-sent events, with an event that is also broadcast and an authorized private channel.
+
 API reference: [`broadcast`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/broadcast).
