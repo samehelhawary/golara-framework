@@ -15,7 +15,7 @@ import (
 
 // Config mirrors the source framework's config/session.php.
 type Config struct {
-	Driver        string // file, array, null, cookie or database (session/dbsession); redis/cache: Phase 7
+	Driver        string // file, array, null, cookie, database (session/dbsession) or a cache store such as redis (session/cachesession)
 	Lifetime      int    // minutes
 	ExpireOnClose bool
 	Encrypt       bool

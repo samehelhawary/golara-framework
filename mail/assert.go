@@ -36,7 +36,7 @@ func Assert(t TB, mb Mailable, md ...*Markdown) *Assertion {
 	return &Assertion{t: t, mail: p, html: h, text: tx, err: err}
 }
 
-// HTML and Text are the rendered bodies.
+// HTML is the rendered HTML body.
 func (a *Assertion) HTML() string { return a.html }
 
 // Text is the rendered plain-text body.
