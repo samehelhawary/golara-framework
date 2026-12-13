@@ -84,7 +84,9 @@ change the API.
   worker stores failed jobs (now pinned by a test).
 - The JSON API tutorial's `curl` requests are replayed, with the
   statuses the page shows; the tutorial runner gained `status=N` and
-  `set=NAME=field` on its step markers, and expands `$NAME`.
+  `set=NAME=field` on its step markers, and expands `$NAME`. Docker steps
+  run under a compose project of their own and are taken down with their
+  volumes when the page ends, failed or not.
 
 ## v1.1.0 (2026-12-13)
 

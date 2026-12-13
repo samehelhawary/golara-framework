@@ -119,6 +119,10 @@ func TestTutorialPatchAndWords(t *testing.T) {
 		t.Errorf("unset variable: %v", err)
 	}
 
+	if got := composeProjectName("tutorials/Deploying.md"); !strings.HasPrefix(got, "golara-tutorial-tutorials-deploying-") {
+		t.Errorf("composeProjectName = %q", got)
+	}
+
 	sr := &tutorialRun{vars: map[string]string{}}
 	if err := sr.setVar([2]string{"TOKEN", "token"}, []byte(`{"token":"abc"}`)); err != nil || sr.vars["TOKEN"] != "abc" {
 		t.Errorf("setVar: %v %q", err, sr.vars["TOKEN"])
