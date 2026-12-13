@@ -115,9 +115,30 @@ func TestClassify(t *testing.T) {
 		{"github.com/x/y.Do", "/home/u/go/pkg/mod/github.com/x/y@v1/y.go", KindVendor},
 		{"github.com/x/y.Do", "/src/app/vendor/github.com/x/y/y.go", KindVendor},
 	} {
-		if got := Classify(Frame{Func: tt.fn, File: tt.file}, fw); got != tt.want {
+		if got := Classify(Frame{Func: tt.fn, File: tt.file}, fw, ""); got != tt.want {
 			t.Errorf("Classify(%s) = %v, want %v", tt.fn, got, tt.want)
 		}
+	}
+	// A module path without a dot, as "golara new blog" creates, is the
+	// application's, not the standard library's; the framework's own
+	// module stays framework code when it is the main module.
+	for _, tt := range []struct {
+		fn, app string
+		want    Kind
+	}{
+		{"blog/app/http/controllers.(*PostController).Show", "blog", KindApp},
+		{"blog.Run", "blog", KindApp},
+		{"blog/app/http/controllers.(*PostController).Show", "", KindStdlib},
+		{"bloggers/x.Do", "blog", KindStdlib},
+		{"example.com/fw/http.(*Ctx).JSON", fw, KindFramework},
+		{"net/http.HandlerFunc.ServeHTTP", "blog", KindStdlib},
+	} {
+		if got := Classify(Frame{Func: tt.fn, File: "/src/x.go"}, fw, tt.app); got != tt.want {
+			t.Errorf("Classify(%s, app %q) = %v, want %v", tt.fn, tt.app, got, tt.want)
+		}
+	}
+	if mainModule() == "" {
+		t.Error("mainModule is empty in a test binary")
 	}
 	for k, s := range map[Kind]string{KindApp: "app", KindFramework: "framework", KindStdlib: "go", KindVendor: "vendor"} {
 		if k.String() != s {
