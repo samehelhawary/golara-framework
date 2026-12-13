@@ -115,7 +115,11 @@ func (a *App) RunWith(ctx context.Context, args []string, stdin io.Reader, stdou
 		fmt.Fprintf(stderr, "%v\n", a.consoleErr)
 		return 1
 	}
-	return c.Run(WithApp(ctx, a), args, stdin, stdout, stderr)
+	ctx, d := a.withDeferred(WithApp(ctx, a))
+	code := c.Run(ctx, args, stdin, stdout, stderr)
+	// Work deferred by the command (see Defer) runs now that it returned.
+	a.flush(d, code != 0)
+	return code
 }
 
 // MaintenanceMode returns the maintenance mode driver selected by the

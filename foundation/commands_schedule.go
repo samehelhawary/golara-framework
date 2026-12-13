@@ -72,6 +72,9 @@ func (c *scheduleWorkCommand) Handle(ctx context.Context, io *console.IO) error 
 	var mu sync.Mutex
 	c.app.Schedule().Work(ctx, func(ctx context.Context, _ time.Time) {
 		out, _, err := c.app.Console().Call(ctx, "schedule:run", args...)
+		// Work the tasks deferred runs after each pass, not when the
+		// worker exits.
+		c.app.flushDeferred(ctx, err != nil)
 		if err != nil {
 			out += err.Error() + "\n"
 		}

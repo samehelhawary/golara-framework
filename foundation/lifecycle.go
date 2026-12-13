@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/samehelhawary/golara-framework/errors"
+	"github.com/samehelhawary/golara-framework/http"
 )
 
 // Terminating registers a callback for Terminate. Callbacks run in
@@ -127,8 +128,9 @@ func (d *deferredSet) take() []*deferred {
 type deferredKey struct{}
 
 // withDeferred returns a ctx that collects deferred callbacks instead of
-// running them, and the collection. A request or command calls it at the
-// start and App.flush at the end.
+// running them, and the collection. A command calls it at the start and
+// App.flush at the end. A request needs no such ctx: Defer finds the
+// http.Ctx and keeps the collection on it (see requestDeferred).
 func (a *App) withDeferred(ctx context.Context) (context.Context, *deferredSet) {
 	d := &deferredSet{}
 	return context.WithValue(ctx, deferredKey{}, d), d
@@ -137,16 +139,29 @@ func (a *App) withDeferred(ctx context.Context) (context.Context, *deferredSet) 
 // Defer schedules fn to run after the current request or command, the
 // equivalent of the source framework's defer() helper.
 //
-// When ctx carries a collection (see withDeferred) fn is added to it and runs
-// when the collection is flushed. Otherwise fn is queued right away. Either
-// way fn runs on the application's bounded worker pool with a ctx that keeps
-// the values of ctx but is never cancelled. A returned error or a panic is
-// reported to the error handler.
+// During a request (ctx is the http.Ctx or was made from it) fn waits until
+// the response has been sent. During a console command it waits until the
+// command returns; the queue worker and the scheduler release it after each
+// job or task. In both cases fn is dropped when the request answered with a
+// status of 400 or more, or the command, job or task failed, unless it was
+// deferred with DeferAlways. Anywhere else fn is queued right away.
+//
+// fn runs on the application's bounded worker pool with a ctx that keeps
+// the values of the request's or command's context but is never cancelled;
+// values stored on the http.Ctx with Set are not carried, because the Ctx
+// is reused once the request ends. A returned error or a panic is reported
+// to the error handler.
 func (a *App) Defer(ctx context.Context, fn func(ctx context.Context) error, opts ...DeferOption) {
-	x := &deferred{fn: fn, ctx: context.WithoutCancel(ctx)}
+	x := &deferred{fn: fn}
 	for _, o := range opts {
 		o(x)
 	}
+	if c := http.FromContext(ctx); c != nil {
+		x.ctx = context.WithoutCancel(detach(ctx, c))
+		a.requestDeferred(c).add(x)
+		return
+	}
+	x.ctx = context.WithoutCancel(ctx)
 	if d, ok := ctx.Value(deferredKey{}).(*deferredSet); ok && d != nil {
 		d.add(x)
 		return
@@ -154,10 +169,42 @@ func (a *App) Defer(ctx context.Context, fn func(ctx context.Context) error, opt
 	a.deferPool.submit(x)
 }
 
+// detach returns the context a callback deferred in a request runs with:
+// the request's own context, which outlives the pooled Ctx. The
+// application is kept, since handlers usually pass the Ctx itself.
+func detach(ctx context.Context, c *http.Ctx) context.Context {
+	base := c.Context()
+	if a, ok := ctx.Value(appKey{}).(*App); ok {
+		if b, _ := base.Value(appKey{}).(*App); b != a {
+			base = WithApp(base, a)
+		}
+	}
+	return base
+}
+
+// requestDeferred returns the collection of the request, creating it on
+// first use with the hook that flushes it after the response. Requests
+// that defer nothing pay nothing.
+func (a *App) requestDeferred(c *http.Ctx) *deferredSet {
+	if v, ok := c.Get(deferredKey{}); ok {
+		return v.(*deferredSet)
+	}
+	d := &deferredSet{}
+	c.Set(deferredKey{}, d)
+	c.AfterResponse(func(c *http.Ctx) { a.flush(d, c.W.Status() >= 400) })
+	return d
+}
+
 // ForgetDeferred removes the callbacks named name (see DeferName) that the
 // current request or command has deferred and not yet run. Outside a
 // request or command it does nothing: those callbacks are already queued.
 func (a *App) ForgetDeferred(ctx context.Context, name string) {
+	if c := http.FromContext(ctx); c != nil {
+		if v, ok := c.Get(deferredKey{}); ok {
+			v.(*deferredSet).forget(name)
+		}
+		return
+	}
 	if d, ok := ctx.Value(deferredKey{}).(*deferredSet); ok && d != nil {
 		d.forget(name)
 	}
@@ -172,6 +219,15 @@ func (a *App) flush(d *deferredSet, failed bool) {
 			continue
 		}
 		a.deferPool.submit(x)
+	}
+}
+
+// flushDeferred releases the callbacks collected in ctx so far. The queue
+// worker and the scheduler commands call it after each job or task, so
+// that a long-running command does not hold them until it exits.
+func (a *App) flushDeferred(ctx context.Context, failed bool) {
+	if d, ok := ctx.Value(deferredKey{}).(*deferredSet); ok && d != nil {
+		a.flush(d, failed)
 	}
 }
 

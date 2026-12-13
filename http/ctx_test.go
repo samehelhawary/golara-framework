@@ -301,3 +301,15 @@ func TestReleasedCtxIsACanceledContext(t *testing.T) {
 		t.Error("Value() is not nil after release")
 	}
 }
+
+func TestFromContext(t *testing.T) {
+	c := acquireCtx(newRecorder(), stdhttptest.NewRequest("GET", "/", nil))
+	defer releaseCtx(c)
+	type key struct{}
+	if FromContext(c) != c || FromContext(context.WithValue(c, key{}, 1)) != c {
+		t.Error("FromContext should find the Ctx it is given or derives from")
+	}
+	if FromContext(c.Context()) != nil || FromContext(context.Background()) != nil {
+		t.Error("FromContext should be nil for a context that does not come from a Ctx")
+	}
+}

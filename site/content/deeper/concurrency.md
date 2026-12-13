@@ -137,14 +137,21 @@ Tasks run at the same time, so they must not write to shared variables without a
 
 ```go
 func checkout(c *http.Ctx) error {
-	concurrency.Defer(c.Context(), sendMetrics, warmCache)
+	concurrency.Defer(c, sendMetrics, warmCache)
 	return c.NoContent(204)
 }
 ```
 
-In an application the tasks run on the application's worker pool:
+In an application the tasks wait for the unit of work to end, then run on the application's worker pool:
 
-- The task's context keeps the values of the context you passed, but is never cancelled, so the work is not cut short when the request ends.
+- In a request (the context is the `*http.Ctx` or was made from it) they run after the response has been sent.
+- In a console command they run when the command returns; the queue worker and the schedule worker release them after each job or pass.
+- When the response has a status of 400 or more, or the command or job failed, they are dropped. `app.Defer(ctx, fn, foundation.DeferAlways())` keeps one in that case.
+- Anywhere else, and for a context made from `c.Context()`, they are queued at once.
+
+Once they run:
+
+- The task's context keeps the values of the request's or command's context, but is never cancelled, so the work is not cut short when the request ends. Values stored on the `*http.Ctx` with `Set` are not carried, because the `Ctx` is reused for other requests: copy what the task needs into variables first.
 - An error a task returns, or a panic, is reported to the [error handler](../basics/errors.md). Nothing is returned to the caller.
 - The pool runs a bounded number of tasks at a time, `GOMAXPROCS` by default; the rest wait. `WithDeferWorkers` on the application builder changes it.
 - On shutdown the application waits for deferred work, up to the shutdown timeout (10 seconds by default, `WithShutdownTimeout`).
@@ -157,11 +164,11 @@ func App() *foundation.Builder {
 }
 ```
 
-A deferred task is queued as soon as `Defer` is called; it does not wait for the response to be written. Give it the request's context (`c.Context()`), not the `*http.Ctx`, which is reused for other requests once the handler returns, and copy what it needs from the request into variables first. For code that must run after the response was sent, on the request's goroutine, use `c.AfterResponse`.
+`app.Defer` takes two options: `foundation.DeferName("metrics")` names a task, so that a later one with the same name replaces it and `app.ForgetDeferred(ctx, "metrics")` removes it, and `foundation.DeferAlways()` runs it after a failure too. For code that must run after the response on the request's own goroutine, use `c.AfterResponse`.
 
 Deferred work lives in the memory of one process: it is lost when the process is killed, and it is not retried. Work that must not be lost belongs in a [queued job](queues.md).
 
-`app.Defer(ctx, fn)` is the same thing for a single function; `concurrency.Defer` calls it. Without an application (in a unit test of a package, for example) `Defer` starts each task on a new goroutine and drops errors and panics.
+`app.Defer(ctx, fn)` is the same thing for a single function; `concurrency.Defer` calls it, when the context carries the application or a default application exists. Without an application (in a unit test of a package, for example) `Defer` starts each task on a new goroutine and drops errors and panics.
 
 ## Running in order
 
