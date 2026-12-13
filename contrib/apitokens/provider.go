@@ -6,6 +6,7 @@ import (
 
 	"github.com/samehelhawary/golara-framework/container"
 	"github.com/samehelhawary/golara-framework/foundation"
+	"github.com/samehelhawary/golara-framework/routing"
 )
 
 // Provider installs personal access tokens in an application: it builds
@@ -13,7 +14,8 @@ import (
 // database, binds it in the container and installs it with SetDefault,
 // registers the "tokens" guard driver on the auth manager, adds a guard
 // named "tokens" ({"driver": "tokens"}) when the auth configuration has
-// none, and registers the "abilities" and "ability" middleware aliases.
+// none, and registers the "abilities", "ability" and "stateful"
+// middleware aliases.
 // Errors of the last_used_at updates go to the exception handler.
 //
 //	foundation.Configure(...).WithProviders(apitokens.Provider{})
@@ -47,6 +49,7 @@ func (p Provider) Boot(_ context.Context, app *foundation.App) error {
 	}
 	app.Router().AliasMiddleware(MiddlewareAbilities, CheckAbilities(am))
 	app.Router().AliasMiddleware(MiddlewareAbility, CheckForAnyAbility(am))
+	app.Router().AliasMiddleware(MiddlewareStateful, routing.Simple(EnsureFrontendRequestsAreStateful(m, app.Router())))
 	container.Instance(app.Container(), m)
 	SetDefault(m)
 	return nil

@@ -34,13 +34,16 @@ change the API.
   `--execute`, functions for configuration, SQL and table queries, schema
   listing, routes and the cache, application functions through
   `tinker.WithFunc` / `WithFuncs`, and a confirmation in production.
+- `routing.Router.ResolveMiddleware` turns middleware names and groups
+  into one middleware, sorted and deduplicated as a route's are.
 - `console.IO.Stdin` and `console.ConfirmToProceed` (the production
   confirmation `migrate` and the other commands use).
 - `contrib/apitokens`: personal access tokens for APIs. Several named
   tokens per user with abilities (`*` wildcard), optional expiry,
   last-used tracking and an optional secret prefix; a `tokens` auth guard
-  with a session fallback for first-party single-page apps;
-  `abilities`/`ability` middleware; `apitokens.ActingAs` for tests; the
+  with a session fallback for first-party single-page apps; a `stateful`
+  middleware that gives only first-party requests a session and a CSRF
+  check on API routes; `abilities`/`ability` middleware; `apitokens.ActingAs` for tests; the
   `tokens:prune-expired` and `make:tokens-table` commands.
 - `contrib/wsserver`: a WebSocket server speaking the Pusher Channels
   protocol, so an application can run its own real-time server. Public,
