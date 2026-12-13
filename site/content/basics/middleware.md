@@ -85,7 +85,7 @@ These aliases are built in:
 | `auth.basic` | HTTP basic authentication |
 | `auth.session` | Logs the user out when their password changed elsewhere |
 | `guest` | Redirects authenticated users away |
-| `verified` | Requires a verified email address |
+| `verified` | Requires a verified email address; see [Email verification](../security/verification.md) |
 | `password.confirm` | Requires the password to have been confirmed recently |
 | `can:ability,param` | Authorizes with the gate ([Authorization](../security/authorization.md)) |
 | `throttle:limiter` or `throttle:60,1` | Rate limiting |

@@ -13,4 +13,4 @@ func TestExpiry(t *testing.T) {
 }
 ```
 
-`gtest.At(t)` starts the application at a fixed time. Outside the application, `chrono.NewFake(t)` and `chrono.WithClock(ctx, clock)` fake the clock for one context. Use `chrono.Now(ctx)` rather than `time.Now()` in code you want to test this way.
+`gtest.At(t)` starts the application at a fixed time. Outside the application, `chrono.NewFake(at)` makes a clock fixed at a `time.Time` and `chrono.WithClock(ctx, clock)` puts it in one context; see [Helpers](../deeper/helpers.md#fake-clocks). Use `chrono.Now(ctx)` rather than `time.Now()` in code you want to test this way.

@@ -17,6 +17,8 @@ Tests usually lower `BCRYPT_ROUNDS` (the starter app's `.env.testing` sets `4`) 
 
 ## Hashing and checking passwords
 
+For the "forgot password" flow, see [Resetting passwords](passwords.md).
+
 `app.Hash()` returns the hash manager, which uses the default driver:
 
 ```go

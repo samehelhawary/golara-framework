@@ -63,7 +63,7 @@ Strata's `Cursor` and `Lazy` query methods return sequences you can use with the
 
 ## Array helpers
 
-`support/arr` reads and writes nested JSON-like data (`map[string]any`, `[]any`) with dot notation, the source framework's `Arr`:
+`support/arr` reads and writes nested JSON-like data (`map[string]any`, `[]any`) with dot notation, the source framework's `Arr`. [Helpers](helpers.md) covers it in depth, with `number`, `uri`, `fluent` and `chrono`.
 
 ```go
 data := map[string]any{"user": map[string]any{"name": "Ann", "address": map[string]any{"city": "Cairo"}}}
