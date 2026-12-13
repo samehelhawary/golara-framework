@@ -35,7 +35,7 @@ import (
 
 // FakeEvents makes the application's event dispatcher record events
 // instead of calling listeners; options narrow the events it fakes
-// (events.Only, events.Except).
+// (events.FakeOnly, events.FakeExcept).
 func FakeEvents(a *App, opts ...events.FakeOption) *events.EventFake {
 	a.t.Helper()
 	return events.Fake(a.t, a.Events(), opts...)

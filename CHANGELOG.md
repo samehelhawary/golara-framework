@@ -37,6 +37,9 @@ change the API.
   `SIGTERM`: jobs and scheduled runs in flight finish first. A second
   signal ends the process at once. Before, the signal killed the process
   mid-job.
+- `gtest.DatabaseTruncation` migrates an in-memory SQLite database for
+  every test. Before, only the first test application of the process was
+  migrated and later ones failed with "no such table".
 - Stale package comments in `bus`, `mail`, `notify`, `queue`, `redis`, `session`, `database/schema`,
   `auth` and `foundation/maintenance`.
 
@@ -56,6 +59,8 @@ change the API.
   localization, frontend assets, Redis, images, concurrency, helpers,
   password reset and email verification. The authentication guide gains
   Registration and Starter sections.
+- Rewritten in depth: queues, migrations, authorization, serialization,
+  CSRF and the whole testing section, with a new database testing guide.
 
 ## v1.0.0 (2026-12-13)
 
