@@ -1,0 +1,2 @@
+@props(name string, value string = "", size int = 20, disabled bool)
+<input name="{{ name }}" value="{{ value }}" size="{{ size }}"@if(disabled) disabled @endif {{ attributes.Merge("class", "input", "type", "text").Except("ignored") }}>

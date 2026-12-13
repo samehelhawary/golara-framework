@@ -19,6 +19,7 @@ type Template struct {
 	li      *lineIndex
 	nodes   []node
 	props   []prop
+	aware   []prop
 	extends *includeNode
 	cfg     *config
 	set     *templateSet
@@ -29,6 +30,7 @@ type Template struct {
 type templateSet struct {
 	mu     sync.Mutex
 	byName map[string]*Template
+	comps  map[string]*Template // component tag names resolved to templates
 }
 
 // Name returns the template's name, as errors show it.
@@ -96,6 +98,37 @@ func (t *Template) Execute(ctx context.Context, dst io.Writer, data map[string]a
 	}
 	_, err := w.WriteTo(dst)
 	return err
+}
+
+// ExecuteFragment renders the template with data and writes only the
+// named fragments (@fragment("name") … @endfragment), in the order
+// given, as view.RenderFragment does for compiled views (htmx and Turbo
+// responses). A name the render did not reach is an error wrapping
+// [ErrFragmentNotFound], and nothing is written.
+func (t *Template) ExecuteFragment(ctx context.Context, dst io.Writer, data map[string]any, fragments ...string) error {
+	if len(fragments) == 0 {
+		return errors.Join(ErrFragmentNotFound, errors.New("no fragment names given"))
+	}
+	w := katana.Acquire(ctx)
+	defer katana.Release(w)
+	w.CollectFragments(fragments...)
+	if err := t.Render(w, data); err != nil {
+		return err
+	}
+	parts := make([]katana.HTML, len(fragments))
+	for i, name := range fragments {
+		h, ok := w.Fragment(name)
+		if !ok {
+			return errors.Join(ErrFragmentNotFound, errors.New("no fragment "+strconv.Quote(name)+" in "+t.name))
+		}
+		parts[i] = h
+	}
+	for _, p := range parts {
+		if _, err := io.WriteString(dst, string(p)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ExecuteString renders the template with data and returns the output.

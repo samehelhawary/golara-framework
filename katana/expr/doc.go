@@ -16,8 +16,10 @@
 // Variables may be written with a leading $ ($user is user). + adds
 // numbers and concatenates when either side is a string. As in Go,
 // dividing two integers truncates (7 / 2 is 3); write 7.0 / 2 or
-// float(x) / 2 for a fraction. Only named functions can be called:
-// methods of Go values cannot.
+// float(x) / 2 for a fraction. Only named functions can be called, and
+// the methods of a component's attribute bag and slots
+// (attributes.Merge("class", "btn"), slot.isEmpty(); see [Methods]):
+// methods of other Go values cannot.
 //
 // Values are maps (map[string]any and maps of basic types keyed by
 // string), slices ([]any and slices of basic types), strings, numbers,

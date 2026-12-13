@@ -14,17 +14,22 @@ var (
 	// ErrSyntax is a template that does not parse.
 	ErrSyntax = errors.New("katana/dynamic: syntax error")
 	// ErrUnsupported is a directive or construct of compiled Katana that
-	// runtime templates do not support (@php, @auth, components…).
+	// runtime templates do not support (@php, @auth, @csrf…).
 	ErrUnsupported = errors.New("katana/dynamic: not supported in runtime templates")
-	// ErrNotFound is a template the loader does not have.
+	// ErrNotFound is a template the loader does not have, or a component
+	// tag no registered component or template resolves.
 	ErrNotFound = errors.New("katana/dynamic: template not found")
+	// ErrFragmentNotFound is a fragment that Template.ExecuteFragment
+	// asked for and the render did not reach.
+	ErrFragmentNotFound = errors.New("katana/dynamic: fragment not found")
 	// ErrTooLarge is a template source over the size limit.
 	ErrTooLarge = errors.New("katana/dynamic: template too large")
 	// ErrOutputLimit is a render whose output exceeds the limit.
 	ErrOutputLimit = errors.New("katana/dynamic: output limit exceeded")
 	// ErrIterationLimit is a render whose loops exceed the limit.
 	ErrIterationLimit = errors.New("katana/dynamic: loop iteration limit exceeded")
-	// ErrIncludeDepth is a render whose includes or layouts nest too deep.
+	// ErrIncludeDepth is a render whose includes, layouts or components
+	// nest too deep.
 	ErrIncludeDepth = errors.New("katana/dynamic: include depth limit exceeded")
 )
 

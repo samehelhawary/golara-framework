@@ -1,0 +1,36 @@
+{{-- Components, rendered both ways. --}}
+@props(user string, count int, active bool, msg string, dyn string)
+<x-alert kind="error" message="Hi {{ user }}" class="mb-4" />
+<x-alert :message="msg" id="a2">
+    <x-slot:title class="t">Heads up</x-slot>
+    Details for {{ user }}
+</x-alert>
+<x-button @class(["primary", "active" => active]) disabled>Save</x-button>
+<x-menu color="purple" data-x="1">
+<x-menu.item>One</x-menu.item>
+<x-menu.item>Two</x-menu.item>
+</x-menu>
+<x-menu.item>Alone</x-menu.item>
+<x-card>
+<x-slot:header class="h">Title</x-slot>
+Body
+<x-slot:footer>Foot {{ user }}</x-slot>
+<x-slot:aside><i>aside</i></x-slot>
+</x-card>
+<x-card><x-slot name="header">Named</x-slot></x-card>
+<x-primary message="forwarded" class="p" style="color: red" />
+<x-forms.input name="email" :value="user" ::x-model="email" required :size="count" class="wide" ignored="1" />
+<x-forms:input name="other" disabled />
+<x-icon name="x" />
+<x-icon name="y" @style(["color: red", "display: none" => count == 0]) title="It's {{ user }}" />
+<x-dynamic-component component="icon" name="lit" />
+<x-dynamic-component :component="dyn" kind="warn" message="dyn" class="d">Dynamic body</x-dynamic-component>
+@component("components.button.index", {})
+Legacy
+@endcomponent
+@component("components.alert", {message: msg})
+@slot("title")
+Legacy title
+@endslot
+Legacy body
+@endcomponent

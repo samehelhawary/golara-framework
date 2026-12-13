@@ -22,7 +22,7 @@ func TestGeneratedIsCurrent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 6 {
+	if len(files) != 16 {
 		t.Fatalf("%d views", len(files))
 	}
 	for _, f := range files {
@@ -192,5 +192,51 @@ func TestByNameParity(t *testing.T) {
 				t.Errorf("%s.%s: wrong type gave %v", c.name, k, err)
 			}
 		}
+	}
+}
+
+// Component tags, slots, props, attribute bags, @aware, forwarded
+// attributes, dynamic components and @component blocks.
+func TestComponentParity(t *testing.T) {
+	cases := []struct {
+		name  string
+		typed CompsData
+		data  map[string]any
+	}{
+		{"full", CompsData{User: "Ann <A>", Count: 3, Active: true, Msg: "m&m's", Dyn: "alert"},
+			map[string]any{"user": "Ann <A>", "count": 3, "active": true, "msg": "m&m's", "dyn": "alert"}},
+		{"zero", CompsData{Dyn: "button"}, map[string]any{"user": "", "count": 0, "active": false, "msg": "", "dyn": "button"}},
+		{"icon", CompsData{User: "x", Count: 1, Dyn: "icon"}, map[string]any{"user": "x", "count": 1, "dyn": "icon"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			want := compiled(t, func(w *katana.Writer) error { return Comps(w, c.typed) })
+			got := runtime(t, "comps", c.data)
+			same(t, c.name, want, got)
+		})
+	}
+}
+
+// @pushOnce, @prependOnce, @pushIf, @fragment and @while, and rendering
+// fragments only.
+func TestStacksParity(t *testing.T) {
+	for _, n := range []int{0, 1, 3} {
+		want := compiled(t, func(w *katana.Writer) error { return Stacks(w, StacksData{N: n}) })
+		got := runtime(t, "stacks", map[string]any{"n": n})
+		same(t, "stacks", want, got)
+
+		var cw, rw bytes.Buffer
+		if err := view.RenderFuncFragment(context.Background(), &cw, Stacks, StacksData{N: n}, "note", "list"); err != nil {
+			t.Fatal(err)
+		}
+		src, _ := loader(context.Background(), "stacks")
+		tpl, err := dynamic.Parse(src, dynamic.WithName("stacks"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tpl.ExecuteFragment(context.Background(), &rw, map[string]any{"n": n}, "note", "list"); err != nil {
+			t.Fatal(err)
+		}
+		same(t, "fragments", cw.String(), rw.String())
 	}
 }

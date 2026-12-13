@@ -46,6 +46,7 @@ type renderer struct {
 	start int
 	iters int
 	depth int
+	comps []*compState // the component tags whose content is rendering
 }
 
 // jump is a pending @break or @continue leaving levels constructs.
@@ -103,9 +104,13 @@ func (r *renderer) iterate(t *Template, off int) error {
 }
 
 // run renders t in sc: its props, its body, then its layout.
-func (r *renderer) run(t *Template, sc *scope) error {
-	if len(t.props) > 0 {
-		vars := make(map[string]any, len(t.props))
+func (r *renderer) run(t *Template, sc *scope) error { return r.runAs(t, sc, false) }
+
+// runAs is run; a component's props without a value or default hold
+// the zero value of their type.
+func (r *renderer) runAs(t *Template, sc *scope, component bool) error {
+	if len(t.props) > 0 || len(t.aware) > 0 {
+		vars := make(map[string]any, len(t.props)+len(t.aware))
 		for _, p := range t.props {
 			if _, ok := sc.Var(p.name); ok {
 				continue
@@ -115,6 +120,24 @@ func (r *renderer) run(t *Template, sc *scope) error {
 				var err error
 				if v, err = r.eval(t, *p.def, sc); err != nil {
 					return err
+				}
+			} else if component {
+				v = zeroOf(p.typ)
+			}
+			vars[p.name] = v
+		}
+		for _, p := range t.aware {
+			v, ok := r.aware(p.name)
+			if ok {
+				v, ok = convert(p.typ, v)
+			}
+			if !ok {
+				v = zeroOf(p.typ)
+				if p.def != nil {
+					var err error
+					if v, err = r.eval(t, *p.def, sc); err != nil {
+						return err
+					}
 				}
 			}
 			vars[p.name] = v
@@ -277,6 +300,20 @@ func (r *renderer) node(t *Template, n node, sc *scope) (jump, error) {
 			w.Stack(name)
 		}
 		return jump{}, r.checkOutput(t, n.name.at())
+	case *componentNode:
+		return jump{}, r.component(t, n, sc)
+	case *slotNode:
+		return jump{}, r.slot(t, n, sc)
+	case *legacyNode:
+		return jump{}, r.legacy(t, n, sc)
+	case *pushOnceNode:
+		return r.pushOnce(t, n, sc)
+	case *pushIfNode:
+		return r.pushIf(t, n, sc)
+	case *fragmentNode:
+		return r.fragment(t, n, sc)
+	case *whileNode:
+		return r.while(t, n, sc)
 	case *onceNode:
 		id := n.autoID
 		if n.id != nil {
@@ -492,36 +529,48 @@ func (r *renderer) switchNode(t *Template, n *switchNode, sc *scope) (jump, erro
 }
 
 func (r *renderer) css(t *Template, n *cssNode, sc *scope) error {
+	list, err := r.cssList(t, n, sc)
+	if err != nil {
+		return err
+	}
+	attr := "class"
+	if n.style {
+		attr = "style"
+	}
+	r.w.Raw(attr + `="`)
+	katana.EscapeAttr(r.w, list)
+	r.w.Raw(`"`)
+	return nil
+}
+
+// cssList evaluates a class or style list.
+func (r *renderer) cssList(t *Template, n *cssNode, sc *scope) (string, error) {
 	items := make([]any, 0, len(n.items)+len(n.list))
 	for _, x := range n.list {
 		v, err := r.eval(t, x, sc)
 		if err != nil {
-			return err
+			return "", err
 		}
 		items = append(items, v)
 	}
 	for _, it := range n.items {
 		v, err := r.eval(t, it.val, sc)
 		if err != nil {
-			return err
+			return "", err
 		}
 		if it.cond != nil {
 			c, err := r.eval(t, *it.cond, sc)
 			if err != nil {
-				return err
+				return "", err
 			}
 			v = katana.When(expr.Truthy(c), expr.ToString(v))
 		}
 		items = append(items, v)
 	}
-	attr, list := "class", katana.Classes(items...)
 	if n.style {
-		attr, list = "style", katana.Styles(items...)
+		return katana.Styles(items...), nil
 	}
-	r.w.Raw(attr + `="`)
-	katana.EscapeAttr(r.w, list)
-	r.w.Raw(`"`)
-	return nil
+	return katana.Classes(items...), nil
 }
 
 // dataOf evaluates the data argument of an include: a map, or nil.

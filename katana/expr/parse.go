@@ -623,7 +623,15 @@ func (p *parser) postfix() (node, error) {
 			id, ok := x.(*identNode)
 			if !ok {
 				if f, isField := x.(*fieldNode); isField {
-					return nil, p.errorf(f.off, "method calls are not supported: "+f.name+"(…) must be a function the application registers")
+					if !IsMethod(f.name) {
+						return nil, p.errorf(f.off, "method calls are not supported: "+f.name+"(…) must be a function the application registers (only the methods of a component's attributes and slots can be called)")
+					}
+					args, err := p.list(")")
+					if err != nil {
+						return nil, err
+					}
+					x = &methodNode{off: f.off, x: f.x, name: f.name, args: args}
+					continue
 				}
 				return nil, p.errorf(p.tok.off, "only named functions can be called")
 			}
@@ -846,6 +854,12 @@ type (
 		name string
 		args []node
 	}
+	methodNode struct {
+		off  int // the method name
+		x    node
+		name string
+		args []node
+	}
 	unaryNode struct {
 		off int
 		op  byte
@@ -879,6 +893,7 @@ func (n *identNode) offset() int    { return n.off }
 func (n *fieldNode) offset() int    { return n.off }
 func (n *indexNode) offset() int    { return n.off }
 func (n *callNode) offset() int     { return n.off }
+func (n *methodNode) offset() int   { return n.off }
 func (n *unaryNode) offset() int    { return n.off }
 func (n *binaryNode) offset() int   { return n.off }
 func (n *condNode) offset() int     { return n.off }

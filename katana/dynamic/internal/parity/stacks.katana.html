@@ -1,0 +1,34 @@
+{{-- @pushOnce, @prependOnce, @pushIf, @fragment and @while, rendered both ways. --}}
+@props(n int)
+@pushOnce("scripts")
+<script src="/a.js"></script>
+@endPushOnce
+@for(i := 0; i < 2; i++)
+@pushOnce("scripts", "loop")
+<script src="/once-{{ i }}.js"></script>
+@endPushOnce
+@endfor
+@prependOnce("scripts", "base")
+<script src="/base.js"></script>
+@endPrependOnce
+@prependOnce("scripts", "base")
+<script src="/base2.js"></script>
+@endPrependOnce
+@pushIf(n > 1, "scripts")
+<script>big {{ n }}</script>
+@elsePushIf(n == 1, "scripts")
+<script>one</script>
+@elsePush("scripts")
+<script>none</script>
+@endPushIf
+<main>
+@fragment("list")
+<ul>@for(i := 0; i < n; i++)<li>{{ i }}</li>@endfor</ul>
+@endfragment
+@fragment("note")<p>n is {{ n }}</p>@endfragment
+@while(n > 0)
+<b>while</b>
+@break
+@endwhile
+</main>
+@stack("scripts")

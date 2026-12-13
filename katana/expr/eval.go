@@ -129,6 +129,8 @@ func (ev *evaluator) eval(n node, lenient bool) (any, error) {
 		return v, nil
 	case *callNode:
 		return ev.call(n)
+	case *methodNode:
+		return ev.method(n)
 	case *unaryNode:
 		x, err := ev.eval(n.x, false)
 		if err != nil {

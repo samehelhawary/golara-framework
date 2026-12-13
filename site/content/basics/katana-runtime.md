@@ -4,6 +4,7 @@
 var w io.Writer
 var templateSource, layoutSource, headerSource string
 var tpl *dynamic.Template
+var pageSource string
 func loadTemplate(ctx context.Context, name string) (string, error) { return "", dynamic.ErrNotFound }
 type Order struct{ ID int; Total float64 }
 -->
@@ -37,7 +38,7 @@ return http.RenderTemplate(c, 200, tpl, map[string]any{"title": "Welcome"})
 
 ## When to use it
 
-Use compiled views for the templates of the application: they are checked by the compiler, type-safe, faster, and can use any Go expression, components and the request helpers. Use runtime templates only for text that changes without a deploy, and give them only the data and functions they need. A runtime template cannot read files, the environment or the configuration: it sees its data and the functions the application passes to it, nothing else.
+Use compiled views for the templates of the application: they are checked by the compiler, type-safe, faster, and can use any Go expression, every component of the application and the request helpers. Use runtime templates only for text that changes without a deploy, and give them only the data and functions they need. A runtime template cannot read files, the environment or the configuration: it sees its data and the functions the application passes to it, nothing else.
 
 ## Data
 
@@ -77,20 +78,21 @@ A missing map key is `nil`. An undefined variable, a missing `RuntimeValue` fiel
 |---|---|
 | Echoes | `{{ x }}` escaped, `{!! x !!}` raw, `{{-- comment --}}`, `@{{ literal }}`, `@verbatim … @endverbatim`, `@@if` |
 | Conditionals | `@if`, `@elseif`, `@else`, `@unless`, `@isset`, `@empty(x)`, `@switch`/`@case`/`@default`, `@hasSection`, `@sectionMissing`, `@hasStack` |
-| Loops | `@foreach(items as item)`, `@foreach(items as key => item)`, `@forelse … @empty … @endforelse`, `@for(i := 0; i < n; i++)`, `@for(i := range n)`, `@break`, `@continue` (with a level or a condition) |
+| Loops | `@foreach(items as item)`, `@foreach(items as key => item)`, `@forelse … @empty … @endforelse`, `@for(i := 0; i < n; i++)`, `@for(i := range n)`, `@while(cond)`, `@break`, `@continue` (with a level or a condition) |
 | Helpers | `@json(x)`, `@js(x)`, `@class([...])`, `@style([...])`, `@bool(x)`, `@checked`, `@selected`, `@disabled`, `@readonly`, `@required` |
-| Data | `@props(title string = "Blog", posts)` sets defaults for missing variables (the Go types are ignored), as does `@props(['title' => 'Blog'])` |
-| Layouts | `@include`, `@includeIf`, `@includeWhen`, `@includeUnless`, `@includeFirst`, `@includeIsolated`, `@each`, `@extends`, `@section`/`@endsection`/`@show`/`@append`/`@overwrite`/`@stop`, `@yield`, `@parent`, `@push`, `@prepend`, `@stack`, `@once` |
+| Data | `@props(title string = "Blog", posts)` sets defaults for missing variables, as does `@props(['title' => 'Blog'])`; the Go types matter only to [components](#components) |
+| Layouts | `@include`, `@includeIf`, `@includeWhen`, `@includeUnless`, `@includeFirst`, `@includeIsolated`, `@each`, `@extends`, `@section`/`@endsection`/`@show`/`@append`/`@overwrite`/`@stop`, `@yield`, `@parent`, `@push`, `@prepend`, `@pushOnce`, `@prependOnce`, `@pushIf`/`@elsePushIf`/`@elsePush`, `@stack`, `@once`, `@fragment` |
+| Components | `<x-alert type="error" :message="msg">…</x-alert>`, `<x-icon />`, `<x-slot:title>`, `<x-slot name="title">`, `<x-dynamic-component :component="name">`, `@aware`, `@component`/`@slot`, components written in Go |
 
 Inside `@foreach` and `@forelse`, `loop` holds the iteration: `loop.index`, `loop.iteration`, `loop.remaining`, `loop.count`, `loop.first`, `loop.last`, `loop.even`, `loop.odd`, `loop.depth` and `loop.parent` (the Go names, `loop.Index` and so on, work too).
 
-Text, newlines and `@` are handled as compiled views handle them: the newline after a directive is dropped, an `@` straight after a word is text (`joe@example.com`), and an `@` followed by an unknown name is text. The directives of compiled Katana that need Go, the request or the application are parse errors that wrap `dynamic.ErrUnsupported`: `@php`, `@go`, `@while`, `@use`, `@auth`, `@can`, `@csrf`, `@error`, `@session`, `@env`, `@lang`, `@vite`, `@fragment`, `@pushOnce`, components (`<x-…>`, `@component`) and the rest. Custom directives of the views package are not known at run time and print as text.
+Text, newlines and `@` are handled as compiled views handle them: the newline after a directive is dropped, an `@` straight after a word is text (`joe@example.com`), and an `@` followed by an unknown name is text. The directives of compiled Katana that need Go, the request or the application are parse errors that wrap `dynamic.ErrUnsupported`: `@php`, `@go`, `@use`, `@auth`, `@can`, `@csrf`, `@error`, `@session`, `@env`, `@lang`, `@vite` and the rest. Custom directives of the views package are not known at run time and print as text.
 
 ### Expressions
 
 Expressions are those of compiled Katana without the Go-only parts: variables (`user`, or `$user`), fields and indexes (`user.name`, `user["name"]`, `items[0]`, `user->name`), literals (`"text"`, `'text'`, `` `raw` ``, `12`, `1.5`, `true`, `nil`, `null`), lists `[1, 2]` and maps `{title: "Hi"}` or `['title' => 'Hi']`, the operators `!`, `not`, `*`, `/`, `%`, `+`, `-`, `==`, `!=`, `===`, `!==`, `<`, `<=`, `>`, `>=`, `&&`, `and`, `||`, `or`, `cond ? a : b`, `a ?: b` and `a ?? b`, parentheses and function calls.
 
-`+` concatenates when either side is a string. As in Go, dividing two integers truncates: `7 / 2` is `3`, `7 / 2.0` is `3.5`. Methods cannot be called: `post.Excerpt()` is an error. Register a function instead.
+`+` concatenates when either side is a string. As in Go, dividing two integers truncates: `7 / 2` is `3`, `7 / 2.0` is `3.5`. Only the methods of a component's attribute bag and slots can be called (see [Components](#components)): `post.Excerpt()` is an error. Register a function instead.
 
 The parser and evaluator are package `katana/expr`, usable on their own:
 
@@ -142,7 +144,7 @@ tpl, err := dynamic.Parse(`{{ money(order.total) }} {{ route("orders.show", orde
 
 ## Includes and layouts
 
-`@include`, `@extends` and `@each` load other runtime templates by name, never compiled views. Give the templates with `dynamic.WithTemplates`, or a function with `dynamic.WithLoader`:
+`@include`, `@extends`, `@each` and [component tags](#components) load other runtime templates by name, never compiled views. Give the templates with `dynamic.WithTemplates`, or a function with `dynamic.WithLoader`:
 
 ```go
 tpl, err := dynamic.Parse(templateSource,
@@ -158,16 +160,76 @@ tpl, err := dynamic.Parse(templateSource, dynamic.WithLoader(loadTemplate))
 
 A loader returns an error wrapping `dynamic.ErrNotFound` for a name it does not have; `@includeIf` then renders nothing. Names use dots, and slashes are read as dots. A `Template` parses each loaded template once and keeps it: parse the root template again to see changed sources. An included template sees the variables of the one that includes it, plus its data; `@includeIsolated` and `@each` see only their data.
 
+## Components
+
+Component tags work as in [compiled views](views.md#components). `<x-alert>` renders the runtime template `components.alert` (then `components.alert.index`, then `components.alert.alert`); `<x-forms.input>` and `<x-forms:input>` render `components.forms.input`, and `<x-mail::button>` renders `mail::components.button`, then `mail::button`. The loader provides them like any other template:
+
+```go
+tpl, err := dynamic.Parse(pageSource, dynamic.WithTemplates(map[string]string{
+	"components.alert": `@props(kind string = "info", message string)
+<div {{ attributes.Merge("class", "alert alert-" + kind) }}>{{ message }} {{ slot }}</div>`,
+	"components.forms.input": `@props(name string, value string = "")
+<input name="{{ name }}" value="{{ value }}" {{ attributes.merge({class: "input"}) }}>`,
+}))
+```
+
+With `pageSource`:
+
+```html
+<x-alert kind="error" :message="msg" class="mb-4">Check the form.</x-alert>
+<x-forms.input name="email" :value="email" required />
+```
+
+renders `<div class="alert alert-error mb-4">…</div>` and `<input name="email" value="…" class="input" required="required">`. The rules are those of compiled components, and the same template gives the same bytes both ways:
+
+- An attribute named like a prop of the component (`message`, or `user-id` for `userId`) sets the prop; the others go into `attributes`. `name="text {{ x }}"` is text with echoes, `:name="expr"` binds an expression (`:$name` is `:name="name"`), `::name` passes the attribute `:name` on (for Alpine), and a name alone passes `true`.
+- The Go type of a prop in `@props` converts what it receives, as compiled components do: `size int` turns `size="20"` into a number, `title katana.Slot` takes a named slot, `string` props hold text. A prop given no value holds its default, or the zero value of its type (`""`, `0`, `false`, an empty slot). A value that does not convert is an error.
+- `attributes.Merge("class", "btn")`, or `attributes.merge({class: "btn"})`, puts the defaults first: `class` and `style` values are joined (the default first), other attributes of the tag win. `attributes.Class(...)`, `.Style(...)`, `.Only(...)`, `.Except(...)`, `.Get(...)`, `.Has(...)`, `.Prepends(...)`, `.WhereStartsWith(...)` and the other methods of `katana.Attributes` can be called, in either case (`merge` or `Merge`); `{{ attributes }}` writes the bag.
+- `{{ slot }}` (or `{{ $slot }}`) is the tag's content, trimmed. `<x-slot:title class="t">…</x-slot>` and `<x-slot name="title">` fill the prop `title`, or `slots["title"]` and the variable `title` when there is no such prop; `title.attributes` holds the slot tag's attributes. `slot.isEmpty()`, `slot.isNotEmpty()` and `slot.hasActualContent()` test a slot, and so do `@if(slot)` and `empty(slot)`.
+- `{{ attributes }}` in a component tag, or `:attributes="bag"`, forwards a bag to an inner component. `@aware(color string = "gray")` reads a value a parent component tag passed. `<x-dynamic-component :component="name">` picks the component at run time; `@component("components.alert", {message: "Hi"})` with `@slot("title") … @endslot` is the older block form.
+- A component sees only its props, `attributes`, `slot`, `slots` and its named slots, not the variables of the template that uses it. `@break` and `@continue` cannot leave a component tag.
+
+### Components written in Go
+
+A runtime template cannot reach the components of compiled views or class-based components. Register those a template may use with `dynamic.WithComponents`; a registered name is used before the loader's templates. The component receives every attribute (no props are taken out), the default slot and the named slots:
+
+```go
+tpl, err := dynamic.Parse(pageSource, dynamic.WithComponents(map[string]dynamic.Component{
+	"badge": dynamic.ComponentFunc(func(w *katana.Writer, c katana.Component) error {
+		w.Raw(`<span `)
+		katana.Escape(w, c.Attributes.Merge("class", "badge"))
+		w.Raw(`>`)
+		katana.Escape(w, c.Slot)
+		w.Raw(`</span>`)
+		return nil
+	}),
+	// A component of the compiled views, exposed as <x-alert>.
+	"alert": dynamic.ComponentFunc(func(w *katana.Writer, c katana.Component) error {
+		return view.Component(w, "alert", c.Attributes, c.Slot, c.Slots)
+	}),
+}))
+```
+
+## Fragments
+
+`@fragment("name") … @endfragment` marks part of a template. `ExecuteFragment` renders the template and writes only the named fragments, in the order given, for htmx and Turbo responses:
+
+```go
+err := tpl.ExecuteFragment(ctx, w, map[string]any{"items": []any{"a", "b"}}, "list")
+```
+
+A fragment the render did not reach is an error wrapping `dynamic.ErrFragmentNotFound`.
+
 ## Limits
 
 | Option | Default | Error |
 |---|---|---|
 | `WithMaxOutput(bytes)` | 8 MiB | `ErrOutputLimit` |
-| `WithMaxIterations(n)`, all loops of a render | 100,000 | `ErrIterationLimit` |
-| `WithMaxIncludeDepth(n)`, includes and layouts | 16 | `ErrIncludeDepth` |
+| `WithMaxIterations(n)`, all loops of a render (`@while` too) | 100,000 | `ErrIterationLimit` |
+| `WithMaxIncludeDepth(n)`, includes, layouts and components | 16 | `ErrIncludeDepth` |
 | `WithMaxSize(bytes)`, each template source | 1 MiB | `ErrTooLarge` |
 
-A render also stops when its context is cancelled. Expressions cannot loop or recurse, so these limits bound what a template can cost.
+A render also stops when its context is cancelled. Expressions cannot loop or recurse, so these limits bound what a template can cost. The content of a slot counts toward the output limit while it renders, and again each time the component writes it.
 
 ## Errors
 

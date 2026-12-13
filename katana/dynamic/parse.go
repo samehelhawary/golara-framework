@@ -121,18 +121,28 @@ func init() {
 		&spec{name: "prepend", kind: block, args: requiredArgs, end: "endprepend", blockIf: single},
 		&spec{name: "stack", kind: inline, args: requiredArgs},
 		&spec{name: "once", kind: block, args: optionalArgs, end: "endonce"},
+		&spec{name: "pushOnce", kind: block, args: requiredArgs, end: "endPushOnce"},
+		&spec{name: "prependOnce", kind: block, args: requiredArgs, end: "endPrependOnce"},
+		&spec{name: "pushIf", kind: block, args: requiredArgs, end: "endPushIf", branches: []string{"elsePushIf", "elsePush"}},
+		&spec{name: "elsePushIf", kind: branch, args: requiredArgs},
+		&spec{name: "elsePush", kind: branch, args: requiredArgs},
+		&spec{name: "fragment", kind: block, args: requiredArgs, end: "endfragment"},
+		&spec{name: "while", kind: block, args: requiredArgs, end: "endwhile", breakable: true, loop: true},
+		&spec{name: "component", kind: block, args: requiredArgs, end: "endcomponent"},
+		&spec{name: "componentFirst", kind: block, args: requiredArgs, end: "endComponentFirst"},
+		&spec{name: "slot", kind: block, args: requiredArgs, end: "endslot", blockIf: single},
+		&spec{name: "aware", kind: inline, args: requiredArgs, topLevel: true},
 	)
 	for _, n := range []string{"endif", "endunless", "endisset", "endempty", "endswitch", "endforeach", "endforelse",
-		"endfor", "endverbatim", "endsection", "stop", "show", "append", "overwrite", "endpush", "endprepend", "endonce"} {
+		"endfor", "endverbatim", "endsection", "stop", "show", "append", "overwrite", "endpush", "endprepend", "endonce",
+		"endPushOnce", "endPrependOnce", "endPushIf", "endfragment", "endwhile", "endcomponent", "endComponentFirst", "endslot"} {
 		add(&spec{name: n, kind: end})
 	}
 	// The rest of compiled Katana's directives.
-	for _, n := range strings.Fields(`auth aware can canany cannot choice component componentFirst context csrf data dd
-		dump elsePush elsePushIf elseauth elsecan elsecanany elsecannot elseguest endComponentFirst endPrependOnce
-		endPushIf endPushOnce endauth endcan endcanany endcannot endcomponent endcontext endenv enderror endgo
-		endguest endlang endproduction endsession endslot endwhile env error extendsFirst fonts fragment endfragment
-		go guest inject lang method php prependOnce production pushIf pushOnce session slot unset use vite
-		viteReactRefresh while`) {
+	for _, n := range strings.Fields(`auth can canany cannot choice context csrf data dd
+		dump elseauth elsecan elsecanany elsecannot elseguest endauth endcan endcanany endcannot endcontext endenv
+		enderror endgo endguest endlang endproduction endsession env error extendsFirst fonts
+		go guest inject lang method php production session unset use vite viteReactRefresh`) {
 		unsupported[strings.ToLower(n)] = n
 	}
 }
@@ -164,6 +174,7 @@ type (
 		raw      string
 		endName  string
 		endOff   int
+		tag      *tagInfo // component and slot tags
 	}
 )
 
@@ -239,8 +250,9 @@ func (p *tplParser) run() error {
 		case '@':
 			err = p.at()
 		case '<':
-			if isComponentTag(src, p.i) {
-				return p.li.errorAt(p.i, "component tags (<x-…>) are not supported in runtime templates: use @include", ErrUnsupported)
+			if nameAt, closing, ok := tagStart(src, p.i); ok {
+				err = p.tagDirective(nameAt, closing)
+				break
 			}
 			p.addText(p.i, "<")
 			p.i++
@@ -254,23 +266,9 @@ func (p *tplParser) run() error {
 	p.flush()
 	if n := len(p.stack); n > 0 {
 		d := p.stack[n-1].d
-		return p.errorf(d.off, "@"+d.name+" is not closed (missing @"+d.spec.end+")")
+		return p.errorf(d.off, label(d)+" is not closed (missing "+closer(d)+")")
 	}
 	return nil
-}
-
-// isComponentTag reports whether a component tag (<x-name, </x-name,
-// <x:name) starts at i.
-func isComponentTag(src string, i int) bool {
-	j := i + 1
-	if j < len(src) && src[j] == '/' {
-		j++
-	}
-	for j < len(src) && isSpace(src[j]) {
-		j++
-	}
-	return j+2 < len(src) && src[j] == 'x' && (src[j+1] == '-' || src[j+1] == ':') &&
-		(isWord(src[j+2]) || src[j+2] == '-' || src[j+2] == ':' || src[j+2] == '.')
 }
 
 // brace handles {{-- --}}, {!! !!}, {{{ }}} and {{ }} at p.i.
@@ -433,7 +431,7 @@ func (p *tplParser) place(d *rDir, opens bool) error {
 		if top == nil || !top.d.spec.closes(d.name) {
 			msg := "unexpected @" + d.name
 			if top != nil {
-				msg += " (@" + top.d.name + " is closed by @" + top.d.spec.end + ")"
+				msg += " (" + label(top.d) + " is closed by " + closer(top.d) + ")"
 			}
 			return p.errorf(d.off, msg)
 		}
@@ -454,7 +452,7 @@ func (p *tplParser) place(d *rDir, opens bool) error {
 		return p.errorf(d.off, "unexpected @"+d.name+" outside its block")
 	}
 	if sp.topLevel && top != nil {
-		return p.errorf(d.off, "@"+d.name+" must not be inside @"+top.d.name)
+		return p.errorf(d.off, "@"+d.name+" must not be inside "+label(top.d))
 	}
 	if sp.args == requiredArgs && !d.hasArgs {
 		return p.errorf(d.off, "@"+d.name+" needs arguments: @"+d.name+"(…)")
