@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -71,23 +72,40 @@ import (
 //
 //	<!-- tutorial-step needs=docker -->
 //
+// A step whose curl requests must be answered with a given status, such
+// as a page showing a 422, names it; the request then does not fail on
+// that status, and fails on any other:
+//
+//	<!-- tutorial-step status=422 -->
+//
+// A step can keep a field of the JSON its last command prints in a
+// variable, which later commands of the page read as $NAME or ${NAME}
+// (outside single quotes, as in a shell):
+//
+//	<!-- tutorial-step set=TOKEN=token -->
+//
+// The attributes can be combined on one marker line.
+//
 // Commands: "golara" is the CLI built from this checkout, and "golara
 // new" creates the application against this checkout. "go run ./cmd/app"
 // with no command is the server: it is started on a free port, later
 // curl commands to localhost:8000 are sent to it, and it is stopped when
 // the page ends (or restarted by the next such line). A curl request
-// fails the replay when it is answered with a status of 400 or more. A command that
+// fails the replay when it is answered with a status of 400 or more,
+// unless the step names the status it expects. A command that
 // would not end (queue:work without a stopping flag, schedule:work) is
 // an error: give the step a body.
 
 // TutorialAction is one marked step of a tutorial page.
 type TutorialAction struct {
-	Kind    string   // "step", "file", "patch" or "continues"
-	Needs   string   // step: "docker" when the step needs a Docker daemon
-	Line    int      // the marker's line in the page, 1-based
-	Path    string   // file, patch: the file, relative to the directory of the step
-	Lines   []string // step: the commands
-	Content string   // file: the file's content
+	Kind    string    // "step", "file", "patch" or "continues"
+	Needs   string    // step: "docker" when the step needs a Docker daemon
+	Status  int       // step: the status its curl requests must get; 0: any below 400
+	Set     [2]string // step: a variable and the JSON field of the output it takes
+	Line    int       // the marker's line in the page, 1-based
+	Path    string    // file, patch: the file, relative to the directory of the step
+	Lines   []string  // step: the commands
+	Content string    // file: the file's content
 	Hunks   [][2]string
 	Visible string // patch: the block the page shows, "" when none
 }
@@ -148,13 +166,31 @@ func TutorialActions(p *Page) ([]TutorialAction, error) {
 			}
 			has = false // the block that follows is the page's own
 		case "step":
-			switch a.Path {
-			case "":
-			case "needs=docker":
-				a.Needs, a.Path = "docker", ""
-			default:
-				return nil, at("tutorial-step takes only needs=docker on its line: %q", a.Path)
+			for _, attr := range strings.Fields(a.Path) {
+				name, value, _ := strings.Cut(attr, "=")
+				switch name {
+				case "needs":
+					if value != "docker" {
+						return nil, at("tutorial-step: needs takes only docker: %q", attr)
+					}
+					a.Needs = "docker"
+				case "status":
+					n, err := strconv.Atoi(value)
+					if err != nil || n < 100 || n > 599 {
+						return nil, at("tutorial-step: status takes an HTTP status: %q", attr)
+					}
+					a.Status = n
+				case "set":
+					v, field, ok := strings.Cut(value, "=")
+					if !ok || !varNameRe.MatchString(v) || field == "" {
+						return nil, at("tutorial-step: set takes NAME=field: %q", attr)
+					}
+					a.Set = [2]string{v, field}
+				default:
+					return nil, at("tutorial-step takes needs=docker, status=N and set=NAME=field on its line: %q", attr)
+				}
 			}
+			a.Path = ""
 			src := block
 			if len(body) > 0 {
 				src = strings.Join(body, "\n")
@@ -273,6 +309,7 @@ type tutorialRun struct {
 	cwd    string
 	server *exec.Cmd
 	port   int
+	vars   map[string]string // set by set=NAME=field steps
 }
 
 // Run replays the page in the empty directory work.
@@ -281,7 +318,7 @@ func (r *TutorialRunner) Run(ctx context.Context, p *Page, work string) error {
 	if err != nil {
 		return err
 	}
-	run := &tutorialRun{TutorialRunner: r, page: p, work: work, cwd: work}
+	run := &tutorialRun{TutorialRunner: r, page: p, work: work, cwd: work, vars: map[string]string{}}
 	defer run.stopServer()
 	return run.replay(ctx, p, acts, map[string]bool{p.Path: true})
 }
@@ -299,10 +336,14 @@ func (r *tutorialRun) replay(ctx context.Context, p *Page, acts []TutorialAction
 				r.logf("  (skipped: needs Docker, and no Docker daemon answers)")
 				continue
 			}
+			var out []byte
 			for _, l := range a.Lines {
-				if err = r.command(ctx, l); err != nil {
+				if out, err = r.command(ctx, l, a.Status); err != nil {
 					break
 				}
+			}
+			if err == nil && a.Set[0] != "" {
+				err = r.setVar(a.Set, out)
 			}
 		case "file":
 			err = r.writeFile(a)
@@ -430,43 +471,66 @@ func elided(t string) bool {
 
 var envAssignRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 
-// command runs one line of a step.
-func (r *tutorialRun) command(ctx context.Context, line string) error {
-	words, err := shellWords(line)
+// setVar stores the JSON field set[1] of out in the variable set[0].
+func (r *tutorialRun) setVar(set [2]string, out []byte) error {
+	var v map[string]any
+	if err := json.Unmarshal(out, &v); err != nil {
+		return fmt.Errorf("set=%s=%s: the output is not a JSON object: %w\n%s", set[0], set[1], err, out)
+	}
+	f, ok := v[set[1]]
+	if !ok {
+		return fmt.Errorf("set=%s=%s: the output has no field %q\n%s", set[0], set[1], set[1], out)
+	}
+	r.vars[set[0]] = fmt.Sprint(f)
+	return nil
+}
+
+// statusMark ends the output of a curl request whose status is checked.
+const statusMark = "__tutorial_status="
+
+// command runs one line of a step and returns its output. status is the
+// status a curl request must get, 0 for any below 400.
+func (r *tutorialRun) command(ctx context.Context, line string, status int) ([]byte, error) {
+	words, err := expandWords(line, func(name string) (string, bool) {
+		if v, ok := r.vars[name]; ok {
+			return v, true
+		}
+		return os.LookupEnv(name)
+	})
 	if err != nil {
-		return fmt.Errorf("%q: %w", line, err)
+		return nil, fmt.Errorf("%q: %w", line, err)
 	}
 	var env []string
 	for len(words) > 0 && envAssignRe.MatchString(words[0]) {
 		env, words = append(env, words[0]), words[1:]
 	}
 	if len(words) == 0 {
-		return fmt.Errorf("%q: no command", line)
+		return nil, fmt.Errorf("%q: no command", line)
 	}
 	switch words[0] {
 	case "cd":
 		if len(words) != 2 {
-			return fmt.Errorf("%q: cd takes one directory", line)
+			return nil, fmt.Errorf("%q: cd takes one directory", line)
 		}
 		r.cwd = filepath.Join(r.cwd, filepath.FromSlash(words[1]))
 		if st, err := os.Stat(r.cwd); err != nil || !st.IsDir() {
-			return fmt.Errorf("%q: no such directory", line)
+			return nil, fmt.Errorf("%q: no such directory", line)
 		}
-		return nil
+		return nil, nil
 	case "golara":
 		words[0] = r.CLI
 		if len(words) > 1 && words[1] == "new" {
 			words = append(words, "--framework", filepath.ToSlash(r.Root))
 		}
 		if len(words) > 1 && words[1] == "serve" {
-			return fmt.Errorf("%q would not end: give the step a body", line)
+			return nil, fmt.Errorf("%q would not end: give the step a body", line)
 		}
 	case "go":
 		if slices.Equal(words, []string{"go", "run", "./cmd/app"}) || slices.Equal(words, []string{"go", "run", "./cmd/app", "serve"}) {
-			return r.startServer(ctx, env)
+			return nil, r.startServer(ctx, env)
 		}
 		if len(words) > 3 && words[1] == "run" && endless(words[3:]) {
-			return fmt.Errorf("%q would not end: give the step a body", line)
+			return nil, fmt.Errorf("%q would not end: give the step a body", line)
 		}
 	case "curl":
 		if r.port != 0 {
@@ -477,7 +541,11 @@ func (r *tutorialRun) command(ctx context.Context, line string) error {
 				words[i] = w
 			}
 		}
-		words = append(words, "-sS", "--fail-with-body")
+		if status == 0 {
+			words = append(words, "-sS", "--fail-with-body")
+		} else {
+			words = append(words, "-sS", "-w", statusMark+"%{http_code}")
+		}
 	}
 	r.logf("  $ %s", line)
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
@@ -487,12 +555,23 @@ func (r *tutorialRun) command(ctx context.Context, line string) error {
 	cmd.Env = append(os.Environ(), env...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("%q: %w\n%s", line, err, out)
+		return nil, fmt.Errorf("%q: %w\n%s", line, err, out)
+	}
+	if words[0] == "curl" && status != 0 {
+		i := bytes.LastIndex(out, []byte(statusMark))
+		if i < 0 {
+			return nil, fmt.Errorf("%q: no status in the output\n%s", line, out)
+		}
+		got := string(out[i+len(statusMark):])
+		out = out[:i]
+		if got != strconv.Itoa(status) {
+			return nil, fmt.Errorf("%q: status %s, want %d\n%s", line, got, status, out)
+		}
 	}
 	if r.Log != nil && len(bytes.TrimSpace(out)) > 0 {
 		fmt.Fprintf(r.Log, "%s\n", indent(out))
 	}
-	return nil
+	return out, nil
 }
 
 // endless reports whether the application command in args runs until it
@@ -578,11 +657,33 @@ func indent(b []byte) []byte {
 
 // shellWords splits a command line into words, honouring single and
 // double quotes. Nothing is expanded.
-func shellWords(line string) ([]string, error) {
+func shellWords(line string) ([]string, error) { return expandWords(line, nil) }
+
+var varNameRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// expandWords is shellWords that also replaces $NAME and ${NAME} outside
+// single quotes with lookup's value, as a shell does; a variable lookup
+// does not know is an error. A nil lookup expands nothing.
+func expandWords(line string, lookup func(string) (string, bool)) ([]string, error) {
 	var words []string
 	var cur strings.Builder
 	in, quote := false, rune(0)
-	for _, c := range line {
+	rs := []rune(line)
+	for i := 0; i < len(rs); i++ {
+		c := rs[i]
+		if c == '$' && quote != '\'' && lookup != nil {
+			name, n := varAt(rs[i+1:])
+			if name != "" {
+				v, ok := lookup(name)
+				if !ok {
+					return nil, fmt.Errorf("$%s is not set", name)
+				}
+				cur.WriteString(v)
+				in = true
+				i += n
+				continue
+			}
+		}
 		switch {
 		case quote != 0:
 			if c == quote {
@@ -610,6 +711,27 @@ func shellWords(line string) ([]string, error) {
 		words = append(words, cur.String())
 	}
 	return words, nil
+}
+
+// varAt returns the variable name at the start of rs ("NAME" or
+// "{NAME}") and how many runes it takes, or "" when there is none.
+func varAt(rs []rune) (string, int) {
+	if len(rs) > 0 && rs[0] == '{' {
+		for j := 1; j < len(rs); j++ {
+			if rs[j] == '}' {
+				if name := string(rs[1:j]); varNameRe.MatchString(name) {
+					return name, j + 1
+				}
+				return "", 0
+			}
+		}
+		return "", 0
+	}
+	j := 0
+	for j < len(rs) && (rs[j] == '_' || rs[j] >= 'a' && rs[j] <= 'z' || rs[j] >= 'A' && rs[j] <= 'Z' || j > 0 && rs[j] >= '0' && rs[j] <= '9') {
+		j++
+	}
+	return string(rs[:j]), j
 }
 
 // Tutorials returns the pages that have tutorial markers, sorted.

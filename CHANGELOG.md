@@ -4,6 +4,33 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Fixed
+
+- On PostgreSQL a time written to a `timestamp` (without time zone)
+  column kept its clock reading and lost its zone, and was read back as
+  UTC: on a server or with an `app.timezone` that is not UTC, saved times
+  came back hours off (10:00+05:00 was read as 10:00 UTC). The connection
+  now writes such times in UTC, as the MySQL driver already did, so a
+  time keeps its instant. Rows written before the fix keep the shifted
+  value.
+- `filesystem.Fake(t, m, disk)` gives each call a temporary directory of
+  its own, so tests with their own managers can fake the same disk in
+  parallel; before, they shared `storage/framework/testing/disks/<disk>`
+  and one test's cleanup deleted the other's files.
+
+### Documentation
+
+- `database/queries`: how times are written to and read from columns
+  without a time zone.
+- `deeper/queues`: a job that fails on the `sync` connection is not
+  written to the failed-job store; as in the source framework, only the
+  worker stores failed jobs (now pinned by a test).
+- The JSON API tutorial's `curl` requests are replayed, with the
+  statuses the page shows; the tutorial runner gained `status=N` and
+  `set=NAME=field` on its step markers, and expands `$NAME`.
+
 ## v1.1.0 (2026-12-13)
 
 ### Fixed

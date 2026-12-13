@@ -578,8 +578,12 @@ func TestFake(t *testing.T) {
 	orig, err := m.Disk("local")
 	must(t, err)
 
+	var root string
 	t.Run("faked", func(t *testing.T) {
 		fake := filesystem.Fake(t, m, "")
+		p, err := fake.Path("a.txt")
+		must(t, err)
+		root = filepath.Dir(p)
 		must(t, fake.PutString(ctx, "a.txt", "a"))
 		if d, _ := m.Disk("local"); d != fake {
 			t.Error("the fake did not replace the default disk")
@@ -592,7 +596,35 @@ func TestFake(t *testing.T) {
 	if d, _ := m.Disk("local"); d != orig {
 		t.Error("the disk was not put back when the test ended")
 	}
-	if _, err := os.Stat(m.FakeRoot("local")); !os.IsNotExist(err) {
-		t.Errorf("the fake's directory was not removed: %v", err)
+	if _, err := os.Stat(root); root == "" || !os.IsNotExist(err) {
+		t.Errorf("the fake's directory %q was not removed: %v", root, err)
+	}
+}
+
+// TestFakeOwnDirectory checks that two managers faking the same disk in
+// parallel tests get separate directories, so one test's cleanup does not
+// delete the other's files.
+func TestFakeOwnDirectory(t *testing.T) {
+	ctx := context.Background()
+	storage := t.TempDir()
+	newManager := func() *filesystem.Manager {
+		return filesystem.NewManager(filesystem.Config{StoragePath: storage, Default: "local", Disks: map[string]map[string]any{
+			"local": {"driver": "local", "root": filepath.Join(storage, "real")},
+		}})
+	}
+	a := filesystem.Fake(t, newManager(), "")
+	must(t, a.PutString(ctx, "a.txt", "a"))
+	t.Run("other", func(t *testing.T) {
+		b := filesystem.Fake(t, newManager(), "")
+		if ok, _ := b.Exists(ctx, "a.txt"); ok {
+			t.Error("the second fake sees the first fake's file")
+		}
+		must(t, b.PutString(ctx, "b.txt", "b"))
+	})
+	if ok, _ := a.Exists(ctx, "a.txt"); !ok {
+		t.Error("the second fake's cleanup removed the first fake's file")
+	}
+	if ok, _ := a.Exists(ctx, "b.txt"); ok {
+		t.Error("the first fake sees the second fake's file")
 	}
 }

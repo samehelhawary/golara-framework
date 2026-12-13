@@ -158,7 +158,7 @@ Requests, `app.Context()` and console commands carry their application, so code 
 | The package-level fakes: `events.Fake(t, nil)`, `mail.Fake(t, nil)`, `client.Fake(t, ...)`, `process.Fake(t, ...)`, `support.FakeSleep(t)`, `chrono.SetDefault(t, clock)` | Not for parallel tests; use the `gtest.Fake*` functions, which act on one application |
 | `str.FreezeUUIDs` | Process-wide; `app.FreezeUUIDs()` and `app.FreezeULIDs()` freeze them for one application only |
 | A database on a server | Shared by every test in the process; see [Database](database.md) |
-| The directory of a fake disk | Not shared by `gtest.FakeStorage`, which gives each call a temporary directory of its own. `filesystem.Fake(t, nil, name)` and `Manager.Fake` keep a disk under the storage path (`storage/framework/testing/disks/<name>`) and empty it first, so parallel tests must not use them for the same disk |
+| The directory of a fake disk | Not shared by `gtest.FakeStorage`, which gives each call a temporary directory of its own. `filesystem.Fake(t, m, name)` also gives each call its own temporary directory, but it replaces the disk on the manager `m`, so parallel tests that share a manager must not fake the same disk. `Manager.Fake` keeps a disk under the storage path (`storage/framework/testing/disks/<name>`) and empties it first, so parallel tests must not use it for the same disk |
 
 One `*gtest.App` is not safe for concurrent use: send its requests from one goroutine.
 

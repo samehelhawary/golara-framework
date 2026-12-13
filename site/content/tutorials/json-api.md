@@ -649,6 +649,7 @@ go run ./cmd/app
 
 In another terminal, ask for the tasks without a token:
 
+<!-- tutorial-step status=401 -->
 ```sh
 curl -i http://localhost:8000/api/tasks
 ```
@@ -664,7 +665,7 @@ The request has no `Accept` header and the answer is JSON all the same. The resp
 
 Get a token and keep it in a variable:
 
-<!-- tutorial-step -->
+<!-- tutorial-step set=TOKEN=token -->
 ```sh
 curl -X POST http://localhost:8000/api/tokens \
   -H 'Content-Type: application/json' \
@@ -681,6 +682,7 @@ TOKEN=xPoebyauv0HNvPhrAD7WS0cxreqnXyIAbTjjqw3u
 
 A request that breaks the rules gets a 422 with a message for each field:
 
+<!-- tutorial-step status=422 -->
 ```sh
 curl -i -X POST http://localhost:8000/api/tasks \
   -H "Authorization: Bearer $TOKEN" \
@@ -699,6 +701,7 @@ X-Ratelimit-Remaining: 59
 
 The `X-Ratelimit-*` headers come from the `api` limiter. Create a task:
 
+<!-- tutorial-step status=201 -->
 ```sh
 curl -i -X POST http://localhost:8000/api/tasks \
   -H "Authorization: Bearer $TOKEN" \
@@ -761,6 +764,7 @@ The response, formatted here:
 
 The policy refuses to delete a task that is not done:
 
+<!-- tutorial-step status=403 -->
 ```sh
 curl -i -X DELETE http://localhost:8000/api/tasks/1 -H "Authorization: Bearer $TOKEN"
 ```
@@ -776,6 +780,7 @@ The `exception` and `trace` keys are there because the new application's `.env` 
 
 Finish it, then delete it:
 
+<!-- tutorial-step status=200 -->
 ```sh
 curl -X PUT http://localhost:8000/api/tasks/1 \
   -H "Authorization: Bearer $TOKEN" \
@@ -787,6 +792,7 @@ curl -X PUT http://localhost:8000/api/tasks/1 \
 {"data":{"id":1,"title":"Write the tutorial","done":true,"created_at":"2026-12-13T09:45:14Z"}}
 ```
 
+<!-- tutorial-step status=204 -->
 ```sh
 curl -i -X DELETE http://localhost:8000/api/tasks/1 -H "Authorization: Bearer $TOKEN"
 ```

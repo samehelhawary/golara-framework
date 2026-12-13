@@ -45,8 +45,21 @@ func TestTutorialActions(t *testing.T) {
 		t.Errorf("actions:\n got %#v\nwant %#v", more, wantMore)
 	}
 
+	attrs, err := TutorialActions(&Page{Path: "v.md", Src: []byte("<!-- tutorial-step status=422 set=TOKEN=token needs=docker -->\n```sh\ncurl x\n```\n")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []TutorialAction{{Kind: "step", Line: 1, Needs: "docker", Status: 422, Set: [2]string{"TOKEN", "token"}, Lines: []string{"curl x"}}}; !reflect.DeepEqual(attrs, want) {
+		t.Errorf("attributes:\n got %#v\nwant %#v", attrs, want)
+	}
+
 	for _, bad := range []string{
 		"<!-- tutorial-step needs=java -->\n```sh\nx\n```\n",
+		"<!-- tutorial-step status=abc -->\n```sh\nx\n```\n",
+		"<!-- tutorial-step status=42 -->\n```sh\nx\n```\n",
+		"<!-- tutorial-step set=TOKEN -->\n```sh\nx\n```\n",
+		"<!-- tutorial-step set=1X=token -->\n```sh\nx\n```\n",
+		"<!-- tutorial-step other=1 -->\n```sh\nx\n```\n",
 		"<!-- tutorial-continues -->\n",
 		"<!-- tutorial-step -->\n\ntext\n",
 		"<!-- tutorial-file a.go -->\n\ntext\n",
@@ -91,6 +104,27 @@ func TestTutorialPatchAndWords(t *testing.T) {
 	}
 	if _, err := shellWords(`echo "open`); err == nil {
 		t.Error("unclosed quote: no error")
+	}
+	if words, _ := shellWords(`echo $A`); !reflect.DeepEqual(words, []string{"echo", "$A"}) {
+		t.Errorf("shellWords expanded: %q", words)
+	}
+	vars := map[string]string{"TOKEN": "t 1", "N": "7"}
+	lookup := func(k string) (string, bool) { v, ok := vars[k]; return v, ok }
+	words, err = expandWords(`curl -H "Authorization: Bearer $TOKEN" '$TOKEN' x${N}y $N.json $ "$"`, lookup)
+	want = []string{"curl", "-H", "Authorization: Bearer t 1", "$TOKEN", "x7y", "7.json", "$", "$"}
+	if err != nil || !reflect.DeepEqual(words, want) {
+		t.Errorf("expandWords = %q, %v", words, err)
+	}
+	if _, err := expandWords(`echo $MISSING`, lookup); err == nil || !strings.Contains(err.Error(), "MISSING") {
+		t.Errorf("unset variable: %v", err)
+	}
+
+	sr := &tutorialRun{vars: map[string]string{}}
+	if err := sr.setVar([2]string{"TOKEN", "token"}, []byte(`{"token":"abc"}`)); err != nil || sr.vars["TOKEN"] != "abc" {
+		t.Errorf("setVar: %v %q", err, sr.vars["TOKEN"])
+	}
+	if sr.setVar([2]string{"X", "nope"}, []byte(`{"token":"abc"}`)) == nil || sr.setVar([2]string{"X", "a"}, []byte(`HTTP/1.1 200`)) == nil {
+		t.Error("setVar: no error for a missing field or a body that is not JSON")
 	}
 	if !endless([]string{"queue:work"}) || endless([]string{"queue:work", "--stop-when-empty"}) || endless([]string{"migrate"}) || !endless([]string{"schedule:work"}) {
 		t.Error("endless")

@@ -448,20 +448,24 @@ func (m *Manager) FakeRoot(disk string) string {
 // an "expiration" query parameter. Fake disks of one manager share a
 // directory per name: not for parallel tests that fake the same disk.
 func (m *Manager) Fake(name string, cfg ...map[string]any) (*Adapter, error) {
-	return m.fake(name, true, cfg)
+	return m.fake(name, "", true, cfg)
 }
 
 // PersistentFake is Fake without emptying the directory first: the
 // source framework's Storage::persistentFake.
 func (m *Manager) PersistentFake(name string, cfg ...map[string]any) (*Adapter, error) {
-	return m.fake(name, false, cfg)
+	return m.fake(name, "", false, cfg)
 }
 
-func (m *Manager) fake(name string, clean bool, extra []map[string]any) (*Adapter, error) {
+// fake builds the fake disk at root, or at FakeRoot(name) when root is
+// empty.
+func (m *Manager) fake(name, root string, clean bool, extra []map[string]any) (*Adapter, error) {
 	if name == "" {
 		name = m.cfg.Default
 	}
-	root := m.FakeRoot(name)
+	if root == "" {
+		root = m.FakeRoot(name)
+	}
 	if clean {
 		if err := os.RemoveAll(root); err != nil {
 			return nil, err
@@ -491,8 +495,10 @@ func (m *Manager) fake(name string, clean bool, extra []map[string]any) (*Adapte
 // Fake replaces a disk of m (the default manager when m is nil, the
 // default disk when name is empty) with an empty local disk until the
 // test ends, then puts the disk back and removes the fake's directory.
-// It is Manager.Fake for tests: an error fails the test. Not for
-// parallel tests that fake the same disk.
+// It is Manager.Fake for tests: an error fails the test. Each call gets
+// its own temporary directory, so tests with their own managers can fake
+// the same disk in parallel; the disk of one manager is still replaced
+// for every test that uses that manager.
 func Fake(t support.TB, m *Manager, name string, cfg ...map[string]any) *Adapter {
 	t.Helper()
 	if m == nil {
@@ -504,8 +510,16 @@ func Fake(t support.TB, m *Manager, name string, cfg ...map[string]any) *Adapter
 	m.mu.Lock()
 	prev, had := m.disks[name]
 	m.mu.Unlock()
-	a, err := m.fake(name, true, cfg)
+	// Not t.TempDir: its cleanup fails the test when a file of the disk
+	// is still open.
+	root, err := os.MkdirTemp("", "golara-disk-*")
 	if err != nil {
+		t.Errorf("filesystem: fake disk [%s]: %v", name, err)
+		return nil
+	}
+	a, err := m.fake(name, root, false, cfg)
+	if err != nil {
+		_ = os.RemoveAll(root)
 		t.Errorf("filesystem: fake disk [%s]: %v", name, err)
 		return nil
 	}
@@ -517,7 +531,7 @@ func Fake(t support.TB, m *Manager, name string, cfg ...map[string]any) *Adapter
 			delete(m.disks, name)
 		}
 		m.mu.Unlock()
-		_ = os.RemoveAll(m.FakeRoot(name))
+		_ = os.RemoveAll(root)
 	})
 	return a
 }
