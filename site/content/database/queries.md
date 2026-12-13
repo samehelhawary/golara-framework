@@ -6,7 +6,9 @@ Golara's query builder is the port of the source framework's: a fluent builder t
 
 `DB_CONNECTION` in `.env` picks the default connection, configured by `DB_URL` or `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`. A new application uses SQLite (`database/database.sqlite`).
 
-`app.DB().Connection()` returns the default connection and `Connection("pgsql")` a named one. A builder starts from a connection and a table:
+`app.DB().Connection()` returns the default connection and `Connection("pgsql")` a named one. To add a connection at run time, `app.DB().AddConnection(cfg)` registers a `database.ConnectionConfig`, and `ConnectUsing(name, raw)` registers one from a raw map and returns the connection. Both fail when a connection of that name is already open; `ReplaceConnection(cfg)` and `ConnectUsing(name, raw, database.Replace())` replace it.
+
+A builder starts from a connection and a table:
 
 ```go
 func activeUsers(ctx context.Context, app *foundation.App) ([]database.Record, error) {

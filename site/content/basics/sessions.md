@@ -67,6 +67,8 @@ if err := c.Session().Invalidate(); err != nil {
 }
 ```
 
+`Regenerate` leaves the old session record to expire in the store. `RegenerateAndDestroy()` removes it at once.
+
 ## Sessions without the web group
 
 API routes are stateless by default. Add the `web` group, or only the session middleware, to routes that need a session. `c.Session()` returns `nil` when no session middleware ran.
