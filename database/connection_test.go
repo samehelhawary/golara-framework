@@ -458,3 +458,45 @@ func TestQueryErrorRedactsBindings(t *testing.T) {
 		t.Fatalf("message = %s", err)
 	}
 }
+
+// A misspelled double-quoted column is an error, not a string literal
+// compared as text, unless the connection asks for SQLite's old reading.
+func TestSQLiteDoubleQuotedNames(t *testing.T) {
+	ctx := context.Background()
+	open := func(extra map[string]any) *Connection {
+		raw := map[string]any{"driver": "sqlite", "database": ":memory:"}
+		for k, v := range extra {
+			raw[k] = v
+		}
+		cfg, err := ParseConnectionConfig("sqlite", raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := Open(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Disconnect() })
+		if err := c.Statement(ctx, `create table "users" ("email" text)`); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Insert(ctx, `insert into "users" ("email") values (?), (?)`, "a@example.com", "b@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	typo := `select count(*) as n from "users" where "emial" = ?`
+
+	_, _, err := open(nil).SelectOne(ctx, typo, "emial")
+	if err == nil || !strings.Contains(err.Error(), "no such column") {
+		t.Fatalf("a misspelled column = %v, want no such column", err)
+	}
+
+	row, _, err := open(map[string]any{"double_quoted_strings": true}).SelectOne(ctx, typo, "emial")
+	if err != nil {
+		t.Fatalf("with double_quoted_strings: %v", err)
+	}
+	if n, _ := row.Get("n"); n != int64(2) {
+		t.Errorf("with double_quoted_strings the name compares as text: n = %v, want 2", n)
+	}
+}

@@ -415,7 +415,7 @@ func TestSQLiteInspection(t *testing.T) {
 	liteOK(t, b.Create(ctx, "table", func(t *Blueprint) {
 		t.ID()
 		t.Timestamps()
-		t.RawIndex(`(strftime("%Y", created_at))`, "table_raw_index")
+		t.RawIndex(`(strftime('%Y', created_at))`, "table_raw_index")
 	}))
 	idx, err := b.GetIndexes(ctx, "table")
 	liteOK(t, err)
