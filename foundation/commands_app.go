@@ -24,18 +24,7 @@ import (
 // it asks for confirmation unless --force is given. Without interaction the
 // answer is the default, no.
 func confirmToProceed(app *App, io *console.IO) (bool, error) {
-	if !app.IsProduction() || io.OptionBool("force") {
-		return true, nil
-	}
-	io.Components().Alert("Application In Production")
-	ok, err := io.Confirm("Are you sure you want to run this command?", false)
-	if err != nil {
-		return false, err
-	}
-	if !ok {
-		io.Components().Warn("Command cancelled.")
-	}
-	return ok, nil
+	return console.ConfirmToProceed(io, app.IsProduction())
 }
 
 type keyGenerateCommand struct{ app *App }

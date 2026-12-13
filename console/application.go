@@ -317,7 +317,7 @@ func (a *Application) execute(ctx context.Context, r *registered, argv []string,
 	if p == nil {
 		p = NewLinePrompter(env.stdin, env.out, interactive)
 	}
-	cio := &IO{input: in, out: env.out, errOut: env.errOut, prompter: p, interactive: interactive, app: a, basePath: a.basePath}
+	cio := &IO{input: in, out: env.out, errOut: env.errOut, prompter: p, stdin: env.stdin, interactive: interactive, app: a, basePath: a.basePath}
 
 	if len(missing) > 0 {
 		pm, ok := r.cmd.(PromptsForMissingInput)

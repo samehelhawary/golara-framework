@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"io"
 	"os"
 	"strconv"
 	"strings"
@@ -15,6 +16,7 @@ type IO struct {
 	out         *Output
 	errOut      *Output
 	prompter    Prompter
+	stdin       io.Reader
 	interactive bool
 	app         *Application
 	basePath    string
@@ -32,6 +34,16 @@ func (io *IO) Output() *Output { return io.out }
 
 // ErrorOutput returns the error output.
 func (io *IO) ErrorOutput() *Output { return io.errOut }
+
+// Stdin returns the standard input the command was run with (an empty
+// reader for commands run through Call), for commands that read data or
+// a script from it. Prompts read from the same input.
+func (io *IO) Stdin() io.Reader {
+	if io.stdin == nil {
+		return strings.NewReader("")
+	}
+	return io.stdin
+}
 
 // Interactive reports whether prompts may ask questions. It is false with
 // --no-interaction and for commands run through Call.

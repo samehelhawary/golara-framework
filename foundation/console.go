@@ -10,6 +10,7 @@ import (
 
 	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/console"
+	"github.com/samehelhawary/golara-framework/console/tinker"
 	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/foundation/maintenance"
 	"github.com/samehelhawary/golara-framework/internal/scaffold"
@@ -166,6 +167,7 @@ func frameworkCommands(a *App) []console.Command {
 		&configShowCommand{app: a},
 		&envCommand{app: a},
 		&routeListCommand{app: a},
+		tinker.Command(a),
 	}
 	cmds = append(cmds, &makeSessionTableCommand{app: a})
 	cmds = append(cmds, migrateCommands(a)...)
