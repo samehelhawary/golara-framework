@@ -8,7 +8,9 @@ The `translation` package turns keys into text in the user's language. Lines liv
 
 ## Setting up the translator
 
-The application does not build a translator on its own: create one at boot and make it the default. A service provider's `Register` is the place:
+The application builds the translator at boot and makes it the default; `app.Translator()` returns it. It reads the framework's own English lines and, over them, the files of the application's `lang` directory, so there is nothing to set up.
+
+To build it differently (another loader, a missing-key handler, a locale resolver), create one in a service provider's `Register` and make it the default instead:
 
 ```go
 type LangServiceProvider struct{}
@@ -17,7 +19,11 @@ func (LangServiceProvider) Register(ctx context.Context, app *foundation.App) er
 	loader := translation.NewFileLoader(translation.DefaultLang(), os.DirFS(app.LangPath()))
 	tr, err := translation.New(loader,
 		config.Get[string](app.Config(), "app.locale"),
-		translation.WithFallback(config.Get[string](app.Config(), "app.fallback_locale")))
+		translation.WithFallback(config.Get[string](app.Config(), "app.fallback_locale")),
+		translation.WithMissingKeyHandler(func(ctx context.Context, key string, args translation.Args, locale string, fallback bool) string {
+			log.Warning(ctx, "missing translation", "key", key, "locale", locale)
+			return key
+		}))
 	if err != nil {
 		return err
 	}
@@ -32,7 +38,7 @@ func (LangServiceProvider) Boot(ctx context.Context, app *foundation.App) error 
 
 `translation.DefaultLang()` holds the framework's own English lines (`validation`, `auth`, `pagination`, `passwords`). It goes first in the loader, so that the application's files override it key by key.
 
-Once a default translator is set, the package functions `translation.T` and `translation.Choice` use it, and so do validation messages, pagination labels, the built-in mail and notification views, and the Katana helpers.
+The package functions `translation.T` and `translation.Choice` use the default translator, and so do validation messages, pagination labels, the built-in mail and notification views, and the Katana helpers.
 
 ## Language files
 
