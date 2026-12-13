@@ -8,8 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 // Kind classifies a stack frame.
@@ -153,16 +155,24 @@ func splitLocation(s string) (string, int) {
 	return s[:i], n
 }
 
-// Classify returns the kind of a frame: framework code (its package is
-// under frameworkModule), the Go standard library, a dependency (in the
-// module cache or a vendor directory) or application code.
-func Classify(f Frame, frameworkModule string) Kind {
+// Classify returns the kind of a frame: a dependency (in the module cache
+// or a vendor directory), application code (its package is under
+// appModule, the main module of the binary), framework code (under
+// frameworkModule), the Go standard library, or else application code.
+// The application's module is checked before the standard library
+// because a module path need not contain a dot: "golara new blog"
+// creates the module "blog", whose packages look like standard ones.
+func Classify(f Frame, frameworkModule, appModule string) Kind {
 	file := filepath.ToSlash(f.File)
 	if strings.Contains(file, "/pkg/mod/") || strings.Contains(file, "/vendor/") {
 		return KindVendor
 	}
 	pkg := packageOf(f.Func)
-	if frameworkModule != "" && (pkg == frameworkModule || strings.HasPrefix(pkg, frameworkModule+"/")) {
+	under := func(mod string) bool { return mod != "" && (pkg == mod || strings.HasPrefix(pkg, mod+"/")) }
+	if appModule != frameworkModule && under(appModule) {
+		return KindApp
+	}
+	if under(frameworkModule) {
 		return KindFramework
 	}
 	first, _, _ := strings.Cut(pkg, "/")
@@ -171,6 +181,15 @@ func Classify(f Frame, frameworkModule string) Kind {
 	}
 	return KindApp
 }
+
+// mainModule is the module path of the running binary's main module, or
+// "" when the binary carries no build information.
+var mainModule = sync.OnceValue(func() string {
+	if bi, ok := debug.ReadBuildInfo(); ok {
+		return bi.Main.Path
+	}
+	return ""
+})
 
 // packageOf returns the import path of a qualified function name:
 // "github.com/a/b.(*T).M" gives "github.com/a/b".
@@ -186,6 +205,9 @@ func packageOf(fn string) string {
 type Options struct {
 	// FrameworkModule is the framework's module path, for Classify.
 	FrameworkModule string
+	// AppModule is the application's module path, for Classify; empty
+	// means the main module of the running binary.
+	AppModule string
 	// Editor is an editor name or URL template for the frame links.
 	Editor string
 	// Context is how many lines are shown around the frame's line.
@@ -198,10 +220,13 @@ func Decorate(frames []Frame, o Options) {
 	if o.Context <= 0 {
 		o.Context = 8
 	}
+	if o.AppModule == "" {
+		o.AppModule = mainModule()
+	}
 	src := sourceCache{}
 	for i := range frames {
 		f := &frames[i]
-		f.Kind = Classify(*f, o.FrameworkModule)
+		f.Kind = Classify(*f, o.FrameworkModule, o.AppModule)
 		f.Link = template.URL(EditorURL(o.Editor, f.File, f.Line)) //nolint:gosec // built from the trusted app.editor setting; the attribute is still escaped
 		f.Snippet = src.snippet(f.File, f.Line, o.Context)
 	}
