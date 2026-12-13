@@ -33,7 +33,11 @@ change the API.
 - The error for a mail transport that comes from a contrib module
   (`ses`, `postmark`, `resend`, `mailgun`, `cloudflare`) says which module
   registers it.
-- Stale package comments in `bus`, `mail`, `notify`, `redis`, `session`,
+- `queue:work` and `schedule:work` stop gracefully on the first Ctrl+C or
+  `SIGTERM`: jobs and scheduled runs in flight finish first. A second
+  signal ends the process at once. Before, the signal killed the process
+  mid-job.
+- Stale package comments in `bus`, `mail`, `notify`, `queue`, `redis`, `session`, `database/schema`,
   `auth` and `foundation/maintenance`.
 
 ### Added

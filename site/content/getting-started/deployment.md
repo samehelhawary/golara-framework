@@ -47,7 +47,7 @@ APP_URL=https://example.com
 ./bin/app schedule:work         # or schedule:run from cron every minute
 ```
 
-Run each process under a supervisor (systemd, a container orchestrator) that restarts it. `SIGTERM` stops the HTTP server and the queue worker gracefully: requests and jobs in flight finish first.
+Run each process under a supervisor (systemd, a container orchestrator) that restarts it. `SIGTERM` stops the HTTP server, the queue worker and the schedule worker gracefully: requests, jobs and scheduled runs in flight finish first. A second signal ends the process at once.
 
 A minimal container image:
 

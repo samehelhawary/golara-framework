@@ -21,9 +21,8 @@ func (a *App) Queue() *queue.Manager { return a.queue }
 func (a *App) Bus() *bus.Dispatcher { return a.bus }
 
 // defaultQueueConfig is the source framework's config/queue.php, except
-// the default connection: the source defaults to "database", whose driver
-// arrives in the next slice of the port, so Golara defaults to "sync"
-// until then.
+// the default connection: the source defaults to "database", which needs
+// the jobs table; Golara defaults to "sync", which needs nothing.
 func defaultQueueConfig(e *env.Env) map[string]any {
 	return map[string]any{
 		"default": e.String("QUEUE_CONNECTION", "sync"),

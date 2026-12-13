@@ -31,5 +31,6 @@
 //     the current schemas, dropping everything, and listings that need more
 //     than one query. Dialects embed BaseDialect.
 //
-// The Postgres grammar and dialect are registered for "pgsql".
+// Grammars and dialects are registered for "pgsql", "mysql", "mariadb"
+// and "sqlite"; contrib/sqlserver adds "sqlsrv".
 package schema
