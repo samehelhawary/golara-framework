@@ -260,3 +260,45 @@ func TestSameModel(t *testing.T) {
 		}
 	}
 }
+
+// A model's times are written in the SetLocation zone on insert and on
+// update, as query bindings are, so that SQLite, which stores times as
+// text, holds every time of a model in one zone and compares them by
+// instant.
+func TestTimesWrittenInLocation(t *testing.T) {
+	ctx := setupMembers(t)
+	loc := time.FixedZone("app", 5*3600)
+	prev := SetLocation(loc)
+	t.Cleanup(func() { SetLocation(prev) })
+
+	other := time.FixedZone("other", -3*3600)
+	seen := time.Date(2026, 3, 1, 10, 0, 0, 0, other)
+	m := &testMember{Name: "a", Seen: &seen}
+	must(t, Create(ctx, m))
+	conn, err := meta0(t).conn(ctx)
+	must(t, err)
+	raw := func() (string, string) {
+		r, _, err := conn.SelectOne(ctx, "select cast(seen as text) as seen, cast(created_at as text) as created from members where id = ?", m.ID)
+		must(t, err)
+		s, _ := r.Get("seen")
+		c, _ := r.Get("created")
+		return s.(string), c.(string)
+	}
+	s, c := raw()
+	if !strings.Contains(s, "18:00:00") || !strings.Contains(s, "+05:00") {
+		t.Errorf("seen stored as %q, want 2026-03-01 18:00:00 +05:00", s)
+	}
+	if !strings.Contains(c, "+05:00") {
+		t.Errorf("created_at stored as %q, want the +05:00 zone", c)
+	}
+
+	later := time.Date(2026, 3, 2, 1, 30, 0, 0, other)
+	m.Seen = &later
+	must(t, Save(ctx, m))
+	if s, _ := raw(); !strings.Contains(s, "2026-03-02 09:30:00") || !strings.Contains(s, "+05:00") {
+		t.Errorf("seen updated as %q, want 2026-03-02 09:30:00 +05:00", s)
+	}
+	if m.Seen.Location() != other {
+		t.Error("the model's own value was changed")
+	}
+}

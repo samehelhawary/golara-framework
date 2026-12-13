@@ -147,7 +147,7 @@ func (meta *Meta[T]) performUpdate(ctx context.Context, conn *database.Connectio
 	changes := make(map[string]any, len(dirty))
 	for j, i := range dirty {
 		v := meta.Value(m, i)
-		pairs[j] = query.Pair{Column: meta.Columns[i], Value: v}
+		pairs[j] = query.Pair{Column: meta.Columns[i], Value: zoneBinding(v)}
 		changes[meta.Columns[i]] = v
 	}
 	if _, err := query.Table(conn, meta.Table).Where(meta.PrimaryKey, "=", key).UpdatePairs(ctx, pairs...); err != nil {

@@ -15,6 +15,12 @@ change the API.
   now writes such times in UTC, as the MySQL driver already did, so a
   time keeps its instant. Rows written before the fix keep the shifted
   value.
+- Strata wrote a model's times in their own zone; only query bindings
+  were converted to the `app.timezone` zone. On SQLite, which stores
+  times as text, a time set from the local clock (a factory's
+  `time.Now()`) and a timestamp Strata set were stored in two zones and
+  compared wrongly as text. Inserted and updated values are now converted
+  too.
 - `filesystem.Fake(t, m, disk)` gives each call a temporary directory of
   its own, so tests with their own managers can fake the same disk in
   parallel; before, they shared `storage/framework/testing/disks/<disk>`
@@ -22,6 +28,14 @@ change the API.
 
 ### Added
 
+- The `tinker` command: an interactive console over the booted
+  application that evaluates the template expression language (not Go).
+  Session variables and `_`, multi-line input, script mode and
+  `--execute`, functions for configuration, SQL and table queries, schema
+  listing, routes and the cache, application functions through
+  `tinker.WithFunc` / `WithFuncs`, and a confirmation in production.
+- `console.IO.Stdin` and `console.ConfirmToProceed` (the production
+  confirmation `migrate` and the other commands use).
 - `contrib/apitokens`: personal access tokens for APIs. Several named
   tokens per user with abilities (`*` wildcard), optional expiry,
   last-used tracking and an optional secret prefix; a `tokens` auth guard
