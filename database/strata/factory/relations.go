@@ -74,10 +74,10 @@ func (c *children[P, C]) createFor(ctx context.Context, r *run, p P) error {
 		}
 		_, err = c.f.createModels(ctx, r, c.f.size(), p, nil, func(m C) error {
 			return strata.ForceFill(m, attrs)
-		})
+		}, cols)
 		return err
 	case strata.BelongsToMany, strata.MorphToMany, strata.MorphedByMany:
-		ms, err := c.f.createModels(ctx, r, c.f.size(), p, nil, nil)
+		ms, err := c.f.createModels(ctx, r, c.f.size(), p, nil, nil, nil)
 		if err != nil {
 			return err
 		}
@@ -149,7 +149,7 @@ func (a *attached[P, C]) createFor(ctx context.Context, r *run, p P) error {
 	models := a.models
 	if a.f != nil {
 		cctx, _ := a.f.begin(ctx)
-		ms, err := a.f.createModels(cctx, r, a.f.size(), p, nil, nil)
+		ms, err := a.f.createModels(cctx, r, a.f.size(), p, nil, nil, nil)
 		if err != nil {
 			return err
 		}
@@ -208,6 +208,14 @@ func (p *parent[P, R]) values(m P) []any {
 	return []any{columnValue(m, p.rel.ForeignKey)}
 }
 
+// keyColumns returns the column the parent sets.
+func (p *parent[P, R]) keyColumns() []string {
+	if p.rel.Resolve() != nil {
+		return nil
+	}
+	return []string{p.rel.ForeignKey}
+}
+
 func (p *parent[P, R]) apply(ctx context.Context, r *run, m P) error {
 	if p.err != nil {
 		return p.err
@@ -255,6 +263,14 @@ func (p *morphParent[P, M]) values(m P) []any {
 		return nil
 	}
 	return []any{columnValue(m, p.rel.MorphType), columnValue(m, p.rel.MorphID)}
+}
+
+// keyColumns returns the columns the parent sets.
+func (p *morphParent[P, M]) keyColumns() []string {
+	if p.rel.Resolve() != nil {
+		return nil
+	}
+	return []string{p.rel.MorphType, p.rel.MorphID}
 }
 
 func (p *morphParent[P, M]) apply(ctx context.Context, r *run, m P) error {

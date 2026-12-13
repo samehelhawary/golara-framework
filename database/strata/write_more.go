@@ -417,7 +417,7 @@ func addAmount(cur, amount any, neg bool) (any, error) {
 // pointers are nil (which counts as zero).
 func numericValue(v any) any {
 	if vr, ok := v.(driver.Valuer); ok {
-		x, err := vr.Value()
+		x, err := callValuer(vr)
 		if err != nil {
 			return v
 		}

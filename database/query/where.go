@@ -1421,6 +1421,6 @@ func (b *Builder) whereAllAny(columns []any, args []any, boolean, inner string) 
 // query (Strata uses it to apply scopes).
 func (b *Builder) MergeWheres(wheres []Where, bindings []any) *Builder {
 	b.q.Wheres = append(b.q.Wheres, wheres...)
-	b.bindings[BindingWhere] = append(b.bindings[BindingWhere], bindings...)
+	b.addBindings(BindingWhere, bindings)
 	return b
 }

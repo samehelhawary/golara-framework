@@ -26,13 +26,17 @@ type Verifier struct {
 
 var _ validation.PresenceVerifier = (*Verifier)(nil)
 
-// NewVerifier returns a verifier over the connections of db.
+// NewVerifier returns a verifier over the connections of db. A query
+// whose context carries a database manager (database.WithManager, set for
+// each application's requests and tests) uses that manager instead, so
+// applications in one process, such as parallel tests, check their own
+// databases.
 func NewVerifier(db Resolver) *Verifier { return &Verifier{db: db} }
 
 // GetCount counts the records whose column equals the value, excluding
 // the ignored id and applying the extra conditions.
 func (v *Verifier) GetCount(ctx context.Context, q validation.PresenceQuery) (int64, error) {
-	b, err := v.table(q)
+	b, err := v.table(ctx, q)
 	if err != nil {
 		return 0, err
 	}
@@ -52,7 +56,7 @@ func (v *Verifier) GetCount(ctx context.Context, q validation.PresenceQuery) (in
 
 // GetMultiCount counts the distinct column values among the values.
 func (v *Verifier) GetMultiCount(ctx context.Context, q validation.PresenceQuery) (int64, error) {
-	b, err := v.table(q)
+	b, err := v.table(ctx, q)
 	if err != nil {
 		return 0, err
 	}
@@ -68,15 +72,19 @@ func (v *Verifier) GetMultiCount(ctx context.Context, q validation.PresenceQuery
 	return b.Distinct().Count(ctx, column)
 }
 
-func (v *Verifier) table(q validation.PresenceQuery) (*query.Builder, error) {
+func (v *Verifier) table(ctx context.Context, q validation.PresenceQuery) (*query.Builder, error) {
+	var db = v.db
+	if m, ok := database.ManagerIn(ctx); ok {
+		db = m
+	}
 	var (
 		conn *database.Connection
 		err  error
 	)
 	if q.Connection == "" {
-		conn, err = v.db.Connection()
+		conn, err = db.Connection()
 	} else {
-		conn, err = v.db.Connection(q.Connection)
+		conn, err = db.Connection(q.Connection)
 	}
 	if err != nil {
 		return nil, err

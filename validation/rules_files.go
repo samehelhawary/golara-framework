@@ -89,6 +89,13 @@ var mimeExtensions = map[string]string{
 	"video/mp4": "mp4", "video/webm": "webm", "video/avi": "avi", "font/woff": "woff", "font/woff2": "woff2",
 	"font/ttf": "ttf", "font/otf": "otf", "application/vnd.ms-fontobject": "eot", "application/wasm": "wasm",
 	"application/x-rar-compressed": "rar", "application/x-7z-compressed": "7z",
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document":   "docx",
+	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":         "xlsx",
+	"application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+	"application/vnd.oasis.opendocument.text":                                   "odt",
+	"application/vnd.oasis.opendocument.spreadsheet":                            "ods",
+	"application/vnd.oasis.opendocument.presentation":                           "odp",
+	"application/epub+zip": "epub",
 }
 
 // guessExtension is the extension for the file's sniffed content type, or

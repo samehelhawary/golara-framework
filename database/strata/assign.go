@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"fmt"
+	"reflect"
 	"strconv"
 	"time"
 )
@@ -21,7 +22,7 @@ func assign(dest, v any) error {
 	}
 	if vr, ok := v.(driver.Valuer); ok {
 		var err error
-		if v, err = vr.Value(); err != nil {
+		if v, err = callValuer(vr); err != nil {
 			return err
 		}
 	}
@@ -109,6 +110,43 @@ func assign(dest, v any) error {
 		return assignPtr(d, v, asBool)
 	case **time.Time:
 		return assignPtr(d, v, asTime)
+	}
+	return assignReflect(dest, v)
+}
+
+// assignReflect covers the destinations the type switch does not: a
+// pointer field (**T) whose *T is an sql.Scanner, such as a nullable
+// cast, gets a new value scanned from v, or nil for NULL; a value of the
+// field's own type is stored as is.
+//
+// It is the rare-type fallback after the reflection-free conversions
+// above (the role internal/reflectx plays for Katana): allocating a T
+// for a **T destination needs the type, which only reflection gives.
+//
+//nolint:forbidigo // rare-type fallback, never reached for generated destinations
+func assignReflect(dest, v any) error {
+	rv := reflect.ValueOf(dest)
+	if rv.Kind() != reflect.Pointer || rv.IsNil() {
+		return fmt.Errorf("strata: cannot assign %T to %T", v, dest)
+	}
+	field := rv.Elem()
+	if v != nil && reflect.TypeOf(v) == field.Type() {
+		field.Set(reflect.ValueOf(v))
+		return nil
+	}
+	if field.Kind() == reflect.Pointer {
+		if v == nil {
+			field.SetZero()
+			return nil
+		}
+		p := reflect.New(field.Type().Elem())
+		if s, ok := p.Interface().(sql.Scanner); ok {
+			if err := s.Scan(v); err != nil {
+				return err
+			}
+			field.Set(p)
+			return nil
+		}
 	}
 	return fmt.Errorf("strata: cannot assign %T to %T", v, dest)
 }

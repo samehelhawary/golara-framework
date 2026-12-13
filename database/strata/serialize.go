@@ -566,6 +566,12 @@ func (e *jsonEnc) value(v any, layout string) error {
 	case jsonPayload:
 		err = e.generic(x.jsonPayload())
 	case json.Marshaler:
+		if nilPointer(x) {
+			// encoding/json writes a nil pointer as null without
+			// calling its method.
+			e.b = append(e.b, "null"...)
+			break
+		}
 		var raw []byte
 		if raw, err = x.MarshalJSON(); err == nil {
 			e.b = append(e.b, raw...)

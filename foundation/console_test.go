@@ -220,11 +220,18 @@ func TestMaintenanceCommands(t *testing.T) {
 		t.Error("a failed down left the app down")
 	}
 
-	out, _ = call(t, a, "down --redirect=/ --render=errors::503")
+	// --render renders the view when the application goes down; the page
+	// is stored, not the view's name.
+	out, _ = call(t, a, "down --redirect=/ --status=418 --render=errors::418")
 	wantContains(t, out, "Application is now in maintenance mode.")
 	p, _ = a.MaintenanceMode().Data(context.Background())
-	if p.Redirect == nil || *p.Redirect != "/" || p.Template == nil || *p.Template != "errors::503" {
+	if p.Redirect == nil || *p.Redirect != "/" || p.Template == nil || *p.Template != "<h1>Teapot 418</h1>" {
 		t.Errorf("payload = %+v", p)
+	}
+	call(t, a, "up")
+	out, code = call(t, a, "down --render=errors.missing")
+	if code != 1 || !strings.Contains(out, "errors.missing") || a.IsDownForMaintenance() {
+		t.Errorf("down with a missing view: code %d: %s", code, out)
 	}
 }
 

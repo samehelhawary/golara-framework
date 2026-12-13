@@ -302,6 +302,11 @@ type appKey struct{}
 
 // WithApp returns a copy of ctx that carries app.
 func WithApp(ctx context.Context, app *App) context.Context {
+	if app != nil && app.db != nil {
+		// Strata models, seeders and the exists/unique rules use the
+		// database of the application in their context.
+		ctx = database.WithManager(ctx, app.db)
+	}
 	return context.WithValue(ctx, appKey{}, app)
 }
 

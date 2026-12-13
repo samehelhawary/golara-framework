@@ -174,7 +174,7 @@ func existsQ[R any](meta *Meta[R], conn *database.Connection, alias string) *Q[R
 	if alias == "" {
 		q = newQ(meta, conn)
 	} else {
-		q = &Q[R]{meta: aliasMeta(meta, alias), conn: conn, b: query.Table(conn, meta.Table, alias)}
+		q = &Q[R]{meta: aliasMeta(meta, alias), conn: conn, b: table(conn, meta.Table, alias)}
 	}
 	q.b.Select("*")
 	return q

@@ -261,7 +261,7 @@ func (meta *Meta[T]) qIdentifyAll(models any) (string, []any, []string, string, 
 func (meta *Meta[T]) restoreQuery(ctx context.Context, connection string) *Q[T] {
 	var q *Q[T]
 	if connection != "" && connection != meta.Connection {
-		if m := database.Default(); m != nil {
+		if m := database.ManagerFrom(ctx); m != nil {
 			if conn, err := m.Connection(connection); err == nil {
 				q = QueryOn[T](conn)
 			}

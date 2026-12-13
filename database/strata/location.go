@@ -4,6 +4,9 @@ import (
 	"sync/atomic"
 	"time"
 	"unsafe"
+
+	"github.com/samehelhawary/golara-framework/database"
+	"github.com/samehelhawary/golara-framework/database/query"
 )
 
 // location is the time zone of model times; nil leaves them alone.
@@ -101,4 +104,34 @@ func (meta *Meta[T]) inLocation(m T) {
 	if loc := location.Load(); loc != nil {
 		relocate(*(*unsafe.Pointer)(unsafe.Pointer(&m)), meta.timeCols(), loc)
 	}
+}
+
+// table starts a builder for a Strata query: its bindings are converted
+// by zoneBinding.
+func table(conn *database.Connection, name string, as ...string) *query.Builder {
+	return query.Table(conn, name, as...).MapBindings(zoneBinding)
+}
+
+// zoneBinding converts a time.Time or *time.Time bound to a Strata query
+// to the SetLocation zone, keeping its instant, so that the database
+// compares it with the times Strata writes: on SQLite, where times are
+// text, a time in another zone would compare by its text. Without a
+// location, and for the zero time, the value is kept.
+func zoneBinding(v any) any {
+	loc := location.Load()
+	if loc == nil {
+		return v
+	}
+	switch x := v.(type) {
+	case time.Time:
+		if !x.IsZero() && x.Location() != loc {
+			return x.In(loc)
+		}
+	case *time.Time:
+		if x != nil && !x.IsZero() && x.Location() != loc {
+			t := x.In(loc)
+			return &t
+		}
+	}
+	return v
 }

@@ -577,6 +577,21 @@ func (*migrateFreshCommand) Signature() string {
 		{--step : Force the migrations to be run so they can be rolled back individually}`
 }
 
+// hasTables reports whether the connection named db ("" for the default)
+// has any table; an error counts as none.
+func (c *migrateFreshCommand) hasTables(ctx context.Context, db string) bool {
+	var names []string
+	if db != "" {
+		names = []string{db}
+	}
+	conn, err := c.app.DB().Connection(names...)
+	if err != nil {
+		return false
+	}
+	tables, err := schema.For(conn).GetTableListing(ctx, false)
+	return err == nil && len(tables) > 0
+}
+
 func (*migrateFreshCommand) Description() string {
 	return "Drop all tables and re-run all migrations"
 }
@@ -589,8 +604,15 @@ func (c *migrateFreshCommand) Handle(ctx context.Context, io *console.IO) error 
 	m := c.app.Migrator()
 	err := m.UsingConnection(db, func() error {
 		exists, err := m.RepositoryExists(ctx)
-		if err != nil || !exists {
+		if err != nil {
 			return nil //nolint:nilerr // like the source, a failing check means nothing to drop
+		}
+		// Without a migrations table the connection may still hold
+		// tables, such as those of migrations pinned to it with
+		// migrate.Connection while another connection was migrated:
+		// they are dropped too, or the migrations would fail on them.
+		if !exists && !c.hasTables(ctx, db) {
+			return nil
 		}
 		io.NewLine()
 		return io.Components().Task("Dropping all tables", func() error {

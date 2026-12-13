@@ -139,9 +139,10 @@ func WasRecentlyCreated[T any](m T) bool {
 }
 
 // conn resolves the connection of the model: its own connection name,
-// else the one named in ctx (database.WithConnection), else the default.
+// else the one named in ctx (database.WithConnection), else the default,
+// on the manager of ctx (database.WithManager), else the default manager.
 func (meta *Meta[T]) conn(ctx context.Context) (*database.Connection, error) {
-	m := database.Default()
+	m := database.ManagerFrom(ctx)
 	if m == nil {
 		return nil, database.ErrNoManager
 	}

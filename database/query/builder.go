@@ -145,6 +145,7 @@ type Builder struct {
 	err        error
 	operators  []string
 	bitwiseOps []string
+	mapBinding func(any) any
 }
 
 // builderOperators are the operators every grammar accepts.
@@ -741,11 +742,35 @@ func (b *Builder) AddBinding(value any, t BindingType) *Builder {
 	return b
 }
 
-func (b *Builder) addBinding(t BindingType, v any) { b.bindings[t] = append(b.bindings[t], v) }
+// MapBindings sets fn to convert every value bound to b from then on:
+// the values of where, having, join, order and other clauses, including
+// those merged from nested wheres and subqueries (the subquery itself is
+// not changed). Insert and update values are not bindings in this sense
+// and are left alone. Clones of b keep fn; NewQuery does not. Strata
+// uses it to bind times in the zone of strata.SetLocation; a nil fn
+// removes the conversion.
+func (b *Builder) MapBindings(fn func(any) any) *Builder {
+	b.mapBinding = fn
+	return b
+}
+
+func (b *Builder) addBinding(t BindingType, v any) {
+	if b.mapBinding != nil {
+		v = b.mapBinding(v)
+	}
+	b.bindings[t] = append(b.bindings[t], v)
+}
 
 func (b *Builder) addBindings(t BindingType, vs []any) {
-	if len(vs) > 0 {
+	if len(vs) == 0 {
+		return
+	}
+	if b.mapBinding == nil {
 		b.bindings[t] = append(b.bindings[t], vs...)
+		return
+	}
+	for _, v := range vs {
+		b.bindings[t] = append(b.bindings[t], b.mapBinding(v))
 	}
 }
 

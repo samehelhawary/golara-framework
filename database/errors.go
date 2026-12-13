@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"sync/atomic"
+	"unsafe"
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -127,6 +128,11 @@ func bindingString(v any) string {
 	case Expression:
 		return x.SQL
 	case driver.Valuer:
+		if (*[2]unsafe.Pointer)(unsafe.Pointer(&x))[1] == nil {
+			// A nil pointer: database/sql binds it as NULL when its
+			// Value has a value receiver, which cannot be called on it.
+			return "null"
+		}
 		dv, err := x.Value()
 		if err != nil {
 			return "?"

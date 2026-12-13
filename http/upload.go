@@ -1,6 +1,7 @@
 package http
 
 import (
+	"archive/zip"
 	stderrors "errors"
 	"io"
 	"mime"
@@ -71,19 +72,79 @@ func (f *UploadedFile) MimeType() string {
 	if err == nil {
 		f.mime = mt
 	}
+	if f.mime == "application/zip" {
+		if ra, ok := r.(io.ReaderAt); ok {
+			if office := zipDocumentType(ra, f.header.Size); office != "" {
+				f.mime = office
+			}
+		}
+	}
 	return f.mime
 }
 
+// zipDocumentType names the document format a zip archive holds: the
+// Office Open XML formats (docx, xlsx, pptx) and the OpenDocument and
+// EPUB formats, which are all zip files. It returns "" for any other
+// archive, or one that cannot be read.
+func zipDocumentType(r io.ReaderAt, size int64) string {
+	zr, err := zip.NewReader(r, size)
+	if err != nil {
+		return ""
+	}
+	contentTypes := false
+	for _, e := range zr.File {
+		switch e.Name {
+		case "mimetype":
+			// OpenDocument and EPUB store their type, uncompressed, in
+			// the first entry.
+			if e.UncompressedSize64 > 0 && e.UncompressedSize64 < 128 {
+				rc, err := e.Open()
+				if err != nil {
+					return ""
+				}
+				b, _ := io.ReadAll(io.LimitReader(rc, 128))
+				rc.Close()
+				if t := strings.TrimSpace(string(b)); strings.HasPrefix(t, "application/vnd.oasis.opendocument.") || t == "application/epub+zip" {
+					return t
+				}
+			}
+		case "[Content_Types].xml":
+			contentTypes = true
+		}
+	}
+	if !contentTypes {
+		return ""
+	}
+	for _, e := range zr.File {
+		switch {
+		case strings.HasPrefix(e.Name, "word/"):
+			return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+		case strings.HasPrefix(e.Name, "xl/"):
+			return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+		case strings.HasPrefix(e.Name, "ppt/"):
+			return "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+		}
+	}
+	return ""
+}
+
 var extensionsByMime = map[string]string{
-	"image/jpeg":               "jpg",
-	"image/png":                "png",
-	"image/gif":                "gif",
-	"image/webp":               "webp",
-	"image/bmp":                "bmp",
-	"image/x-icon":             "ico",
-	"image/svg+xml":            "svg",
-	"application/pdf":          "pdf",
-	"application/zip":          "zip",
+	"image/jpeg":      "jpg",
+	"image/png":       "png",
+	"image/gif":       "gif",
+	"image/webp":      "webp",
+	"image/bmp":       "bmp",
+	"image/x-icon":    "ico",
+	"image/svg+xml":   "svg",
+	"application/pdf": "pdf",
+	"application/zip": "zip",
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document":   "docx",
+	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":         "xlsx",
+	"application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+	"application/vnd.oasis.opendocument.text":                                   "odt",
+	"application/vnd.oasis.opendocument.spreadsheet":                            "ods",
+	"application/vnd.oasis.opendocument.presentation":                           "odp",
+	"application/epub+zip":     "epub",
 	"application/x-gzip":       "gz",
 	"application/json":         "json",
 	"application/xml":          "xml",

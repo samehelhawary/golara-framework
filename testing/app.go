@@ -10,6 +10,7 @@ import (
 
 	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/container"
+	"github.com/samehelhawary/golara-framework/database"
 	"github.com/samehelhawary/golara-framework/foundation"
 	"github.com/samehelhawary/golara-framework/internal/appdefault"
 	"github.com/samehelhawary/golara-framework/support/chrono"
@@ -141,9 +142,12 @@ func NewApp(t TB, build func() *foundation.Builder, opts ...Option) *App {
 	})
 	a := &App{App: fa, t: t, clock: clock}
 	a.client.reset()
-	// Requests carry their app, so foundation.FromContext finds this one
-	// even when tests run in parallel.
-	a.WithContext(func(ctx context.Context) context.Context { return foundation.WithApp(ctx, fa) })
+	// Requests carry their app and its database manager, so
+	// foundation.FromContext and Strata find this one even when tests run
+	// in parallel.
+	a.WithContext(func(ctx context.Context) context.Context {
+		return database.WithManager(foundation.WithApp(ctx, fa), fa.DB())
+	})
 	for _, fn := range s.after {
 		fn(a)
 	}
