@@ -21,6 +21,8 @@ change the API.
   `time.Now()`) and a timestamp Strata set were stored in two zones and
   compared wrongly as text. Inserted and updated values are now converted
   too.
+- Katana rejected one-letter component tags such as `<x-a>` as
+  malformed namespaced names.
 - `filesystem.Fake(t, m, disk)` gives each call a temporary directory of
   its own, so tests with their own managers can fake the same disk in
   parallel; before, they shared `storage/framework/testing/disks/<disk>`
@@ -80,7 +82,13 @@ change the API.
   compiled views. Includes and layouts go through a loader; output size,
   loop iterations, include depth and template size are limited; errors
   carry name:line:col. `view.RenderInline` and `http.RenderTemplate` use
-  it.
+  it. Runtime templates also render components (`<x-alert
+  :message="msg">`, props converted by their `@props` types, attribute
+  bag and slot methods, named slots, `@aware`, `<x-dynamic-component>`)
+  through the loader, components written in Go
+  (`dynamic.WithComponents`), and `@pushOnce`, `@prependOnce`,
+  `@pushIf`, `@fragment` (`Template.ExecuteFragment`) and `@while`, with
+  output identical to compiled views.
 - `katana/expr`: the Katana expression language as a standalone,
   reflection-free parser and evaluator, with built-in functions and a
   pluggable environment. `katana.RuntimeValue`, `katana.ToData` and
