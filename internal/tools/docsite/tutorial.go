@@ -584,7 +584,7 @@ func endless(args []string) bool {
 		})
 	}
 	switch args[0] {
-	case "serve", "schedule:work", "queue:listen", "reverb:start":
+	case "serve", "schedule:work", "queue:listen", "reverb:start", "ws:start":
 		return true
 	case "queue:work":
 		return !has("--stop-when-empty", "--stop-when-empty-for", "--once", "--max-jobs", "--max-time")
