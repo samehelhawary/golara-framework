@@ -163,4 +163,4 @@ A named rule, usable in rule strings, is registered with `validation.Extend("nam
 
 ## Messages
 
-Messages come from the `validation` translation file of the current locale, as in the source framework. Override them per rule set with `validation.WithMessages(map[string]string{"title.required": "..."})`, or per form request with `Messages()`.
+Messages come from the `validation` translation file of the current locale, as in the source framework, once the application has set up a translator; until then they are the built-in English ones. See [Localization](../deeper/localization.md#validation-messages). Override them per rule set with `validation.WithMessages(map[string]string{"title.required": "..."})`, or per form request with `Messages()`.

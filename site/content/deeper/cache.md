@@ -11,7 +11,7 @@ The cache stores the results of expensive work (queries, API calls, rendered fra
 | `array` | Process memory (the default); lost on restart and not shared between servers |
 | `file` | `storage/framework/cache/data` |
 | `database` | The `cache` table (create it with `go run ./cmd/app make:cache-table` and migrate) |
-| `redis` | Redis (the `cache` connection) |
+| `redis` | [Redis](../database/redis.md) (the `cache` connection) |
 | `failover` | The first working store of a list |
 | `null` | Nowhere |
 

@@ -17,6 +17,7 @@ basics/controllers.md
 basics/requests.md
 basics/responses.md
 basics/views.md
+basics/assets.md
 basics/validation.md
 basics/errors.md
 basics/logging.md
@@ -28,13 +29,16 @@ deeper/events.md
 deeper/broadcasting.md
 deeper/cache.md
 deeper/collections.md
+deeper/concurrency.md
 deeper/strings.md
 deeper/container.md
 deeper/context.md
 deeper/filesystem.md
 deeper/helpers.md
 deeper/http-client.md
+deeper/images.md
 deeper/jobs.md
+deeper/localization.md
 deeper/mail.md
 deeper/notifications.md
 deeper/processes.md
@@ -52,6 +56,7 @@ security/hashing.md
 database/queries.md
 database/pagination.md
 database/migrations.md
+database/redis.md
 ## Strata ORM
 strata/models.md
 strata/relationships.md

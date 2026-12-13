@@ -188,7 +188,7 @@ Templates call the source framework's view helpers by name. The compiler turns e
 | `old("title", post.Title)` | the flashed input, or the default |
 | `session("status")`, `config("app.name", "Golara")` | a session or configuration value, or the default |
 | `csrf_token()`, `csrf_field()`, `method_field("PUT")` | the CSRF token, and the hidden form fields |
-| `__("auth.failed")`, `trans(...)`, `trans_choice("apples", n)` | translations |
+| `__("auth.failed")`, `trans(...)`, `trans_choice("apples", n)` | translations; see [Localization](../deeper/localization.md) |
 
 The helpers work in mail and notification views too, where there is no request: URLs then come from the application's router and `APP_URL`.
 
