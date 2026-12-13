@@ -28,13 +28,15 @@ Thank you for helping. This guide covers setup, the conventions every change mus
 | `go run ./internal/tools/dev benchgate old.txt new.txt` | Compare two benchmark files and fail on gated regressions |
 | `go run ./internal/tools/dev compilecost [-models 100]` | Compile a generated package of Strata models and report its time and peak memory; CI fails over 40 s or 3 GiB for 100 models |
 | `go run ./internal/tools/dev compose-check` | Validate `docker-compose.yml` |
+| `go run ./internal/tools/dev work` | Write `go.work` at the root (ignored by git), so your editor and plain `go` commands build `contrib/*` against this checkout |
+| `go run ./internal/tools/dev contrib-version -version vX.Y.Z [-tag]` | Make every `contrib/*` module require framework vX.Y.Z; with `-tag`, tag them (see [Releasing](#releasing)) |
 
 `-race` needs cgo and a C compiler. On Windows without one, `ci` runs tests without `-race`, and Linux CI always runs with it.
 
 ## Modules
 
 - The **root module** holds the framework core. Its dependencies are limited to an allow-list enforced by `depguard` in `.golangci.yml`. To add a dependency to the core, open an issue first.
-- **`contrib/<name>`** modules hold drivers that need large third-party SDKs. Each has its own `go.mod`, with a `replace` directive pointing at the root for local development.
+- **`contrib/<name>`** modules hold drivers that need large third-party SDKs. Each has its own `go.mod`, which requires a released version of the framework, as applications get it, and its own tags (`contrib/<name>/vX.Y.Z`). The `dev` tasks build them against this checkout instead, through a Go workspace they write to a temporary directory; run `dev work` to get the same in your editor. A contrib change that needs an unreleased framework change builds here, and ships once the framework version it requires is released.
 - **`tools/`** pins developer tools with the `tool` directive. Run them with `go tool -modfile=tools/go.mod <tool>`.
 
 ## Code conventions
@@ -84,7 +86,11 @@ Every PR must:
 
 1. Run the **Benchmarks** workflow on `main`, and `go run ./internal/tools/dev ci`.
 2. Move the CHANGELOG.md entry from "unreleased" to the version and date.
-3. Tag `main` (`git tag vX.Y.Z && git push origin vX.Y.Z`). The `contrib/*` modules need no tag: applications require the framework, which overrides the placeholder version in their `go.mod` files.
-4. Check the published module from a clean directory: `GOBIN=$PWD/bin go install github.com/samehelhawary/golara-framework/cmd/golara@vX.Y.Z`, then `golara new app --auth`, `go test ./...`, `go run ./cmd/app migrate`, and `go run ./cmd/app about`, which must show vX.Y.Z.
+3. Tag `main` (`git tag -a vX.Y.Z -m "Release vX.Y.Z" && git push origin main vX.Y.Z`).
+4. Release the `contrib/*` modules at the same version, once the proxy serves the framework's:
+   1. `go run ./internal/tools/dev contrib-version -version vX.Y.Z` makes each require framework vX.Y.Z, then tidies and builds it outside the workspace, as applications get it.
+   2. Commit the `go.mod` and `go.sum` files and get the commit onto `main` (a pull request merged by rebase gets a new hash there).
+   3. On `main` at that commit, `go run ./internal/tools/dev contrib-version -version vX.Y.Z -tag` creates the `contrib/<name>/vX.Y.Z` tags; push them with the command it prints.
+5. Check the published module from a clean directory: `GOBIN=$PWD/bin go install github.com/samehelhawary/golara-framework/cmd/golara@vX.Y.Z`, then `golara new app --auth`, `go test ./...`, `go run ./cmd/app migrate`, and `go run ./cmd/app about`, which must show vX.Y.Z.
 
 By contributing, you agree that your contributions are licensed under the [MIT license](LICENSE).

@@ -4,6 +4,21 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Changed
+
+- The `contrib/*` modules require a released framework version
+  (v1.2.0) instead of a placeholder replaced by the local checkout, and
+  are tagged at each release (`contrib/<name>/vX.Y.Z`). `go get` of a
+  contrib module now resolves to a release instead of a pseudo-version of
+  the latest commit, works in a module that does not require the
+  framework yet, and upgrades the framework to the version the module
+  needs. In this repository the `dev` tasks build them against the
+  checkout through a temporary Go workspace; `dev work` writes one for
+  editors, and `dev contrib-version` pins and tags the modules at a
+  release.
+
 ## v1.2.0 (2026-12-14)
 
 ### Fixed

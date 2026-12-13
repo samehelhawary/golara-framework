@@ -43,18 +43,20 @@ var tasks map[string]task
 
 func init() {
 	tasks = map[string]task{
-		"setup":         {"install pinned golangci-lint and actionlint into GOPATH/bin", setup},
-		"fmt":           {"format all modules (gofmt + goimports via golangci-lint)", fmtTask},
-		"vet":           {"go vet every module", vet},
-		"lint":          {"golangci-lint every module, then actionlint the workflows", lint},
-		"test":          {"go test every module [-race] [-cover]", test},
-		"vuln":          {"govulncheck every module", vuln},
-		"bench":         {"run benchmarks into a file [-o bench-new.txt] [-count 10] [-gated]", bench},
-		"benchgate":     {"compare two benchmark files and fail on gated regressions: benchgate <old> <new>", benchGate},
-		"compilecost":   {"compile a generated package of Strata models and fail over budget [-models 100] [-max-seconds s] [-max-mb n]", compileCost},
-		"compose-check": {"validate docker-compose.yml", composeCheck},
-		"ci":            {"vet, lint, test (race where supported) and vuln, in that order", ci},
-		"loadtest":      {"end-to-end throughput, golara vs raw net/http [-cores 1] [-rounds 3] [-d 5s] [-min 0.90]", loadtest},
+		"setup":           {"install pinned golangci-lint and actionlint into GOPATH/bin", setup},
+		"fmt":             {"format all modules (gofmt + goimports via golangci-lint)", fmtTask},
+		"vet":             {"go vet every module", vet},
+		"lint":            {"golangci-lint every module, then actionlint the workflows", lint},
+		"test":            {"go test every module [-race] [-cover]", test},
+		"vuln":            {"govulncheck every module", vuln},
+		"bench":           {"run benchmarks into a file [-o bench-new.txt] [-count 10] [-gated]", bench},
+		"benchgate":       {"compare two benchmark files and fail on gated regressions: benchgate <old> <new>", benchGate},
+		"compilecost":     {"compile a generated package of Strata models and fail over budget [-models 100] [-max-seconds s] [-max-mb n]", compileCost},
+		"compose-check":   {"validate docker-compose.yml", composeCheck},
+		"ci":              {"vet, lint, test (race where supported) and vuln, in that order", ci},
+		"loadtest":        {"end-to-end throughput, golara vs raw net/http [-cores 1] [-rounds 3] [-d 5s] [-min 0.90]", loadtest},
+		"work":            {"write go.work at the root, so editors build contrib/* against this checkout", work},
+		"contrib-version": {"make contrib/* require a released framework -version vX.Y.Z; with -tag, tag them on HEAD", contribVersion},
 	}
 }
 
@@ -69,7 +71,9 @@ func main() {
 		usage(os.Stderr)
 		os.Exit(2)
 	}
-	if err := t.run(os.Args[2:]); err != nil {
+	err := t.run(os.Args[2:])
+	cleanupWorkspace()
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "dev %s: %v\n", os.Args[1], err)
 		os.Exit(1)
 	}
@@ -105,11 +109,17 @@ func modules() ([]string, error) {
 	return mods, nil
 }
 
-// run executes a command in dir, streaming its output.
+// run executes a command in dir, streaming its output. A command in a
+// contrib module runs in the workspace of this checkout (moduleEnv).
 func run(dir, name string, args ...string) error {
 	fmt.Printf("==> [%s] %s %s\n", dir, name, strings.Join(args, " "))
+	env, err := moduleEnv(dir)
+	if err != nil {
+		return err
+	}
 	cmd := exec.Command(name, args...)
 	cmd.Dir = dir
+	cmd.Env = env
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
@@ -221,7 +231,9 @@ func test(args []string) error {
 	for _, m := range mods {
 		pkgs := []string{"./..."}
 		if m == "." {
-			out, err := exec.Command("go", "list", "./...").Output()
+			list := exec.Command("go", "list", "./...")
+			list.Env = append(os.Environ(), "GOWORK=off")
+			out, err := list.Output()
 			if err != nil {
 				return fmt.Errorf("go list: %w", err)
 			}
@@ -247,12 +259,27 @@ func test(args []string) error {
 	return nil
 }
 
+// vuln runs the govulncheck pinned in tools/go.mod in every module. It
+// builds the tool first: "go tool -modfile" cannot run in the workspace
+// the contrib modules are checked in.
 func vuln([]string) error {
-	args, err := goTool("govulncheck", "./...")
+	dir, err := os.MkdirTemp("", "golara-dev-vuln-")
 	if err != nil {
 		return err
 	}
-	return eachModule("go", args...)
+	defer os.RemoveAll(dir)
+	bin := filepath.Join(dir, "govulncheck")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	modfile, err := filepath.Abs(filepath.Join("tools", "go.mod"))
+	if err != nil {
+		return err
+	}
+	if err := run(".", "go", "build", "-modfile="+modfile, "-o", bin, "golang.org/x/vuln/cmd/govulncheck"); err != nil {
+		return err
+	}
+	return eachModule(bin, "./...")
 }
 
 func bench(args []string) error {
