@@ -34,6 +34,16 @@ change the API.
   `--execute`, functions for configuration, SQL and table queries, schema
   listing, routes and the cache, application functions through
   `tinker.WithFunc` / `WithFuncs`, and a confirmation in production.
+- `errors.WithStack` and `*errors.StackError` record the stack where an
+  error was created; the debug page shows it as the error's stack and the
+  debug JSON lists it in `trace`. The wrapper is transparent to
+  `Is`/`As`, the error handler's type rules, the logged `error_type` and
+  throttle keys.
+- Debug page: a "Returned to the framework at" section shows the route
+  handler that returned the error (with `app.debug` only; handlers are not
+  wrapped otherwise), or where the error reached the renderer.
+  `routing.WithErrorStacks` and `Router.SetErrorStacks` turn the
+  recording on.
 - `routing.Router.ResolveMiddleware` turns middleware names and groups
   into one middleware, sorted and deduplicated as a route's are.
 - `console.IO.Stdin` and `console.ConfirmToProceed` (the production
