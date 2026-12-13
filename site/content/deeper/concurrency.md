@@ -191,6 +191,8 @@ func TestCounts(t *testing.T) {
 
 In this mode the first error stops the run: later tasks do not start.
 
+`Defer` is the exception on both counts. Under `WithSync` its tasks run in order and a failing task does not stop the later ones. Without an application they run at once, on the calling goroutine. Inside an application `WithSync` does not make deferred work run inline: as with the source framework's `sync` driver, the tasks of one `Defer` call still wait for the end of the request or command, then run one after another as a single deferred callback, and their failures are reported together. A test therefore waits for the pool, as shown below, with or without `WithSync`.
+
 ## Testing
 
 Code that uses `Run` or `Map` needs nothing special in tests; pass `WithSync` when the order matters. For deferred work, wait for the pool before asserting:

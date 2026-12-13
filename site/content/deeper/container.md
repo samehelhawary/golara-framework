@@ -168,3 +168,5 @@ func (BillingServiceProvider) Boot(ctx context.Context, app *foundation.App) err
 	return nil
 }
 ```
+
+API reference: [`container`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/container).

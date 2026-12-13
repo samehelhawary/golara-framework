@@ -64,3 +64,5 @@ Never keep the `*http.Ctx` itself after the handler returns: it is reused for la
 ## The application from a context
 
 `foundation.FromContext(ctx)` returns the application, for code that only has a context (console commands, jobs).
+
+API reference: [`ctxdata`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/ctxdata).

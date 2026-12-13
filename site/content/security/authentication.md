@@ -153,3 +153,5 @@ The routes are in `routes/auth.go`: registration, login and password reset are i
 The login form request, `app/http/requests/login_request.go`, limits failed logins to five per minute for an email address and IP with the application's rate limiter. The views are in `resources/views/auth`, with `layouts/guest` and `layouts/app` layouts, and the tests in `tests/feature/auth`.
 
 The `User` model, its factory, the users migration (with the `password_reset_tokens` and `sessions` tables) and the `auth` configuration are part of every new application, with or without `--auth`.
+
+API reference: [`auth`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/auth), [`database/strata/authprovider`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/database/strata/authprovider).

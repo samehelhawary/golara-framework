@@ -226,3 +226,5 @@ go run ./cmd/app route:list --path=api --method=GET --json
 ## Rate limiting
 
 Apply a named limiter with the `throttle` middleware: `.Middleware("throttle:api")`, or `throttle:60,1` for 60 requests a minute. See [Rate limiting](../deeper/rate-limiting.md).
+
+API reference: [`database/strata/routebind`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/database/strata/routebind), [`routing`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/routing).

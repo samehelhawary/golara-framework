@@ -2,7 +2,7 @@
 
 This tutorial builds a small JSON API for to-do tasks from an empty directory. A client gets a token with an email address and a password, then creates, lists, changes and deletes its own tasks. The API validates its input, shapes its output with an API resource, paginates the list, authorizes every action with a policy, limits how often it can be called, and has tests for all of it.
 
-You need Go 1.27 and the `golara` CLI ([Installation](../getting-started/installation.md)). Commands marked `<!-- tutorial-step -->` in this page's source run in order from an empty directory. The `curl` commands are written for a POSIX shell; on Windows use Git Bash.
+You need Go 1.27 and the `golara` CLI ([Installation](../getting-started/installation.md)). This page is replayed automatically from its own commands and listings every time it changes, so what it shows is what runs. The `curl` commands are written for a POSIX shell; on Windows use Git Bash.
 
 ## 1. Create the application
 
@@ -30,6 +30,18 @@ The first command creates the model (`app/models/task.go`), a migration, a facto
 
 A task belongs to a user and has a title and a flag that says whether it is done. Edit the `create_tasks_table` file in `database/migrations` (its name starts with today's date):
 
+<!-- tutorial-patch database/migrations/*_create_tasks_table.go
+<<<<
+				t.ID()
+				t.Timestamps()
+====
+				t.ID()
+				t.ForeignID("user_id").Constrained().CascadeOnDelete()
+				t.String("title")
+				t.Boolean("done").Default(false)
+				t.Timestamps()
+>>>>
+-->
 ```go ignore
 			return s.Create(ctx, "tasks", func(t *schema.Blueprint) {
 				t.ID()
@@ -42,6 +54,24 @@ A task belongs to a user and has a title and a flag that says whether it is done
 
 The API authenticates with a token stored on the user (step 6), so the users table needs a column for it. Edit the two functions of the `add_api_token_to_users_table` file:
 
+<!-- tutorial-patch database/migrations/*_add_api_token_to_users_table.go
+<<<<
+				//
+			})
+		},
+		// Reverse the migrations.
+====
+				t.String("api_token", 64).Nullable().Unique()
+			})
+		},
+		// Reverse the migrations.
+>>>>
+<<<<
+				//
+====
+				t.DropColumn("api_token")
+>>>>
+-->
 ```go ignore
 		// Run the migrations.
 		func(ctx context.Context, s *schema.Builder) error {
@@ -63,6 +93,7 @@ The column is 64 characters long because it holds a SHA-256 hash in hexadecimal,
 
 Replace `app/models/task.go`:
 
+<!-- tutorial-file app/models/task.go -->
 ```go ignore
 package models
 
@@ -86,6 +117,14 @@ type Task struct {
 
 `UserID` is not fillable: the controller sets it from the authenticated user, never from the request. In `app/models/user.go`, add the `APIToken` field to the `User` struct. It is `hidden`, so it is never part of the user's JSON:
 
+<!-- tutorial-patch app/models/user.go
+<<<<
+	Remember        *string    `db:"remember_token" hidden:""`
+====
+	Remember        *string    `db:"remember_token" hidden:""`
+	APIToken        *string    `db:"api_token" hidden:""`
+>>>>
+-->
 ```go ignore
 type User struct {
 	strata.IDModel
@@ -112,6 +151,7 @@ Run `golara gen models` again whenever a model's fields change. It writes the co
 
 The tests need tasks to work on. Replace `database/factories/task_factory.go`:
 
+<!-- tutorial-file database/factories/task_factory.go -->
 ```go ignore
 package factories
 
@@ -141,6 +181,22 @@ Golara has no personal access token feature: there is no table of tokens, and to
 
 In `config/config.go`, add an `api` guard and make it the default:
 
+<!-- tutorial-patch config/config.go
+<<<<
+		"defaults": map[string]any{"guard": "web", "passwords": "users"},
+		"guards": map[string]any{
+			"web": map[string]any{"driver": "session", "provider": "users"},
+		},
+====
+		"defaults": map[string]any{"guard": "api", "passwords": "users"},
+		"guards": map[string]any{
+			"web": map[string]any{"driver": "session", "provider": "users"},
+			// The "api" guard finds the user whose api_token column holds
+			// the SHA-256 hash of the request's bearer token.
+			"api": map[string]any{"driver": "token", "provider": "users", "hash": true},
+		},
+>>>>
+-->
 ```go ignore
 		"defaults": map[string]any{"guard": "api", "passwords": "users"},
 		"guards": map[string]any{
@@ -155,6 +211,7 @@ With `hash` set, the guard looks for the SHA-256 hash of the request's token, so
 
 The guard only reads tokens. Giving one out is application code. Create `app/http/requests/token_request.go`:
 
+<!-- tutorial-file app/http/requests/token_request.go -->
 ```go ignore
 package requests
 
@@ -179,6 +236,7 @@ func (r *TokenRequest) Rules() validation.Rules {
 
 Create `app/http/controllers/token_controller.go`:
 
+<!-- tutorial-file app/http/controllers/token_controller.go -->
 ```go ignore
 package controllers
 
@@ -256,6 +314,7 @@ func HashToken(token string) string {
 
 A [form request](../basics/validation.md#form-requests) names the fields a request may carry and the rules they must pass. Replace `app/http/requests/task_request.go`:
 
+<!-- tutorial-file app/http/requests/task_request.go -->
 ```go ignore
 package requests
 
@@ -285,6 +344,7 @@ The generated file also has an `Authorize` method that refuses every request. It
 
 An [API resource](../strata/resources.md) decides what a task looks like in a response, so the JSON does not change when a column is added to the table. Replace `app/http/resources/task_resource.go`:
 
+<!-- tutorial-file app/http/resources/task_resource.go -->
 ```go ignore
 package resources
 
@@ -312,6 +372,7 @@ The response has no `user_id` or `updated_at`: the resource lists the fields tha
 
 A [policy](../security/authorization.md#policies) holds the rules for one model type. A user may read and change only their own tasks, and may delete a task only when it is done. Replace `app/policies/task_policy.go`:
 
+<!-- tutorial-file app/policies/task_policy.go -->
 ```go ignore
 package policies
 
@@ -362,6 +423,7 @@ It writes `app/policies/zz_policies.go` with the `RegisterPolicies` function tha
 
 Replace `app/http/controllers/task_controller.go`:
 
+<!-- tutorial-file app/http/controllers/task_controller.go -->
 ```go ignore
 package controllers
 
@@ -465,6 +527,7 @@ func (TaskController) Destroy(c *http.Ctx) error {
 
 Replace `routes/api.go`:
 
+<!-- tutorial-file routes/api.go -->
 ```go ignore
 package routes
 
@@ -498,6 +561,7 @@ func API(r *routing.Router) {
 
 Replace `app/providers/app_service_provider.go`:
 
+<!-- tutorial-file app/providers/app_service_provider.go -->
 ```go ignore
 // Package providers holds the application's service providers.
 package providers
@@ -548,6 +612,17 @@ func (AppServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
 
 In `bootstrap/app.go`, apply the limiter to the whole `api` group:
 
+<!-- tutorial-patch bootstrap/app.go
+<<<<
+		WithMiddleware(func(m *foundation.Middleware) {
+			//
+		}).
+====
+		WithMiddleware(func(m *foundation.Middleware) {
+			m.ThrottleAPI()
+		}).
+>>>>
+-->
 ```go ignore
 		WithMiddleware(func(m *foundation.Middleware) {
 			m.ThrottleAPI()
@@ -589,6 +664,7 @@ The request has no `Accept` header and the answer is JSON all the same. The resp
 
 Get a token and keep it in a variable:
 
+<!-- tutorial-step -->
 ```sh
 curl -X POST http://localhost:8000/api/tokens \
   -H 'Content-Type: application/json' \
@@ -636,7 +712,7 @@ Content-Type: application/json
 X-Ratelimit-Limit: 60
 X-Ratelimit-Remaining: 58
 
-{"data":{"id":1,"title":"Write the tutorial","done":false,"created_at":"2026-12-13T11:45:14+02:00"}}
+{"data":{"id":1,"title":"Write the tutorial","done":false,"created_at":"2026-12-13T09:45:14Z"}}
 ```
 
 Create eleven more, so the list has a second page, and ask for it:
@@ -656,8 +732,8 @@ The response, formatted here:
 ```json
 {
   "data": [
-    {"id": 2, "title": "Task 2", "done": false, "created_at": "2026-12-13T11:45:15+02:00"},
-    {"id": 1, "title": "Write the tutorial", "done": false, "created_at": "2026-12-13T11:45:14+02:00"}
+    {"id": 2, "title": "Task 2", "done": false, "created_at": "2026-12-13T09:45:15Z"},
+    {"id": 1, "title": "Write the tutorial", "done": false, "created_at": "2026-12-13T09:45:14Z"}
   ],
   "links": {
     "first": "http://localhost:8000/api/tasks?page=1",
@@ -708,7 +784,7 @@ curl -X PUT http://localhost:8000/api/tasks/1 \
 ```
 
 ```json
-{"data":{"id":1,"title":"Write the tutorial","done":true,"created_at":"2026-12-13T11:45:14+02:00"}}
+{"data":{"id":1,"title":"Write the tutorial","done":true,"created_at":"2026-12-13T09:45:14Z"}}
 ```
 
 ```sh
@@ -756,6 +832,7 @@ If more than a minute passed since you asked for the token, the loop prints five
 
 Create `tests/feature/task_test.go`:
 
+<!-- tutorial-file tests/feature/task_test.go -->
 ```go ignore
 package feature
 

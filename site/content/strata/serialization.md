@@ -180,7 +180,7 @@ A `time.Time` or `strata.Date` column is written as ISO 8601 in UTC with microse
 - `format:"2006-01-02"` on a field sets the Go time layout of that field.
 - `dateformat=` in the directive sets it for every time of the model, the `created_at` and `updated_at` of `IDModel` included. Quote a layout that has spaces: `//golara:model dateformat="2006-01-02 15:04:05"`.
 
-A custom layout formats the time in its own location; only the default converts to UTC. A `strata.Date` holds midnight of a day, so without a format it is written as a full timestamp; give it `format:"2006-01-02"`, as `Book.Published` has above, to write the date alone.
+A custom layout formats the time in its own location; only the default converts to UTC. That location is the application's timezone (`APP_TIMEZONE`, config `app.timezone`): the timestamps a save sets are in it, and the times of a loaded model are converted to it, whatever zone the database driver returned them in. The conversion never changes the instant a time stands for. Outside an application, `strata.SetLocation(loc)` sets the zone; without it a time keeps the zone of the clock or of the driver. A `strata.Date` holds midnight of a day, so without a format it is written as a full timestamp; give it `format:"2006-01-02"`, as `Book.Published` has above, to write the date alone.
 
 The format changes only the serialized output, not how the column is stored.
 
@@ -199,7 +199,7 @@ A cast type decides how its column is serialized (see [mutators and casts](casts
 | `[]byte` | A string when it is valid UTF-8, else base64 |
 | Any type with a `MarshalJSON` method | What the method returns |
 
-An encrypted column is stored encrypted but serialized as plaintext. Tag it `hidden:""` unless clients are meant to read it.
+An encrypted column is stored encrypted but serialized as its decrypted value, as in the source framework: encryption protects the column at rest, not the output. Tag the field `hidden:""` unless clients are meant to read it.
 
 ## Relationships
 

@@ -77,3 +77,5 @@ func describe(hashed string) string {
 ```
 
 In a container factory, depend on `hash.Hasher`, which the application binds to its manager.
+
+API reference: [`hash`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/hash).

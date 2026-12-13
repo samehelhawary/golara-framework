@@ -171,3 +171,5 @@ Outside the test app, `process.Fake(t, rules)` replaces the package's default fa
 <!-- go:prelude
 func bootstrapApp() *foundation.Builder { return foundation.Configure() }
 -->
+
+API reference: [`process`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/process).

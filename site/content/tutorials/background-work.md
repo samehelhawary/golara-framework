@@ -2,7 +2,7 @@
 
 This tutorial builds the order flow of a small shop and moves its slow parts off the request. Placing an order answers at once; a queued job charges the payment and retries when the gateway is down, a queued mail confirms the order, an event with a queued listener stores a notification that a page shows, and a scheduled command reports on the orders every morning. Along the way you switch the queue from running jobs inline to a real worker, watch a job fail and retry it, and test all of it.
 
-It takes about an hour. You need Go 1.27 and the `golara` CLI ([Installation](../getting-started/installation.md)), and it helps to have done the [first tutorial](../tutorial.md). Commands marked `<!-- tutorial-step -->` in this page's source run in order from an empty directory.
+It takes about an hour. You need Go 1.27 and the `golara` CLI ([Installation](../getting-started/installation.md)), and it helps to have done the [first tutorial](../tutorial.md). This page is replayed automatically from its own commands and listings on every change, so what it shows is what runs.
 
 ## 1. Create the application
 
@@ -16,6 +16,13 @@ The application uses SQLite, and its first migrations already create the tables 
 
 A new application pushes jobs to the `database` connection, which needs a worker process. Start simpler. In `.env`, change the queue connection to `sync`, which runs every job at once, inside the code that dispatches it:
 
+<!-- tutorial-patch .env
+<<<<
+QUEUE_CONNECTION=database
+====
+QUEUE_CONNECTION=sync
+>>>>
+-->
 ```env
 QUEUE_CONNECTION=sync
 ```
@@ -45,7 +52,7 @@ golara make:command OrdersSummary --command=orders:summary
 go run ./cmd/app make:notifications-table
 ```
 
-Each command writes one file under `app/` (`make:model -m` and `make:mail --markdown` write two). `--no-interaction` stops `make:notification` from asking whether to create a mail template. The last command belongs to the application binary, not the CLI: it writes the migration of the `notifications` table, where step 7 stores notifications.
+Each command writes one file under `app/` (`make:model -m` and `make:mail --markdown` write two). `--no-interaction` stops `make:notification` from asking whether to create a mail template. The last command is run by the application binary (`golara make:notifications-table` does the same): it writes the migration of the `notifications` table, where step 6 stores notifications.
 
 The following steps fill these files in.
 
@@ -53,6 +60,19 @@ The following steps fill these files in.
 
 Edit the new `create_orders_table` file in `database/migrations` (its name starts with today's date) so an order has a customer, a product, a quantity and a status:
 
+<!-- tutorial-patch database/migrations/*_create_orders_table.go
+<<<<
+				t.ID()
+				t.Timestamps()
+====
+				t.ID()
+				t.ForeignID("user_id").Constrained().CascadeOnDelete()
+				t.String("product")
+				t.UnsignedInteger("quantity")
+				t.String("status").Default("pending")
+				t.Timestamps()
+>>>>
+-->
 ```go ignore
 			return s.Create(ctx, "orders", func(t *schema.Blueprint) {
 				t.ID()
@@ -66,6 +86,7 @@ Edit the new `create_orders_table` file in `database/migrations` (its name start
 
 Replace `app/models/order.go`:
 
+<!-- tutorial-file app/models/order.go -->
 ```go ignore
 package models
 
@@ -107,6 +128,7 @@ go run ./cmd/app migrate
 
 A job is a struct with a `Handle` method. Its exported fields are stored as JSON in the queue, so a job carries the order's id, not the order: the worker loads the current row when it runs. Replace `app/jobs/process_order.go`:
 
+<!-- tutorial-file app/jobs/process_order.go -->
 ```go ignore
 package jobs
 
@@ -188,6 +210,7 @@ func charge(ctx context.Context, order *models.Order) error {
 
 The job should not know everything that happens after an order is processed. It announces the fact with an event, and listeners react to it. Replace `app/events/order_processed.go`:
 
+<!-- tutorial-file app/events/order_processed.go -->
 ```go ignore
 // Package events holds the application's events.
 package events
@@ -202,6 +225,7 @@ type OrderProcessed struct {
 
 Replace `app/listeners/notify_customer.go`:
 
+<!-- tutorial-file app/listeners/notify_customer.go -->
 ```go ignore
 // Package listeners holds the application's event listeners.
 package listeners
@@ -257,6 +281,7 @@ The generated `app/listeners/zz_events.go` has a `RegisterListeners` function, w
 
 The listener sends an `OrderReady` notification. A notification names its channels in `Via`; this one uses only the database channel, which stores a row for the application to show. Replace `app/notifications/order_ready.go`:
 
+<!-- tutorial-file app/notifications/order_ready.go -->
 ```go ignore
 // Package notifications holds the application's notifications.
 package notifications
@@ -290,6 +315,30 @@ func (n OrderReady) ToArray(ctx context.Context, notifiable any) (map[string]any
 
 The database channel has to know which rows belong to which user. In `app/models/user.go`, replace the `RouteNotificationFor` method so it also answers for that channel:
 
+<!-- tutorial-patch app/models/user.go
+<<<<
+// RouteNotificationFor routes notifications: mail goes to the user's
+// email address.
+func (u *User) RouteNotificationFor(_ context.Context, channel string, _ notify.Notification) any {
+	if channel == notify.Mail {
+		return u.Email
+	}
+	return nil
+}
+====
+// RouteNotificationFor routes notifications: mail goes to the user's
+// email address, database notifications are stored under the user's key.
+func (u *User) RouteNotificationFor(_ context.Context, channel string, _ notify.Notification) any {
+	switch channel {
+	case notify.Mail:
+		return u.Email
+	case notify.Database:
+		return notify.ModelRoute(u)
+	}
+	return nil
+}
+>>>>
+-->
 ```go ignore
 // RouteNotificationFor routes notifications: mail goes to the user's
 // email address, database notifications are stored under the user's key.
@@ -310,6 +359,7 @@ func (u *User) RouteNotificationFor(_ context.Context, channel string, _ notify.
 
 The customer also gets a confirmation by email. Sending mail means talking to a mail server, so it is queued. Replace `app/mail/order_received.go`:
 
+<!-- tutorial-file app/mail/order_received.go -->
 ```go ignore
 // Package mail holds the application's mailables.
 package mail
@@ -344,10 +394,11 @@ func (m OrderReceived) Content() mail.Content {
 }
 ```
 
-`mail.Register` is the line to remember: `make:mail` does not write it, and only a registered mailable can be queued, because the worker needs a name to decode it by. The fields are exported for the same reason as a job's.
+`mail.Register` is the line to remember: only a registered mailable can be queued, because the worker needs a name to decode it by. `make:mail` writes one that names the mailable after its type (`mail.OrderReceived`); any name works, as long as it does not change while mail is queued. The fields are exported for the same reason as a job's.
 
 The body is a [Markdown mail](../deeper/mail.md#markdown-mail): Markdown inside the framework's mail components, rendered to an HTML and a plain-text part. Replace `resources/views/mail/orders/received.katana.html`:
 
+<!-- tutorial-file resources/views/mail/orders/received.katana.html -->
 ```html
 @props(orderID int64, customer string, product string, quantity int)
 <x-mail::message>
@@ -371,6 +422,7 @@ The `@props` line declares the data the view takes; the map in `Content` fills i
 
 Now the request side. Create `app/http/requests/order_request.go`, a [form request](../basics/validation.md#form-requests):
 
+<!-- tutorial-file app/http/requests/order_request.go -->
 ```go ignore
 // Package requests holds the application's form requests.
 package requests
@@ -396,6 +448,7 @@ func (r *OrderRequest) Rules() validation.Rules {
 
 Replace `app/http/controllers/order_controller.go`:
 
+<!-- tutorial-file app/http/controllers/order_controller.go -->
 ```go ignore
 package controllers
 
@@ -481,6 +534,7 @@ The answer is 202 Accepted with the order still `pending`: the work has been acc
 
 `Notifications` reads the rows the database channel stored, as models, and marks them read after rendering, so each one is shown as new once. Create its view, `resources/views/notifications/index.katana.html`:
 
+<!-- tutorial-file resources/views/notifications/index.katana.html -->
 ```html
 @use("github.com/samehelhawary/golara-framework/notify")
 @props(customer string, notifications []*notify.DatabaseNotification)
@@ -519,12 +573,48 @@ golara gen views resources/views
 
 Orders are placed through the API, which has no sessions or CSRF tokens, so `curl` can use it. In `routes/api.go`, import `example.com/shop/app/http/controllers` and add the route at the end of `API`:
 
+<!-- tutorial-patch routes/api.go
+<<<<
+	"github.com/samehelhawary/golara-framework/routing"
+)
+====
+	"github.com/samehelhawary/golara-framework/routing"
+
+	"example.com/shop/app/http/controllers"
+)
+>>>>
+<<<<
+	}).As("api.ping")
+}
+====
+	}).As("api.ping")
+	r.Post("/orders", controllers.OrderController{}.Store).As("api.orders.store")
+}
+>>>>
+-->
 ```go ignore
 	r.Post("/orders", controllers.OrderController{}.Store).As("api.orders.store")
 ```
 
 In `routes/web.go`, import the same package and add the notifications page at the end of `Web`:
 
+<!-- tutorial-patch routes/web.go
+<<<<
+	"example.com/shop/resources/views"
+====
+	"example.com/shop/app/http/controllers"
+	"example.com/shop/resources/views"
+>>>>
+<<<<
+	}).As("home")
+}
+====
+	}).As("home")
+	r.Get("/customers/{user}/notifications", controllers.OrderController{}.Notifications).
+		As("customers.notifications")
+}
+>>>>
+-->
 ```go ignore
 	r.Get("/customers/{user}/notifications", controllers.OrderController{}.Notifications).
 		As("customers.notifications")
@@ -532,6 +622,32 @@ In `routes/web.go`, import the same package and add the notifications page at th
 
 In `app/providers/app_service_provider.go`, import `example.com/shop/app/listeners` and the framework's `database/strata/routebind` package, and replace `Boot`. It registers the listeners found in step 5 and binds the `{user}` route parameter to the user model:
 
+<!-- tutorial-patch app/providers/app_service_provider.go
+<<<<
+	"github.com/samehelhawary/golara-framework/foundation"
+
+	"example.com/shop/app/models"
+====
+	"github.com/samehelhawary/golara-framework/database/strata/routebind"
+	"github.com/samehelhawary/golara-framework/foundation"
+
+	"example.com/shop/app/listeners"
+	"example.com/shop/app/models"
+>>>>
+<<<<
+// Boot bootstraps services.
+func (AppServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
+	return nil
+}
+====
+// Boot bootstraps services.
+func (AppServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
+	listeners.RegisterListeners(app.Events())
+	routebind.Model[*models.User](app.Router(), "user")
+	return nil
+}
+>>>>
+-->
 ```go ignore
 // Boot bootstraps services.
 func (AppServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
@@ -583,6 +699,13 @@ So the chain works: the request queued the mail and the job, the job dispatched 
 
 In `.env`, switch back to the connection the application was created with:
 
+<!-- tutorial-patch .env
+<<<<
+QUEUE_CONNECTION=sync
+====
+QUEUE_CONNECTION=database
+>>>>
+-->
 ```env
 QUEUE_CONNECTION=database
 ```
@@ -645,7 +768,12 @@ time=2026-12-13T11:33:37.701+02:00 level=INFO msg="payment charged" order=2
 
 Now take the payment gateway down. Place a third order, then start a worker with `PAYMENTS_DOWN` set, this time without `--stop-when-empty`: a job that waits for its next attempt is not in the queue yet, so that flag would end the worker between attempts.
 
-<!-- tutorial-step -->
+<!-- tutorial-step
+curl -X POST http://localhost:8000/api/orders \
+  -H "Content-Type: application/json" \
+  -d '{"user_id":1,"product":"Mug","quantity":4}'
+PAYMENTS_DOWN=1 go run ./cmd/app queue:work --max-jobs=4
+-->
 ```sh
 curl -X POST http://localhost:8000/api/orders \
   -H "Content-Type: application/json" \
@@ -673,26 +801,18 @@ The job is no longer in the queue. It is in the failed-job store:
 <!-- tutorial-step -->
 ```sh
 go run ./cmd/app queue:failed
-go run ./cmd/app orders:summary
 ```
 
-`queue:failed` prints one line for each failed job: when it failed, its UUID, its connection and queue (`database@default`) and its name (`jobs.ProcessOrder`). `orders:summary` is the command of step 12; it shows what `Failed` did:
-
-```text
-+-----------+--------+
-| Status    | Orders |
-+-----------+--------+
-| pending   | 0      |
-| processed | 2      |
-| failed    | 1      |
-+-----------+--------+
-```
+`queue:failed` prints one line for each failed job: when it failed, its UUID, its connection and queue (`database@default`) and its name (`jobs.ProcessOrder`). The order itself now has the status `failed`: that is what the job's `Failed` method did.
 
 ### Retrying it
 
 The gateway is back. `queue:retry` pushes a failed job onto its queue again; give it the UUID that `queue:failed` printed, or `all`:
 
-<!-- tutorial-step -->
+<!-- tutorial-step
+go run ./cmd/app queue:retry all
+go run ./cmd/app queue:work --stop-when-empty
+-->
 ```sh
 go run ./cmd/app queue:retry 9fc7716f-4cb6-4a81-a13e-3bc1776f3e59
 go run ./cmd/app queue:work --stop-when-empty
@@ -725,6 +845,7 @@ Some background work is not started by a request but by the clock. The shop want
 
 Replace `app/console/commands/orders_summary.go`:
 
+<!-- tutorial-file app/console/commands/orders_summary.go -->
 ```go ignore
 // Package commands holds the application's console commands.
 package commands
@@ -765,6 +886,25 @@ func (OrdersSummary) Handle(ctx context.Context, io *console.IO) error {
 
 In `routes/console.go`, import `example.com/shop/app/console/commands`, add the command to the list that `Commands` returns:
 
+<!-- tutorial-patch routes/console.go
+<<<<
+	"github.com/samehelhawary/golara-framework/schedule"
+)
+====
+	"github.com/samehelhawary/golara-framework/schedule"
+
+	"example.com/shop/app/console/commands"
+)
+>>>>
+<<<<
+		}).Describe("Display an inspiring quote"),
+	}
+====
+		}).Describe("Display an inspiring quote"),
+		commands.OrdersSummary{},
+	}
+>>>>
+-->
 ```go ignore
 		}).Describe("Display an inspiring quote"),
 		commands.OrdersSummary{},
@@ -773,6 +913,18 @@ In `routes/console.go`, import `example.com/shop/app/console/commands`, add the 
 
 and define the schedule in the `Schedule` function of the same file:
 
+<!-- tutorial-patch routes/console.go
+<<<<
+	// s.Command("inspire").Hourly()
+====
+	// The morning report, kept in a file.
+	s.Command("orders:summary").DailyAt("08:00").
+		AppendOutputTo("storage/logs/orders-summary.log")
+
+	// Failed jobs older than three days are of no use.
+	s.Command("queue:prune-failed", "--hours=72").Daily()
+>>>>
+-->
 ```go ignore
 func Schedule(s *schedule.Schedule) {
 	// The morning report, kept in a file.
@@ -785,6 +937,25 @@ func Schedule(s *schedule.Schedule) {
 ```
 
 `s.Command` runs a console command of the application, your own or the framework's. `queue:prune-failed` deletes the failed jobs older than `--hours`.
+
+Run the new command by hand first. It counts the three orders of the earlier steps, the retried one among them:
+
+<!-- tutorial-step -->
+```sh
+go run ./cmd/app orders:summary
+```
+
+```text
++-----------+--------+
+| Status    | Orders |
++-----------+--------+
+| pending   | 0      |
+| processed | 3      |
+| failed    | 0      |
++-----------+--------+
+```
+
+The schedule has both tasks:
 
 <!-- tutorial-step -->
 ```sh
@@ -827,6 +998,7 @@ The test environment (`.env.testing`) uses the `sync` queue connection, the `arr
 
 Create `tests/feature/order_test.go`:
 
+<!-- tutorial-file tests/feature/order_test.go -->
 ```go ignore
 package feature
 
@@ -1009,3 +1181,5 @@ go build -o bin/app ./cmd/app
 - [Events](../deeper/events.md) and [Scheduling](../deeper/scheduling.md).
 - [Concurrency](../deeper/concurrency.md#background-work) for work that should leave the request but does not need a queue.
 - [Mocking](../testing/mocking.md) for the fakes.
+
+<!-- names:ignore mail.OrderReceived -->

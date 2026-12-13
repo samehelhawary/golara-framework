@@ -80,3 +80,5 @@ While the application is down, requests get a 503 response, except requests carr
 ## Optimizations you do not need
 
 The source framework's `config:cache`, `route:cache`, `view:cache`, `event:cache` and `optimize` have no Golara equivalent: configuration and routes are built once at boot, and templates and event discovery are compiled into the binary.
+
+API reference: [`foundation/maintenance`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/foundation/maintenance).

@@ -123,3 +123,5 @@ func download(c *http.Ctx) error {
 ## Testing
 
 `app.Storage().Fake("public")` replaces a disk with a temporary one; the returned disk has `AssertExists`, `AssertMissing` and `AssertCount`. See [Mocking](../testing/mocking.md#storage).
+
+API reference: [`filesystem`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/filesystem).

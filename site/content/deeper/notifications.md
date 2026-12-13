@@ -323,7 +323,7 @@ func TestInvoiceIsAnnounced(t *testing.T) {
 }
 ```
 
-The notifiable is compared with `==`, so pass the same pointer the code under test notified. When the code loads its own copy of a model, pass `nil` to `notify.Sent[N](fake, nil, predicate)`, which matches every notifiable, and compare the key in the predicate or on the returned records:
+A model notifiable is matched by its type and key, so a copy of the row that the test or the code under test loaded again matches the one that was notified. Any other notifiable is compared with `==`: pass the same pointer the code notified. To match such a notifiable by one of its fields, pass `nil` to `notify.Sent[N](fake, nil, predicate)`, which matches every notifiable, and compare on the returned records:
 
 ```go group=notify
 func sentToUser(sent *notify.NotificationFake, id int64) bool {
@@ -350,3 +350,5 @@ func bootstrapApp() *foundation.Builder { return foundation.Configure() }
 - [Events](events.md) and [Mocking](../testing/mocking.md).
 
 Package reference: [pkg.go.dev/github.com/samehelhawary/golara-framework/notify](https://pkg.go.dev/github.com/samehelhawary/golara-framework/notify)
+
+<!-- names:ignore notifications.InvoicePaid -->

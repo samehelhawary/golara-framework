@@ -181,3 +181,5 @@ func (UserController) Middleware() []routing.ControllerMiddleware {
 | `m.PreventRequestsDuringMaintenance("api/*")` | Paths that work during maintenance |
 | `m.RedirectGuestsTo(fn)`, `m.RedirectUsersTo(fn)` | Where `auth` and `guest` redirect |
 | `m.ThrottleAPI()` | Add `throttle:api` to the `api` group |
+
+API reference: [`http/middleware`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/http/middleware).

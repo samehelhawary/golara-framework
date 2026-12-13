@@ -94,6 +94,14 @@ Expressions are Go: fields are `post.Title`, string concatenation is `+`, and th
 @endswitch
 ```
 
+A directive is recognised at the start of a line or after a character that is not a letter, a digit or `_`, as in the source framework. An `@` straight after a word is text, which is what keeps `joe@example.com` intact. On one line, leave a space before the directive:
+
+```html
+@if(ok) yes @else no @endif
+```
+
+`@if(ok)yes@else no@endif` does not compile: a branch or closer of the open block that is glued to a word (`yes@else`, `no@endif`) is reported by `golara gen views` with its line and column, since it would otherwise be printed as text and the branch lost. An address such as `joe@else.com` is still text, also inside a block; to print such a word on purpose, write `{{ "@else" }}`.
+
 ### Loops
 
 ```html
@@ -260,3 +268,5 @@ golara gen views resources/views
 ```
 
 `katana:convert` writes a `.katana.html` next to each `.blade.php`, rewriting PHP expressions as Go (`$user->name` becomes `user.Name`, `.` becomes `+`), and lists what needs a manual review: static calls, closures, PHP arrays and helpers such as `route()`. Add the `@props` line to each converted view, then build.
+
+API reference: [`katana`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/katana), [`view`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/view).

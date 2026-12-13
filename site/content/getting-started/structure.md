@@ -76,6 +76,20 @@ func App() *foundation.Builder {
 
 Tests build the same application from the same function: `gtest.NewApp(t, bootstrap.App)` (see [Testing](../testing/getting-started.md)).
 
+### Console mode
+
+`app.RunningInConsole()` reports whether the application runs a console command rather than serving HTTP; providers use it to skip work that only one of the two needs. `RunConsole` turns it on. A `main` function of your own that does console work without `RunConsole` (a worker binary, a one-off script) turns it on with `WithConsoleMode`:
+
+```go group=main
+func worker() *foundation.App {
+	return App().WithConsoleMode().MustCreate()
+}
+```
+
+Setting `APP_RUNNING_IN_CONSOLE=true` in the environment does the same without a code change.
+
 ## Generated files
 
 Files named `zz_generated_*.go` and `*.katana.go` are written by `golara gen` and start with a `// Code generated ... DO NOT EDIT.` line. Commit them: building never requires running a generator. `golara serve --watch` regenerates the views as you edit them.
+
+API reference: [`foundation`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/foundation).

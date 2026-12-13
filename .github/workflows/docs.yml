@@ -33,7 +33,7 @@ jobs:
         with:
           go-version-file: go.mod
           check-latest: true
-      - name: Check links
+      - name: Check links and API names
         run: go run ./internal/tools/docsite check
       - name: Build
         run: go run ./internal/tools/docsite build -o site/public

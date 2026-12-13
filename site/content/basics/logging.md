@@ -100,3 +100,5 @@ func AssignRequestID(next http.Handler) http.Handler {
 ```
 
 `ctxdata.AddHidden` adds a value that travels with the context but is never logged. To add attributes to one logger, use `slog`'s `With`: `app.Logger().With("user_id", 1)`.
+
+API reference: [`log`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/log).

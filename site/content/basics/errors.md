@@ -63,7 +63,22 @@ func App() *foundation.Builder {
 }
 ```
 
-A renderer that returns `nil` without writing declines, and the default rendering runs. An error type can also render itself with a `Render(c *http.Ctx) error` method, as validation errors do.
+A renderer that returns `nil` without writing declines, and the next step runs. An error type can also render itself with a `Render(c *http.Ctx) error` method, as validation errors, authentication errors and `http.AbortWith` responses do.
+
+The order is: the renderers registered with `http.Render`, in registration order; then the error's own `Render` method; then the default rendering. A renderer therefore replaces the response of a self-rendering error, which is how an application changes what a failed validation or an unauthenticated request looks like:
+
+```go
+func Unauthenticated(h *errors.Handler) {
+	http.Render(h, func(c *http.Ctx, err *auth.AuthenticationError) error {
+		if c.Is("api/*") {
+			return c.JSON(401, map[string]string{"message": "Sign in first."})
+		}
+		return nil // declines: the error renders itself (redirect to the login page)
+	})
+}
+```
+
+A renderer registered for a broad type, such as `error` itself, receives these errors too. Return `nil` from it for the errors it does not mean to replace.
 
 ## Reporting
 
@@ -134,3 +149,5 @@ func Mapping(h *errors.Handler) {
 ## Panics
 
 A panic in a handler is recovered and handled as an `*errors.PanicError` (500, reported with the stack). In goroutines you start yourself, nothing recovers panics for you; `defer errors.Recover(&err)` turns a panic into an error in a function that returns one.
+
+API reference: [`errors`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/errors).

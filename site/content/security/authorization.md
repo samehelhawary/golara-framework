@@ -195,7 +195,7 @@ An after hook runs after every check and receives its result. The response it re
 
 ## Policies
 
-A policy is a struct whose methods answer the abilities of one model type. `golara make:policy PostPolicy --model=Post` creates `app/policies/post_policy.go` with the conventional methods (`ViewAny`, `View`, `Create`, `Update`, `Delete`, `Restore`, `ForceDelete`), each returning `false`. Without `--model` it creates an empty policy struct. `golara make:model Post --policy` creates the policy with the model.
+A policy is a struct whose methods answer the abilities of one model type. `golara make:policy PostPolicy --model=Post` creates `app/policies/post_policy.go` with the conventional methods (`ViewAny`, `View`, `Create`, `Update`, `Delete`, `Restore`, `ForceDelete`), each returning `false`. The user argument is the application's `*models.User`; `--guard=admin` makes it the user model of that guard instead, the `model` of the guard's provider in the `auth` configuration that `config/` sets (a guard the configuration does not define is refused). Without `--model` it creates an empty policy struct. `golara make:model Post --policy` creates the policy with the model.
 
 A policy method takes the context, the user and the arguments of the check:
 

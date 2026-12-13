@@ -19,7 +19,7 @@ func (SendShipmentNotification) Handle(ctx context.Context, e OrderShipped) erro
 }
 ```
 
-`golara make:event OrderShipped` and `golara make:listener SendShipmentNotification --event=OrderShipped` create these files.
+`golara make:event OrderShipped` and `golara make:listener SendShipmentNotification --event=OrderShipped` create these files. The event is an empty struct to which you add the fields. `make:event OrderShipped --broadcast` writes one with a `BroadcastOn` method instead, which makes the event [broadcast](broadcasting.md#broadcasting-events) when it is dispatched.
 
 ## Registering listeners
 
@@ -102,3 +102,5 @@ Strata models fire events when they are created, updated, deleted and so on; see
 ## Testing
 
 `events.Fake` records dispatched events instead of running the listeners; see [Mocking](../testing/mocking.md#events).
+
+API reference: [`events`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/events).

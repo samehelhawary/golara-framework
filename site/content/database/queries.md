@@ -297,3 +297,5 @@ func transfer(ctx context.Context, conn *database.Connection) error {
 ## Pagination
 
 See [Pagination](pagination.md).
+
+API reference: [`database`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/database), [`database/query`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/database/query).
