@@ -52,6 +52,14 @@ func raw(ctx context.Context, conn *database.Connection) error {
 
 A `time.Time` keeps its instant through a column without a time zone (PostgreSQL's `timestamp`, MySQL's and MariaDB's `datetime`), whatever zone it is in: the connection writes it in UTC and reads it back as a UTC time. The `timezone` of a connection's configuration sets the server session's zone, which `now()` and PostgreSQL's `timestamptz` columns use; it does not change how a bound time is written. A `date` column takes the day of the time's own zone. SQLite stores times as text, in the zone the time is in.
 
+### Quoted names on SQLite
+
+SQLite, by default, reads a double-quoted name that is not a column as a string: `where "emial" = ?` compares the text `emial` instead of failing, so a misspelled column matches no rows, or every row when the value happens to equal the name, which an update or delete would then change. Golara turns that off: a misspelled column is a `no such column` error, as on the other databases. Raw SQL must quote strings with single quotes (`strftime('%Y', created_at)`). A connection whose raw SQL relies on the old reading sets `double_quoted_strings` to `true`:
+
+```go ignore
+"sqlite": map[string]any{"driver": "sqlite", "database": "database/database.sqlite", "double_quoted_strings": true},
+```
+
 ## Retrieving results
 
 ```go

@@ -167,11 +167,11 @@ func TestSQLiteDSNAndSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	dsn, err := sqliteDSN(mustConfig(t, map[string]any{"driver": "sqlite", "database": "app.sqlite", "base_path": dir, "transaction_mode": "IMMEDIATE"}))
-	if err != nil || dsn != file+"?_time_format=sqlite&_txlock=immediate" {
+	if err != nil || dsn != file+"?_time_format=sqlite&_dqs=0&_txlock=immediate" {
 		t.Fatalf("dsn = %s, %v", dsn, err)
 	}
 	dsn, _ = sqliteDSN(mustConfig(t, map[string]any{"driver": "sqlite", "database": "file:memdb?mode=memory&cache=shared"}))
-	if dsn != "file:memdb?mode=memory&cache=shared&_time_format=sqlite" {
+	if dsn != "file:memdb?mode=memory&cache=shared&_time_format=sqlite&_dqs=0" {
 		t.Fatalf("uri dsn = %s", dsn)
 	}
 	_, err = sqliteDSN(mustConfig(t, map[string]any{"driver": "sqlite", "database": filepath.Join(dir, "missing.sqlite")}))

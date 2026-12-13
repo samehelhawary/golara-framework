@@ -21,6 +21,13 @@ change the API.
   `time.Now()`) and a timestamp Strata set were stored in two zones and
   compared wrongly as text. Inserted and updated values are now converted
   too.
+- SQLite read a misspelled double-quoted column as a string, so a where
+  clause on it compared the column's name as text: no rows, or every row
+  when the value equalled the name, which an update or delete would then
+  change. SQLite connections now turn that reading off, and the query
+  fails with "no such column". Raw SQL must quote strings with single
+  quotes; the connection option `double_quoted_strings: true` restores
+  the old reading.
 - Katana rejected one-letter component tags such as `<x-a>` as
   malformed namespaced names.
 - `filesystem.Fake(t, m, disk)` gives each call a temporary directory of

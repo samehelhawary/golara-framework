@@ -62,7 +62,17 @@ func sqliteDSN(cfg ConnectionConfig) (string, error) {
 		}
 		path = abs
 	}
-	params := []string{"_time_format=sqlite"}
+	// SQLite reads a double-quoted name that is not a column as a string
+	// literal, so a misspelled column in a where clause compares the
+	// name as text instead of failing. Turn that off unless the
+	// connection asks for it ("double_quoted_strings": true).
+	dqs := "0"
+	if cfg.Has("double_quoted_strings") {
+		if on, _ := toBool(cfg.Options["double_quoted_strings"]); on {
+			dqs = "1"
+		}
+	}
+	params := []string{"_time_format=sqlite", "_dqs=" + dqs}
 	if mode := cfg.String("transaction_mode"); mode != "" {
 		params = append(params, "_txlock="+strings.ToLower(mode))
 	}
