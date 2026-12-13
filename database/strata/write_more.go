@@ -338,7 +338,7 @@ func (meta *Meta[T]) syncOriginalColumns(m T, idx []int) {
 		return
 	}
 	for _, i := range idx {
-		if assign(meta.Ptr(o, i), meta.Value(m, i)) != nil {
+		if meta.assign(o, i, meta.Value(m, i)) != nil {
 			// A value that cannot be copied this way: record everything.
 			meta.syncOriginal(m)
 			return

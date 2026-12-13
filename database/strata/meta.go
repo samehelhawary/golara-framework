@@ -134,6 +134,13 @@ type Meta[T any] struct {
 	// value instead (the generator decides; it must not allocate per row
 	// for common types).
 	Ptr func(m T, i int) any
+	// Assign stores v in column i of m when the conversions strata does
+	// itself cannot: a pointer field whose element it would need
+	// reflection to allocate, such as a nullable custom cast (Discount
+	// *Money). It reports whether it handled v. The generator emits it,
+	// through genapi.AssignPointer, for models with such fields; it is
+	// optional.
+	Assign func(m T, i int, v any) (bool, error)
 	// Value returns the value of column i, for inserts, updates and
 	// dirty checks.
 	Value func(m T, i int) any

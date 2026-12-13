@@ -126,7 +126,8 @@ change the API.
 - A nil pointer to a custom cast (`Discount *Money`) is NULL: it
   serializes as `null` and is saved and compared without calling the
   cast's value-receiver methods, which panicked. `Fill` assigns to such a
-  field.
+  field through the new `Meta.Assign`, which `golara gen models` writes
+  for these fields, without reflection (run the generator again).
 - `Has(factory.Children(rel, f))` no longer creates an extra parent when
   `f` has its own parent for the same relation.
 - `migrate:fresh` drops the tables of a connection that has tables but no
@@ -163,6 +164,8 @@ change the API.
   the application binary; `--table=name` names a renamed table.
 - `database.WithManager`, `database.ManagerFrom` and `database.ManagerIn`
   carry a database manager in a context.
+- `strata.Meta.Assign` and `genapi.AssignPointer`, the generated setter
+  for nullable custom-cast fields.
 - `query.Builder.MapBindings` maps the bindings of a query as they are
   added.
 

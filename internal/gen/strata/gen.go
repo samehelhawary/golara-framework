@@ -433,6 +433,10 @@ type column struct {
 	// timeLike is set for time.Time and strata.Date fields and their
 	// pointers, which take a format.
 	timeLike bool
+	// assignPtr is set for a pointer to a type strata's own conversions
+	// cannot allocate without reflection (a nullable custom cast,
+	// Discount *Money): the generated Assign handles it.
+	assignPtr bool
 }
 
 func (p *pkgInfo) model(d *decl) (*model, error) {
@@ -897,7 +901,29 @@ func (w *walker) column(d *decl, name, field, path string, typ ast.Expr) column 
 	c.adapt = w.adapter(typ, d.imports, map[string]bool{})
 	c.convert = w.conversion(typ, c.adapt)
 	w.jsonKind(&c, typ, d.imports)
+	c.assignPtr = needsAssign(typ, d.imports)
 	return c
+}
+
+// needsAssign reports whether a field is a pointer to a type other than
+// the basic types, time.Time and byte slices, which strata converts
+// itself: a nullable custom cast, assigned through genapi.AssignPointer.
+func needsAssign(typ ast.Expr, imports map[string]string) bool {
+	s, ok := typ.(*ast.StarExpr)
+	if !ok {
+		return false
+	}
+	switch t := s.X.(type) {
+	case *ast.Ident:
+		_, basic := basicAdapters[t.Name]
+		return !basic && t.Name != "any"
+	case *ast.SelectorExpr:
+		pkg, ok := t.X.(*ast.Ident)
+		return !ok || imports[pkg.Name] != "time" || t.Sel.Name != "Time"
+	case *ast.IndexExpr, *ast.IndexListExpr:
+		return true
+	}
+	return false
 }
 
 // jsonKind sets how the generated AppendJSON writes a field: directly for

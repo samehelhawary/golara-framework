@@ -4,6 +4,7 @@
 package genkit
 
 import (
+	"database/sql"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -140,4 +141,33 @@ func AppendString(b []byte, s string) []byte {
 	}
 	b = append(b, s[start:]...)
 	return append(b, '"')
+}
+
+// AssignPointer stores v in a pointer field (*T) whose type the generic
+// code of strata cannot allocate, such as a nullable custom cast
+// (Discount *Money): nil clears the field, a *T or a T is stored as is,
+// and any other value is scanned into a new T when *T is an sql.Scanner.
+// It reports false, with no change, for a value it cannot handle.
+func AssignPointer[T any](d **T, v any) (bool, error) {
+	switch x := v.(type) {
+	case nil:
+		*d = nil
+		return true, nil
+	case *T:
+		*d = x
+		return true, nil
+	case T:
+		*d = &x
+		return true, nil
+	}
+	p := new(T)
+	s, ok := any(p).(sql.Scanner)
+	if !ok {
+		return false, nil
+	}
+	if err := s.Scan(v); err != nil {
+		return true, err
+	}
+	*d = p
+	return true, nil
 }

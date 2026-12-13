@@ -148,6 +148,7 @@ func writeModel(w *bytes.Buffer, m *model, used map[string]bool) {
 		}
 	}
 	w.WriteString("\t\t\t}\n\t\t\treturn nil\n\t\t},\n")
+	writeAssign(w, m)
 	writeAppendJSON(w, m)
 	fmt.Fprintf(w, "\t\tModel: func(m *%s) *strata.Model { return &m.Model },\n", m.name)
 	fmt.Fprintf(w, "\t\tNew: func() *%s { return new(%s) },\n", m.name, m.name)
@@ -538,4 +539,24 @@ func attrMap(w *bytes.Buffer, field string, vals []attrValue) {
 		parts[i] = strconv.Quote(v.column) + ": " + v.lit
 	}
 	fmt.Fprintf(w, "\t\t%s: map[string]any{%s},\n", field, strings.Join(parts, ", "))
+}
+
+// writeAssign writes the Assign field of the Meta for the columns strata
+// cannot assign without reflection (column.assignPtr); models without
+// such a column get none.
+func writeAssign(w *bytes.Buffer, m *model) {
+	var cols []int
+	for i, c := range m.columns {
+		if c.assignPtr {
+			cols = append(cols, i)
+		}
+	}
+	if len(cols) == 0 {
+		return
+	}
+	fmt.Fprintf(w, "\t\tAssign: func(m *%s, i int, v any) (bool, error) {\n\t\t\tswitch i {\n", m.name)
+	for _, i := range cols {
+		fmt.Fprintf(w, "\t\t\tcase %d:\n\t\t\t\treturn genapi.AssignPointer(&m.%s, v)\n", i, m.columns[i].path)
+	}
+	w.WriteString("\t\t\t}\n\t\t\treturn false, nil\n\t\t},\n")
 }

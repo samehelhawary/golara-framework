@@ -23,6 +23,7 @@ const (
 	ProfileColBirthday  = "birthday"
 	ProfileColWebsite   = "website"
 	ProfileColRef       = "ref"
+	ProfileColDiscount  = "discount"
 )
 
 // ProfileCols holds the column names of Profile.
@@ -37,6 +38,7 @@ var ProfileCols = struct {
 	Birthday  string
 	Website   string
 	Ref       string
+	Discount  string
 }{
 	ID:        ProfileColID,
 	CreatedAt: ProfileColCreatedAt,
@@ -48,6 +50,7 @@ var ProfileCols = struct {
 	Birthday:  ProfileColBirthday,
 	Website:   ProfileColWebsite,
 	Ref:       ProfileColRef,
+	Discount:  ProfileColDiscount,
 }
 
 func init() {
@@ -60,7 +63,7 @@ func init() {
 		Timestamps:   true,
 		CreatedAt:    "created_at",
 		UpdatedAt:    "updated_at",
-		Columns:      []string{ProfileColID, ProfileColCreatedAt, ProfileColUpdatedAt, ProfileColSettings, ProfileColRoles, ProfileColSecret, ProfileColBalance, ProfileColBirthday, ProfileColWebsite, ProfileColRef},
+		Columns:      []string{ProfileColID, ProfileColCreatedAt, ProfileColUpdatedAt, ProfileColSettings, ProfileColRoles, ProfileColSecret, ProfileColBalance, ProfileColBirthday, ProfileColWebsite, ProfileColRef, ProfileColDiscount},
 		Track:        true,
 		Guarded:      []string{"*"},
 		Ptr: func(m *Profile, i int) any {
@@ -85,6 +88,8 @@ func init() {
 				return &m.Website
 			case 9:
 				return &m.Ref
+			case 10:
+				return &m.Discount
 			}
 			return nil
 		},
@@ -110,8 +115,17 @@ func init() {
 				return m.Website
 			case 9:
 				return m.Ref
+			case 10:
+				return m.Discount
 			}
 			return nil
+		},
+		Assign: func(m *Profile, i int, v any) (bool, error) {
+			switch i {
+			case 10:
+				return genapi.AssignPointer(&m.Discount, v)
+			}
+			return false, nil
 		},
 		AppendJSON: func(b []byte, m *Profile, i int, layout string) ([]byte, error) {
 			switch i {
@@ -133,8 +147,10 @@ func init() {
 				return genapi.AppendJSONValue(b, &m.Birthday, layout)
 			case 8:
 				return genapi.AppendJSONValue(b, &m.Website, layout)
+			case 9:
+				return genapi.AppendJSONValue(b, &m.Ref, layout)
 			}
-			return genapi.AppendJSONValue(b, &m.Ref, layout)
+			return genapi.AppendJSONValue(b, m.Discount, layout)
 		},
 		Model: func(m *Profile) *strata.Model { return &m.Model },
 		New:   func() *Profile { return new(Profile) },
