@@ -211,3 +211,30 @@ func TestTerminableMiddleware(t *testing.T) {
 		t.Errorf("order = %v flushed=%v, want %v", order, w.Flushed, want)
 	}
 }
+
+func TestResolveMiddleware(t *testing.T) {
+	var log []string
+	r := New()
+	r.SetPriority([]string{"session", "auth"})
+	for _, n := range []string{"session", "auth", "csrf"} {
+		r.AliasMiddleware(n, recorder(&log, n))
+	}
+	r.MiddlewareGroup("web", "csrf", "session")
+	r.MiddlewareGroup("loop", "loop")
+	if _, err := r.ResolveMiddleware("loop"); err == nil {
+		t.Error("a self-referencing group resolved")
+	}
+	mw, err := r.ResolveMiddleware("auth", "web", "session")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Get("x", text("x")).Middleware(mw)
+	serve(t, r, "GET", "/x")
+	if got := strings.Join(log, " "); got != "session auth csrf" {
+		t.Errorf("order = %q", got)
+	}
+
+	if _, err := r.ResolveMiddleware("missing"); err == nil {
+		t.Error("an unknown alias resolved")
+	}
+}

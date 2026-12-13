@@ -78,6 +78,7 @@ func routes(r *routing.Router) {
 	}
 	r.Get("/api/user", me).Middleware("auth:tokens")
 	r.Get("/spa/user", me).Middleware("web", "auth:tokens")
+	r.Get("/stateful/user", me).Middleware(apitokens.MiddlewareStateful, "auth:tokens")
 	r.Get("/api/all", me).Middleware("auth:tokens", "abilities:posts:read,posts:write")
 	r.Get("/api/any", me).Middleware("auth:tokens", "ability:posts:read,posts:write")
 	r.Get("/api/abilities-only", me).Middleware("abilities:posts:read")

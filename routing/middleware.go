@@ -334,6 +334,25 @@ func (r *Router) resolve(list []any) ([]http.Middleware, []string, error) {
 	return mws, names, nil
 }
 
+// ResolveMiddleware turns middleware entries (alias names with their
+// parameters, group names and http.Middleware values) into one
+// middleware, as a route with those entries would run them: groups
+// expanded, sorted by priority, duplicates removed. A middleware that
+// runs other middleware only for some requests resolves its list with
+// it, once the aliases are registered.
+func (r *Router) ResolveMiddleware(entries ...any) (http.Middleware, error) {
+	mustValidEntries(entries)
+	list, err := r.expand(entries, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	mws, _, err := r.resolve(sortMiddleware(r.priorityIndex(), list))
+	if err != nil {
+		return nil, err
+	}
+	return func(next http.Handler) http.Handler { return compose(mws, next) }, nil
+}
+
 // compose wraps h with mws so mws[0] runs first.
 func compose(mws []http.Middleware, h http.Handler) http.Handler {
 	for i := len(mws) - 1; i >= 0; i-- {

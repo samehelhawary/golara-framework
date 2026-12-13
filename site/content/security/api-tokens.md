@@ -159,13 +159,23 @@ The `apitokens` section of the configuration takes:
 
 A single-page application served from your own domain does not need tokens: it can log in through the usual session login route and send the session cookie with each API call. For a request that comes from a domain in `apitokens.stateful` (by its `Referer` or `Origin` header) and has a session, the `tokens` guard first asks the guards of `apitokens.guard` (`web`) for the user. Such a request's token is an `apitokens.TransientToken`, which has every ability.
 
-The request needs a session, so SPA routes run the `web` middleware group as well, which also checks the CSRF token:
+The request needs a session. The `stateful` middleware (`apitokens.EnsureFrontendRequestsAreStateful`, registered by the provider) gives it one: for a request from a stateful domain it runs cookie encryption, the session and the CSRF check, the session parts of the `web` group; requests from other programs pass through without a session, a cookie or a CSRF check, and authenticate with their bearer token. Put it at the start of the `api` group:
 
 ```go ignore
-r.Middleware("web", "auth:tokens").Get("/api/user", showUser)
+foundation.Configure(foundation.UseBasePath(".")).
+	WithProviders(apitokens.Provider{}).
+	WithMiddleware(func(m *foundation.Middleware) {
+		m.APIPrepend(apitokens.MiddlewareStateful)
+	})
 ```
 
-Unlike the source framework, the module has no middleware that starts the session for stateful requests only: put the routes the SPA calls in the `web` group. Requests from other programs on those routes still authenticate with their bearer token. Cross-origin calls also need CORS headers that allow credentials.
+Or add it to the routes the SPA calls:
+
+```go ignore
+r.Middleware("stateful", "auth:tokens").Get("/api/user", showUser)
+```
+
+The SPA first calls a route that runs the `web` group (any page, or one that only returns the CSRF cookie) to get its session and `XSRF-TOKEN` cookies, logs in through the session login route, and then sends the `X-XSRF-TOKEN` header with each change, as with any session form. Do not combine `stateful` and `web` on one route: the session would start twice. Cross-origin calls also need CORS headers that allow credentials, and the session cookie a domain both the SPA and the API share.
 
 ## Pruning expired tokens
 
@@ -204,7 +214,6 @@ func TestUpdatePost(t *testing.T) {
 ## Differences from the source framework
 
 - Tokens are looked up with the query builder, not a model, and the owner is resolved through the guard's user provider, not a polymorphic relation.
-- There is no middleware that turns API routes stateful for first-party domains; SPA routes use the `web` group (see above).
 - The `tokens` guard does not run a custom token validation callback or dispatch an event when a token authenticates.
 
 API reference: [`contrib/apitokens`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/contrib/apitokens). See also [Authentication](authentication.md) and [Authorization](authorization.md).

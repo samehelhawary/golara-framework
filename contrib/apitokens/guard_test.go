@@ -6,7 +6,9 @@ import (
 
 	"github.com/samehelhawary/golara-framework/auth"
 	"github.com/samehelhawary/golara-framework/contrib/apitokens"
+	"github.com/samehelhawary/golara-framework/http"
 	htest "github.com/samehelhawary/golara-framework/http/httptest"
+	"github.com/samehelhawary/golara-framework/routing"
 	gtest "github.com/samehelhawary/golara-framework/testing"
 )
 
@@ -150,5 +152,44 @@ func TestGuardMethods(t *stdtesting.T) {
 	}
 	if _, ok := apitokens.CurrentToken(nil); ok {
 		t.Error("CurrentToken(nil)")
+	}
+}
+
+func TestEnsureFrontendRequestsAreStateful(t *stdtesting.T) {
+	app := newApp(t, gtest.Config("apitokens.stateful", "spa.test"))
+	u := user(t, app, 1)
+	app.ActingAs(u, "web")
+	spa := map[string]string{"Referer": "https://spa.test/dashboard"}
+	// A first-party request runs with the session, without the web group.
+	res := app.GetJSON("/stateful/user", spa).AssertOk().AssertJSONPath("token", "transient").AssertJSONPath("id", 1)
+	if res.Header().Get("Set-Cookie") == "" {
+		t.Error("the first-party response sets no session cookie")
+	}
+	// Another program's request has no session: it needs its token, and
+	// gets no cookie.
+	res = app.GetJSON("/stateful/user").AssertUnauthorized()
+	if c := res.Header().Get("Set-Cookie"); c != "" {
+		t.Errorf("a request without a first-party origin got a cookie: %q", c)
+	}
+	nt, _ := apitokens.CreateToken(app.Context(), user(t, app, 2), "cli", nil, apitokens.CreateOptions{})
+	app.GetJSON("/stateful/user", bearer(nt.PlainText)).AssertOk().AssertJSONPath("id", 2).AssertJSONPath("token", "cli")
+}
+
+func TestEnsureFrontendRequestsAreStatefulUnknownAlias(t *stdtesting.T) {
+	r := routing.New()
+	mw := apitokens.EnsureFrontendRequestsAreStateful(apitokens.New(nil, apitokens.Config{Stateful: []string{"spa.test"}}), r)
+	r.Get("/x", func(c *http.Ctx) error { return c.String(200, "ok") }).Middleware(mw)
+	w := stdhttptest.NewRecorder()
+	req := stdhttptest.NewRequest("GET", "/x", nil)
+	r.ServeHTTP(w, req)
+	if w.Code != 200 {
+		t.Errorf("a request from elsewhere = %d", w.Code)
+	}
+	w = stdhttptest.NewRecorder()
+	req = stdhttptest.NewRequest("GET", "/x", nil)
+	req.Header.Set("Origin", "https://spa.test")
+	r.ServeHTTP(w, req)
+	if w.Code != 500 {
+		t.Errorf("without the session aliases = %d, want 500", w.Code)
 	}
 }
