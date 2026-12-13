@@ -13,6 +13,7 @@ import (
 	"github.com/samehelhawary/golara-framework/console"
 	"github.com/samehelhawary/golara-framework/container"
 	"github.com/samehelhawary/golara-framework/database"
+	"github.com/samehelhawary/golara-framework/database/strata"
 )
 
 // Namespace is the source framework's seeder namespace. Names are looked
@@ -51,10 +52,21 @@ type namedAs struct {
 func (n namedAs) SeederName() string { return n.name }
 
 // WithoutModelEvents marks a seeder whose model events should be muted
-// while it runs, the source framework's WithoutModelEvents trait. Strata
-// model events arrive in Phase 4; until then the marker has no effect.
+// while it runs, the source framework's WithoutModelEvents trait: the
+// runner gives its Run a context made with strata.WithoutEvents, and the
+// seeders it calls with that context are muted too.
 type WithoutModelEvents interface {
 	WithoutModelEvents()
+}
+
+// mutesModelEvents reports whether s, or the seeder As renamed, is marked
+// WithoutModelEvents.
+func mutesModelEvents(s Seeder) bool {
+	if n, ok := s.(namedAs); ok {
+		s = n.Seeder
+	}
+	_, ok := s.(WithoutModelEvents)
+	return ok
 }
 
 // ErrNotFound is returned for a seeder name that is not registered.
@@ -300,7 +312,11 @@ func (r *Runner) call(ctx context.Context, silent, once bool, seeders []any) err
 			r.io.Components().TwoColumnDetail(s.name, "<fg=yellow;options=bold>RUNNING</>")
 		}
 		start := time.Now()
-		if err := s.seeder.Run(ctx); err != nil {
+		runCtx := ctx
+		if mutesModelEvents(s.seeder) {
+			runCtx = strata.WithoutEvents(ctx)
+		}
+		if err := s.seeder.Run(runCtx); err != nil {
 			return err
 		}
 		if show {

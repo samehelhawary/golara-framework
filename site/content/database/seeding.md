@@ -80,7 +80,7 @@ func seedArchive(ctx context.Context) error {
 }
 ```
 
-To mute the events of everything a seeder does, run its body with the context from `strata.WithoutEvents(ctx)`.
+To mute the events of everything a seeder does, give it an empty `WithoutModelEvents()` method (the `seed.WithoutModelEvents` interface): the runner passes its `Run` a context made with `strata.WithoutEvents`, which the seeders it calls inherit.
 
 ## Using the query builder
 
