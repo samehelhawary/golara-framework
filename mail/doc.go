@@ -26,6 +26,6 @@
 // is given the theme's CSS inline (InlineCSS).
 //
 // A mailable implementing ShouldQueue is queued on the bus; its type must
-// be registered with Register. NewFake records mail for assertions, and
+// be registered with Register. Fake records mail for assertions, and
 // Assert checks a mailable's rendered content.
 package mail

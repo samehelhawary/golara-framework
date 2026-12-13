@@ -6,6 +6,37 @@ change the API.
 
 ## Unreleased
 
+### Fixed
+
+- `App.Defer` and `concurrency.Defer` now wait for the unit of work, as
+  documented: work deferred in a request runs after the response has been
+  sent, and work deferred in a console command when it returns (after each
+  job in `queue:work` and each pass in `schedule:work`). It is dropped when
+  the response status is 400 or more or the command failed, unless
+  deferred with `DeferAlways`. `DeferName` and `ForgetDeferred` now have
+  an effect. Before, the work was always queued at once. A deferred
+  function no longer sees values stored on the `http.Ctx` with `Set`.
+- The application builds a translator at boot, over the framework's lines
+  and the `lang` directory, in `app.locale` with `app.fallback_locale`,
+  and makes it the default. Before, `__()` returned keys and `APP_LOCALE`
+  had no effect until the application set one up itself.
+- The application builds its Vite at boot from the public path and
+  `app.asset_url`, and makes it the default. Before, `@vite` looked in
+  `public` under the working directory and ignored the asset URL.
+- A seeder marked `seed.WithoutModelEvents` now runs without model events;
+  the marker had no effect.
+- Stale package comments in `bus`, `mail`, `notify`, `redis`, `session`,
+  `auth` and `foundation/maintenance`.
+
+### Added
+
+- `App.Translator()` and `App.Vite()`.
+- `http.FromContext(ctx)` returns the `*http.Ctx` a context is or derives
+  from.
+- `strata.EventsDisabled(ctx)` reports whether a context was made with
+  `strata.WithoutEvents`.
+- The `ASSET_URL` environment variable sets `app.asset_url`.
+
 ### Documentation
 
 - New guides: mail, notifications, jobs and batches, model factories,

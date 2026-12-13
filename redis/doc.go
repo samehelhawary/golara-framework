@@ -12,7 +12,7 @@
 // such option, so code that should honour the prefix builds its keys
 // with Conn.Key. The framework's cache store, locks and queue do.
 //
-// Only single-node connections are configured now; clusters and sentinel
-// connections, command events and the throttle and funnel limiters come
-// with the rest of the cache and Redis work.
+// Besides single-node connections the configuration takes clusters (the
+// "clusters" key) and sentinel connections. Throttle and Funnel are the
+// Redis-backed rate and concurrency limiters.
 package redis

@@ -9,5 +9,6 @@
 //
 //	bus.Dispatch(ctx, SendWelcomeEmail{UserID: u.ID}, bus.OnQueue("emails"), bus.Delay(time.Minute))
 //
-// Chains and batches arrive in slice 4 of the port.
+// Chain runs jobs one after another and NewBatch runs a group of jobs
+// with shared progress and callbacks.
 package bus

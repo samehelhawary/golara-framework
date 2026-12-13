@@ -64,7 +64,7 @@ type UserProvider interface {
 
 // Hasher hashes and checks passwords: the part of the source framework's
 // Illuminate\Contracts\Hashing\Hasher that user providers use. The hash
-// package implements it in Phase 7.
+// package implements it.
 type Hasher interface {
 	// Make hashes a plain value.
 	Make(plain string) (string, error)

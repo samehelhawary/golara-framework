@@ -11,8 +11,8 @@
 //   - "array" ([NewMemory]) keeps it in memory, for tests and single-process
 //     use.
 //
-// The source framework's cache driver arrives with the cache package in
-// Phase 7. [NewManager] wires the drivers into a support/manager.Manager so
+// The "cache" driver keeps the payload in a cache store, so that several
+// servers share it. [NewManager] wires the drivers into a support/manager.Manager so
 // further drivers can be added with Extend.
 //
 // The package also ports the bypass cookie: a visitor who opens the secret
