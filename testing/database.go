@@ -141,12 +141,18 @@ func DatabaseMigrations(opts ...DBOption) Option {
 // DatabaseTruncation migrates the database once per test process, then
 // empties every table except the migrations table (and ExceptTables)
 // before each test. Unlike RefreshDatabase, the test's writes are
-// committed, so code on other connections or goroutines sees them.
+// committed, so code on other connections or goroutines sees them. An
+// in-memory SQLite database is migrated for every test, since each app
+// has its own.
 func DatabaseTruncation(opts ...DBOption) Option {
 	d := newDBSetup(opts)
 	return Then(func(a *App) {
 		a.t.Helper()
 		for _, c := range a.dbConnections(d) {
+			if inMemory(c) {
+				a.migrateFresh(c, d)
+				continue
+			}
 			once := onceFor(c)
 			once.mu.Lock()
 			fresh := !once.done

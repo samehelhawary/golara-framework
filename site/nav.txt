@@ -70,6 +70,7 @@ strata/resources.md
 ## Testing
 testing/getting-started.md
 testing/http.md
+testing/database.md
 testing/console.md
 testing/mocking.md
 testing/time.md

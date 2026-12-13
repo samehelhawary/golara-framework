@@ -257,3 +257,12 @@ func TestExpectsDatabaseQueryCount(t *stdtesting.T) {
 		t.Errorf("unknown connection: %q", got)
 	}
 }
+
+// Every in-memory SQLite app has its own database, so DatabaseTruncation
+// migrates each of them, not only the first of the process.
+func TestDatabaseTruncationInMemory(t *stdtesting.T) {
+	for range 2 {
+		app := dbApp(t, ":memory:", DatabaseTruncation(Seed()))
+		app.AssertDatabaseHas("db_posts", map[string]any{"title": "seeded"})
+	}
+}
