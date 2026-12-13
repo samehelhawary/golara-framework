@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/samehelhawary/golara-framework/katana"
 	"github.com/samehelhawary/golara-framework/katana/expr"
 )
 
@@ -26,7 +27,8 @@ const (
 )
 
 // Loader returns the source of the template name, for @include,
-// @extends and @each. It returns an error wrapping [ErrNotFound] when
+// @extends, @each, @component and component tags (<x-alert> is the
+// template components.alert). It returns an error wrapping [ErrNotFound] when
 // there is no such template (@includeIf then renders nothing). Names are
 // given with dots (partials.header), as the template wrote them with
 // slashes replaced.
@@ -40,6 +42,7 @@ type config struct {
 	funcs                                       map[string]expr.Func
 	funcErr                                     error
 	loader                                      Loader
+	components                                  map[string]Component
 	maxOutput, maxIterations, maxDepth, maxSize int
 }
 
@@ -91,6 +94,60 @@ func WithFuncs(funcs map[string]any) Option {
 // nothing). Compiled views are never reached: only what the loader
 // returns.
 func WithLoader(l Loader) Option { return func(c *config) { c.loader = l } }
+
+// Component is a component written in Go that runtime templates use as
+// a tag (<x-name>), registered with [WithComponents]. Runtime templates
+// cannot reach the components of compiled views: an application exposes
+// the ones it chooses.
+//
+// RenderComponent writes the component to w (w.Context() is the
+// render's context). c holds every attribute of the tag in its
+// Attributes (no prop is taken out: the component reads what it needs,
+// with c.Attributes.String("type") and the like), the tag's body in
+// Slot and the named slots in Slots.
+type Component interface {
+	RenderComponent(w *katana.Writer, c katana.Component) error
+}
+
+// ComponentFunc is a function that is a [Component].
+type ComponentFunc func(w *katana.Writer, c katana.Component) error
+
+// RenderComponent calls f.
+func (f ComponentFunc) RenderComponent(w *katana.Writer, c katana.Component) error { return f(w, c) }
+
+// WithComponents registers components written in Go by tag name: the
+// key "alert" is <x-alert>, "forms.input" is <x-forms.input> (and
+// <x-forms:input>, <x-forms/input>). A registered name is used before
+// the loader's templates. To expose a component of the compiled views,
+// call view.Component in the function:
+//
+//	dynamic.WithComponents(map[string]dynamic.Component{
+//		"alert": dynamic.ComponentFunc(func(w *katana.Writer, c katana.Component) error {
+//			return view.Component(w, "alert", c.Attributes, c.Slot, c.Slots)
+//		}),
+//	})
+//
+// Several WithComponents options add up; the map is copied.
+func WithComponents(components map[string]Component) Option {
+	return func(c *config) {
+		if c.components == nil {
+			c.components = map[string]Component{}
+		}
+		for k, v := range components {
+			c.components[componentKey(k)] = v
+		}
+	}
+}
+
+// componentKey writes a component tag name with dots ("::" kept).
+func componentKey(name string) string {
+	ns, rest, namespaced := strings.Cut(strings.TrimSpace(name), "::")
+	dotted := strings.NewReplacer("/", ".", ":", ".").Replace
+	if namespaced {
+		return ns + "::" + dotted(rest)
+	}
+	return dotted(ns)
+}
 
 // WithTemplates is [WithLoader] over a fixed set of templates by name.
 // The map is copied.

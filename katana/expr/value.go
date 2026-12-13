@@ -47,6 +47,8 @@ func Truthy(v any) bool {
 	case json.Number:
 		f, err := x.Float64()
 		return err != nil || f != 0
+	case katana.Slot:
+		return x.IsNotEmpty()
 	}
 	return !katana.Empty(v)
 }
@@ -329,8 +331,9 @@ func cmpInt(a, b int64) int {
 	return 0
 }
 
-// Field returns the field name of v: a map key, or a
-// [katana.RuntimeValue] field. A key written with a leading upper-case
+// Field returns the field name of v: a map key, a
+// [katana.RuntimeValue] field, an attribute of a katana.Attributes bag,
+// or the Attributes of a katana.Slot. A key written with a leading upper-case
 // letter that a map lacks is also looked up with a lower-case first
 // letter. ok is false when there is no such field; an error wrapping
 // [ErrType] is returned when v has no fields at all.
@@ -359,6 +362,14 @@ func Field(v any, name string) (val any, ok bool, err error) {
 	case katana.RuntimeValue:
 		val, ok = m.KatanaField(name)
 		return val, ok, nil
+	case katana.Attributes:
+		val, ok = m.Lookup(name)
+		return val, ok, nil
+	case katana.Slot:
+		if name == "Attributes" || name == "attributes" {
+			return m.Attributes, true, nil
+		}
+		return nil, false, errorf(ErrType, "a slot has no field %s (it has Attributes)", name)
 	case nil:
 		return nil, false, errorf(ErrType, "cannot read %s of nil", name)
 	}
@@ -393,7 +404,7 @@ func lowerFirst(s string) (string, bool) {
 func Index(v, key any) (val any, ok bool, err error) {
 	switch v.(type) {
 	case map[string]any, map[string]string, map[string]int, map[string]float64, map[string]bool,
-		map[string][]any, map[string]map[string]any, katana.RuntimeValue:
+		map[string][]any, map[string]map[string]any, katana.RuntimeValue, katana.Attributes:
 		k, isText := textOf(key)
 		if !isText {
 			if _, isNum := toNum(key); !isNum {
@@ -495,7 +506,8 @@ func Len(v any) (int, bool) {
 }
 
 // Iterate calls fn with each key and value of v: the index and element
-// of a list, the key and value of a map in sorted key order, or 0…n-1
+// of a list, the key and value of a map in sorted key order (of an
+// attribute bag in its order), or 0…n-1
 // for an integer n. nil has no elements. It stops at the first error fn
 // returns. Other values are an error wrapping [ErrType].
 func Iterate(v any, fn func(key, val any) error) error {
@@ -516,6 +528,13 @@ func Iterate(v any, fn func(key, val any) error) error {
 		return iterMap(x, fn)
 	case map[string]map[string]any:
 		return iterMap(x, fn)
+	case katana.Attributes:
+		for _, at := range x.All() {
+			if err := fn(at.Key, at.Value); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
 	if n, ok := toNum(v); ok && !n.isFloat {
 		for i := range int(n.i) {

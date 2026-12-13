@@ -95,6 +95,7 @@ type (
 	}
 	prop struct {
 		name string
+		typ  string // the Go type written in @props, "" without one
 		def  *ref
 	}
 	includeKind uint8
@@ -164,6 +165,7 @@ type compiler struct {
 	t     *Template
 	cfg   *config
 	loops []*spec // enclosing breakable constructs, innermost last
+	comps int     // enclosing component tags and @component blocks
 }
 
 func (c *compiler) errorf(off int, msg string) error {
@@ -262,6 +264,12 @@ func (c *compiler) node(r rNode) (node, error) {
 }
 
 func (c *compiler) directive(d *rDir) (node, error) {
+	switch d.spec {
+	case componentSpec:
+		return c.componentTag(d)
+	case slotSpec:
+		return c.slotTag(d)
+	}
 	switch d.name {
 	case "if", "unless", "isset", "empty", "hasSection", "sectionMissing", "hasStack":
 		return c.conditional(d)
@@ -331,6 +339,25 @@ func (c *compiler) directive(d *rDir) (node, error) {
 		return &stackNode{name: xs[0], def: opt(xs, 1)}, nil
 	case "once":
 		return c.once(d)
+	case "pushOnce", "prependOnce":
+		return c.pushOnce(d)
+	case "pushIf":
+		return c.pushIf(d)
+	case "fragment":
+		return c.fragment(d)
+	case "while":
+		return c.while(d)
+	case "component", "componentFirst":
+		return c.legacyComponent(d)
+	case "slot":
+		return c.legacySlot(d)
+	case "aware":
+		ps, err := c.params(d)
+		if err != nil {
+			return nil, err
+		}
+		c.t.aware = append(c.t.aware, ps...)
+		return nil, nil
 	}
 	return nil, c.t.li.errorAt(d.off, "@"+d.name+" is not supported in runtime templates", ErrUnsupported)
 }
@@ -599,7 +626,12 @@ func (c *compiler) jump(d *rDir) (node, error) {
 }
 
 func (c *compiler) css(d *rDir) (node, error) {
-	n := &cssNode{style: d.name == "style"}
+	return c.cssOf(d, d.name == "style")
+}
+
+// cssOf reads the class or style list of d's arguments.
+func (c *compiler) cssOf(d *rDir, style bool) (*cssNode, error) {
+	n := &cssNode{style: style}
 	s := strings.TrimSpace(d.args)
 	lead := len(d.args) - len(strings.TrimLeft(d.args, " \t\r\n"))
 	if s == "[]" {
@@ -676,9 +708,27 @@ func (c *compiler) props(d *rDir) (node, error) {
 		c.t.props = append(c.t.props, out...)
 		return nil, nil
 	}
+	ps, err := c.params(d)
+	if err != nil {
+		return nil, err
+	}
+	c.t.props = append(c.t.props, ps...)
+	return nil, nil
+}
+
+// params reads the parameters of @props and @aware: name Type, other
+// Type = default, a, b Type (a takes the type of b). The type is kept
+// to convert the values a component receives; it may be left out.
+func (c *compiler) params(d *rDir) ([]prop, error) {
+	var out []prop
+	pending := 0
+	noun := "parameter"
+	if d.name == "props" {
+		noun = "prop"
+	}
 	for _, p := range splitTop(d.args, ',') {
 		if p.src == "" {
-			return nil, c.errorf(d.argsOff+p.off, "@props: an empty prop")
+			return nil, c.errorf(d.argsOff+p.off, "@"+d.name+": an empty "+noun)
 		}
 		decl, def := p.src, ""
 		defOff, hasDef := 0, false
@@ -690,13 +740,24 @@ func (c *compiler) props(d *rDir) (node, error) {
 		}
 		fields := strings.Fields(decl)
 		if len(fields) == 0 {
-			return nil, c.errorf(d.argsOff+p.off, "@props: a prop needs a name")
+			return nil, c.errorf(d.argsOff+p.off, "@"+d.name+": a "+noun+" needs a name")
 		}
 		name, ok := varName(fields[0])
 		if !ok {
-			return nil, c.errorf(d.argsOff+p.off, "@props: "+strconv.Quote(fields[0])+" is not a name")
+			return nil, c.errorf(d.argsOff+p.off, "@"+d.name+": "+strconv.Quote(fields[0])+" is not a name")
 		}
-		pr := prop{name: name}
+		pr := prop{name: name, typ: strings.TrimSpace(strings.TrimPrefix(decl, fields[0]))}
+		switch {
+		case pr.typ == "" && hasDef:
+			pending = 0
+		case pr.typ == "":
+			pending++
+		default:
+			for i := len(out) - pending; i < len(out); i++ {
+				out[i].typ = pr.typ
+			}
+			pending = 0
+		}
 		if hasDef {
 			x, err := c.expr(def, d.argsOff+p.off+defOff)
 			if err != nil {
@@ -706,8 +767,7 @@ func (c *compiler) props(d *rDir) (node, error) {
 		}
 		out = append(out, pr)
 	}
-	c.t.props = append(c.t.props, out...)
-	return nil, nil
+	return out, nil
 }
 
 // literalName reads a quoted name.
