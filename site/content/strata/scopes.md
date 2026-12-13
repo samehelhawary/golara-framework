@@ -96,6 +96,24 @@ func (AppServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
 
 Global scopes are applied when the query runs, after the query's own constraints, and each scope's conditions are grouped as for local scopes. They apply to `Get`, `First`, `Count`, `Update`, `Delete` and the other query methods, and to relation queries and eager loads of the model. Adding a scope under a name that exists replaces it.
 
+### Global scopes that read the context
+
+A scope that depends on the request, such as a tenant filter, is registered with `strata.AddGlobalScopeContext`. It receives the context of the call that runs the query, the one given to `Get`, `Count` or `Update`:
+
+```go group=scopes
+type teamKey struct{}
+
+func (AppServiceProvider) bootTeams() {
+	strata.AddGlobalScopeContext[*Post]("team", func(ctx context.Context, q *strata.Q[*Post]) {
+		if team, ok := ctx.Value(teamKey{}).(int64); ok {
+			q.Where("team_id", team)
+		}
+	})
+}
+```
+
+`WhereHas` and `WithCount` subqueries of the model use the context of the outer query (the one given to `strata.Query`), and `ToSQL` and `Bindings` use that one too. [Scope every query to the current tenant](../recipes/tenant-scope.md) builds a complete tenant filter.
+
 ### Removing global scopes
 
 ```go group=scopes

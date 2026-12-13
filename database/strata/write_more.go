@@ -470,7 +470,7 @@ func qIncDecEach[T any](ctx context.Context, q *Q[T], columns, extra map[string]
 	for _, p := range qWithUpdatedAt(ctx, q, extra) {
 		ex[p.Column] = p.Value
 	}
-	b := qScoped(q).b
+	b := qScoped(ctx, q).b
 	if inc {
 		return b.IncrementEach(ctx, columns, ex)
 	}

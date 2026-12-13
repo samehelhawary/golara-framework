@@ -20,7 +20,11 @@ type Q[T any] struct {
 
 	// Global scopes: the query's own scopes, the removed scope names
 	// (removeAll removes every scope) and whether they are applied.
-	extra     []globalScope[T]
+	extra []globalScope[T]
+	// ctx is the context of Query, for the context scopes of the
+	// methods that take none (ToSQL, Bindings, ToBase); the others use
+	// the context they are given.
+	ctx       context.Context
 	removed   []string
 	removeAll bool
 	applied   bool
@@ -52,7 +56,9 @@ func Query[T any](ctx context.Context) *Q[T] {
 	if err != nil {
 		return &Q[T]{meta: meta, err: err, b: query.NewBuilder(nil, nil, nil)}
 	}
-	return newQ(meta, conn)
+	q := newQ(meta, conn)
+	q.ctx = ctx
+	return q
 }
 
 // QueryOn starts a query for models of type T on conn.
@@ -94,12 +100,12 @@ func (q *Q[T]) ToSQL() (string, error) {
 	if q.err != nil {
 		return "", q.err
 	}
-	return qScoped(q).b.ToSQL()
+	return qScoped(q.ctx, q).b.ToSQL()
 }
 
 // Bindings returns the bindings of the select, with the global scopes
 // applied.
-func (q *Q[T]) Bindings() []any { return qScoped(q).b.Bindings() }
+func (q *Q[T]) Bindings() []any { return qScoped(q.ctx, q).b.Bindings() }
 
 // QualifyColumn returns "table.column" for the model's table.
 func (q *Q[T]) QualifyColumn(column string) string {

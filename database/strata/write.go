@@ -512,7 +512,7 @@ func (q *Q[T]) Update(ctx context.Context, values map[string]any) (int64, error)
 	if err := q.Err(); err != nil {
 		return 0, err
 	}
-	return qScoped(q).b.UpdatePairs(ctx, qWithUpdatedAt(ctx, q, values)...)
+	return qScoped(ctx, q).b.UpdatePairs(ctx, qWithUpdatedAt(ctx, q, values)...)
 }
 
 // withUpdatedAt orders the values by column and adds the qualified update
@@ -580,7 +580,7 @@ func qIncDec[T any](ctx context.Context, q *Q[T], column string, amount any, ext
 	for _, p := range qWithUpdatedAt(ctx, q, values) {
 		ex[p.Column] = p.Value
 	}
-	b := qScoped(q).b
+	b := qScoped(ctx, q).b
 	if inc {
 		return b.Increment(ctx, column, amount, ex)
 	}
@@ -601,7 +601,7 @@ func (q *Q[T]) Delete(ctx context.Context) (int64, error) {
 		}
 		return q.Update(ctx, map[string]any{col: FreshTimestamp(ctx)})
 	}
-	return qScoped(q).b.Delete(ctx)
+	return qScoped(ctx, q).b.Delete(ctx)
 }
 
 // ForceDelete deletes the matching rows even for a model that soft

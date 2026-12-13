@@ -153,7 +153,7 @@ func (q *Q[T]) Value(ctx context.Context, column any) (any, error) {
 	if err := q.Err(); err != nil {
 		return nil, err
 	}
-	return qScoped(q).b.Value(qReadContext(ctx, q), column)
+	return qScoped(ctx, q).b.Value(qReadContext(ctx, q), column)
 }
 
 // Pluck returns the values of a column.
@@ -161,7 +161,7 @@ func (q *Q[T]) Pluck(ctx context.Context, column any) ([]any, error) {
 	if err := q.Err(); err != nil {
 		return nil, err
 	}
-	return qScoped(q).b.Pluck(qReadContext(ctx, q), column)
+	return qScoped(ctx, q).b.Pluck(qReadContext(ctx, q), column)
 }
 
 // Count returns the number of matching rows.
@@ -169,7 +169,7 @@ func (q *Q[T]) Count(ctx context.Context, columns ...any) (int64, error) {
 	if err := q.Err(); err != nil {
 		return 0, err
 	}
-	return qScoped(q).b.Count(qReadContext(ctx, q), columns...)
+	return qScoped(ctx, q).b.Count(qReadContext(ctx, q), columns...)
 }
 
 // Exists reports whether any row matches.
@@ -177,7 +177,7 @@ func (q *Q[T]) Exists(ctx context.Context) (bool, error) {
 	if err := q.Err(); err != nil {
 		return false, err
 	}
-	return qScoped(q).b.Exists(qReadContext(ctx, q))
+	return qScoped(ctx, q).b.Exists(qReadContext(ctx, q))
 }
 
 // DoesntExist reports whether no row matches.
@@ -210,7 +210,7 @@ func qAggregate[T any](ctx context.Context, q *Q[T], fn func(context.Context, *q
 	if err := q.Err(); err != nil {
 		return nil, err
 	}
-	return fn(qReadContext(ctx, q), qScoped(q).b)
+	return fn(qReadContext(ctx, q), qScoped(ctx, q).b)
 }
 
 // --- chunking -------------------------------------------------------------------
@@ -382,7 +382,7 @@ func (q *Q[T]) PaginateWith(ctx context.Context, o query.PageOptions) (*paginati
 	if o.Total != nil {
 		total = *o.Total
 	} else {
-		n, err := qScoped(q).b.GetCountForPagination(qReadContext(ctx, q))
+		n, err := qScoped(ctx, q).b.GetCountForPagination(qReadContext(ctx, q))
 		if err != nil {
 			return nil, err
 		}
@@ -457,7 +457,7 @@ func (q *Q[T]) CursorPaginateWith(ctx context.Context, o query.CursorOptions) (*
 		return nil, err
 	}
 	meta := q.meta
-	s := qScoped(q)
+	s := qScoped(ctx, q)
 	param := func(item any, name string) (any, bool) {
 		m, ok := item.(T)
 		if !ok {

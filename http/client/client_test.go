@@ -901,3 +901,14 @@ func TestPoolVerbsReturnErrQueued(t *testing.T) {
 		t.Errorf("pool result = %v", r)
 	}
 }
+
+// A stubbed error is returned as itself, wrapped in the ConnectionError:
+// a stubbed context.DeadlineExceeded fails at once as a timeout.
+func TestFakeErrorKeepsItsIdentity(t *testing.T) {
+	f := NewFactory().Fake(FakeMap{"slow.test/*": context.DeadlineExceeded})
+	_, err := f.New().Get(context.Background(), "http://slow.test/x")
+	var ce *ConnectionError
+	if !errors.As(err, &ce) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %#v", err)
+	}
+}

@@ -1,6 +1,7 @@
 package strata
 
 import (
+	"context"
 	"slices"
 	"strings"
 
@@ -11,6 +12,8 @@ import (
 type globalScope[T any] struct {
 	name string
 	fn   func(*Q[T])
+	// ctxFn is set instead of fn by AddGlobalScopeContext.
+	ctxFn func(context.Context, *Q[T])
 }
 
 // softDeleteScope names the soft-delete scope, the source framework's
@@ -28,6 +31,31 @@ func AddGlobalScope[T any](name string, fn func(*Q[T])) {
 	if fn == nil {
 		return
 	}
+	addGlobalScope(globalScope[T]{name: name, fn: fn})
+}
+
+// AddGlobalScopeContext is AddGlobalScope for a constraint that depends on
+// the context the query runs with, such as the tenant of the request:
+//
+//	strata.AddGlobalScopeContext[*Project]("tenant", func(ctx context.Context, q *strata.Q[*Project]) {
+//		if id, ok := TenantFrom(ctx); ok {
+//			q.Where("tenant_id", id)
+//		}
+//	})
+//
+// The context is the one given to the method that runs the query (Get,
+// First, Count, Update...); ToSQL, Bindings and ToBase use the context of
+// Query, and a query started with QueryOn has none there
+// (context.Background). Relations and eager loads pass on the context
+// they run with.
+func AddGlobalScopeContext[T any](name string, fn func(context.Context, *Q[T])) {
+	if fn == nil {
+		return
+	}
+	addGlobalScope(globalScope[T]{name: name, ctxFn: fn})
+}
+
+func addGlobalScope[T any](g globalScope[T]) {
 	r := registryOf[T]()
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -35,10 +63,10 @@ func AddGlobalScope[T any](name string, fn func(*Q[T])) {
 	if cur := r.scopes.Load(); cur != nil {
 		next = slices.Clone(*cur)
 	}
-	if i := slices.IndexFunc(next, func(s globalScope[T]) bool { return s.name == name }); i >= 0 {
-		next[i].fn = fn
+	if i := slices.IndexFunc(next, func(s globalScope[T]) bool { return s.name == g.name }); i >= 0 {
+		next[i] = g
 	} else {
-		next = append(next, globalScope[T]{name: name, fn: fn})
+		next = append(next, g)
 	}
 	r.scopes.Store(&next)
 }
@@ -155,7 +183,7 @@ func qActiveScopes[T any](q *Q[T]) []globalScope[T] {
 
 // scoped returns the query with its global scopes applied: q itself when
 // there is none, else a clone, so q can still be changed and run again.
-func qScoped[T any](q *Q[T]) *Q[T] {
+func qScoped[T any](ctx context.Context, q *Q[T]) *Q[T] {
 	if q.applied || q.meta == nil || q.err != nil {
 		return q
 	}
@@ -165,8 +193,15 @@ func qScoped[T any](q *Q[T]) *Q[T] {
 	}
 	c := q.Clone()
 	c.applied = true
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	for _, s := range scopes {
-		qCallScope(c, s.fn)
+		if s.ctxFn != nil {
+			qCallScope(c, func(q *Q[T]) { s.ctxFn(ctx, q) })
+		} else {
+			qCallScope(c, s.fn)
+		}
 	}
 	return c
 }
@@ -204,4 +239,4 @@ func qGroupWheres[T any](q *Q[T], wheres []query.Where) {
 // ToBase returns the underlying builder with the global scopes applied,
 // so a *Q can be used as a subquery of another query (the source
 // framework's toBase).
-func (q *Q[T]) ToBase() *query.Builder { return qScoped(q).b }
+func (q *Q[T]) ToBase() *query.Builder { return qScoped(q.ctx, q).b }

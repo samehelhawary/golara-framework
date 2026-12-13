@@ -130,6 +130,10 @@ change the API.
   for these fields, without reflection (run the generator again).
 - `Has(factory.Children(rel, f))` no longer creates an extra parent when
   `f` has its own parent for the same relation.
+- A stubbed error in an HTTP client fake (`client.FakeMap{"*":
+  context.DeadlineExceeded}`) is returned as itself, wrapped in the
+  `ConnectionError`, instead of a new error with its message, so
+  `errors.Is` recognises a faked timeout.
 - `migrate:fresh` drops the tables of a connection that has tables but no
   migrations table, such as those of migrations pinned to it while
   another connection was migrated. Before, it skipped the drop and the
@@ -164,6 +168,16 @@ change the API.
   the application binary; `--table=name` names a renamed table.
 - `database.WithManager`, `database.ManagerFrom` and `database.ManagerIn`
   carry a database manager in a context.
+- `strata.AddGlobalScopeContext`: a global scope that receives the
+  context the query runs with, for filters such as the current tenant.
+  `WhereHas` and `WithCount` subqueries pass on the outer query's context.
+- A `logging` configuration section built from `LOG_CHANNEL`, `LOG_STACK`,
+  `LOG_LEVEL`, `LOG_FORMAT` and the other `LOG_*` variables, as the
+  source framework's `config/logging.php`. The default channel stays
+  `stderr`; the starter's `.env` lists the variables.
+- `DB_REDACT_BINDINGS` (the connection option `redact_bindings`): query
+  error messages show the SQL's placeholders instead of the values,
+  which may be secrets, so they stay out of logs. `QueryError.Redacted`.
 - `strata.Meta.Assign` and `genapi.AssignPointer`, the generated setter
   for nullable custom-cast fields.
 - `query.Builder.MapBindings` maps the bindings of a query as they are

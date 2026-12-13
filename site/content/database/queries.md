@@ -294,6 +294,8 @@ func transfer(ctx context.Context, conn *database.Connection) error {
 
 `ToSQL()` returns the SQL and bindings, `ToRawSQL()` the SQL with the bindings inlined. `conn.EnableQueryLog()` records queries, read back with `conn.QueryLog()`; `conn.Listen(fn)` is called for every query.
 
+A failed query returns a `*database.QueryError` whose message names the connection and shows the SQL with the bindings inlined, as in the source framework: `no such table: nope (Connection: sqlite, Database: database/database.sqlite, SQL: select * from nope where id = 5)`. That message usually ends up in the logs, and a binding can be a secret: a session id, a token. Set `DB_REDACT_BINDINGS=true` (the connection option `redact_bindings`) to show the placeholders instead; the error's `Bindings` field still holds the values for code that needs them.
+
 ## Pagination
 
 See [Pagination](pagination.md).

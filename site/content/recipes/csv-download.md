@@ -5,8 +5,6 @@ Use this when users export a table that can hold more rows than you want in memo
 ## The handler
 
 ```go gen=models group=csv
-import "encoding/csv"
-
 //golara:model
 type Order struct {
 	strata.IDModel

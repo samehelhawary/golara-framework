@@ -60,3 +60,31 @@ func TestDefaultLoggerFromConfig(t *testing.T) {
 		}
 	}
 }
+
+// Without a logging section of its own, the application builds one from
+// the LOG_* variables: the default is stderr, and LOG_CHANNEL=stack with
+// LOG_STACK=daily writes a JSON log file at LOG_LEVEL and above.
+func TestLoggingConfigFromEnv(t *testing.T) {
+	plain := mustCreate(t, Configure(UseBasePath(t.TempDir())).WithEnvLookup(noEnv))
+	if got := config.Get[string](plain.Config(), "logging.default"); got != "stderr" {
+		t.Fatalf("default channel = %q, want stderr", got)
+	}
+
+	base := t.TempDir()
+	writeFile(t, filepath.Join(base, ".env"), "LOG_CHANNEL=stack\nLOG_STACK=daily\nLOG_FORMAT=json\nLOG_LEVEL=warning\n")
+	clock := chrono.NewFake(time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC))
+	app := mustCreate(t, Configure(UseBasePath(base)).WithEnvLookup(noEnv).WithClock(clock))
+	app.Logger().Info("quiet")
+	app.Logger().Warn("loud")
+	if err := app.Shutdown(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(base, "storage", "logs", "golara-2026-12-09.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := string(data)
+	if !strings.Contains(out, `"msg":"loud"`) || strings.Contains(out, "quiet") {
+		t.Errorf("log file:\n%s", out)
+	}
+}

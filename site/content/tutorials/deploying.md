@@ -18,55 +18,16 @@ Everything else comes from configuration: the database, the session, cache and q
 
 ## 2. Logs, a health check and proxies
 
-Three small changes make the blog easier to run on a server.
+Three things make the blog easier to run on a server: its logs, a health check, and the proxies it trusts.
 
-**Logs.** Without a `logging` section, logs are written as text to standard error. A supervisor or a container runtime collects standard output and standard error, so you do not need log files; in production you usually want one JSON object per line that a log collector can read. Add a `logging` section to `config/config.go` that writes to standard output, with the format and the level read from the environment:
+**Logs.** The application logs text to standard error by default. A supervisor or a container runtime collects standard output and standard error, so you do not need log files; in production you usually want one JSON object per line that a log collector can read, and fewer debug messages. Four variables choose this, and the `.env.production` file of step 3 sets them:
 
-<!-- tutorial-patch config/config.go
-<<<<
-	"github.com/samehelhawary/golara-framework/config"
-====
-	"github.com/samehelhawary/golara-framework/config"
-	"github.com/samehelhawary/golara-framework/config/env"
->>>>
-<<<<
-func Configure(r *config.Repository) error {
-====
-func Configure(r *config.Repository) error {
-	// Logs go to standard output, where a supervisor or a container
-	// runtime collects them.
-	if err := r.Set("logging", map[string]any{
-		"default": "stdout",
-		"channels": map[string]any{
-			"stdout": map[string]any{
-				"driver": "stdout",
-				"format": env.String("LOG_FORMAT", "text"),
-				"level":  env.String("LOG_LEVEL", "debug"),
-			},
-		},
-	}); err != nil {
-		return err
-	}
->>>>
--->
-```go ignore
-func Configure(r *config.Repository) error {
-	// Logs go to standard output, where a supervisor or a container
-	// runtime collects them.
-	if err := r.Set("logging", map[string]any{
-		"default": "stdout",
-		"channels": map[string]any{
-			"stdout": map[string]any{
-				"driver": "stdout",
-				"format": env.String("LOG_FORMAT", "text"),
-				"level":  env.String("LOG_LEVEL", "debug"),
-			},
-		},
-	}); err != nil {
-		return err
-	}
-	// ...
-```
+| Variable | Default | Meaning |
+|---|---|---|
+| `LOG_CHANNEL` | `stderr` | The channel: `stderr`, `stdout`, `single` or `daily` (a file under `storage/logs`), `stack`, `syslog`, `null` |
+| `LOG_STACK` | `single` | The channels a `stack` channel writes to, separated by commas |
+| `LOG_LEVEL` | `debug` | The lowest level written |
+| `LOG_FORMAT` | `text` | `text` or `json` |
 
 With `LOG_FORMAT=json`, an error looks like this on standard output:
 
@@ -133,11 +94,13 @@ APP_DEBUG=false
 APP_URL=https://blog.example.com
 TRUSTED_PROXIES=127.0.0.1
 
+LOG_CHANNEL=stdout
 LOG_FORMAT=json
 LOG_LEVEL=info
 
 DB_CONNECTION=sqlite
 DB_DATABASE=database/production.sqlite
+DB_REDACT_BINDINGS=true
 
 SESSION_DRIVER=database
 SESSION_SECURE_COOKIE=true
@@ -148,6 +111,8 @@ MAIL_MAILER=log
 
 - `APP_URL` is used for the links the application writes when there is no request, in mail and in the maintenance bypass message.
 - `TRUSTED_PROXIES=127.0.0.1` trusts a reverse proxy (nginx, Caddy) on the same machine that terminates TLS.
+- `LOG_CHANNEL=stdout` with `LOG_FORMAT=json` writes one JSON object per line to standard output, at `info` and above (step 2).
+- `DB_REDACT_BINDINGS=true` keeps the values of a failed query out of its error message, and so out of the logs: they can be a session id or a token.
 - `SESSION_SECURE_COOKIE=true` sends the session cookie over HTTPS only.
 - The session, cache and queue use the database, so several processes, and later several servers, share them. A file or in-memory driver would give each process its own.
 - `MAIL_MAILER=log` writes mail to the log. Set the `MAIL_*` variables of your mail service instead ([Mail](../deeper/mail.md)).
@@ -419,7 +384,6 @@ go mod vendor
 <!-- tutorial-file compose.yaml -->
 ```yaml
 x-app: &app
-  build: .
   image: blog-app
   restart: unless-stopped
   env_file: .env.production
@@ -453,6 +417,7 @@ services:
 
   web:
     <<: *app
+    build: .
     command: ["serve", "--host=0.0.0.0"]
     ports:
       - "8080:8000"
@@ -478,6 +443,7 @@ volumes:
   db-data:
 ```
 
+- Only `web` has `build: .`; it builds the `blog-app` image, and `queue` and `scheduler` run the same image. With `build` in the shared block, `docker compose build` would build the image three times at once, and two of the builds fail on the shared name.
 - `env_file` passes `.env.production` (with its key) to the containers as environment variables, and `environment` overrides the database settings: process variables win over `.env` files, and a value in `environment` wins over the same name in `env_file`. In real use, keep `DB_PASSWORD` and `APP_KEY` in your orchestrator's secrets rather than in the compose file.
 - `APP_MAINTENANCE_DRIVER: cache` makes `down` reach all three containers through the shared database cache (step 7).
 - The web service publishes the container's port 8000 on port 8080 of the host. The queue worker and the scheduler listen on nothing, so they have no health check; their supervisor is `restart: unless-stopped`.

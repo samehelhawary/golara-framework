@@ -187,7 +187,7 @@ func qRows[T any](ctx context.Context, q *Q[T]) (*sql.Rows, error) {
 	if err := q.Err(); err != nil {
 		return nil, err
 	}
-	q = qScoped(q)
+	q = qScoped(ctx, q)
 	cl := q.b.Clauses()
 	original := cl.Columns
 	if cl.Columns == nil {

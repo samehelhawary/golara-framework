@@ -44,7 +44,9 @@ func qFromName[T any](q *Q[T]) string {
 }
 
 // parentRef describes the query as the parent of an existence subquery.
-func qParentRef[T any](q *Q[T]) parentRef { return parentRef{from: qFromName(q), table: q.meta.Table} }
+func qParentRef[T any](q *Q[T]) parentRef {
+	return parentRef{from: qFromName(q), table: q.meta.Table, ctx: q.ctx}
+}
 
 // relationArg resolves a relation argument of T: a name, a dotted path
 // (nested is the rest of it), a relation or an EagerLoad (constrain is
@@ -86,7 +88,7 @@ func qHas[T any](q *Q[T], rel any, op string, count int, boolean string, fn any)
 	if err != nil {
 		return qFail(q, err)
 	}
-	s := hasSpec{op: op, count: count, fn: combine(c, fn)}
+	s := hasSpec{op: op, count: count, fn: combine(c, fn), ctx: q.ctx}
 	if nested != "" {
 		// The outer relations must exist; the last one gets the count
 		// condition. "Has none" is checked as "not exists (... exists)".
@@ -263,6 +265,7 @@ func qHasMorph[T any](q *Q[T], rel any, types []string, s hasSpec, boolean strin
 	if q.meta == nil || q.err != nil {
 		return q
 	}
+	s.ctx = q.ctx
 	r, _, c, err := qRelationArg(q, rel)
 	if err != nil {
 		return qFail(q, err)
