@@ -159,3 +159,15 @@ func TestComponentLineDirectives(t *testing.T) {
 		}
 	}
 }
+
+// A component named with one letter is not mistaken for a malformed
+// namespaced name.
+func TestOneLetterComponent(t *testing.T) {
+	out, err := CompileSource("t.katana.html", []byte(`<x-a />`), CompileOptions{View: "t"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), "ComponentsA(w, ") {
+		t.Errorf("no call of ComponentsA in\n%s", out)
+	}
+}

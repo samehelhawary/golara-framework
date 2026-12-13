@@ -388,7 +388,7 @@ func closingQuote(src string, from int, q byte) int {
 
 // checkComponentTag validates a component tag's attributes.
 func checkComponentTag(d *Directive, t *tag) error {
-	if i := strings.Index(t.name, "::"); i == 0 || i == len(t.name)-2 || strings.Count(t.name, "::") > 1 {
+	if i := strings.Index(t.name, "::"); i == 0 || (i > 0 && i == len(t.name)-2) || strings.Count(t.name, "::") > 1 {
 		return &Error{Pos: d.Pos, Msg: "invalid component name <x-" + t.name + ">: want <x-namespace::name>"}
 	}
 	bags := 0
