@@ -2,13 +2,10 @@ module github.com/samehelhawary/golara-framework/contrib/wsserver
 
 go 1.27
 
-// Develop against the framework in this repository. Release tags pin a real version.
-replace github.com/samehelhawary/golara-framework => ../..
-
 require (
 	github.com/coder/websocket v1.8.16
 	github.com/redis/go-redis/v9 v9.24.1
-	github.com/samehelhawary/golara-framework v0.0.0-00010101000000-000000000000
+	github.com/samehelhawary/golara-framework v1.2.0
 )
 
 require (

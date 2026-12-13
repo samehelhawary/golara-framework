@@ -2,12 +2,9 @@ module github.com/samehelhawary/golara-framework/contrib/memcached
 
 go 1.27
 
-// Develop against the framework in this repository. Release tags pin a real version.
-replace github.com/samehelhawary/golara-framework => ../..
-
 require (
 	github.com/bradfitz/gomemcache v0.0.0-20260422231931-4d751bb6e37c
-	github.com/samehelhawary/golara-framework v0.0.0-00010101000000-000000000000
+	github.com/samehelhawary/golara-framework v1.2.0
 )
 
 require (

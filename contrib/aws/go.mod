@@ -2,9 +2,6 @@ module github.com/samehelhawary/golara-framework/contrib/aws
 
 go 1.27
 
-// Develop against the framework in this repository. Release tags pin a real version.
-replace github.com/samehelhawary/golara-framework => ../..
-
 require (
 	github.com/aws/aws-sdk-go-v2 v1.49.1
 	github.com/aws/aws-sdk-go-v2/config v1.33.30
@@ -15,7 +12,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sesv2 v1.81.0
 	github.com/aws/aws-sdk-go-v2/service/sqs v1.54.1
 	github.com/aws/smithy-go v1.29.0
-	github.com/samehelhawary/golara-framework v0.0.0-00010101000000-000000000000
+	github.com/samehelhawary/golara-framework v1.2.0
 )
 
 require (
