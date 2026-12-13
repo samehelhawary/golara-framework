@@ -9,7 +9,7 @@ You need Go 1.27 and the `golara` CLI ([Installation](../getting-started/install
 Golara has two ways to push a change to a browser, and this tutorial uses both:
 
 - **Server-sent events.** `c.EventStream` keeps the response open and writes events to it as they happen ([Responses](../basics/responses.md#server-sent-events)). The browser reads them with `EventSource`, which is built in. The server holds one open request for each page that listens, so it must keep track of who listens to what: that is the hub of step 6.
-- **[Broadcasting](../deeper/broadcasting.md).** An event with a `BroadcastOn` method is sent to a broadcasting service, which holds the browsers' WebSocket connections. Golara does not include such a server: its drivers send to a Pusher-protocol service (through the `contrib/pusher` module), to Ably or to Redis, and the `log` and `null` drivers send nowhere. What Golara does include is the authorization of private channels.
+- **[Broadcasting](../deeper/broadcasting.md).** An event with a `BroadcastOn` method is sent to a broadcasting service, which holds the browsers' WebSocket connections. Its drivers send to a Pusher-protocol service (through the `contrib/pusher` module), which can be a hosted one or Golara's own [WebSocket server](../deeper/websockets.md), to Ably or to Redis, and the `log` and `null` drivers send nowhere. Golara also authorizes the subscriptions to private channels.
 
 Server-sent events work on your machine with nothing else running, so they carry the updates in this tutorial. The event is a broadcast event as well, so switching to a broadcasting service later is a matter of configuration and of the client code.
 

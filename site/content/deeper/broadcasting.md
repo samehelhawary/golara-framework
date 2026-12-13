@@ -28,6 +28,8 @@ b.Booting(func(app *foundation.App) error {
 
 The `REVERB_*` and `PUSHER_*` variables configure them, as in the source framework.
 
+To run your own Pusher-protocol server instead of a hosted service, use the [WebSocket server](websockets.md) of the `contrib/wsserver` module.
+
 ## Broadcasting events
 
 An event with a `BroadcastOn` method is broadcast when it is [dispatched](events.md):
