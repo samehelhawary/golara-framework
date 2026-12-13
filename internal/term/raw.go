@@ -18,3 +18,12 @@ var ErrUnsupported = errors.New("term: raw mode is not supported on this platfor
 func MakeRaw(in, out *os.File) (restore func() error, err error) {
 	return makeRaw(in, out)
 }
+
+// Width returns the number of columns of the terminal f writes to, or 0
+// when it is not a terminal or the platform cannot tell.
+func Width(f *os.File) int {
+	if f == nil {
+		return 0
+	}
+	return termWidth(f)
+}

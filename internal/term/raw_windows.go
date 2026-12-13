@@ -3,9 +3,30 @@ package term
 import (
 	"os"
 	"syscall"
+	"unsafe"
 )
 
-var procSetConsoleMode = syscall.NewLazyDLL("kernel32.dll").NewProc("SetConsoleMode")
+var (
+	kernel32                       = syscall.NewLazyDLL("kernel32.dll")
+	procSetConsoleMode             = kernel32.NewProc("SetConsoleMode")
+	procGetConsoleScreenBufferInfo = kernel32.NewProc("GetConsoleScreenBufferInfo")
+)
+
+// consoleScreenBufferInfo is CONSOLE_SCREEN_BUFFER_INFO.
+type consoleScreenBufferInfo struct {
+	size, cursor             [2]int16
+	attributes               uint16
+	left, top, right, bottom int16
+	maxWindow                [2]int16
+}
+
+func termWidth(f *os.File) int {
+	var info consoleScreenBufferInfo
+	if r, _, _ := procGetConsoleScreenBufferInfo.Call(f.Fd(), uintptr(unsafe.Pointer(&info))); r == 0 {
+		return 0
+	}
+	return int(info.right-info.left) + 1
+}
 
 // Console mode flags.
 const (
