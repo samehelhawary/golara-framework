@@ -72,7 +72,8 @@ type Manager struct {
 }
 
 // NewManager returns a manager for cfg with the redis, log and null
-// drivers; contrib modules add pusher, reverb and ably with Extend.
+// drivers; contrib modules add pusher, reverb, ably and mercure with
+// Extend.
 func NewManager(cfg Config, opts ...Option) *Manager {
 	m := &Manager{cfg: cfg, def: cfg.Default, drivers: map[string]Broadcaster{}, channels: NewChannels()}
 	m.factories = map[string]DriverFactory{

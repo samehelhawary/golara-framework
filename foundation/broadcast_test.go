@@ -140,7 +140,7 @@ func TestBroadcastDefaultConfig(t *testing.T) {
 	if pusher["driver"] != "pusher" || opts["host"] != "api-mt1.pusher.com" || opts["useTLS"] != true {
 		t.Errorf("pusher config = %v", pusher)
 	}
-	if len(cfg.Connections) != 6 {
+	if len(cfg.Connections) != 7 || cfg.Connections["mercure"]["driver"] != "mercure" {
 		t.Errorf("connections = %v", cfg.Connections)
 	}
 }

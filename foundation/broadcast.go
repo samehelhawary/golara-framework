@@ -14,7 +14,7 @@ func (a *App) Broadcast() *broadcast.Manager { return a.broadcast }
 
 // defaultBroadcastingConfig is the source framework's
 // config/broadcasting.php, plus a "redis" connection (the source's
-// skeleton dropped it, its driver remains).
+// skeleton dropped it, its driver remains) and a "mercure" connection.
 func defaultBroadcastingConfig(e *env.Env) map[string]any {
 	scheme := func(key string) string { return e.String(key, "https") }
 	pusherHost := e.String("PUSHER_HOST", "")
@@ -55,6 +55,16 @@ func defaultBroadcastingConfig(e *env.Env) map[string]any {
 			"ably": map[string]any{
 				"driver": "ably",
 				"key":    e.String("ABLY_KEY", ""),
+			},
+			// A Go addition: a Mercure hub (contrib/mercure).
+			"mercure": map[string]any{
+				"driver":                "mercure",
+				"url":                   e.String("MERCURE_URL", ""),
+				"public_url":            e.String("MERCURE_PUBLIC_URL", ""),
+				"jwt":                   e.String("MERCURE_JWT", ""),
+				"jwt_secret":            e.String("MERCURE_JWT_SECRET", ""),
+				"subscriber_jwt_secret": e.String("MERCURE_SUBSCRIBER_JWT_SECRET", ""),
+				"topic_prefix":          e.String("MERCURE_TOPIC_PREFIX", ""),
 			},
 			"redis": map[string]any{
 				"driver":     "redis",

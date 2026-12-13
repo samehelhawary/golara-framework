@@ -37,7 +37,8 @@
 //
 // Drivers: redis (the source framework's Redis publishing format, for
 // Socket.IO-style servers), log and null are here; pusher and reverb
-// (contrib/pusher) and ably (contrib/ably) register with Manager.Extend.
+// (contrib/pusher), ably (contrib/ably) and mercure (contrib/mercure)
+// register with Manager.Extend.
 // Recorder records broadcasts for tests.
 //
 // Differences from the source framework: the broadcast is rendered when

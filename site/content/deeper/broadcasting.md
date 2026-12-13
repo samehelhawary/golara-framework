@@ -1,6 +1,6 @@
 # Broadcasting
 
-Broadcasting sends server-side events to the browser over WebSockets, so a page can update when something happens: an order ships, a message arrives. Golara implements the source framework's broadcasting protocol, so the Laravel Echo JavaScript client works unchanged.
+Broadcasting sends server-side events to the browser over WebSockets (or server-sent events with Mercure), so a page can update when something happens: an order ships, a message arrives. Golara implements the source framework's broadcasting protocol, so the Laravel Echo JavaScript client works unchanged.
 
 ## Configuration
 
@@ -10,11 +10,12 @@ Broadcasting sends server-side events to the browser over WebSockets, so a page 
 |---|---|
 | `reverb`, `pusher` | A Pusher-protocol server (Reverb, Pusher Channels, Soketi) |
 | `ably` | Ably |
+| `mercure` | A [Mercure](#mercure) hub, read with the browser's `EventSource` |
 | `redis` | Redis pub/sub, for Socket.IO-style servers |
 | `log` | The log, for development |
 | `null` | Nowhere |
 
-`redis`, `log` and `null` are built in. The Pusher-protocol and Ably drivers live in separate modules, so applications that do not use them do not compile them; register the one you use at boot:
+`redis`, `log` and `null` are built in. The Pusher-protocol, Ably and Mercure drivers live in separate modules, so applications that do not use them do not compile them; register the one you use at boot:
 
 ```go ignore
 import "github.com/samehelhawary/golara-framework/contrib/pusher"
@@ -140,6 +141,132 @@ window.Echo = new Echo({ broadcaster: 'reverb', key: import.meta.env.VITE_REVERB
 
 Echo.private('orders.1').listen('.order.shipped', (e) => console.log(e.status));
 ```
+
+## Mercure
+
+[Mercure](https://mercure.rocks) is a protocol for pushing updates to browsers over server-sent events: the application POSTs updates to a hub, and browsers read them with the standard `EventSource` API, so no client library is needed. The `mercure` driver, in the `contrib/mercure` module, publishes broadcasts to a hub and turns channel authorization into Mercure subscriber tokens.
+
+### Setting up
+
+Register the driver and leave its cookie out of cookie encryption, since the hub reads it:
+
+```go ignore
+import "github.com/samehelhawary/golara-framework/contrib/mercure"
+
+foundation.Configure(foundation.UseBasePath(".")).
+	WithMiddleware(func(m *foundation.Middleware) {
+		m.EncryptCookies(mercure.DefaultCookieName) // the hub must read it as is
+	}).
+	WithBroadcasting(func(m *broadcast.Manager) { /* channel callbacks */ }).
+	Booting(func(app *foundation.App) error {
+		mercure.Register(app.Broadcast()) // adds the "mercure" driver
+		return nil
+	})
+```
+
+The default configuration has a `mercure` connection read from the environment:
+
+```ini
+BROADCAST_CONNECTION=mercure
+MERCURE_URL=https://example.com/.well-known/mercure
+MERCURE_JWT_SECRET=the-hub-publisher-key
+MERCURE_TOPIC_PREFIX=https://example.com/
+```
+
+Optional: `MERCURE_PUBLIC_URL` (the hub as browsers reach it, when it differs), `MERCURE_SUBSCRIBER_JWT_SECRET` (the subscriber key, when it differs from the publisher key) and `MERCURE_JWT` (a ready-made publisher token instead of `MERCURE_JWT_SECRET`).
+
+`MERCURE_JWT_SECRET` and `MERCURE_SUBSCRIBER_JWT_SECRET` are the hub's publisher and subscriber keys (the hub's `MERCURE_PUBLISHER_JWT_KEY` and `MERCURE_SUBSCRIBER_JWT_KEY`); tokens are signed with HS256.
+
+All the connection settings:
+
+| Key | Meaning |
+|---|---|
+| `url` | The hub the application publishes to (required) |
+| `public_url` | The hub as browsers reach it (`url` by default) |
+| `jwt` | A ready-made publisher token, sent as `Authorization: Bearer` |
+| `jwt_secret` | The key the publisher token is signed with, when there is no `jwt` |
+| `publisher_claims` | The publisher token's claims (`{"mercure": {"publish": ["*"]}}` by default) |
+| `subscriber_jwt_secret` | The key of subscriber tokens (`jwt_secret` by default) |
+| `subscriber_ttl` | How long a subscriber token lasts, seconds or `"1h"` (1 hour) |
+| `topic_prefix` | Put before a channel name to make its topic |
+| `retry` | The reconnection delay sent with updates, milliseconds |
+| `timeout` | The publish request timeout, seconds (10) |
+| `cookie` | `name` (`mercureAuthorization`), `path` (the public hub URL's path), `domain`, `secure` (when the public hub URL is https), `same_site` (`strict`), `disabled` |
+
+`mercure.Register(m, mercure.WithHTTPClient(client))` sends the publish requests with your own HTTP client.
+
+### What is published
+
+A channel's topic is the topic prefix followed by the channel name: with the prefix `https://example.com/`, `broadcast.Private("orders.1")` is the topic `https://example.com/private-orders.1`. A broadcast is one update for its public channels and one private update (`private=on`) for its private and presence channels, so the hub delivers the latter only to authorized subscribers. The update's type is the event name, and its data is the same JSON the `redis` driver publishes:
+
+```json
+{"event": "order.shipped", "data": {"order_id": 1, "status": "shipped"}, "socket": null}
+```
+
+A hub cannot leave out the user who caused the event: `socket` carries the socket ID given to `broadcast.ToOthers`, for the client to compare with its own. Encrypted private channels are private updates without end-to-end encryption.
+
+A hub answer other than 2xx is a `*broadcast.Error` wrapping a `*mercure.HubError` with the status and the start of the body.
+
+### Subscribing from the browser
+
+Public topics need no authorization:
+
+```js
+const hub = new URL('https://example.com/.well-known/mercure');
+hub.searchParams.append('topic', 'https://example.com/news');
+
+const events = new EventSource(hub);
+events.addEventListener('order.shipped', (e) => {
+	const message = JSON.parse(e.data);
+	console.log(message.data.status);
+});
+```
+
+Listen with `addEventListener` and the event name: updates have a type, so `onmessage` does not receive them.
+
+### Private and presence channels
+
+Channels are authorized with the same callbacks as with the other drivers (see [Authorizing channels](#authorizing-channels)). When a callback grants the channel, `/broadcasting/auth` answers with a subscriber token whose `mercure.subscribe` claim holds the channel's topic, and sets it as the `mercureAuthorization` cookie. The token keeps the topics of the request's earlier token for the same user (up to 32), so a page can authorize several channels one after the other. Presence channels put `{"user_id", "user_info"}` in the token's `mercure.payload` claim, which the hub shows in its subscription events.
+
+Authorize first, then open the `EventSource` with `withCredentials`, so the browser sends the cookie to the hub:
+
+```js
+const res = await fetch('/broadcasting/auth', {
+	method: 'POST',
+	headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+	body: new URLSearchParams({ channel_name: 'private-orders.1' }),
+});
+const auth = await res.json(); // {token, hub, topics, granted, expires_at}
+
+const url = new URL(auth.hub);
+auth.topics.forEach((topic) => url.searchParams.append('topic', topic));
+
+const events = new EventSource(url, { withCredentials: true });
+events.addEventListener('order.shipped', (e) => console.log(JSON.parse(e.data).data));
+```
+
+The cookie reaches the hub when the hub is on the application's site (the same host, or a subdomain with `cookie.domain` set to the parent domain); configure the hub's CORS origins to allow the application. When it cannot, set `cookie.disabled` and pass `auth.token` to the hub yourself, for example in its `authorization` query parameter. Subscriber tokens expire after `subscriber_ttl`: authorize again before then.
+
+A handler that has checked access itself can issue the token directly, and `Discover` adds the `Link` header Mercure clients use to find the hub:
+
+```go ignore
+func showOrder(c *http.Ctx) error {
+	b, err := app.Broadcast().Connection("mercure")
+	if err != nil {
+		return err
+	}
+	hub := b.(*mercure.Broadcaster)
+	if _, err := hub.Authorize(c, mercure.AuthorizeOptions{Subject: "42"}, "private-orders.1"); err != nil {
+		return err
+	}
+	hub.Discover(c)
+	return c.View(200, "orders.show", nil)
+}
+```
+
+### Testing the hub connection
+
+In application tests, use `broadcast.Recorder` (see [Testing](#testing)). To test against a fake hub, start an `httptest.Server` that records the form it receives and point the connection's `url` at it; `mercure.VerifyToken(key, token, &claims)` checks and decodes the publisher and subscriber tokens.
 
 ## Testing
 
