@@ -318,6 +318,7 @@ func (b *Builder) loadConfiguration(_ context.Context, a *App) error {
 			"debug":             e.Bool("APP_DEBUG", false),
 			"url":               e.String("APP_URL", "http://localhost"),
 			"asset_url":         e.String("ASSET_URL", ""),
+			"editor":            e.String("APP_EDITOR", ""),
 			"timezone":          e.String("APP_TIMEZONE", "UTC"),
 			"locale":            e.String("APP_LOCALE", "en"),
 			"fallback_locale":   e.String("APP_FALLBACK_LOCALE", "en"),
