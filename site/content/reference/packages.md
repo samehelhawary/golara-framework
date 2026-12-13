@@ -46,6 +46,8 @@ The import path of a package is `github.com/samehelhawary/golara-framework/` fol
 | `image` | An image pipeline over pluggable drivers | [Images](../deeper/images.md) | [pkg.go.dev](https://pkg.go.dev/github.com/samehelhawary/golara-framework/image) |
 | `jsonschema` | A fluent JSON Schema builder |  | [pkg.go.dev](https://pkg.go.dev/github.com/samehelhawary/golara-framework/jsonschema) |
 | `katana` | The runtime of Katana, the template engine | [Views and Katana](../basics/views.md) | [pkg.go.dev](https://pkg.go.dev/github.com/samehelhawary/golara-framework/katana) |
+| `katana/dynamic` | Katana templates rendered from a string at run time | [Rendering templates from a string](../basics/katana-runtime.md) | [pkg.go.dev](https://pkg.go.dev/github.com/samehelhawary/golara-framework/katana/dynamic) |
+| `katana/expr` | The expression language of runtime templates: parser and evaluator | [Rendering templates from a string](../basics/katana-runtime.md#expressions) | [pkg.go.dev](https://pkg.go.dev/github.com/samehelhawary/golara-framework/katana/expr) |
 | `log` | The log manager and its channels | [Logging](../basics/logging.md) | [pkg.go.dev](https://pkg.go.dev/github.com/samehelhawary/golara-framework/log) |
 | `mail` | Sending email | [Mail](../deeper/mail.md) | [pkg.go.dev](https://pkg.go.dev/github.com/samehelhawary/golara-framework/mail) |
 | `notify` | Sending notifications over mail, database, broadcast and other channels | [Notifications](../deeper/notifications.md) | [pkg.go.dev](https://pkg.go.dev/github.com/samehelhawary/golara-framework/notify) |

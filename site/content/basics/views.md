@@ -40,6 +40,16 @@ return http.RenderView(c, 200, views.PostsIndex, views.PostsIndexData{Posts: pos
 
 Outside a request, `view.Render(ctx, w, name, data)` and `view.RenderString(ctx, name, data)` render to a writer or a string (for mail bodies, for example).
 
+### Rendering a template string
+
+Templates stored in the database or edited by users, which `golara gen views` cannot compile, are rendered at run time with `view.RenderInline` or package `katana/dynamic`:
+
+```go
+out, err := view.RenderInline(ctx, "Hello {{ name }}!", map[string]any{"name": "Ann"})
+```
+
+They support the Katana syntax that does not need Go, with the same escaping. See [Rendering templates from a string](katana-runtime.md).
+
 ### Sharing data with every view
 
 ```go

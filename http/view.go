@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/samehelhawary/golara-framework/katana"
+	"github.com/samehelhawary/golara-framework/katana/dynamic"
 	"github.com/samehelhawary/golara-framework/view"
 )
 
@@ -37,6 +38,14 @@ func RenderView[D any](c *Ctx, status int, fn func(*katana.Writer, D) error, dat
 func RenderViewFragment[D any](c *Ctx, status int, fn func(*katana.Writer, D) error, data D, fragments ...string) error {
 	observeTypedView(c, data)
 	return c.sendView(status, fragmentNames(fragments), func(w *katana.Writer) error { return fn(w, data) })
+}
+
+// RenderTemplate renders a template parsed at run time (dynamic.Parse,
+// for templates stored in a database or edited by users) with data as
+// text/html, as Ctx.View renders a compiled view: nothing is sent when
+// the render fails. Parse the template once and reuse it.
+func RenderTemplate(c *Ctx, status int, t *dynamic.Template, data map[string]any) error {
+	return c.sendView(status, nil, func(w *katana.Writer) error { return t.Render(w, data) })
 }
 
 func fragmentNames(names []string) []string {
