@@ -46,6 +46,16 @@ change the API.
   wrapped otherwise), or where the error reached the renderer.
   `routing.WithErrorStacks` and `Router.SetErrorStacks` turn the
   recording on.
+- `strata.Models` and `strata.ModelByName` look up registered models by
+  name or morph alias, without reflection; `ModelInfo` reads them
+  (`Find`, `Rows`, `Count`) in their serialized JSON form, with global
+  scopes applied. Ambiguous names are reported as
+  `strata.ErrAmbiguousModel`.
+- tinker: `models()`, `model_find`, `model_rows` and `model_count` read
+  Strata models by name in their serialized form, so hidden fields stay
+  hidden; line editing in a terminal (cursor and word movement, deletion
+  keys), Up/Down history in `storage/framework/tinker_history`, Tab
+  completion, and Ctrl+C to drop the current input.
 - `routing.Router.ResolveMiddleware` turns middleware names and groups
   into one middleware, sorted and deduplicated as a route's are.
 - `console.IO.Stdin` and `console.ConfirmToProceed` (the production
