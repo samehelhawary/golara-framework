@@ -206,6 +206,16 @@ func TestDebugAndConsole(t *testing.T) {
 	}
 }
 
+// A main function of its own marks console mode with WithConsoleMode.
+func TestWithConsoleMode(t *testing.T) {
+	if mustCreate(t, newBuilder(t)).RunningInConsole() {
+		t.Fatal("console mode should be off by default")
+	}
+	if !mustCreate(t, newBuilder(t).WithConsoleMode()).RunningInConsole() {
+		t.Error("WithConsoleMode not applied")
+	}
+}
+
 func TestEnvFileAndConfig(t *testing.T) {
 	base := t.TempDir()
 	writeFile(t, filepath.Join(base, ".env"), "APP_NAME=Shop\nAPP_ENV=local\nAPP_DEBUG=true\nAPP_TIMEZONE=Europe/Paris\nAPP_PREVIOUS_KEYS=a,b\n")

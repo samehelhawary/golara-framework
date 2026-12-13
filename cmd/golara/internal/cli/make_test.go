@@ -78,12 +78,51 @@ func TestMakeBasePath(t *testing.T) {
 	}
 }
 
+// The make:*-table commands of the application binary run from golara
+// too, in the application root, without booting the application.
+func TestMakeTableCommands(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/shop\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	created := func(table string) {
+		t.Helper()
+		m, _ := filepath.Glob(filepath.Join(dir, "database", "migrations", "*_create_"+table+"_table.go"))
+		if len(m) != 1 {
+			t.Fatalf("migrations of %s = %v", table, m)
+		}
+		if b, err := os.ReadFile(m[0]); err != nil || !strings.Contains(string(b), `s.Create(ctx, "`+table+`"`) {
+			t.Errorf("%s: %v\n%s", m[0], err, b)
+		}
+	}
+	for _, tc := range [][]string{
+		{"notifications", "make:notifications-table"},
+		{"sessions", "session:table"}, // an alias
+		{"work", "make:queue-table", "--table=work"},
+	} {
+		out, err := runCLI(t, tc[1:]...)
+		if err != nil || !strings.Contains(out, "Migration created successfully.") {
+			t.Fatalf("%v: out=%q err=%v", tc[1:], out, err)
+		}
+		created(tc[0])
+	}
+	out, err := runCLI(t, "make:notifications-table")
+	if !errors.Is(err, errGenerator) || !strings.Contains(out, "Migration already exists.") {
+		t.Errorf("second run: out=%q err=%v", out, err)
+	}
+}
+
 func TestMakeCommandsListed(t *testing.T) {
 	out, err := runCLI(t, "--help")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range []string{"make:model", "make:controller", "make:migration", "stub:publish"} {
+	for _, c := range []string{
+		"make:model", "make:controller", "make:migration", "stub:publish",
+		"make:cache-table", "make:notifications-table", "make:queue-table", "make:queue-batches-table",
+		"make:queue-failed-table", "make:session-table",
+	} {
 		if !strings.Contains(out, c) {
 			t.Errorf("help misses %s:\n%s", c, out)
 		}

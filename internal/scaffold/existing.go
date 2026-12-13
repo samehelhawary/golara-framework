@@ -205,11 +205,11 @@ func makePolicy(r *run) error {
 			return err
 		}
 		stub = "policy.go.stub"
-		// The user is the application's User model when it has one in
-		// the model's package.
-		if typeExists(m.Dir, "User") {
-			repl["user"] = "*models.User"
+		user, err := r.policyUser(m.Dir)
+		if err != nil {
+			return err
 		}
+		repl["user"] = user
 		v := m.Var
 		if v == "user" {
 			v = "model"
@@ -217,6 +217,32 @@ func makePolicy(r *run) error {
 		repl["model"], repl["modelVariable"], repl["namespacedModel"] = m.Name, v, m.Import
 	}
 	return r.put("Policy", file, populate(r.t.stub(stub), repl), r.io.OptionBool("force"))
+}
+
+// policyUser is the type of a policy's user argument: the user model of
+// --guard (of the default guard without it), as the source framework
+// reads it from the "auth" configuration, when the model's package
+// declares that type; else the User model of that package, else any.
+func (r *run) policyUser(modelsDir string) (string, error) {
+	guard := strings.TrimSpace(r.io.Option("guard"))
+	model, defined := r.t.guardModel(guard)
+	if guard != "" {
+		if !defined {
+			// The source framework's message.
+			return "", console.Fail(`The [%s] guard is not defined in your "auth" configuration file.`, guard)
+		}
+		if model != "" && goIdentRe.MatchString(model) && !typeExists(modelsDir, model) {
+			r.io.Components().Warn(fmt.Sprintf("The user model [%s] of the [%s] guard is not a type of the models package: the policy takes any user.", model, guard))
+			return "any", nil
+		}
+	}
+	if model != "" && goIdentRe.MatchString(model) && typeExists(modelsDir, model) {
+		return "*models." + model, nil
+	}
+	if typeExists(modelsDir, "User") {
+		return "*models.User", nil
+	}
+	return "any", nil
 }
 
 // --- make:migration -----------------------------------------------------------

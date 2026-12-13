@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"errors"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -145,7 +146,39 @@ func TestNewApplicationsPass(t *testing.T) {
 			}
 			goRun("vet", "./...")
 			goRun("test", "-count=1", "./tests/...")
+			if tc.name == "api" {
+				serveRefusesABusyPort(t, goBin, dir)
+			}
 			t.Logf("%s application: %s", tc.name, time.Since(start).Round(time.Millisecond))
 		})
+	}
+}
+
+// serveRefusesABusyPort runs the application's serve on a port that is
+// taken: it must report the error and exit, without first announcing a
+// running server.
+func serveRefusesABusyPort(t *testing.T, goBin, dir string) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	_, port, err := net.SplitHostPort(ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(goBin, "run", "./cmd/app", "serve", "--port="+port) //nolint:gosec // the go tool on a generated module
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod", "GOPROXY=off")
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Errorf("serve on a busy port succeeded:\n%s", out)
+	}
+	if strings.Contains(string(out), "Server running") {
+		t.Errorf("serve announced a server it could not start:\n%s", out)
+	}
+	if !strings.Contains(string(out), port) {
+		t.Errorf("serve does not report the address in use:\n%s", out)
 	}
 }

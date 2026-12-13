@@ -252,7 +252,8 @@ func (a *App) IsProduction() bool { return a.envName == "production" }
 func (a *App) RunningUnitTests() bool { return a.envName == "testing" }
 
 // RunningInConsole reports whether the application runs a console command.
-// The console kernel sets it; APP_RUNNING_IN_CONSOLE=true forces it on.
+// RunConsole sets it; Builder.WithConsoleMode sets it for a main function
+// of your own, and APP_RUNNING_IN_CONSOLE=true forces it on.
 func (a *App) RunningInConsole() bool { return a.console.Load() }
 
 // setRunningInConsole marks the application as running a console command.

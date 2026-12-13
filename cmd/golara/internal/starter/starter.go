@@ -1,6 +1,6 @@
 // Package starter writes a new Golara application: the equivalent of the
-// source framework's application skeleton (laravel/laravel), with the
-// Breeze-style authentication scaffolding as an option.
+// source framework's application skeleton, with the authentication
+// scaffolding of its starter kit as an option.
 //
 // The skeleton is a tree of text/template files embedded from
 // skeleton/. Every file is rendered with the delimiters [[ and ]] (Go and

@@ -37,7 +37,7 @@ func (*queueWorkCommand) Signature() string {
 		{--name=default : The name of the worker}
 		{--queue= : The names of the queues to work}
 		{--once : Only process the next job on the queue}
-		{--stop-when-empty : Stop when the queue is empty}
+		{--stop-when-empty : Stop when no job is available (delayed jobs and jobs waiting for a retry are left queued)}
 		{--stop-when-empty-for=0 : Stop when no jobs have been processed for the given number of seconds}
 		{--backoff=0 : The number of seconds to wait before retrying a job that encountered an uncaught exception}
 		{--max-jobs=0 : The number of jobs to process before stopping}

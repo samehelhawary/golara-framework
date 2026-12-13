@@ -173,9 +173,15 @@ func (meta *Meta[T]) usesTimestamps(ctx context.Context) bool {
 
 // FreshTimestamp returns the current time from the clock in ctx, without
 // sub-second precision: the source framework stores timestamps in its
-// "Y-m-d H:i:s" date format, so models hold whole seconds.
+// "Y-m-d H:i:s" date format, so models hold whole seconds. The time is in
+// the zone set with SetLocation (config app.timezone in an application),
+// else in the zone of the clock.
 func FreshTimestamp(ctx context.Context) time.Time {
-	return chrono.Now(ctx).Truncate(time.Second)
+	now := chrono.Now(ctx).Truncate(time.Second)
+	if loc := location.Load(); loc != nil {
+		now = now.In(loc)
+	}
+	return now
 }
 
 // isUnset reports whether a timestamp value counts as not set: nil, a

@@ -17,7 +17,11 @@ func safeFire(ctx context.Context, j *Job) (err error) {
 	return j.fire(ctx)
 }
 
-// syncDriver runs jobs at once, in the caller's goroutine and ctx.
+// syncDriver runs jobs at once, in the caller's goroutine and ctx. A job
+// runs once: its Tries and Backoff are not applied, because there is no
+// queue to release it back to. An attempt that fails marks the job failed
+// (Failed runs, JobFailed is dispatched) and its error is returned to the
+// caller, as with the source framework's sync driver.
 type syncDriver struct{}
 
 func (syncDriver) pushNow(ctx context.Context, c *Connection, job Handler, t *jobType, queue string) error {

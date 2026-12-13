@@ -4,8 +4,14 @@ import (
 	"github.com/samehelhawary/golara-framework/mail"
 )
 
+// The registration names the type for the queue worker, which decodes a
+// queued mailable from JSON: mail.To(user).Queue needs it, Send does not.
+func init() { mail.Register[{{ class }}]("{{ mailName }}") }
+
 // {{ class }} is a mailable: send it with
-// mail.To(user).Send(ctx, {{ package }}.{{ class }}{}).
+// mail.To(user).Send(ctx, {{ package }}.{{ class }}{}), or queue it with
+// mail.To(user).Queue(ctx, {{ package }}.{{ class }}{}). Its exported
+// fields are stored in the queued job's payload.
 type {{ class }} struct{}
 
 // Envelope returns the message envelope.

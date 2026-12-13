@@ -2,6 +2,7 @@ package concurrency
 
 import (
 	"context"
+	stderrors "errors"
 	"sync/atomic"
 
 	"golang.org/x/sync/errgroup"
@@ -202,7 +203,19 @@ func SetDeferrer(d Deferrer) {
 // otherwise at once on new goroutines. The tasks get a ctx that keeps the
 // values of ctx but is never cancelled. Without an application, errors
 // and panics are dropped; with one, they are reported.
+//
+// With a ctx from WithSync the tasks run one after another, in order, and
+// a failing task does not stop the later ones. Without an application
+// they run at once on the calling goroutine. With one they are still
+// deferred, as the source framework's sync driver defers them: they wait
+// for the end of the request or command and then run, in order, as a
+// single deferred callback on the application's pool, and their failures
+// are reported together. To run deferred work before a test asserts, wait
+// for the pool (the application's WaitDeferred).
 func Defer(ctx context.Context, tasks ...func(ctx context.Context) error) {
+	if isSync(ctx) && len(tasks) > 1 {
+		tasks = []func(ctx context.Context) error{inOrder(tasks)}
+	}
 	for _, task := range tasks {
 		if d := deferrer.Load(); d != nil && (*d)(ctx, task) {
 			continue
@@ -215,5 +228,19 @@ func Defer(ctx context.Context, tasks ...func(ctx context.Context) error) {
 		go func() {
 			_, _ = call(dctx, func(ctx context.Context) (struct{}, error) { return struct{}{}, task(ctx) })
 		}()
+	}
+}
+
+// inOrder returns one task that runs tasks one after another. Every task
+// runs, whatever the earlier ones did; errors and panics are joined.
+func inOrder(tasks []func(ctx context.Context) error) func(ctx context.Context) error {
+	return func(ctx context.Context) error {
+		var errs []error
+		for _, task := range tasks {
+			if _, err := call(ctx, func(ctx context.Context) (struct{}, error) { return struct{}{}, task(ctx) }); err != nil {
+				errs = append(errs, err)
+			}
+		}
+		return stderrors.Join(errs...)
 	}
 }

@@ -1,5 +1,5 @@
-// Command app runs the application: the source framework's artisan and
-// public/index.php in one binary. Without arguments, or with "serve", it
+// Command app runs the application: the source framework's console
+// script and public/index.php in one binary. Without arguments, or with "serve", it
 // serves HTTP; any other arguments run a console command:
 //
 //	go run ./cmd/app                 # serve on :8000
@@ -46,9 +46,19 @@ func serve(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	addr := net.JoinHostPort(*host, *port)
+	// Bind the port before announcing the server, so that an address
+	// already in use is reported instead of a server that never ran.
+	ln, err := net.Listen("tcp", net.JoinHostPort(*host, *port))
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	addr := ln.Addr().String()
+	if _, bound, err := net.SplitHostPort(addr); err == nil {
+		addr = net.JoinHostPort(*host, bound) // the port chosen for --port=0
+	}
 	fmt.Fprintf(stdout, "\n   INFO  Server running on [http://%s].\n\n  Press Ctrl+C to stop the server\n\n", addr)
-	if err := app.Serve(context.Background(), foundation.ServeOptions{Addr: addr}); err != nil {
+	if err := app.Serve(context.Background(), foundation.ServeOptions{Listener: ln}); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}

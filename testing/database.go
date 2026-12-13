@@ -40,7 +40,9 @@ func Connections(names ...string) DBOption {
 }
 
 // Seed runs the database seeder after migrating (the source framework's
-// $seed property), or the named seeder when given ($seeder).
+// $seed property), or the named seeder when given ($seeder). Under
+// DatabaseTransactions, which does not migrate, the seeder runs inside
+// the test transaction.
 func Seed(seeder ...string) DBOption {
 	return func(d *dbSetup) {
 		d.seed = true
@@ -113,12 +115,20 @@ func RefreshDatabase(opts ...DBOption) Option {
 }
 
 // DatabaseTransactions wraps each test in a transaction that is rolled
-// back when the test ends, without migrating.
+// back when the test ends, without migrating. With Seed the seeder runs
+// inside that transaction, on each connection, so the seeded rows are
+// rolled back with the test. MigrateArgs and ExceptTables have no effect
+// on it: it neither migrates nor truncates.
 func DatabaseTransactions(opts ...DBOption) Option {
 	d := newDBSetup(opts)
 	return Then(func(a *App) {
 		a.t.Helper()
 		a.beginTestTransactions(d)
+		if d.seed {
+			for _, c := range a.dbConnections(d) {
+				a.seed(c, d)
+			}
+		}
 	})
 }
 

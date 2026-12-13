@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/samehelhawary/golara-framework/auth"
+	"github.com/samehelhawary/golara-framework/database/strata"
 	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/routing"
@@ -89,5 +90,25 @@ func TestUnauthenticatedHonoursShouldRenderJSONWhen(t *testing.T) {
 	w := do(app, "GET", "/api/me")
 	if w.Code != 401 || !strings.Contains(w.Header().Get("Content-Type"), "application/json") {
 		t.Errorf("status = %d, content type = %q, body = %s", w.Code, w.Header().Get("Content-Type"), w.Body.String())
+	}
+}
+
+// Strata sets timestamps in the application timezone.
+func TestStrataUsesTheApplicationTimezone(t *testing.T) {
+	prev := strata.Location()
+	t.Cleanup(func() { strata.SetLocation(prev) })
+	app, err := Configure(UseBasePath(t.TempDir())).
+		WithEnvLookup(func(k string) (string, bool) {
+			if k == "APP_TIMEZONE" {
+				return "Asia/Tokyo", true
+			}
+			return "", false
+		}).Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = app
+	if loc := strata.Location(); loc == nil || loc.String() != "Asia/Tokyo" {
+		t.Errorf("strata.Location() = %v, want Asia/Tokyo", loc)
 	}
 }

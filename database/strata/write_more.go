@@ -71,8 +71,9 @@ func (meta *Meta[T]) performInsertOrIgnore(ctx context.Context, conn *database.C
 	}
 	pk := meta.keyIndex()
 	omitKey := meta.Incrementing && pk >= 0 && isZeroKey(meta.Value(m, pk))
-	values := make(map[string]any, len(meta.Columns))
-	for _, p := range meta.insertRow(m, pk, omitKey) {
+	row, defaulted := meta.withoutDefaults(meta.insertRow(m, pk, omitKey))
+	values := make(map[string]any, len(row))
+	for _, p := range row {
 		values[p.Column] = p.Value
 	}
 	var unique []any
@@ -97,6 +98,9 @@ func (meta *Meta[T]) performInsertOrIgnore(ctx context.Context, conn *database.C
 	st.exists = true
 	st.wasRecentlyCreated = true
 	st.changes = nil
+	if err := meta.readDefaults(ctx, conn, m, defaulted); err != nil {
+		return true, err
+	}
 	return true, fire(ctx, Created, m)
 }
 

@@ -198,3 +198,21 @@ func TestRunTimeForHumans(t *testing.T) {
 		t.Error(runTimeForHumans(1500*time.Microsecond), runTimeForHumans(2500*time.Millisecond))
 	}
 }
+
+// The default configuration sets retry_after to 90 seconds for the
+// database and redis connections, as the source framework's does. A
+// connection defined without the key gets the drivers' fallback of 60
+// (queue's TestRetryAfterFallback).
+func TestQueueRetryAfterDefaults(t *testing.T) {
+	app := consoleApp(t)
+	for _, key := range []string{"queue.connections.database.retry_after", "queue.connections.redis.retry_after"} {
+		if got := app.Config().Get(key); got != 90 {
+			t.Errorf("%s = %v, want 90", key, got)
+		}
+	}
+	env := lookupOf(map[string]string{"DB_QUEUE_RETRY_AFTER": "120", "REDIS_QUEUE_RETRY_AFTER": "30"})
+	app = mustCreate(t, Configure(UseBasePath(t.TempDir())).WithEnvLookup(env).inConsole())
+	if db, rd := app.Config().Get("queue.connections.database.retry_after"), app.Config().Get("queue.connections.redis.retry_after"); db != 120 || rd != 30 {
+		t.Errorf("from the environment: database %v, redis %v", db, rd)
+	}
+}

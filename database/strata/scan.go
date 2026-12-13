@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"iter"
 	"slices"
+	"time"
 	"unsafe"
 
 	"github.com/samehelhawary/golara-framework/database"
@@ -53,6 +54,9 @@ type scanner[T any] struct {
 	// aggKeys are the aggregate names in select order, shared by every
 	// model of the result as its aggregate order.
 	aggKeys []string
+	// loc is the zone the scanned times are converted to (SetLocation);
+	// nil for none.
+	loc *time.Location
 }
 
 // aggSlot is a result column kept as an aggregate.
@@ -66,7 +70,7 @@ func (meta *Meta[T]) newScanner(ctx context.Context, rows *sql.Rows, aggs []stri
 	if err != nil {
 		return nil, err
 	}
-	s := &scanner[T]{meta: meta, ctx: ctx, plan: meta.plan(cols), dest: make([]any, len(cols)), retrieved: meta.firesRetrieved(ctx)}
+	s := &scanner[T]{meta: meta, ctx: ctx, plan: meta.plan(cols), dest: make([]any, len(cols)), retrieved: meta.firesRetrieved(ctx), loc: location.Load()}
 	if len(aggs) > 0 {
 		for j, i := range s.plan {
 			if i < 0 && slices.Contains(aggs, cols[j]) {
@@ -131,6 +135,9 @@ func (s *scanner[T]) scan(rows *sql.Rows, m T) error {
 	}
 	if err := rows.Scan(s.dest...); err != nil {
 		return err
+	}
+	if s.loc != nil {
+		relocate(*(*unsafe.Pointer)(unsafe.Pointer(&m)), s.meta.timeCols(), s.loc)
 	}
 	st := s.meta.Model(m).st()
 	st.exists = true
@@ -275,6 +282,7 @@ func (meta *Meta[T]) fromRecord(r database.Record) (T, error) {
 			}
 		}
 	}
+	meta.inLocation(m)
 	meta.Model(m).st().exists = true
 	meta.syncOriginal(m)
 	return m, nil

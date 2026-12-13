@@ -277,3 +277,54 @@ func TestErrorHandlerVisibleToRenderers(t *testing.T) {
 		t.Errorf("without handler: %v %q", p2.got, body)
 	}
 }
+
+// Render callbacks run before an error's own Render method, so an
+// application can replace the response of a self-rendering error; a
+// callback that declines leaves the error to render itself.
+func TestRenderCallbacksBeforeSelfRendering(t *testing.T) {
+	h := errors.NewHandler(nil)
+	seen := 0
+	Render(h, func(c *Ctx, err *selfRendering) error {
+		seen++
+		if c.R.Header.Get("X-Decline") != "" {
+			return nil
+		}
+		return c.String(409, "rendered by the callback")
+	})
+	c, w := newCtx(t, req("GET", "/path", nil))
+	RenderError(c, h, &selfRendering{}, RenderOptions{})
+	if w.Code != 409 || w.Body.String() != "rendered by the callback" || seen != 1 {
+		t.Errorf("callback over self rendering = %d %q (callback ran %d times)", w.Code, w.Body.String(), seen)
+	}
+
+	r := req("GET", "/path", nil)
+	r.Header.Set("X-Decline", "1")
+	c, w = newCtx(t, r)
+	RenderError(c, h, &selfRendering{}, RenderOptions{})
+	if w.Code != 418 || w.Body.String() != "rendered by the error" || seen != 2 {
+		t.Errorf("declined callback = %d %q (callback ran %d times)", w.Code, w.Body.String(), seen)
+	}
+
+	// A callback for another type leaves self-rendering errors alone, and
+	// both declining ends in the default rendering.
+	h = errors.NewHandler(nil)
+	Render(h, func(c *Ctx, err *paymentError) error { return c.String(402, "payment") })
+	if status, body, _ := renderWith(t, renderCase{h: h}, &selfRendering{}); status != 418 || body != "rendered by the error" {
+		t.Errorf("unrelated callback = %d %q", status, body)
+	}
+	resp := AbortWith(func(c *Ctx) error { return c.String(202, "accepted anyway") })
+	if status, body, _ := renderWith(t, renderCase{h: h}, resp); status != 202 || body != "accepted anyway" {
+		t.Errorf("AbortWith with an unrelated callback = %d %q", status, body)
+	}
+	Render(h, func(c *Ctx, err *selfRendering) error { return nil })
+	if status, _, _ := renderWith(t, renderCase{h: h}, &selfRendering{declines: true}); status != 500 {
+		t.Errorf("both declining = %d", status)
+	}
+	// An error returned by the callback is rendered in place of the
+	// original, without the original's own Render.
+	h = errors.NewHandler(nil)
+	Render(h, func(c *Ctx, err *selfRendering) error { return errors.HTTP(410) })
+	if status, _, _ := renderWith(t, renderCase{h: h}, &selfRendering{}); status != 410 {
+		t.Errorf("callback returning an error = %d", status)
+	}
+}

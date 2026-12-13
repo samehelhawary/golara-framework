@@ -11,7 +11,10 @@
 // {!! expr !!} raw, {{-- … --}} is a comment, @{{ … }} and @@name stay
 // literal, and @name(args) directives drive control flow. A directive is
 // recognised only after a non-word character and only when its name is
-// known, so text such as e-mail addresses passes through. Every
+// known, so text such as e-mail addresses passes through. The source
+// framework has the same rule, and prints "yes@else no" as it stands;
+// here a branch or closer of the open block glued to a word is a compile
+// error instead, unless it reads as an e-mail address (joe@else.com). Every
 // expression is Go and is checked with go/parser at generation time;
 // type errors surface from go build. As in the source framework's
 // rendered output, a newline right after a directive is dropped (PHP

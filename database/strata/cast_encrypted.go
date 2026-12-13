@@ -27,6 +27,11 @@ import (
 // nil pointer as NULL; other types follow JSON: a V whose JSON is null (a
 // nil map, slice or pointer) is NULL. A string V is never NULL.
 //
+// Serialization: the column is encrypted in the database only. MarshalJSON
+// writes the decrypted V, so a model's JSON and ToMap show the plaintext,
+// as the source framework's encrypted casts do. Tag the field hidden:""
+// (or use MakeHidden) to keep it out of the output.
+//
 // Dirty tracking compares plaintexts, so loading and saving a model does
 // not rewrite its encrypted columns. When the encrypter has previous keys
 // the columns always count as changed, so saving re-encrypts them with the
@@ -137,7 +142,8 @@ func (e Encrypted[T]) Value() (driver.Value, error) {
 	return enc.Encrypt(p)
 }
 
-// MarshalJSON encodes the decrypted V.
+// MarshalJSON encodes the decrypted V: serialized output holds the
+// plaintext, not the payload stored in the column.
 func (e Encrypted[T]) MarshalJSON() ([]byte, error) { return marshalJSON(&e.V) }
 
 // UnmarshalJSON decodes into V.

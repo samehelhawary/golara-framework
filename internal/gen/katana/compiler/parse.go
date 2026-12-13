@@ -261,6 +261,9 @@ func directiveName(src string, i int) string {
 func (p *tplParser) at() error {
 	src, i := p.src, p.i
 	if i > 0 && isWord(src[i-1]) {
+		if err := p.glued(i); err != nil {
+			return err
+		}
 		p.addText(i, "@")
 		p.i++
 		return nil
@@ -324,6 +327,31 @@ func (p *tplParser) at() error {
 	p.i = j
 	p.flush()
 	return p.place(d, block && !spec.RawBody)
+}
+
+// glued reports the @ at i, which follows a word character and is
+// therefore text (as in the source framework, so that e-mail addresses
+// pass through), when it names a branch or the closer of the open block:
+// "yes@else no" would print "@else" and lose the branch without a word.
+// What reads as an e-mail address (joe@else.com, joe@else-where.org) is
+// left alone.
+func (p *tplParser) glued(i int) error {
+	n := len(p.stack)
+	if n == 0 {
+		return nil
+	}
+	name := directiveName(p.src, i+1)
+	spec := p.lookup(name)
+	if spec == nil {
+		return nil
+	}
+	if top := p.stack[n-1].d.spec; !top.closes(spec.Name) && !top.acceptsBranch(spec.Name) {
+		return nil
+	}
+	if rest := p.src[i+1+len(name):]; len(rest) > 1 && (rest[0] == '.' || rest[0] == '-') && isWord(rest[1]) {
+		return nil
+	}
+	return p.errorf(i, "@"+spec.Name+" follows a word character, so it is text, not a directive: put a space or a line break before it, or write {{ \"@"+spec.Name+"\" }} to print it")
 }
 
 // findDirective returns the offset of the @ of @name at or after from,

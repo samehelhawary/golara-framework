@@ -145,6 +145,7 @@ type queueable interface {
 	qIdentifyAll(models any) (class string, ids []any, relations []string, connection string, err error)
 	qLoad(ctx context.Context, id any, relations []string, connection string) (any, bool, error)
 	qLoadAll(ctx context.Context, ids []any, relations []string, connection string) (any, error)
+	qKey(model any) (key any, ok bool)
 }
 
 // ErrNotModel is returned for a type that is not a registered model.
@@ -158,6 +159,39 @@ func queueableFor(key any) (queueable, error) {
 		return nil, fmt.Errorf("%w: %T; mark it //golara:model and run \"golara gen models\"", ErrNotModel, key)
 	}
 	return m.(queueable), nil
+}
+
+// SameModel reports whether a and b are models of the same registered
+// type that are the same row: Is for values held as interfaces, when the
+// model type is not known at compile time. Two pointers to separately
+// loaded copies of one row are the same model; values that are not
+// registered models, nil models and models without a key never are. It
+// looks the model type up among the registered ones on every call, so
+// prefer Is where the type is known.
+func SameModel(a, b any) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	metasMu.RLock()
+	defer metasMu.RUnlock()
+	for _, m := range metas {
+		ka, ok := m.(queueable).qKey(a)
+		if !ok {
+			continue
+		}
+		kb, ok := m.(queueable).qKey(b)
+		return ok && !isZeroKey(ka) && equivalent(normalizeKey(ka), normalizeKey(kb))
+	}
+	return false
+}
+
+// qKey returns the key of model when it is a non-nil T.
+func (meta *Meta[T]) qKey(model any) (any, bool) {
+	m, ok := model.(T)
+	if !ok || isNil(m) {
+		return nil, false
+	}
+	return meta.key(m), true
 }
 
 // Identify returns what a queued reference stores for model, a T.

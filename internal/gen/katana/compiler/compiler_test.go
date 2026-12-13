@@ -315,3 +315,44 @@ func TestUnclosedEchoAtEnd(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// A closer or branch of the open block glued to a word is text, as in the
+// source framework; the compiler refuses it instead of emitting it
+// silently, unless it reads as an e-mail address.
+func TestGluedBlockDirective(t *testing.T) {
+	for src, want := range map[string]string{
+		"@if(ok)yes@else no@endif":                       "t.katana.html:1:11: @else follows a word character, so it is text",
+		"@if(ok)yes@endif":                               "t.katana.html:1:11: @endif follows a word character, so it is text",
+		"@if(ok)a@elseif(b)c @endif":                     "@elseif follows a word character",
+		"@foreach(xs as x)\n{{ x }}_@endforeach":         "t.katana.html:2:9: @endforeach follows a word character",
+		"@forelse(xs as x)a @empty none@endforelse":      "@endforelse follows a word character",
+		"@if(a)@foreach(xs as x)x@endforeach y @endif":   "@endforeach follows a word character",
+		"@if(ok)yes@ELSE no @endif":                      "@else follows a word character",
+		"@if(ok)yes@else":                                "@else follows a word character",
+		"@section('a')x@endsection":                      "@endsection follows a word character",
+		"@if(ok)mail joe@else or ann@example.com @endif": "@else follows a word character",
+	} {
+		_, err := Parse("t.katana.html", []byte(src))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: error %v, want %q", src, err, want)
+		}
+	}
+	for src, want := range map[string]string{
+		// E-mail addresses stay text, in a block too.
+		"@if(ok)mail joe@else.com @endif":                  `w.Raw("mail joe@else.com ")`,
+		"@if(ok)joe@endif.example.org @endif":              `w.Raw("joe@endif.example.org ")`,
+		"@if(ok)joe@else-where.org @endif":                 `w.Raw("joe@else-where.org ")`,
+		"@forelse(xs as x)a@empty.io @empty b @endforelse": `w.Raw("a@empty.io ")`,
+		// Directives that do not belong to the open block are text as before.
+		"joe@else there":               `w.Raw("joe@else there")`,
+		"@if(ok)a@endforeach b @endif": `w.Raw("a@endforeach b ")`,
+		"@if(ok)a@if b @endif":         `w.Raw("a@if b ")`,
+		"@if(ok)a@elsewhere @endif":    `w.Raw("a@elsewhere ")`,
+		// The echo form writes the text on purpose.
+		`@if(ok)a{{ "@else" }} b @endif`: `"@else"`,
+	} {
+		if got := compileBody(t, src, CompileOptions{}); !strings.Contains(got, want) {
+			t.Errorf("%q: got %q, want %q in it", src, got, want)
+		}
+	}
+}

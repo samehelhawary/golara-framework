@@ -107,5 +107,8 @@ func (a *App) registerDatabase() error {
 	// framework's Model::encryptUsing); without APP_KEY it is nil and they
 	// return strata.ErrNoEncrypter.
 	strata.SetEncrypter(a.encrypter)
+	// Model timestamps and the times of loaded models are in the
+	// application timezone (config app.timezone).
+	strata.SetLocation(a.clock.Now().Location())
 	return nil
 }

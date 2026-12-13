@@ -3,6 +3,7 @@ package starter
 import (
 	"io/fs"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -28,6 +29,32 @@ func TestSkeletonShowsFrameworkVersion(t *testing.T) {
 		}
 		if vPrefixRe.Match(b) {
 			t.Errorf("%s prints a \"v\" before version(), which already has one", path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// sourceNamesRe matches the names of the source framework and its
+// components, which generated applications do not carry: their comments
+// say "the source framework".
+var sourceNamesRe = regexp.MustCompile(`(?i)laravel|eloquent|blade|artisan|breeze|illuminate`)
+
+func TestSkeletonDoesNotNameTheSourceFramework(t *testing.T) {
+	err := fs.WalkDir(skeleton, "skeleton", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.HasSuffix(path, ".sqlite") {
+			return err
+		}
+		b, err := skeleton.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for i, line := range strings.Split(string(b), "\n") {
+			if m := sourceNamesRe.FindString(line); m != "" {
+				t.Errorf("%s:%d names %q: %s", path, i+1, m, strings.TrimSpace(line))
+			}
 		}
 		return nil
 	})

@@ -16,9 +16,11 @@ import (
 //
 // Inserts write every column: Go fields are always "set", so unlike the
 // source framework a zero field is written as its zero value instead of
-// leaving the column to its database default. An incrementing primary
-// key that is zero is left out, and the key the database generates is
-// stored in m. Updates write only the dirty columns, and do not query at
+// leaving the column to its database default. Name the columns whose
+// default should apply with UseDatabaseDefaults: a zero field is then
+// left out of the INSERT and the stored value is read back into m. An
+// incrementing primary key that is zero is left out, and the key the
+// database generates is stored in m. Updates write only the dirty columns, and do not query at
 // all when nothing changed.
 func Save[T any](ctx context.Context, m T) error {
 	meta, err := MetaOf[T]()
@@ -80,7 +82,7 @@ func (meta *Meta[T]) performInsert(ctx context.Context, conn *database.Connectio
 	}
 	pk := meta.keyIndex()
 	getKey := meta.Incrementing && pk >= 0 && isZeroKey(meta.Value(m, pk))
-	row := meta.insertRow(m, pk, getKey)
+	row, defaulted := meta.withoutDefaults(meta.insertRow(m, pk, getKey))
 	b := query.Table(conn, meta.Table)
 	if getKey {
 		values := make(map[string]any, len(row))
@@ -103,6 +105,9 @@ func (meta *Meta[T]) performInsert(ctx context.Context, conn *database.Connectio
 	st.exists = true
 	st.wasRecentlyCreated = true
 	st.changes = nil
+	if err := meta.readDefaults(ctx, conn, m, defaulted); err != nil {
+		return true, err
+	}
 	return true, fire(ctx, Created, m)
 }
 

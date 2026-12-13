@@ -22,7 +22,7 @@ import (
 // options are passed through, so "golara make:controller PostController
 // --resource" works as it does in the application binary.
 func newMakeCmds() []*cobra.Command {
-	gens := scaffold.Commands(appTarget)
+	gens := generators(appTarget)
 	cmds := make([]*cobra.Command, 0, len(gens))
 	for _, g := range gens {
 		name := strings.Fields(g.Signature())[0]
@@ -49,6 +49,14 @@ func newMakeCmds() []*cobra.Command {
 	return cmds
 }
 
+// generators are the commands golara runs for an application: the make:*
+// generators with stub:publish, and the make:*-table commands, which the
+// application binary has too (it reads the table names from its
+// configuration; here --table gives a name that is not the default).
+func generators(target func() scaffold.Target) []console.Command {
+	return append(scaffold.Commands(target), scaffold.TableCommands(target)...)
+}
+
 // errGenerator is returned when a generator exits with a non-zero code; its
 // output already says why.
 var errGenerator = errors.New("generator failed")
@@ -73,7 +81,7 @@ func runGenerator(cmd *cobra.Command, name string, args []string) error {
 		}
 	}
 	app := console.New("golara", currentInfo().Version)
-	if err := app.Register(scaffold.Commands(target)...); err != nil {
+	if err := app.Register(generators(target)...); err != nil {
 		return err
 	}
 	code := app.Run(context.Background(), append([]string{name}, rest...), cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr())
