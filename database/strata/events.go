@@ -266,6 +266,9 @@ func WithoutEvents(ctx context.Context) context.Context {
 	return context.WithValue(ctx, withoutEventsKey{}, true)
 }
 
+// EventsDisabled reports whether ctx was made by WithoutEvents.
+func EventsDisabled(ctx context.Context) bool { return eventsDisabled(ctx) }
+
 // eventsDisabled reports whether ctx was made by WithoutEvents.
 func eventsDisabled(ctx context.Context) bool {
 	off, _ := ctx.Value(withoutEventsKey{}).(bool)

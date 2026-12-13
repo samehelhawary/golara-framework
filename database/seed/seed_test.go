@@ -11,6 +11,7 @@ import (
 	"github.com/samehelhawary/golara-framework/console"
 	"github.com/samehelhawary/golara-framework/container"
 	"github.com/samehelhawary/golara-framework/database"
+	"github.com/samehelhawary/golara-framework/database/strata"
 )
 
 type recordSeeder struct {
@@ -231,5 +232,37 @@ func TestFormatMillis(t *testing.T) {
 		if got := formatMillis(d); got != want {
 			t.Errorf("FormatMillis(%v) = %q, want %q", d, got, want)
 		}
+	}
+}
+
+type mutedSeeder struct{ muted, nested *bool }
+
+func (s mutedSeeder) Run(ctx context.Context) error {
+	*s.muted = strata.EventsDisabled(ctx)
+	return Call(ctx, Func(func(ctx context.Context) error {
+		*s.nested = strata.EventsDisabled(ctx)
+		return nil
+	}))
+}
+func (mutedSeeder) WithoutModelEvents() {}
+
+func TestWithoutModelEvents(t *testing.T) {
+	var muted, nested, plain bool
+	r := NewRunner()
+	if err := r.Call(context.Background(), As("Muted", mutedSeeder{&muted, &nested})); err != nil {
+		t.Fatal(err)
+	}
+	if !muted || !nested {
+		t.Errorf("muted = %v, nested = %v; a WithoutModelEvents seeder and the seeders it calls run without model events", muted, nested)
+	}
+	plain = true
+	if err := r.Call(context.Background(), Func(func(ctx context.Context) error {
+		plain = strata.EventsDisabled(ctx)
+		return nil
+	})); err != nil {
+		t.Fatal(err)
+	}
+	if plain {
+		t.Error("an unmarked seeder should keep model events")
 	}
 }
