@@ -13,6 +13,14 @@
 //	> find("users", 1).email
 //	ada@example.com
 //
+// Strata models are read by name, in their serialized form, so hidden
+// fields stay hidden: model_find("User", 1), model_rows("User",
+// {"active": true}), model_count("User").
+//
+// In a terminal, lines are read with a line editor (package
+// internal/term): cursor keys, history kept in
+// storage/framework/tinker_history and Tab completion.
+//
 // The framework registers the command, so it runs as "go run ./cmd/app
 // tinker" in an application. With --execute (-e) it
 // evaluates one expression and exits; with input that is not a terminal

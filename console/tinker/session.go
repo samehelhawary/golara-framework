@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/samehelhawary/golara-framework/console"
+	"github.com/samehelhawary/golara-framework/internal/term"
 	"github.com/samehelhawary/golara-framework/katana/expr"
 )
 
@@ -33,7 +34,7 @@ type session struct {
 
 func newSession(app App, out, errOut *console.Output, extra []funcDoc) *session {
 	s := &session{app: app, out: out, errOut: errOut, vars: map[string]any{}}
-	s.docs = s.builtinFuncs()
+	s.docs = append(s.builtinFuncs(), s.modelFuncs()...)
 	s.funcs = make(map[string]expr.Func, len(s.docs)+len(extra))
 	for _, f := range s.docs {
 		s.funcs[f.name] = f.fn
@@ -64,37 +65,70 @@ func (s *session) Func(name string) (expr.Func, bool) {
 }
 
 type loopConfig struct {
-	interactive bool      // show prompts and print a new line at the end
-	history     io.Writer // receives every complete input, or nil
+	interactive bool          // show prompts and print a new line at the end
+	history     *term.History // receives every line entered, or nil
+	// readLine, when set, reads the lines instead of the input reader: the
+	// line editor. It returns io.EOF at the end of the input and
+	// term.ErrInterrupted when the line was dropped.
+	readLine func(prompt string) (string, error)
+}
+
+// lines returns the function that reads the next line, without its line
+// ending; eof reports the end of the input, after the last line.
+func (s *session) lines(r io.Reader, cfg loopConfig) func(prompt string) (line string, eof bool, err error) {
+	if cfg.readLine != nil {
+		return func(prompt string) (string, bool, error) {
+			line, err := cfg.readLine(prompt)
+			if errors.Is(err, io.EOF) {
+				return "", true, nil
+			}
+			return line, false, err
+		}
+	}
+	in := bufio.NewReader(r)
+	return func(prompt string) (string, bool, error) {
+		if cfg.interactive {
+			s.out.Write(prompt)
+		}
+		line, err := in.ReadString('\n')
+		if err != nil && !errors.Is(err, io.EOF) {
+			return "", false, err
+		}
+		eof := err != nil
+		if eof && line == "" && cfg.interactive {
+			s.out.Writeln("")
+		}
+		line = strings.TrimRight(line, "\r\n")
+		if cfg.history != nil {
+			_ = cfg.history.Add(line) // the history file is best effort
+		}
+		return line, eof, nil
+	}
 }
 
 // run reads and evaluates inputs from r until the end of the input or an
 // exit command. It returns the number of inputs that failed.
 func (s *session) run(ctx context.Context, r io.Reader, cfg loopConfig) int {
-	in := bufio.NewReader(r)
+	next := s.lines(r, cfg)
 	failed := 0
 	var buf strings.Builder
 	for {
-		if cfg.interactive {
-			if buf.Len() == 0 {
-				s.out.Write("> ")
-			} else {
-				s.out.Write("… ")
-			}
+		prompt := "> "
+		if buf.Len() > 0 {
+			prompt = "… "
 		}
-		line, err := in.ReadString('\n')
-		if err != nil && !errors.Is(err, io.EOF) {
+		line, eof, err := next(prompt)
+		if errors.Is(err, term.ErrInterrupted) {
+			buf.Reset()
+			continue
+		}
+		if err != nil {
 			s.printError(err)
 			return failed + 1
 		}
-		eof := err != nil
 		if eof && line == "" && buf.Len() == 0 {
-			if cfg.interactive {
-				s.out.Writeln("")
-			}
 			return failed
 		}
-		line = strings.TrimRight(line, "\r\n")
 		if cont, ok := strings.CutSuffix(line, `\`); ok && !eof {
 			buf.WriteString(cont)
 			buf.WriteByte('\n')
@@ -114,9 +148,6 @@ func (s *session) run(ctx context.Context, r io.Reader, cfg loopConfig) int {
 			}
 			continue
 		}
-		if cfg.history != nil {
-			_, _ = io.WriteString(cfg.history, strings.ReplaceAll(input, "\n", `\`+"\n")+"\n")
-		}
 		switch input {
 		case "exit", "quit", ":q", ":quit", ":exit":
 			return failed
@@ -128,6 +159,17 @@ func (s *session) run(ctx context.Context, r io.Reader, cfg loopConfig) int {
 			return failed
 		}
 	}
+}
+
+// completions returns the names Tab completes: the session variables,
+// the console and template functions and the console commands.
+func (s *session) completions(string) []string {
+	out := slices.Collect(maps.Keys(s.vars))
+	for _, f := range s.docs {
+		out = append(out, f.name)
+	}
+	out = append(out, expr.Builtins()...)
+	return append(out, ":help", ":funcs", ":vars", ":clear", "exit", "quit")
 }
 
 // eval evaluates one input (a console command, an assignment or an
@@ -208,6 +250,17 @@ func (s *session) help() {
 		{":vars", "list the session variables"},
 		{":clear", "forget the session variables and _"},
 		{"exit, quit, :q", "leave (or Ctrl+D)"},
+	} {
+		s.out.Writeln("  <info>" + console.Escape(l[0]) + "</info>  " + console.Escape(l[1]))
+	}
+	s.out.Writeln("<comment>Keys (in a terminal):</comment>")
+	for _, l := range [][2]string{
+		{"Up, Down", "browse the history"},
+		{"Tab", "complete a function, variable or command name"},
+		{"Ctrl+A, Ctrl+E", "go to the start or the end of the line"},
+		{"Ctrl+U, Ctrl+K, Ctrl+W", "delete to the start, to the end, the word before the cursor"},
+		{"Ctrl+C", "drop the current input"},
+		{"Ctrl+D", "leave, on an empty line"},
 	} {
 		s.out.Writeln("  <info>" + console.Escape(l[0]) + "</info>  " + console.Escape(l[1]))
 	}

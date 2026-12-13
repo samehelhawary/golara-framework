@@ -3,6 +3,7 @@ package tinker
 import (
 	"bytes"
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/samehelhawary/golara-framework/config"
 	"github.com/samehelhawary/golara-framework/console"
 	"github.com/samehelhawary/golara-framework/database"
+	"github.com/samehelhawary/golara-framework/internal/term"
 	"github.com/samehelhawary/golara-framework/routing"
 )
 
@@ -50,7 +52,7 @@ func newTestSession(t *testing.T) (*session, *bytes.Buffer) {
 
 func TestInteractiveLoop(t *testing.T) {
 	s, buf := newTestSession(t)
-	var history bytes.Buffer
+	history := term.NewHistory(0)
 	in := strings.Join([]string{
 		"a = 2",
 		"a * (",
@@ -71,7 +73,7 @@ func TestInteractiveLoop(t *testing.T) {
 		"exit",
 		"never = 1",
 	}, "\n")
-	failed := s.run(context.Background(), strings.NewReader(in), loopConfig{interactive: true, history: &history})
+	failed := s.run(context.Background(), strings.NewReader(in), loopConfig{interactive: true, history: history})
 	if failed != 4 { // bad +, :nope, true = 1, a == 2 (a is cleared)
 		t.Errorf("failed = %d, want 4\n%s", failed, buf.String())
 	}
@@ -91,8 +93,8 @@ func TestInteractiveLoop(t *testing.T) {
 	if s.vars["never"] != nil {
 		t.Error("evaluated after exit")
 	}
-	if !strings.Contains(history.String(), "a * (\\\n  3)\n") {
-		t.Errorf("history:\n%s", history.String())
+	if got := strings.Join(history.Entries(), "|"); !strings.HasPrefix(got, "a = 2|a * (|  3)|_|bad +|s = ") {
+		t.Errorf("history: %s", got)
 	}
 }
 
@@ -228,15 +230,71 @@ func TestIncomplete(t *testing.T) {
 	}
 }
 
-func TestOpenHistory(t *testing.T) {
+func TestLoadHistory(t *testing.T) {
 	dir := t.TempDir()
-	f := openHistory(filepath.Join(dir, "framework", "tinker_history"))
-	if f == nil {
-		t.Fatal("no history file")
+	h := loadHistory(filepath.Join(dir, "framework", "tinker_history"))
+	if err := h.Add("1 + 1"); err != nil {
+		t.Fatal(err)
 	}
-	_ = f.Close()
-	if openHistory(filepath.Join(dir, "framework", "tinker_history", "x", "y")) != nil {
-		t.Error("opened a file below a file")
+	if got := loadHistory(filepath.Join(dir, "framework", "tinker_history")).Entries(); len(got) != 1 || got[0] != "1 + 1" {
+		t.Fatalf("reloaded %v", got)
+	}
+	// A directory is not a history file: the history is in memory.
+	if h := loadHistory(dir); h == nil || len(h.Entries()) != 0 {
+		t.Fatal("no history in memory")
+	}
+}
+
+func TestEditorLinesNeedsTerminals(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "notatty")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	if editorLines(f, f, term.NewHistory(0), nil) != nil {
+		t.Error("the editor is used on a file")
+	}
+	if editorLines(strings.NewReader(""), &bytes.Buffer{}, term.NewHistory(0), nil) != nil {
+		t.Error("the editor is used on a reader")
+	}
+}
+
+// TestEditorLoop runs the loop on the line editor, without a terminal.
+func TestEditorLoop(t *testing.T) {
+	s, buf := newTestSession(t)
+	var screen bytes.Buffer
+	history := term.NewHistory(0)
+	ed := term.NewEditor(strings.NewReader(strings.Join([]string{
+		"total = 40",                   // a variable
+		"tot\t + 1",                    // completed to total
+		"(1 +",                         // continues...
+		"\x03",                         // ...until Ctrl+C drops it
+		"\x1b[A\x1b[A\x1b[A\x1b[A * 2", // the history: total = 40, then edited
+		"",
+	}, "\r")+"\x04"), &screen, term.WithHistory(history), term.WithCompleter(s.completions))
+	failed := s.run(context.Background(), nil, loopConfig{interactive: true, history: history, readLine: ed.ReadLine})
+	if failed != 0 {
+		t.Fatalf("failed = %d\n%s", failed, buf)
+	}
+	if got := buf.String(); got != "40\n41\n80\n" {
+		t.Fatalf("output %q", got)
+	}
+	if !strings.Contains(screen.String(), "\r… ") || !strings.Contains(screen.String(), "^C") {
+		t.Fatalf("screen %q", screen.String())
+	}
+	if got := strings.Join(history.Entries(), "|"); got != "total = 40|total + 1|(1 +|total = 40 * 2" {
+		t.Fatalf("history %s", got)
+	}
+}
+
+func TestEditorLoopReadError(t *testing.T) {
+	s, buf := newTestSession(t)
+	readLine := func(string) (string, error) { return "", context.Canceled }
+	if failed := s.run(context.Background(), nil, loopConfig{interactive: true, readLine: readLine}); failed != 1 {
+		t.Fatalf("failed = %d", failed)
+	}
+	if !strings.Contains(buf.String(), "Error:") {
+		t.Fatal(buf.String())
 	}
 }
 
@@ -247,5 +305,15 @@ func TestCommandDescription(t *testing.T) {
 	})
 	if c.Description() == "" || !strings.HasPrefix(c.Signature(), "tinker") {
 		t.Fatal("no description")
+	}
+}
+
+func TestModelFunctionsWithoutDatabase(t *testing.T) {
+	s, buf := newTestSession(t)
+	if s.eval(context.Background(), `model_count("TinkerUser")`) {
+		t.Fatal("model_count succeeded without a database")
+	}
+	if !strings.Contains(buf.String(), "no database") {
+		t.Fatalf("output: %s", buf)
 	}
 }

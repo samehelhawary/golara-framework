@@ -48,6 +48,27 @@ Strings, numbers and booleans print as they are and `null` is printed for nil. A
 
 An input continues on the next line while a bracket or a quote is open, or when the line ends with `\`. Errors are printed and the console keeps running. `exit`, `quit`, `:q` or Ctrl+D leave it.
 
+## Editing and history
+
+When both the standard input and the standard output are terminals, the console reads lines with its own line editor, in raw terminal mode (Linux, macOS, the BSDs and Windows; elsewhere the terminal's own line editing is used):
+
+| Key | Action |
+|---|---|
+| Left, Right (Ctrl+B, Ctrl+F) | Move by a character |
+| Ctrl+Left, Ctrl+Right (Alt+B, Alt+F) | Move by a word |
+| Home, End (Ctrl+A, Ctrl+E) | Go to the start or the end of the line |
+| Backspace, Delete | Delete the character before or under the cursor |
+| Ctrl+U, Ctrl+K | Delete to the start or to the end of the line |
+| Ctrl+W | Delete the word before the cursor |
+| Up, Down (Ctrl+P, Ctrl+N) | Browse the history |
+| Tab | Complete a function, variable or command name; a second Tab lists the choices |
+| Ctrl+L | Clear the screen |
+| Ctrl+C | Drop the current input, including the lines of an open bracket; the console keeps running |
+| Ctrl+D | Leave, on an empty line; otherwise delete the character under the cursor |
+| Enter | Submit the line |
+
+Every line entered goes into the history, which is kept in `storage/framework/tinker_history`, one line per line of the file, and read again by the next session: the last 1000 distinct lines, a repeated line moving to the end. The editor edits one terminal row, so a line wider than the terminal is not redrawn correctly.
+
 Options:
 
 | Option | Meaning |
@@ -101,6 +122,10 @@ Besides the [template functions](../basics/katana-runtime.md#functions) (`upper`
 | `cache_get(key)` | The value in the default cache store, or `null` |
 | `cache_put(key, value, seconds?)` | Stores a value (forever without `seconds`) |
 | `cache_forget(key)` | Removes a value; whether it existed |
+| `models()` | The names of the registered Strata models |
+| `model_find(model, id)` | The model whose primary key is `id`, serialized, or `null` |
+| `model_rows(model, where?, limit?)` | The models matching `where`, serialized; at most `limit` (100 by default, 0 for all) |
+| `model_count(model, where?)` | The number of models matching `where` |
 
 Bindings (`?`) take the remaining arguments, so values are never pasted into SQL. A row reads its columns as fields: `find("users", 1).email`. Another connection is selected per call or for the session:
 
@@ -113,6 +138,33 @@ analytics
 ```
 
 The console does not read environment variables: `env_is` only compares the environment name.
+
+## Models
+
+The `model_` functions read [Strata models](../strata/models.md) by name: the model's Go type name (`"User"`) or its [morph alias](../strata/relationships.md#polymorphic-relations), compared exactly, else ignoring case. Two model types registered with the same name are an error that names them both, rather than a guess.
+
+They return the models as the application [serializes](../strata/serialization.md) them, the JSON of `MarshalJSON`: hidden fields stay hidden, and casts, date formats and appended values apply. The queries are the model's normal queries, so global scopes apply and soft-deleted rows are left out. They run on the model's connection, or on the session's (`use`) when the model has none.
+
+```text
+> models()
+[
+  "Post",
+  "User"
+]
+> model_rows("User", {"active": true}, 2)
++----+-------+--------+
+| id | name  | active |
++----+-------+--------+
+| 1  | Ada   | true   |
+| 2  | Grace | true   |
++----+-------+--------+
+> model_find("User", 1).name
+Ada
+> model_count("Post")
+12
+```
+
+Relations are not loaded, and models are only read: to change data, use `exec`.
 
 ## Scripts and one-off expressions
 
@@ -128,7 +180,7 @@ When the standard input is not a terminal, the console reads it as a script: one
 go run ./cmd/app tinker < checks.txt
 ```
 
-In a terminal, every input is appended to `storage/framework/tinker_history`.
+Scripts do not go into the history.
 
 ## Adding your own functions
 
@@ -175,6 +227,6 @@ func TestUserCount(t *testing.T) {
 ## Limitations
 
 - It evaluates expressions, not Go: there are no statements, loops or function definitions, and methods of Go values cannot be called.
-- Strata models are not available by name: Strata has no registry from a model name to its type that works without reflection. Query their tables with `rows`, `find` and `sql`; hidden fields are then not hidden.
-- Line editing is the terminal's own: no arrow-key history or completion. The history file records the inputs.
+- Strata models are read, not written, and without their relations. `rows`, `find` and `sql` read their tables directly, hidden fields included.
+- The line editor edits one terminal row: long lines wrap and are not redrawn correctly.
 - Values read from the cache come back as JSON values (numbers are floats).
