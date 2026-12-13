@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"database/sql/driver"
 	"fmt"
 	"maps"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -27,8 +29,52 @@ func pgsqlConnector(cfg ConnectionConfig, host string) (driver.Connector, error)
 		}
 		pc.DialFunc = d.DialContext
 	}
-	base := stdlib.GetConnector(*pc)
+	base := stdlib.GetConnector(*pc, stdlib.OptionAfterConnect(registerUTCTimestamp))
 	return SessionConnector(base, statementSetup(pgsqlSession(cfg))), nil
+}
+
+// registerUTCTimestamp makes the connection write a time bound to a
+// "timestamp" (without time zone) column in UTC. The driver writes the
+// clock reading of the time and drops its zone, and reads the column back
+// as a UTC time, so a time in another zone came back at another instant:
+// 10:00+05:00 was read as 10:00 UTC. Converting to UTC first keeps the
+// instant, as the MySQL driver does with its connection zone. "date" and
+// "timestamptz" columns are not affected.
+func registerUTCTimestamp(_ context.Context, conn *pgx.Conn) error {
+	m := conn.TypeMap()
+	ts := &pgtype.Type{Name: "timestamp", OID: pgtype.TimestampOID, Codec: utcTimestampCodec{&pgtype.TimestampCodec{}}}
+	m.RegisterType(ts)
+	m.RegisterType(&pgtype.Type{Name: "_timestamp", OID: pgtype.TimestampArrayOID, Codec: &pgtype.ArrayCodec{ElementType: ts}})
+	return nil
+}
+
+// utcTimestampCodec is the driver's timestamp codec with times converted
+// to UTC before they are encoded.
+type utcTimestampCodec struct{ *pgtype.TimestampCodec }
+
+func (c utcTimestampCodec) PlanEncode(m *pgtype.Map, oid uint32, format int16, value any) pgtype.EncodePlan {
+	p := c.TimestampCodec.PlanEncode(m, oid, format, value)
+	if p == nil {
+		return nil
+	}
+	return utcTimestampPlan{p}
+}
+
+type utcTimestampPlan struct{ next pgtype.EncodePlan }
+
+func (p utcTimestampPlan) Encode(value any, buf []byte) ([]byte, error) {
+	v, ok := value.(pgtype.TimestampValuer)
+	if !ok {
+		return p.next.Encode(value, buf)
+	}
+	ts, err := v.TimestampValue()
+	if err != nil {
+		return nil, err
+	}
+	if ts.Valid && ts.InfinityModifier == pgtype.Finite && ts.Time.Location() != time.UTC {
+		ts.Time = ts.Time.UTC()
+	}
+	return p.next.Encode(ts, buf)
 }
 
 // pgsqlDSN builds the keyword/value connection string.

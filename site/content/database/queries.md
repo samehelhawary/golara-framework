@@ -48,6 +48,10 @@ func raw(ctx context.Context, conn *database.Connection) error {
 }
 ```
 
+### Times
+
+A `time.Time` keeps its instant through a column without a time zone (PostgreSQL's `timestamp`, MySQL's and MariaDB's `datetime`), whatever zone it is in: the connection writes it in UTC and reads it back as a UTC time. The `timezone` of a connection's configuration sets the server session's zone, which `now()` and PostgreSQL's `timestamptz` columns use; it does not change how a bound time is written. A `date` column takes the day of the time's own zone. SQLite stores times as text, in the zone the time is in.
+
 ## Retrieving results
 
 ```go

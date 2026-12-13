@@ -73,6 +73,28 @@ func TestSyncIgnoresTriesAndBackoff(t *testing.T) {
 	}
 }
 
+// A job that fails on the sync connection is not written to the
+// failed-job store, as with the source framework, where only the worker
+// command stores failed jobs: Failed runs, JobFailed is dispatched and the
+// error goes back to the caller.
+func TestSyncFailureIsNotStored(t *testing.T) {
+	f := &logFailer{}
+	m, d := newTestManager(t, WithFailer(f))
+	failed := record[JobFailed](d)
+	c, _ := m.Connection("sync")
+	before := failedCalls.Load()
+	_, err := c.Push(context.Background(), failingJob{"bad"}, "")
+	if err == nil || err.Error() != "bad" {
+		t.Fatalf("err = %v", err)
+	}
+	if failedCalls.Load() != before+1 || len(failed()) != 1 {
+		t.Errorf("Failed calls = %d, JobFailed = %d; want 1, 1", failedCalls.Load()-before, len(failed()))
+	}
+	if len(f.logs) != 0 {
+		t.Errorf("the failed-job store got %v", f.logs)
+	}
+}
+
 // A connection whose configuration has no retry_after gets 60 seconds,
 // the fallback of the source framework's connectors. The 90 of the
 // default configuration is a value of that configuration (see
