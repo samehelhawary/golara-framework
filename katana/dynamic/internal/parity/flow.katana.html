@@ -1,0 +1,50 @@
+{{-- Control flow, rendered both ways. --}}
+@props(users []User, n int, mode string = "list", note *string, tags []string)
+<section>
+@if(len(users) == 0)
+  <p>no users</p>
+@elseif(len(users) == 1)
+  <p>one user</p>
+@else
+  <p>{{ len(users) }} users</p>
+@endif
+@unless(mode == "list")
+  <p>mode {{ mode }}</p>
+@endunless
+@isset(note)
+  <p>note: {{ note }}</p>
+@endisset
+@empty(users)
+  <p>empty!</p>
+@endempty
+@switch(n)
+  @case(1)
+    <b>one</b>
+    @break
+  @case(2, 3)
+    <b>two or three</b>
+    @break
+  @default
+    <b>many</b>
+@endswitch
+<ol>
+@forelse(users as i => u)
+  <li>{{ i }}:{{ u.Name }}@if(u.Admin) (admin)@endif [{{ loop.Iteration }}/{{ loop.Count }}@if(loop.First)*@endif @if(loop.Last) last @endif r{{ loop.Remaining }} d{{ loop.Depth }}@if(loop.Even) even @endif]
+  @foreach(u.Roles as role)
+    @if(role == "skip") @continue @endif
+    @if(role == "stop") @break(2) @endif
+    <i>{{ loop.Parent.Iteration }}.{{ loop.Iteration }} {{ role }} d{{ loop.Depth }}</i>
+  @endforeach
+  </li>
+@empty
+  <li>nobody</li>
+@endforelse
+</ol>
+<p>@bool(n > 2), {!! "<em>raw</em>" !!}, {{ "<a href='x'>&</a>" }}, {{ n*2 + 1 }}, {{ 7 / 2 }}, {{ 1.5 }}, {{ "a" + mode }}</p>
+@for(i := 0; i < 3; i++){{ i }}@endfor
+@for(i := range 2)r{{ i }}@endfor
+@verbatim{{ not echoed }} @if(x)@endverbatim
+@{{ literal }} me@example.com @@if
+<input @checked(n > 1) @disabled(n > 100)> <span @class(["p-4", "font-bold" => n > 1, "hidden" => n == 0])></span> <i @style(["color: red", "display: none" => n == 0])></i>
+<script>var tags = @json(tags); var mode = @js(mode);</script>
+</section>
