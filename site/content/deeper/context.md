@@ -59,7 +59,7 @@ func handler(c *http.Ctx) error {
 }
 ```
 
-Never keep the `*http.Ctx` itself after the handler returns: it is reused for later requests. For work after the response, use `c.AfterResponse` or a [queued job](queues.md). `app.Defer(ctx, fn)` runs a function in the background on the application's bounded worker pool, with a context that keeps the values of `ctx` but is never cancelled; errors and panics are reported.
+Never keep the `*http.Ctx` itself after the handler returns: it is reused for later requests. For work after the response, use `c.AfterResponse` or a [queued job](queues.md). See [Concurrency](concurrency.md#background-work) for background work. `app.Defer(ctx, fn)` runs a function in the background on the application's bounded worker pool, with a context that keeps the values of `ctx` but is never cancelled; errors and panics are reported.
 
 ## The application from a context
 
