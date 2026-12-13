@@ -143,6 +143,10 @@ change the API.
 
 ### Added
 
+- `httptest.Response` gained `AssertOk` and `AssertJSONPath(path, want)`,
+  the names the `testing` package's response uses, so the same assertion
+  chain works on both. `AssertJSONPath` also takes a `func(v any) bool`.
+  `AssertOK` and `AssertJSON(path, want)` keep working.
 - `App.Translator()` and `App.Vite()`.
 - `http.FromContext(ctx)` returns the `*http.Ctx` a context is or derives
   from.
