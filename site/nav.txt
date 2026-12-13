@@ -41,6 +41,7 @@ basics/urls.md
 deeper/console.md
 deeper/events.md
 deeper/broadcasting.md
+deeper/websockets.md
 deeper/cache.md
 deeper/collections.md
 deeper/concurrency.md
