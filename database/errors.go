@@ -32,7 +32,12 @@ type QueryError struct {
 	SQL        string
 	Bindings   []any
 	Err        error
-	details    string
+	// Redacted is set when the connection's redact_bindings option is
+	// on (DB_REDACT_BINDINGS): the message shows the SQL with its
+	// placeholders, not the values, which may be secrets (a session id, a
+	// token), so they stay out of logs. Bindings still holds them.
+	Redacted bool
+	details  string
 }
 
 func (e *QueryError) Error() string {
@@ -43,7 +48,14 @@ func (e *QueryError) Unwrap() error { return e.Err }
 
 // RawSQL returns the query with its bindings substituted for the "?"
 // placeholders, unquoted, for messages.
-func (e *QueryError) RawSQL() string { return substituteBindings(e.SQL, e.Bindings) }
+//
+// With Redacted set it returns the SQL with its placeholders.
+func (e *QueryError) RawSQL() string {
+	if e.Redacted {
+		return e.SQL
+	}
+	return substituteBindings(e.SQL, e.Bindings)
+}
 
 // UniqueConstraintViolationError is the QueryError of an insert or update
 // that violated a unique index.
@@ -68,7 +80,8 @@ func (e *DeadlockError) Error() string { return e.Err.Error() }
 func (e *DeadlockError) Unwrap() error { return e.Err }
 
 func newQueryError(c *Connection, query string, bindings []any, err error) error {
-	qe := &QueryError{Connection: c.name, SQL: query, Bindings: bindings, Err: err, details: c.errorDetails()}
+	redact, _ := toBool(c.cfg.Options["redact_bindings"])
+	qe := &QueryError{Connection: c.name, SQL: query, Bindings: bindings, Err: err, Redacted: redact, details: c.errorDetails()}
 	if index, cols, ok := uniqueViolation(err); ok {
 		return &UniqueConstraintViolationError{QueryError: qe, Index: index, Columns: cols}
 	}

@@ -235,7 +235,9 @@ func answer(v any, r *Request) (*FakeResponse, bool, error) {
 		}
 		return ResponseOf(nil, x), true, nil
 	case error:
-		return FailedConnection(x.Error()), true, nil
+		// Keep the error itself, so errors.Is sees a stubbed
+		// context.DeadlineExceeded (a timeout) or a *net.OpError.
+		return &FakeResponse{status: -1, err: x}, true, nil
 	default:
 		return ResponseOf(x), true, nil
 	}

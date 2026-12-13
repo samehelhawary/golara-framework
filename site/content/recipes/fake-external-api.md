@@ -100,30 +100,28 @@ func usd(rate float64) map[string]any {
 }
 ```
 
-The fake records each request that got an answer, so the assertions can check the URL, the query and the headers the service sent. A request whose connection failed is not recorded: here the count is four, for five attempts.
+The fake records each request that got an answer, so the assertions can check the URL, the query and the headers the service sent. A request whose connection failed is not recorded, as in the source framework: here the count is four, for five attempts. Listen for `client.ConnectionFailed` events to count those.
 
 ## Timeouts
 
-A fake answers at once, so a timeout has to be provoked. A `client.StubFunc` that never answers waits until the request's own deadline ends it. Give the service a short timeout in the test so the three attempts take milliseconds:
+A fake answers at once, so a timeout is stubbed as an error: a fake rule whose value is an error fails the request with that error, wrapped in a `*client.ConnectionError`, and `context.DeadlineExceeded` is what a request that ran out of time fails with. The test takes no time, whatever the service's timeout:
 
 ```go group=api
 func TestRateTimesOut(t *testing.T) {
 	app := gtest.NewApp(t, bootstrap.App)
 	gtest.FakeSleep(app)
-	gtest.FakeHTTP(app, client.StubFunc(func(r *client.Request) (*client.FakeResponse, error) {
-		<-r.Raw().Context().Done() // never answers
-		return nil, r.Raw().Context().Err()
-	}))
-	rates := Rates{BaseURL: "https://rates.example.com", Timeout: 20 * time.Millisecond}
+	api := gtest.FakeHTTP(app, client.FakeMap{"rates.example.com/*": context.DeadlineExceeded})
+	rates := Rates{BaseURL: "https://rates.example.com"}
 
 	_, err := rates.Rate(app.Context(), "EUR", "USD")
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("want a timeout, got %v", err)
 	}
+	api.AssertNothingSent(t) // no attempt got an answer
 }
 ```
 
-The time-out is real time, not the fake clock: with the default of three seconds this test would take nine. To test only how the caller handles the failure, `client.FailedConnection()` fails at once, but its error is not a `context.DeadlineExceeded`.
+To check that the timeout itself is set, the stub can wait for the request's own deadline instead: a `client.StubFunc` that returns `r.Raw().Context().Err()` once `r.Raw().Context().Done()` is closed. That waits in real time, not on the fake clock, so give the service a timeout of a few milliseconds in such a test.
 
 ## Without the test application
 

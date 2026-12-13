@@ -149,6 +149,7 @@ func (r *Relation[P, R]) aggregateQuery(conn *database.Connection, p parentRef, 
 	if err != nil {
 		return nil, err
 	}
+	q.ctx = p.ctx
 	g := q.b.Grammar()
 	text, isExpr := columnText(g, column)
 	expr := text

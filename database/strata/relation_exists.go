@@ -39,6 +39,9 @@ func relationCountHash(increment bool) string {
 // the parent is itself the aliased side of a self-relation).
 type parentRef struct {
 	from, table string
+	// ctx is the parent query's context, for the context scopes of the
+	// related model.
+	ctx context.Context
 }
 
 // qualify returns the parent's column.
@@ -54,6 +57,9 @@ func (p parentRef) qualify(column string) string {
 type hasSpec struct {
 	op    string
 	count int
+	// ctx is the parent query's context, for the context scopes of the
+	// related model.
+	ctx context.Context
 	// fn constrains the related query: nil, a func(*Q[R]), a
 	// func(*query.Builder) or one of the internal constraint types
 	// (whereArgs, whereKeys, chain). With nested, it is the constraint of
@@ -200,6 +206,7 @@ func belongsToExistence[R any](meta *Meta[R], conn *database.Connection, from, f
 // applies the constraint (or the nested check) as a scope, so its wheres
 // are grouped (the source's has and callScope).
 func finishHas[R any](q *Q[R], s hasSpec) (*query.Builder, error) {
+	q.ctx = s.ctx
 	if !canUseExists(s.op, s.count) {
 		q.b.Select(query.Raw("count(*)"))
 		q.b.SetBindings(nil, query.BindingSelect)

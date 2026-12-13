@@ -436,3 +436,25 @@ func TestBindingString(t *testing.T) {
 type valuer struct{ err error }
 
 func (v valuer) Value() (driver.Value, error) { return "v", v.err }
+
+// With redact_bindings on, a query error's message shows the placeholders,
+// not the values; the error still carries them.
+func TestQueryErrorRedactsBindings(t *testing.T) {
+	cfg, err := ParseConnectionConfig("sqlite", map[string]any{"driver": "sqlite", "database": ":memory:", "redact_bindings": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Open(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Disconnect() })
+	_, err = c.Select(context.Background(), "select * from sessions where id = ?", "s3cret-session")
+	var qe *QueryError
+	if !errors.As(err, &qe) || !qe.Redacted || len(qe.Bindings) != 1 {
+		t.Fatalf("err = %#v", err)
+	}
+	if strings.Contains(err.Error(), "s3cret") || !strings.Contains(err.Error(), "SQL: select * from sessions where id = ?)") {
+		t.Fatalf("message = %s", err)
+	}
+}

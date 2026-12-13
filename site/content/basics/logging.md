@@ -37,7 +37,21 @@ stack.Info("deployed")
 
 ## Configuration
 
-Without a `logging` section, everything is written as text to stderr. A typical configuration:
+The application builds a `logging` section from the environment, like the source framework's `config/logging.php`. By default everything is written as text to stderr; these variables change that:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LOG_CHANNEL` | `stderr` | The default channel: `stderr`, `stdout`, `single`, `daily`, `stack`, `slack`, `papertrail`, `syslog`, `errorlog` or `null` |
+| `LOG_STACK` | `single` | The channels of the `stack` channel, separated by commas |
+| `LOG_LEVEL` | `debug` | The lowest level written |
+| `LOG_FORMAT` | `text` | `text` or `json` |
+| `LOG_DAILY_DAYS` | `14` | How many daily files to keep |
+| `LOG_SLACK_WEBHOOK_URL`, `LOG_SLACK_USERNAME`, `LOG_SLACK_EMOJI` | | The `slack` channel |
+| `PAPERTRAIL_URL`, `PAPERTRAIL_PORT` | | The `papertrail` channel |
+
+The `single` and `daily` channels write `storage/logs/golara.log` (`golara-2026-12-13.log` for `daily`). Unlike the source framework, the default is `stderr`, not a `stack` over a file: a supervisor or a container runtime collects standard error.
+
+For channels of your own, set the whole section in configuration; it replaces the one built from the environment:
 
 ```go
 func Logging(r *config.Repository) error {

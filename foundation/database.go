@@ -30,6 +30,8 @@ func defaultDatabaseConfig(e *env.Env, a *App) map[string]any {
 			"charset":   e.String("DB_CHARSET", charset),
 			"collation": e.String("DB_COLLATION", collation),
 			"prefix":    "",
+			// Keep binding values out of query error messages (and logs).
+			"redact_bindings": e.Bool("DB_REDACT_BINDINGS", false),
 		}
 	}
 	mysql := server("mysql", "3306", "utf8mb4", "utf8mb4_unicode_ci")
@@ -65,6 +67,7 @@ func defaultDatabaseConfig(e *env.Env, a *App) map[string]any {
 				"journal_mode":            nil,
 				"synchronous":             nil,
 				"transaction_mode":        "DEFERRED",
+				"redact_bindings":         e.Bool("DB_REDACT_BINDINGS", false),
 			},
 			"mysql":   mysql,
 			"mariadb": mariadb,

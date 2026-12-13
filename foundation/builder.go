@@ -337,6 +337,7 @@ func (b *Builder) loadConfiguration(_ context.Context, a *App) error {
 		"filesystems": defaultFilesystemsConfig(e, a),
 		"images":      defaultImagesConfig(e),
 		"mail":        defaultMailConfig(e),
+		"logging":     defaultLoggingConfig(e, a),
 
 		"broadcasting": defaultBroadcastingConfig(e),
 		// The source framework's config/session.php defaults, except the

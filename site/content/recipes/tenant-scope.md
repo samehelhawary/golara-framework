@@ -2,7 +2,7 @@
 
 Use this when several customers share one database and each row belongs to one of them: a `team_id` column on projects, invoices and the rest. Every query a customer's request runs must see only its own rows, and every row it creates must get its team. [Scopes](../strata/scopes.md#global-scopes) explains global scopes; this page builds a tenant scope from them.
 
-A scope registered with `strata.AddGlobalScope` is shared by every query of the model in the process, and receives the query but not its context, so it cannot read the current request's tenant. Instead, a helper that has the context adds the scope to each query with `WithGlobalScope`. The scope then behaves like a global one: it is named, its conditions are grouped, and it is applied when the query runs.
+The tenant belongs to the request, so the scope must read it from the context the query runs with. `strata.AddGlobalScopeContext` registers such a scope: it is called with that context each time a query of the model runs.
 
 ## Put the tenant in the context
 
@@ -34,13 +34,14 @@ Put it after `auth` on the tenant's routes: register them in a group with `routi
 
 ## Scope the queries
 
-`TenantQuery` starts a query for any model with a `team_id` column. Without a tenant in the context, it matches no row, so a route that forgot the middleware shows nothing rather than everything:
+`ScopeToTenant` registers the scope for any model with a `team_id` column. Without a tenant in the context it matches no row, so a route that forgot the middleware, or a job that forgot to set the tenant, shows nothing rather than everything:
 
 ```go group=tenant
-// TenantQuery starts a query for T limited to the current tenant's rows.
-func TenantQuery[T any](ctx context.Context) *strata.Q[T] {
-	teamID, ok := TenantID(ctx)
-	return strata.Query[T](ctx).WithGlobalScope("tenant", func(q *strata.Q[T]) {
+// ScopeToTenant limits every query of T to the current tenant's rows.
+// Without a tenant in the context, the queries match no row.
+func ScopeToTenant[T any]() {
+	strata.AddGlobalScopeContext[T]("tenant", func(ctx context.Context, q *strata.Q[T]) {
+		teamID, ok := TenantID(ctx)
 		if !ok {
 			q.Builder().WhereRaw("1 = 0")
 			return
@@ -48,9 +49,26 @@ func TenantQuery[T any](ctx context.Context) *strata.Q[T] {
 		q.Where(q.QualifyColumn("team_id"), teamID)
 	})
 }
+```
 
+Register it at boot for each tenant model, in a provider's `Boot` method:
+
+```go group=tenant
+type AppServiceProvider struct{}
+
+func (AppServiceProvider) Register(ctx context.Context, app *foundation.App) error { return nil }
+
+func (AppServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
+	ScopeToTenant[*Project]()
+	return nil
+}
+```
+
+The handlers are ordinary queries. The scope reads the tenant from the context passed to `Get` and `FindOrFail`, the request's:
+
+```go group=tenant
 func projectIndex(c *http.Ctx) error {
-	projects, err := TenantQuery[*Project](c).OrderBy(ProjectColName).Get(c)
+	projects, err := strata.Query[*Project](c).OrderBy(ProjectColName).Get(c)
 	if err != nil {
 		return err
 	}
@@ -58,7 +76,7 @@ func projectIndex(c *http.Ctx) error {
 }
 
 func projectShow(c *http.Ctx) error {
-	project, err := TenantQuery[*Project](c).FindOrFail(c, c.Param("project"))
+	project, err := strata.Query[*Project](c).FindOrFail(c, c.Param("project"))
 	if err != nil {
 		return err
 	}
@@ -66,9 +84,9 @@ func projectShow(c *http.Ctx) error {
 }
 ```
 
-Another team's project answers 404, as a missing one does. Because the scope's conditions are grouped, an `OrWhere` in the query cannot widen it: `TenantQuery[*Project](ctx).Where("name", "x").OrWhere("name", "y")` runs `where ("name" = ? or "name" = ?) and "projects"."team_id" = ?`.
+Another team's project answers 404, as a missing one does. Because the scope's conditions are grouped, an `OrWhere` in the query cannot widen it: `strata.Query[*Project](ctx).Where("name", "x").OrWhere("name", "y")` runs `where ("name" = ? or "name" = ?) and "projects"."team_id" = ?`. Relation queries, eager loads, `WhereHas` and `WithCount` of projects have the scope too. Route model binding (`routebind`) looks a model up with the request's context as well, so it is scoped when the tenant middleware runs before the `bindings` middleware.
 
-The scope is only on queries started by `TenantQuery`. `strata.Query[*Project]` and relation queries do not have it, so make `TenantQuery` the one way tenant code reads tenant models.
+Saving a model you loaded updates it by its key, without the scope, as in the source framework: the scope decides which rows a query finds, not which models can be saved.
 
 ## Set the tenant on create
 
@@ -108,7 +126,7 @@ func projectStore(c *http.Ctx) error {
 
 ## Bypass the scope in admin code
 
-Code that works across tenants, such as an admin page, a report or a console command, starts from `strata.Query[*Project](ctx)`, which has no tenant scope. A query built from `TenantQuery`, for example by a shared function that adds filters, drops the scope by name with `WithoutGlobalScopes("tenant")`.
+Code that works across tenants, such as an admin page, a report or a console command, removes the scope by name: `strata.Query[*Project](ctx).WithoutGlobalScopes("tenant")`. Code that works for one tenant outside a request, such as a queued job, sets it with `WithTenant(ctx, teamID)` first.
 
 ## Testing it
 
@@ -134,7 +152,7 @@ func TestProjectsAreScopedToTheTeam(t *testing.T) {
 	app.PostJSON("/projects", map[string]any{"name": "Cassini"}).AssertCreated()
 	app.AssertDatabaseHas("projects", map[string]any{"name": "Cassini", "team_id": 1})
 
-	if n, err := TenantQuery[*Project](ctx).Count(ctx); err != nil || n != 0 {
+	if n, err := strata.Query[*Project](ctx).Count(ctx); err != nil || n != 0 {
 		t.Fatalf("without a tenant: %d projects, %v", n, err)
 	}
 	if err := strata.Save(ctx, &Project{Name: "Orphan"}); !errors.Is(err, ErrNoTenant) {
@@ -147,7 +165,7 @@ The test's own context has no tenant, so it creates the fixtures with explicit t
 
 ## Related
 
-- [Scopes](../strata/scopes.md): global scopes, `WithoutGlobalScopes` and local scopes.
+- [Scopes](../strata/scopes.md#global-scopes-that-read-the-context): global scopes, `WithoutGlobalScopes` and local scopes.
 - [Model events](../strata/events.md): `Creating` and the other hooks.
 - [Context](../deeper/context.md#contextual-data): `ctxdata` and logging.
 
