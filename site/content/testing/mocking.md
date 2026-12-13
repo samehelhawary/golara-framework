@@ -30,7 +30,7 @@ To fake only some events, call `events.Fake(t, dispatcher, events.FakeOnly(...))
 
 ## Queues and the bus
 
-`gtest.FakeQueue(app)` and `gtest.FakeBus(app)`; `queue.AssertPushed`, `AssertPushedOn`, `AssertNotPushed`.
+`gtest.FakeQueue(app)` and `gtest.FakeBus(app)`; `queue.AssertPushed`, `AssertPushedOn`, `AssertNotPushed`. [Jobs](../deeper/jobs.md#testing) lists the bus assertions, including those for chains and batches.
 
 ## Storage
 
@@ -38,7 +38,11 @@ To fake only some events, call `events.Fake(t, dispatcher, events.FakeOnly(...))
 
 ## Mail
 
-`gtest.FakeMail(app)` records mail instead of sending it. `mail.Sent[T](fake)` returns the sent mailables of type `T` and `mail.Queued[T](fake)` the queued ones; both take an optional predicate to narrow the result.
+`gtest.FakeMail(app)` records mail instead of sending it; see [Mail](../deeper/mail.md#testing). `mail.Sent[T](fake)` returns the sent mailables of type `T` and `mail.Queued[T](fake)` the queued ones; both take an optional predicate to narrow the result.
+
+## Notifications
+
+`gtest.FakeNotifications(app)` records notifications instead of sending them; see [Notifications](../deeper/notifications.md#testing).
 
 ## Others
 

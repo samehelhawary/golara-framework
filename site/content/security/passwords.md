@@ -115,7 +115,7 @@ After the link is sent the broker dispatches the `auth.PasswordResetLinkSent` ev
 
 ### The mail
 
-The application sends the link with the `notifications.ResetPassword` notification (package `auth/notifications`), over the mail channel, to `EmailForPasswordReset()`. The user model does not need to route mail notifications itself. The mail has the subject "Reset your password", a "Reset Password" button and a line with the lifetime of the link; its texts go through the translator.
+The application sends the link with the `notifications.ResetPassword` [notification](../deeper/notifications.md) (package `auth/notifications`), over the mail channel, to `EmailForPasswordReset()`. The user model does not need to route mail notifications itself. The mail has the subject "Reset your password", a "Reset Password" button and a line with the lifetime of the link; its texts go through the translator.
 
 The button links to the route named `password.reset`, with the token as its `token` parameter and the address in the query: `/reset-password/{token}?email=ann@example.com`. Your routes must define a route with that name (see [Routes](#routes)), unless you replace the link.
 

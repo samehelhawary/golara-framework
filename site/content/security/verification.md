@@ -118,7 +118,7 @@ The listener is `auth.SendEmailVerificationNotification`; the application regist
 
 ### The mail
 
-The notice is the `notifications.VerifyEmail` notification (package `auth/notifications`), sent over the mail channel to `EmailForVerification()`. The user model does not need to route mail notifications itself. The mail has the subject "Verify your email address" and a "Verify Email Address" button; its texts go through the translator.
+The notice is the `notifications.VerifyEmail` [notification](../deeper/notifications.md) (package `auth/notifications`), sent over the mail channel to `EmailForVerification()`. The user model does not need to route mail notifications itself. The mail has the subject "Verify your email address" and a "Verify Email Address" button; its texts go through the translator.
 
 Replace the link or the mail at boot, in a provider. Passing `nil` restores the default.
 

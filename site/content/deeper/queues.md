@@ -28,7 +28,7 @@ func (ProcessPodcast) Options() queue.Options {
 }
 ```
 
-`queue.Register` names the job so that the worker can decode it: there is no class name to instantiate by reflection.
+`queue.Register` names the job so that the worker can decode it: there is no class name to instantiate by reflection. See [Jobs](jobs.md) for dispatch options, chains, batches and job middleware.
 
 ## Dispatching
 

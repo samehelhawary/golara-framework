@@ -34,6 +34,9 @@ deeper/context.md
 deeper/filesystem.md
 deeper/helpers.md
 deeper/http-client.md
+deeper/jobs.md
+deeper/mail.md
+deeper/notifications.md
 deeper/processes.md
 deeper/queues.md
 deeper/rate-limiting.md
