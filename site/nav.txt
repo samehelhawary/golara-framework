@@ -56,12 +56,17 @@ security/hashing.md
 database/queries.md
 database/pagination.md
 database/migrations.md
+database/seeding.md
 database/redis.md
 ## Strata ORM
 strata/models.md
 strata/relationships.md
+strata/scopes.md
+strata/events.md
+strata/factories.md
 strata/casts.md
 strata/serialization.md
+strata/resources.md
 ## Testing
 testing/getting-started.md
 testing/http.md

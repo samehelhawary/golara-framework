@@ -4,7 +4,7 @@ Strata is Golara's ORM, the port of the source framework's Eloquent. A model is 
 
 ## Defining models
 
-`golara make:model Post -mfs` creates a model with a migration, a factory and a seeder.
+`golara make:model Post -mfs` creates a model with a migration, a [factory](factories.md) and a [seeder](../database/seeding.md).
 
 ```go gen=models group=models
 //golara:model
@@ -115,7 +115,7 @@ func writes(ctx context.Context) error {
 }
 ```
 
-`strata.Create[*Post](ctx, attrs)` fills and saves in one call. `strata.Query[*Post](ctx).Where(...).Update(ctx, values)` and `.Delete(ctx)` change many rows at once.
+`strata.Query[*Post](ctx).Create(ctx, attrs)` fills and saves in one call; `strata.Create(ctx, post)` inserts a model you built yourself. `strata.Query[*Post](ctx).Where(...).Update(ctx, values)` and `.Delete(ctx)` change many rows at once.
 
 ## Relationships
 
@@ -146,4 +146,4 @@ Relation kinds: `belongsTo` and `hasOne` (`*Related` fields), `hasMany` and `bel
 
 ## Events
 
-Models fire `creating`, `created`, `updating`, `updated`, `saving`, `saved`, `deleting` and `deleted` events. Register callbacks with `strata.On` or an observer type with `strata.Observe`; `golara make:observer` creates one.
+Models fire `creating`, `created`, `updating`, `updated`, `saving`, `saved`, `deleting` and `deleted` events. Register callbacks with `strata.On` or an observer type with `strata.Observe` ([Model events](events.md) has the full list and the details); `golara make:observer` creates one.

@@ -29,4 +29,4 @@ func show(c *http.Ctx) error {
 - `format:"2006-01-02"` on a time field, or `dateformat=` in the directive, sets the date layout.
 - `nojson` skips the generated method, to write your own.
 
-For API responses with a different shape, use [resources](../basics/responses.md#strings-json-and-other-bodies) (`http/resource`) or a plain struct.
+For API responses with a different shape, use [resources](resources.md) (`http/resource`) or a plain struct.

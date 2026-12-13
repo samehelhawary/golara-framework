@@ -97,7 +97,7 @@ A typed event is seen by named listeners under the name returned by its `EventNa
 
 ## Model events
 
-Strata models fire events when they are created, updated, deleted and so on; see [Models](../strata/models.md#events).
+Strata models fire events when they are created, updated, deleted and so on; see [Model events](../strata/events.md).
 
 ## Testing
 

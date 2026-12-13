@@ -14,7 +14,7 @@ func TestHomePage(t *testing.T) {
 
 `gtest.NewApp(t, build, options...)` boots the application that `build` configures and shuts it down when the test ends. Options:
 
-- `gtest.RefreshDatabase()`: migrate once, and run each test in a rolled-back transaction (also `DatabaseMigrations`, `DatabaseTransactions`, `DatabaseTruncation`, with `gtest.Seed(...)`);
+- `gtest.RefreshDatabase()`: migrate once, and run each test in a rolled-back transaction (also `DatabaseMigrations`, `DatabaseTransactions`, `DatabaseTruncation`, with `gtest.Seed(...)`, see [Seeding](../database/seeding.md#testing));
 - `gtest.Config(key, value)`, `gtest.Environment(name)`;
 - `gtest.Swap(value)`: replace a container service;
 - `gtest.At(time)`: start with a frozen clock.
