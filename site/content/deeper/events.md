@@ -43,7 +43,7 @@ func (EventServiceProvider) Boot(ctx context.Context, app *foundation.App) error
 
 ### Event discovery
 
-Instead of registering by hand, run `golara gen events` in the listeners package. It finds every exported type with a `Handle(ctx context.Context, e E) error` method and writes `zz_events.go` with a `RegisterListeners(d *events.Dispatcher)` function; call it from `Boot`. This is the source framework's event discovery, done at build time instead of on each boot.
+Instead of registering by hand, run `golara gen events` from the application root (it reads `app/listeners`; pass another directory as an argument). It finds every exported type with a `Handle(ctx context.Context, e E) error` method and writes `zz_events.go` with a `RegisterListeners(d *events.Dispatcher)` function; call it from `Boot`. This is the source framework's event discovery, done at build time instead of on each boot.
 
 ## Dispatching events
 

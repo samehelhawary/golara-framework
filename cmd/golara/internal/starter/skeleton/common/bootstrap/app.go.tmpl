@@ -7,8 +7,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/samehelhawary/golara-framework/foundation"
-	"github.com/samehelhawary/golara-framework/routing"
+[[ if not .Web ]]	"github.com/samehelhawary/golara-framework/errors"
+[[ end ]]	"github.com/samehelhawary/golara-framework/foundation"
+[[ if not .Web ]]	"github.com/samehelhawary/golara-framework/http"
+[[ end ]]	"github.com/samehelhawary/golara-framework/routing"
 	"github.com/samehelhawary/golara-framework/schedule"
 
 	"[[ .Module ]]/config"
@@ -40,6 +42,13 @@ func App() *foundation.Builder {
 		WithMiddleware(func(m *foundation.Middleware) {
 			//
 		}).
+[[- if not .Web ]]
+		WithExceptions(func(h *errors.Handler) {
+			// An API answers every error as JSON, whatever the request's
+			// Accept header says.
+			http.ShouldRenderJSONWhen(h, func(*http.Ctx, error) bool { return true })
+		}).
+[[- end ]]
 		WithCommands(routes.Commands()...).
 		WithSchedule(func(s *schedule.Schedule) {
 			routes.Schedule(s)

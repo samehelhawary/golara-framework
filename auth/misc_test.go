@@ -130,3 +130,19 @@ func TestEmailVerification(t *testing.T) {
 		t.Error("VerifyEmail without manager")
 	}
 }
+
+// A context derived from the request's Ctx (the one views render with)
+// leads back to the request even before any guard was used, so @auth,
+// @guest and @can see the user on pages without auth middleware.
+func TestRequestFromDerivedContext(t *testing.T) {
+	c := httpKit.Acquire(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
+	defer httpKit.Release(c)
+	type key struct{}
+	m := auth.NewManager(auth.Config{})
+	if got, ok := m.RequestFrom(context.WithValue(c, key{}, 1)); !ok || got != c {
+		t.Errorf("RequestFrom(derived) = %v, %v", got, ok)
+	}
+	if _, ok := m.RequestFrom(context.Background()); ok {
+		t.Error("RequestFrom should not find a request in a plain context")
+	}
+}

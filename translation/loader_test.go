@@ -1,9 +1,11 @@
 package translation
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"os"
 	"reflect"
 	"testing"
 	"testing/fstest"
@@ -264,5 +266,20 @@ func BenchmarkChoice(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		_ = tr.Choice(ctx, "m.apples", 7, nil)
+	}
+}
+
+// A key that is not a valid file name on every system (a colon, on
+// Windows) is a missing line, not a load error.
+func TestKeyThatIsNotAFileNameIsNotALoadError(t *testing.T) {
+	var loadErrs []error
+	tr := MustNew(NewFileLoader(DefaultLang(), os.DirFS(t.TempDir())), "en",
+		WithLoadErrorHandler(func(err error) { loadErrs = append(loadErrs, err) }))
+	const key = "(and :count more errors)"
+	if got := tr.Get(context.Background(), key, Args{"count": 2}); got != "(and 2 more errors)" {
+		t.Errorf("Get = %q", got)
+	}
+	if len(loadErrs) != 0 {
+		t.Errorf("load errors: %v", loadErrs)
 	}
 }

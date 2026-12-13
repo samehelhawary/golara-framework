@@ -40,6 +40,26 @@ change the API.
 - `gtest.DatabaseTruncation` migrates an in-memory SQLite database for
   every test. Before, only the first test application of the process was
   migrated and later ones failed with "no such table".
+- A request that fails authentication is answered as JSON when the
+  application's `ShouldRenderJSONWhen` callback says so, like every other
+  error. Before, only the `Accept` header counted, so an API request
+  without it was redirected to a `login` route (a 500 when there is none).
+- A new `--api` application renders every error as JSON, whatever the
+  `Accept` header: its `bootstrap/app.go` sets `ShouldRenderJSONWhen`.
+  Before, a request without `Accept: application/json` got HTML errors.
+- A translation key that is not a valid file name (a colon, on Windows)
+  is a missing line, not a load error.
+- `queue:failed` no longer prints a stray `</>` after the job id.
+- Form method spoofing works: a `POST` form with a `_method` field of
+  `PUT`, `PATCH` or `DELETE` (the `@method` directive), or an
+  `X-HTTP-Method-Override` header, reaches that route when no `POST`
+  route matches the path. It was documented but never implemented, so
+  such forms answered 405 in a browser; the starter's profile forms were
+  among them.
+- `@can`, `@cannot` and `@canany` see the signed-in user in views
+  rendered from a handler. Before, they always denied.
+- `@auth` and `@guest` are right on pages without auth middleware.
+  Before, a signed-in user was shown as a guest there.
 - Stale package comments in `bus`, `mail`, `notify`, `queue`, `redis`, `session`, `database/schema`,
   `auth` and `foundation/maintenance`.
 
@@ -61,6 +81,9 @@ change the API.
   Registration and Starter sections.
 - Rewritten in depth: queues, migrations, authorization, serialization,
   CSRF and the whole testing section, with a new database testing guide.
+- Three new tutorials, each built and run end to end: a JSON API,
+  authentication and roles, and background work. The blog tutorial's test
+  listing is corrected (it did not compile).
 
 ## v1.0.0 (2026-12-13)
 

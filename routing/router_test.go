@@ -672,3 +672,41 @@ func TestServeIsSafeConcurrently(t *testing.T) {
 
 var _ stdhttp.Handler = (*Router)(nil)
 var _ http.RouteInfo = (*Route)(nil)
+
+// An HTML form reaches PUT, PATCH and DELETE routes with a _method field
+// or the X-HTTP-Method-Override header on a POST request.
+func TestMethodSpoofing(t *testing.T) {
+	r := New()
+	seen := func(c *http.Ctx) error { return c.String(200, c.Method()+" "+c.InputString("name")) }
+	r.Patch("/profile", seen)
+	r.Delete("/profile", seen)
+	r.Get("/profile", seen)
+
+	post := func(body, contentType string, header ...string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("POST", "/profile", strings.NewReader(body))
+		if contentType != "" {
+			req.Header.Set("Content-Type", contentType)
+		}
+		if len(header) > 0 {
+			req.Header.Set("X-HTTP-Method-Override", header[0])
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+	const form = "application/x-www-form-urlencoded"
+	if w := post("_method=patch&name=Ann", form); w.Code != 200 || w.Body.String() != "PATCH Ann" {
+		t.Errorf("form _method: %d %q", w.Code, w.Body.String())
+	}
+	if w := post("", "", "DELETE"); w.Code != 200 || w.Body.String() != "DELETE " {
+		t.Errorf("header override: %d %q", w.Code, w.Body.String())
+	}
+	// Only PUT, PATCH and DELETE: a POST cannot become a GET.
+	if w := post("_method=GET", form); w.Code != 405 {
+		t.Errorf("_method=GET: status %d, want 405", w.Code)
+	}
+	// A JSON body is not a form.
+	if w := post(`{"_method":"DELETE"}`, "application/json"); w.Code != 405 {
+		t.Errorf("JSON _method: status %d, want 405", w.Code)
+	}
+}

@@ -4,8 +4,13 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/samehelhawary/golara-framework/auth"
+	"github.com/samehelhawary/golara-framework/errors"
+	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/routing"
 	"github.com/samehelhawary/golara-framework/translation"
 	"github.com/samehelhawary/golara-framework/vite"
 )
@@ -68,5 +73,21 @@ func TestViteIsWired(t *testing.T) {
 	cfg := v.Config()
 	if cfg.PublicPath != app.PublicPath() || cfg.AssetURL != "https://cdn.example.com" || !cfg.NoHotFile {
 		t.Errorf("config = %+v", cfg)
+	}
+}
+
+// With ShouldRenderJSONWhen, a request that fails authentication gets a
+// JSON 401 even without an Accept header, not a redirect to a login route.
+func TestUnauthenticatedHonoursShouldRenderJSONWhen(t *testing.T) {
+	app := mustCreate(t, Configure(UseBasePath(t.TempDir())).WithEnvLookup(noEnv).
+		WithRouting(func(r *routing.Router) {
+			r.Get("/api/me", func(*http.Ctx) error { return &auth.AuthenticationError{} })
+		}).
+		WithExceptions(func(h *errors.Handler) {
+			http.ShouldRenderJSONWhen(h, func(*http.Ctx, error) bool { return true })
+		}))
+	w := do(app, "GET", "/api/me")
+	if w.Code != 401 || !strings.Contains(w.Header().Get("Content-Type"), "application/json") {
+		t.Errorf("status = %d, content type = %q, body = %s", w.Code, w.Header().Get("Content-Type"), w.Body.String())
 	}
 }

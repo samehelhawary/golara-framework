@@ -53,7 +53,7 @@ r.Any("/webhook", webhook)
 
 A `GET` route also answers `HEAD`. A path that only matches other methods answers 405 with an `Allow` header. Trailing slashes are ignored.
 
-HTML forms can only send `GET` and `POST`. For `PUT`, `PATCH` and `DELETE`, send `POST` with a `_method` field: the Katana directive `@method("DELETE")` writes it.
+HTML forms can only send `GET` and `POST`. For `PUT`, `PATCH` and `DELETE`, send `POST` with a `_method` field: the Katana directive `@method("DELETE")` writes it. An `X-HTTP-Method-Override` header does the same. Only these three methods can be set this way, and only when no `POST` route is registered for the same path: a `POST` route always handles a `POST` request.
 
 ## Redirect routes
 
