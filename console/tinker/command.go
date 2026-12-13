@@ -2,8 +2,6 @@ package tinker
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 
 	"github.com/samehelhawary/golara-framework/cache"
 	"github.com/samehelhawary/golara-framework/config"
@@ -115,25 +113,11 @@ func (c *command) Handle(ctx context.Context, io *console.IO) error {
 	cfg := loopConfig{interactive: tty}
 	if tty {
 		s.banner()
-		if f := openHistory(c.app.StoragePath("framework", "tinker_history")); f != nil {
-			defer func() { _ = f.Close() }()
-			cfg.history = f
-		}
+		cfg.history = loadHistory(c.app.StoragePath("framework", "tinker_history"))
+		cfg.readLine = editorLines(stdin, io.Output().Writer(), cfg.history, s.completions)
 	}
 	if failed := s.run(ctx, stdin, cfg); failed > 0 && !tty {
 		return console.Exit(1)
 	}
 	return nil
-}
-
-// openHistory opens the history file for appending, or returns nil.
-func openHistory(path string) *os.File {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
-		return nil
-	}
-	return f
 }

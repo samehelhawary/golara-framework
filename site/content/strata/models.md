@@ -92,6 +92,22 @@ They are values rather than methods to keep build times low: Go compiles every m
 
 Returning the error of `FindOrFail` from a handler answers 404, as the source framework's `ModelNotFoundException` does. To read which model and keys were missing, use `errors.As` with a `*strata.NotFoundError`. Large results are processed with `Chunk(ctx, 100, fn)`, or iterated with `Lazy(ctx)` and `Cursor(ctx)`, which yield `(model, error)` pairs.
 
+### Models by name
+
+Tools that only have a model's name, such as the [interactive console](../deeper/tinker.md), look it up with `strata.ModelByName`: the Go type name or the morph alias. `strata.Models()` lists the names. The `ModelInfo` it returns reads the models in their [serialized](serialization.md) form, as JSON, through the model's normal query, so global scopes apply:
+
+```go group=models
+func activeCount(ctx context.Context, name string) (int64, error) {
+	info, err := strata.ModelByName(name) // strata.ErrNotModel, strata.ErrAmbiguousModel
+	if err != nil {
+		return 0, err
+	}
+	return info.Count(ctx, map[string]any{"active": true})
+}
+```
+
+`Find(ctx, key)` returns one model and `Rows(ctx, where, limit)` a JSON array. Where the type is known, use `strata.Query`: it returns typed models.
+
 ## Inserting, updating and deleting
 
 ```go group=models

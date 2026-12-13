@@ -271,10 +271,20 @@ func (s *session) table(fn string, args []any) (*query.Builder, []any, error) {
 
 // where adds the conditions of a map to b.
 func where(b *query.Builder, v any) (*query.Builder, error) {
+	conds, err := conditions(v)
+	if err != nil || len(conds) == 0 {
+		return b, err
+	}
+	return b.Where(conds), nil
+}
+
+// conditions returns the column => value conditions of a where map; nil
+// is no conditions.
+func conditions(v any) (map[string]any, error) {
 	conds := map[string]any{}
 	switch m := v.(type) {
 	case nil:
-		return b, nil
+		return nil, nil
 	case row:
 		for k, val := range m.vals {
 			conds[k] = val
@@ -288,10 +298,7 @@ func where(b *query.Builder, v any) (*query.Builder, error) {
 			return nil
 		})
 	}
-	if len(conds) == 0 {
-		return b, nil
-	}
-	return b.Where(conds), nil
+	return conds, nil
 }
 
 func isMap(v any) bool {
