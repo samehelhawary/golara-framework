@@ -310,7 +310,18 @@ func (m *Manager) Transport(cfg map[string]any) (Transport, error) {
 		}
 		return NewRoundRobinTransport(ts, retry), nil
 	}
-	return nil, fmt.Errorf("%w: %q", ErrUnknownTransport, name)
+	return nil, fmt.Errorf("%w: %q%s", ErrUnknownTransport, name, contribHint(name))
+}
+
+// contribHint says where a transport that is not built in comes from.
+func contribHint(name string) string {
+	switch name {
+	case "mailgun", "postmark", "resend", "cloudflare":
+		return " (register it with contrib/mailproviders: mailproviders.Register)"
+	case "ses", "ses-v2":
+		return " (register it with contrib/aws/ses: ses.Register)"
+	}
+	return ""
 }
 
 func (m *Manager) smtp(cfg map[string]any) (Transport, error) {

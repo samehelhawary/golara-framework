@@ -45,7 +45,7 @@ func (u *User) EmailForPasswordReset() string { return u.Email }
 var _ passwords.CanResetPassword = (*User)(nil)
 ```
 
-The model must implement the interface itself. A model that leaves `auth.Authenticatable` to the provider's wrapper (see [Authentication](authentication.md)) cannot be reset: the broker returns `passwords.ErrCannotReset`.
+A model that leaves `auth.Authenticatable` to the provider's wrapper (see [Authentication](authentication.md)) can be reset too: the wrapper sends the link to the model's `email` column, or to the model's own `EmailForPasswordReset()` when it declares one. In the reset callback, `authprovider.ModelOf[*User](user)` returns the model behind the wrapper.
 
 ## Token storage
 
