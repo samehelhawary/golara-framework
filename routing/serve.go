@@ -148,7 +148,7 @@ func (r *Router) compileRoute(rt *Route) error {
 	rt.gathered = names
 	rt.urlNames, rt.urlOptional = templateNames(rt.domain, rt.uri)
 	rt.urlReady = true
-	rt.chain = compose(mws, rt.handler)
+	rt.chain = compose(mws, r.routeHandler(rt))
 	rt.defaultList = rt.defaultList[:0]
 	for _, k := range slices.Sorted(maps.Keys(rt.defaults)) {
 		rt.defaultList = append(rt.defaultList, http.Param{Key: k, Value: rt.defaults[k]})

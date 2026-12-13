@@ -121,8 +121,15 @@ func TestDebugPageChainAndNoStack(t *testing.T) {
 			t.Errorf("debug page missing %q", want)
 		}
 	}
-	if strings.Contains(body, "<details") || strings.Contains(body, "href=\"vscode") {
-		t.Error("no frames expected")
+	stack, returned, _ := strings.Cut(body, `<section id="returned">`)
+	if strings.Contains(stack, "<details") || strings.Contains(body, "href=\"vscode") {
+		t.Error("no frames expected in the Stack section")
+	}
+	// Without the router's record, the renderer records where it received
+	// the error.
+	if !strings.Contains(returned, "Returned to the framework at") || !strings.Contains(returned, "reached the error renderer") ||
+		!strings.Contains(returned, "http.renderDebug") || strings.Contains(returned, "http.RenderError<") {
+		t.Error("the renderer's stack should start at RenderError's caller")
 	}
 	if strings.Contains(body, "Hello") {
 		t.Error("an unparsed body must not be read")
@@ -179,5 +186,37 @@ func TestMaskedURL(t *testing.T) {
 	u, _ := url.Parse("/a?b=1")
 	if maskedURL(u) != "/a?b=1" {
 		t.Error("plain URL changed")
+	}
+}
+
+func TestDebugPageReturnedSection(t *testing.T) {
+	// A panic's own stack says where it happened: no returned section.
+	if body := renderDebug(t, recoveredPanic(), RenderOptions{}, nil); strings.Contains(body, `<section id="returned">`) {
+		t.Error("a panic should not get a returned section")
+	}
+	// An error with its own stack gets no renderer's stack either.
+	if body := renderDebug(t, errors.WithStack(stderrors.New("x")), RenderOptions{}, nil); strings.Contains(body, `<section id="returned">`) {
+		t.Error("an error with a stack should not get the renderer's stack")
+	}
+	// A record for another error is ignored.
+	body := renderDebug(t, stderrors.New("rendered"), RenderOptions{}, func(c *Ctx) {
+		c.Set(returnedAtKey{}, &returnedAt{err: stderrors.New("other"), handler: 0})
+	})
+	if !strings.Contains(body, `<div class="note">`+renderedNote) {
+		t.Error("a record of another error should be replaced by the renderer's stack")
+	}
+}
+
+func TestErrorJSONWithStack(t *testing.T) {
+	err := errors.WithStack(fmt.Errorf("wrapped: %w", stderrors.New("inner")))
+	m := errorJSON(err, false, true)
+	if m["exception"] != "*fmt.wrapError" || m["message"] != "wrapped: inner" {
+		t.Errorf("payload = %v", m)
+	}
+	if trace := m["trace"].([]string); len(trace) == 0 || !strings.Contains(trace[0], "http.TestErrorJSONWithStack") {
+		t.Errorf("trace = %v", m["trace"])
+	}
+	if m := errorJSON(err, false, false); m["message"] != "Server Error" || len(m) != 1 {
+		t.Errorf("production payload = %v", m)
 	}
 }

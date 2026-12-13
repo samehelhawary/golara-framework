@@ -51,10 +51,17 @@ type Frame struct {
 	// Snippet is the source around Line, empty when the file could not be
 	// read.
 	Snippet []SourceLine
+	// Handler marks the handler that returned the error. It is always
+	// expanded.
+	Handler bool
 }
 
 // IsApp reports whether the frame is application code.
 func (f Frame) IsApp() bool { return f.Kind == KindApp }
+
+// Open reports whether the frame is expanded on the page: application
+// frames and the handler that returned the error.
+func (f Frame) Open() bool { return f.IsApp() || f.Handler }
 
 // Location returns "file:line".
 func (f Frame) Location() string { return f.File + ":" + strconv.Itoa(f.Line) }
@@ -125,6 +132,19 @@ func CallerFrames(pcs []uintptr) []Frame {
 		}
 	}
 	return frames
+}
+
+// FuncFrame returns the frame of the function whose entry is pc (a
+// function value's code pointer), located at its declaration. A method
+// value's wrapper ("T.M-fm") is named after the method. It reports false
+// when pc is not in a known function.
+func FuncFrame(pc uintptr) (Frame, bool) {
+	fn := runtime.FuncForPC(pc)
+	if pc == 0 || fn == nil {
+		return Frame{}, false
+	}
+	file, line := fn.FileLine(fn.Entry())
+	return Frame{Func: strings.TrimSuffix(fn.Name(), "-fm"), File: file, Line: line}, true
 }
 
 // stripArgs removes the argument list from a stack line's function:

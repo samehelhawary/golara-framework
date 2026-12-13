@@ -35,6 +35,7 @@ details.frame{border-top:1px solid var(--line)}
 details.frame summary{padding:.375rem .25rem;cursor:pointer;list-style-position:inside}
 details.frame.app summary .fn{color:var(--app);font-weight:600}
 details.frame:not(.app) summary{color:var(--muted)}
+details.frame.handler summary .fn{color:var(--accent);font-weight:600}
 .loc{font-size:.75rem;color:var(--muted);margin-left:1.25rem;word-break:break-all}
 .kind{font-size:.6875rem;text-transform:uppercase;border:1px solid var(--line);border-radius:.25rem;padding:0 .25rem;margin-left:.5rem}
 pre{margin:.25rem 0 .75rem;background:var(--code);border:1px solid var(--line);border-radius:.25rem;overflow-x:auto;font-size:.8125rem;line-height:1.5}
@@ -66,15 +67,14 @@ textarea#md{display:none}
 <button type="button" data-tab="context">Context</button>
 </nav>
 <div id="stack" class="tab on">
-{{if .Chain}}<section><h2>Error chain</h2><table>{{range .Chain}}<tr><td class="k" style="padding-left:{{.Indent}}">{{.Type}}</td><td>{{.Message}}</td></tr>{{end}}</table></section>{{end}}
+{{if .Chain}}<section><h2>Error chain</h2><table>{{range .Chain}}<tr><td class="k" style="padding-left:{{.Indent}}">{{.Type}}{{if .Note}}<span class="kind">{{.Note}}</span>{{end}}</td><td>{{.Message}}</td></tr>{{end}}</table></section>{{end}}
 <section><h2>Stack</h2>
 {{if .Frames}}<div class="note">{{.AppFrames}} application frame(s) of {{len .Frames}}; framework, Go and dependency frames are collapsed.</div>
-{{range .Frames}}<details class="frame{{if .IsApp}} app{{end}}"{{if .IsApp}} open{{end}}><summary><span class="fn mono">{{.Func}}</span>{{if not .IsApp}}<span class="kind">{{.Kind}}</span>{{end}}
-<div class="loc mono">{{if .Link}}<a href="{{.Link}}">{{.Location}}</a>{{else}}{{.Location}}{{end}}</div></summary>
-{{if .Snippet}}<pre>{{range .Snippet}}<span{{if .Current}} class="cur"{{end}}><i>{{.N}}</i>{{.Text}}</span>{{end}}</pre>{{end}}
-</details>
-{{end}}{{else}}<div class="note">{{.StackNote}}</div>{{end}}
+{{range .Frames}}{{template "frame" .}}{{end}}{{else}}<div class="note">{{.StackNote}}</div>{{end}}
 </section>
+{{if .Returned}}<section id="returned"><h2>Returned to the framework at</h2><div class="note">{{.ReturnedNote}}</div>
+{{range .Returned}}{{template "frame" .}}{{end}}
+</section>{{end}}
 </div>
 <div id="request" class="tab">
 <section><h2>Request</h2><table>
@@ -117,4 +117,8 @@ if(navigator.clipboard){navigator.clipboard.writeText(t.value).then(done,fallbac
 </script>
 </body>
 </html>
-`))
+{{define "frame"}}<details class="frame{{if .IsApp}} app{{end}}{{if .Handler}} handler{{end}}"{{if .Open}} open{{end}}><summary><span class="fn mono">{{.Func}}</span>{{if .Handler}}<span class="kind">returned the error</span>{{end}}{{if not .IsApp}}<span class="kind">{{.Kind}}</span>{{end}}
+<div class="loc mono">{{if .Link}}<a href="{{.Link}}">{{.Location}}</a>{{else}}{{.Location}}{{end}}</div></summary>
+{{if .Snippet}}<pre>{{range .Snippet}}<span{{if .Current}} class="cur"{{end}}><i>{{.N}}</i>{{.Text}}</span>{{end}}</pre>{{end}}
+</details>
+{{end}}`))

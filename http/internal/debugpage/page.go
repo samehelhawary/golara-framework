@@ -19,6 +19,9 @@ type KV struct{ Name, Value string }
 type ChainEntry struct {
 	Depth         int
 	Type, Message string
+	// Note annotates the entry, for example "with stack" for an error
+	// annotated by errors.WithStack (the annotation itself is not listed).
+	Note string
 }
 
 // Indent returns the CSS left padding for the entry's depth.
@@ -48,6 +51,11 @@ type Page struct {
 	Frames []Frame
 	// StackNote explains why there are no frames.
 	StackNote string
+
+	// Returned is the stack where the error was returned to the
+	// framework; ReturnedNote explains it.
+	Returned     []Frame
+	ReturnedNote string
 
 	Headers, Query, Form []KV
 	Route                *Route
@@ -128,24 +136,38 @@ func (p *Page) Markdown() string {
 	if len(p.Chain) > 0 {
 		b.WriteString("\n## Error chain\n\n")
 		for _, e := range p.Chain {
-			b.WriteString(strings.Repeat("  ", e.Depth-1) + "- `" + e.Type + "`: " + e.Message + "\n")
+			b.WriteString(strings.Repeat("  ", e.Depth-1) + "- `" + e.Type + "`")
+			if e.Note != "" {
+				b.WriteString(" (" + e.Note + ")")
+			}
+			b.WriteString(": " + e.Message + "\n")
 		}
 	}
-	if len(p.Frames) > 0 {
-		b.WriteString("\n## Stack\n\n")
-		for i, f := range p.Frames {
-			if i == MarkdownFrames {
-				b.WriteString("- ... " + strconv.Itoa(len(p.Frames)-i) + " more\n")
-				break
-			}
-			b.WriteString(strconv.Itoa(i+1) + ". `" + f.Func + "` " + f.Location())
-			if !f.IsApp() {
-				b.WriteString(" (" + f.Kind.String() + ")")
-			}
-			b.WriteString("\n")
-		}
-	}
+	markdownFrames(&b, "Stack", p.Frames)
+	markdownFrames(&b, "Returned to the framework at", p.Returned)
 	return b.String()
+}
+
+// markdownFrames writes a section listing the top frames.
+func markdownFrames(b *strings.Builder, title string, frames []Frame) {
+	if len(frames) == 0 {
+		return
+	}
+	b.WriteString("\n## " + title + "\n\n")
+	for i, f := range frames {
+		if i == MarkdownFrames {
+			b.WriteString("- ... " + strconv.Itoa(len(frames)-i) + " more\n")
+			break
+		}
+		b.WriteString(strconv.Itoa(i+1) + ". `" + f.Func + "` " + f.Location())
+		if !f.IsApp() {
+			b.WriteString(" (" + f.Kind.String() + ")")
+		}
+		if f.Handler {
+			b.WriteString(" (handler)")
+		}
+		b.WriteString("\n")
+	}
 }
 
 // Render writes the page as an HTML document.

@@ -43,6 +43,11 @@ type Kit[C, R, S any] struct {
 	// Finish completes the response: an empty 200 when the handler wrote
 	// nothing, then the AfterResponse hooks.
 	Finish func(c C)
+	// RecordReturn records, for the debug page, that a route handler
+	// returned err; handler is the handler's code pointer (0 when unknown).
+	// The stack is captured from the caller of the function that calls
+	// RecordReturn. The router calls it only in debug mode.
+	RecordReturn func(c C, err error, handler uintptr)
 }
 
 var installed any

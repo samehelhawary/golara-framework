@@ -94,7 +94,9 @@ func TestRenderHTML(t *testing.T) {
 	// The debug page is used only for errors without an HTTP status.
 	debug := renderCase{o: RenderOptions{Debug: true}}
 	_, body, _ := renderWith(t, debug, errors.Join(stderrors.New("outer"), stderrors.New("inner")))
-	if !strings.Contains(body, "outer") || !strings.Contains(body, "[redacted]") || strings.Contains(body, "secret=1") {
+	// The page shows source around the frames, this test's included, so
+	// the leak check looks at the header's table cell.
+	if !strings.Contains(body, "outer") || !strings.Contains(body, "[redacted]") || strings.Contains(body, "<td>secret=1") {
 		t.Errorf("debug page missing details or leaking cookies")
 	}
 	_, body, _ = renderWith(t, debug, errors.NewPanicError("kaboom"))

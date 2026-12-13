@@ -33,9 +33,19 @@ const frameworkModule = "github.com/samehelhawary/golara-framework"
 const maxChain = 50
 
 // stackNote explains an empty stack on the debug page.
-const stackNote = "Go errors carry no stack trace. Recovered panics are shown with the stack " +
-	"captured where they were recovered; an error type can provide its own with a " +
-	"Callers() []uintptr method (program counters from runtime.Callers)."
+const stackNote = "Go errors carry no stack trace. Wrap the error with errors.WithStack where it is " +
+	"created to see its origin here. Recovered panics are shown with the stack captured where " +
+	"they were recovered; an error type can provide its own with a Callers() []uintptr method " +
+	"(program counters from runtime.Callers)."
+
+// Notes on the "Returned to the framework at" section of the debug page.
+const (
+	returnedNote = "The route handler returned the error to the framework here. The handler is " +
+		"shown at its declaration (Go keeps no record of the line that returned), followed by " +
+		"the middleware and the router that received the error."
+	renderedNote = "Captured when the error reached the error renderer: the code that returned " +
+		"it had already finished, so this is the path through which the framework received it."
+)
 
 // callersError is an error that recorded where it was created, with
 // runtime.Callers.
@@ -47,7 +57,7 @@ type callersError interface {
 // debugPage renders the developer error page for err.
 func debugPage(c *Ctx, err error, status int, o *RenderOptions) string {
 	p := &debugpage.Page{
-		Type:        fmt.Sprintf("%T", err),
+		Type:        errorType(err),
 		Message:     err.Error(),
 		Status:      status,
 		Method:      c.R.Method,
@@ -56,7 +66,7 @@ func debugPage(c *Ctx, err error, status int, o *RenderOptions) string {
 		Environment: o.Environment,
 		Version:     o.Version,
 		GoVersion:   runtime.Version(),
-		Chain:       errorChain(err),
+		Chain:       errorChain(withoutStack(err)),
 		Headers:     debugHeaders(c),
 		Query:       maskedValues(c.R.URL.Query()),
 		Form:        debugForm(c),
@@ -77,7 +87,18 @@ func debugPage(c *Ctx, err error, status int, o *RenderOptions) string {
 	if len(p.Frames) == 0 {
 		p.StackNote = stackNote
 	}
-	debugpage.Decorate(p.Frames, debugpage.Options{FrameworkModule: frameworkModule, Editor: o.Editor})
+	if _, panicked := errors.AsType[*errors.PanicError](err); !panicked {
+		if ra := returnedAtFor(c, err); ra != nil {
+			p.Returned = returnedFrames(ra)
+			p.ReturnedNote = returnedNote
+			if ra.rendered {
+				p.ReturnedNote = renderedNote
+			}
+		}
+	}
+	dopts := debugpage.Options{FrameworkModule: frameworkModule, Editor: o.Editor}
+	debugpage.Decorate(p.Frames, dopts)
+	debugpage.Decorate(p.Returned, dopts)
 	if r := c.Route(); r != nil {
 		rt := &debugpage.Route{Name: r.Name(), URI: r.URI(), Methods: r.Methods()}
 		for _, prm := range c.Params() {
@@ -103,15 +124,20 @@ func debugPage(c *Ctx, err error, status int, o *RenderOptions) string {
 }
 
 // errorChain lists the errors err wraps, depth first, following both
-// Unwrap() error and Unwrap() []error.
+// Unwrap() error and Unwrap() []error. The annotations of errors.WithStack
+// are not listed: the error they annotate is, marked "with stack".
 func errorChain(err error) []debugpage.ChainEntry {
 	var out []debugpage.ChainEntry
 	var walk func(e error, depth int)
 	add := func(w error, depth int) {
+		note := ""
+		if u := withoutStack(w); u != w { //nolint:errorlint // identity tells whether an annotation was removed
+			w, note = u, "with stack"
+		}
 		if w == nil || len(out) >= maxChain {
 			return
 		}
-		out = append(out, debugpage.ChainEntry{Depth: depth, Type: fmt.Sprintf("%T", w), Message: w.Error()})
+		out = append(out, debugpage.ChainEntry{Depth: depth, Type: fmt.Sprintf("%T", w), Message: w.Error(), Note: note})
 		walk(w, depth+1)
 	}
 	walk = func(e error, depth int) {

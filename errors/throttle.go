@@ -3,7 +3,6 @@ package errors
 import (
 	"context"
 	"encoding/hex"
-	"fmt"
 	"hash/fnv"
 	"math/rand/v2"
 	"sync"
@@ -144,7 +143,7 @@ func (h *Handler) throttled(ctx context.Context, err error, callbacks []func(con
 		}
 		key := t.key
 		if key == "" {
-			key = ThrottleKeyPrefix + fmt.Sprintf("%T", err)
+			key = ThrottleKeyPrefix + typeName(err)
 		}
 		if !keepKeys {
 			sum := fnv.New128a()

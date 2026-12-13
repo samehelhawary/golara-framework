@@ -175,7 +175,7 @@ func (f *ReportFake) AssertNothingReported(t TB) {
 	}
 	names := make([]string, len(errs))
 	for i, e := range errs {
-		names[i] = fmt.Sprintf("%T", e)
+		names[i] = typeName(e)
 	}
 	t.Errorf("The following exceptions were reported: %s.", strings.Join(names, ", "))
 }
