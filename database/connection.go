@@ -241,7 +241,7 @@ func (c *Connection) selectRecords(ctx context.Context, query string, bindings [
 	var out []Record
 	err := c.run(ctx, query, bindings, write, func(ex executor, q string, args []any) error {
 		out = out[:0]
-		rows, err := ex.QueryContext(ctx, q, args...)
+		rows, err := ex.QueryContext(sqlContext(ctx), q, args...)
 		if err != nil {
 			return err
 		}
@@ -321,7 +321,7 @@ func (c *Connection) Cursor(ctx context.Context, query string, bindings ...any) 
 		var rows *sql.Rows
 		err := c.run(ctx, query, bindings, false, func(ex executor, q string, args []any) error {
 			var err error
-			rows, err = ex.QueryContext(ctx, q, args...)
+			rows, err = ex.QueryContext(sqlContext(ctx), q, args...)
 			return err
 		})
 		if err != nil {
@@ -363,7 +363,7 @@ func (c *Connection) Query(ctx context.Context, query string, bindings ...any) (
 	var rows *sql.Rows
 	err := c.run(ctx, query, bindings, false, func(ex executor, q string, args []any) error {
 		var err error
-		rows, err = ex.QueryContext(ctx, q, args...)
+		rows, err = ex.QueryContext(sqlContext(ctx), q, args...)
 		return err
 	})
 	return rows, err
@@ -376,7 +376,7 @@ func (c *Connection) Exec(ctx context.Context, query string, bindings ...any) (s
 	var res sql.Result
 	err := c.run(ctx, query, bindings, true, func(ex executor, q string, args []any) error {
 		var err error
-		res, err = ex.ExecContext(ctx, q, args...)
+		res, err = ex.ExecContext(sqlContext(ctx), q, args...)
 		return err
 	})
 	if err == nil {
@@ -411,7 +411,7 @@ func (c *Connection) Statement(ctx context.Context, query string, bindings ...an
 func (c *Connection) AffectingStatement(ctx context.Context, query string, bindings ...any) (int64, error) {
 	var n int64
 	err := c.run(ctx, query, bindings, true, func(ex executor, q string, args []any) error {
-		res, err := ex.ExecContext(ctx, q, args...)
+		res, err := ex.ExecContext(sqlContext(ctx), q, args...)
 		if err != nil {
 			return err
 		}
@@ -429,7 +429,7 @@ func (c *Connection) AffectingStatement(ctx context.Context, query string, bindi
 // on pgsql and sqlite; mysql needs the multi_statements option.
 func (c *Connection) Unprepared(ctx context.Context, query string) error {
 	err := c.run(ctx, query, nil, true, func(ex executor, _ string, _ []any) error {
-		_, err := ex.ExecContext(ctx, query)
+		_, err := ex.ExecContext(sqlContext(ctx), query)
 		return err
 	})
 	if err == nil {

@@ -21,7 +21,7 @@ func (c *Connection) WithPinnedConnection(ctx context.Context, fn func(ctx conte
 	if err != nil {
 		return err
 	}
-	conn, err := w.Conn(ctx)
+	conn, err := w.Conn(sqlContext(ctx))
 	if err != nil {
 		return newQueryError(c, "pin connection", nil, err)
 	}

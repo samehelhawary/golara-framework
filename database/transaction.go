@@ -108,7 +108,7 @@ func (c *Connection) Begin(ctx context.Context) (context.Context, error) {
 		}
 		st.tx = tx
 	case st.level > 0 && st.tx != nil:
-		if _, err := st.tx.ExecContext(ctx, c.savepointSQL(st.level+1)); err != nil {
+		if _, err := st.tx.ExecContext(sqlContext(ctx), c.savepointSQL(st.level+1)); err != nil {
 			s.mu.Unlock()
 			return ctx, newQueryError(c, c.savepointSQL(st.level+1), nil, err)
 		}
@@ -123,7 +123,7 @@ func (c *Connection) Begin(ctx context.Context) (context.Context, error) {
 
 func (c *Connection) beginTx(ctx context.Context) (*sql.Tx, error) {
 	if p := c.pinned(ctx); p != nil {
-		tx, err := p.BeginTx(ctx, nil)
+		tx, err := p.BeginTx(sqlContext(ctx), nil)
 		if err != nil {
 			return nil, newQueryError(c, "begin", nil, err)
 		}
@@ -133,9 +133,9 @@ func (c *Connection) beginTx(ctx context.Context) (*sql.Tx, error) {
 	if err != nil {
 		return nil, err
 	}
-	tx, err := w.BeginTx(ctx, nil)
+	tx, err := w.BeginTx(sqlContext(ctx), nil)
 	if err != nil && IsLostConnection(err) {
-		tx, err = w.BeginTx(ctx, nil)
+		tx, err = w.BeginTx(sqlContext(ctx), nil)
 	}
 	if err != nil {
 		return nil, newQueryError(c, "begin", nil, err)
@@ -238,7 +238,7 @@ func (c *Connection) performRollback(ctx context.Context, st *txState, to int) e
 		return nil
 	}
 	q := c.rollbackToSQL(to + 1)
-	if _, err := st.tx.ExecContext(ctx, q); err != nil {
+	if _, err := st.tx.ExecContext(sqlContext(ctx), q); err != nil {
 		return newQueryError(c, q, nil, err)
 	}
 	return nil

@@ -44,7 +44,7 @@ func (c *Connection) readServerVersion() string {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	var v string
-	if err := w.QueryRowContext(ctx, q).Scan(&v); err != nil {
+	if err := w.QueryRowContext(sqlContext(ctx), q).Scan(&v); err != nil {
 		return ""
 	}
 	return v
