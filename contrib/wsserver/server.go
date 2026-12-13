@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -32,6 +33,17 @@ type Server struct {
 	writeTimeout    time.Duration
 	shutdownTimeout time.Duration
 	now             func() time.Time
+
+	// store shares presence members between nodes; storeNode is the ID
+	// this process records its subscriptions under (see restart).
+	store      PresenceStore
+	heartbeat  time.Duration
+	nodeTTL    time.Duration
+	nodeMu     sync.Mutex
+	storeNode  string
+	tickMu     sync.Mutex
+	registered atomic.Bool
+	dirty      atomic.Bool
 
 	mu      sync.Mutex
 	closing bool
@@ -84,6 +96,9 @@ func New(cfg Config, opts ...Option) (*Server, error) {
 		writeTimeout:    10 * time.Second,
 		shutdownTimeout: 10 * time.Second,
 		now:             time.Now,
+		heartbeat:       DefaultHeartbeat,
+		nodeTTL:         DefaultNodeTTL,
+		storeNode:       newSocketID(),
 	}
 	for _, a := range cfg.Apps {
 		st := newAppState(a)
@@ -98,6 +113,15 @@ func New(cfg Config, opts ...Option) (*Server, error) {
 	if s.sendBuffer < 1 {
 		s.sendBuffer = 1
 	}
+	if s.heartbeat <= 0 {
+		s.heartbeat = DefaultHeartbeat
+	}
+	if s.nodeTTL <= 0 {
+		s.nodeTTL = DefaultNodeTTL
+	}
+	for _, a := range s.byID {
+		a.shared = s.store != nil
+	}
 	s.mux = http.NewServeMux()
 	s.mux.HandleFunc("GET /app/{key}", s.serveWS)
 	s.mux.HandleFunc("GET /up", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("OK")) })
@@ -107,7 +131,8 @@ func New(cfg Config, opts ...Option) (*Server, error) {
 
 // Handler returns the server's HTTP handler: the WebSocket endpoint
 // /app/{key}, the HTTP API under /apps/{id} and the /up health check.
-// When the server has a PubSub, call Subscribe as well (Run does).
+// When the server has a PubSub or a PresenceStore, call Subscribe as
+// well (Run does).
 func (s *Server) Handler() http.Handler { return s.mux }
 
 // Run listens on the configured address and serves until ctx is done,
@@ -126,7 +151,11 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	hs := &http.Server{Handler: s.mux, ReadHeaderTimeout: 10 * time.Second}
 	subCtx, stopSub := context.WithCancel(ctx)
 	defer stopSub()
-	if s.pubsub != nil {
+	if s.store != nil {
+		// Register the node and remove dead ones before serving.
+		s.tick(ctx)
+	}
+	if s.pubsub != nil || s.store != nil {
 		go func() { _ = s.Subscribe(subCtx) }()
 	}
 	errc := make(chan error, 1)
@@ -147,8 +176,13 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 
 // Shutdown stops accepting connections, closes the open ones with code
 // 4200 so that clients reconnect (to another process, or to this one
-// once it is back), and waits for them to end or for ctx.
+// once it is back), and waits for them to end or for ctx. With a
+// PresenceStore, it then ends the node's heartbeat and removes its
+// remaining members.
 func (s *Server) Shutdown(ctx context.Context) error {
+	if s.store != nil {
+		defer s.retire(ctx)
+	}
 	s.mu.Lock()
 	s.closing = true
 	s.mu.Unlock()
@@ -248,7 +282,7 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 		reject(CodeOverCapacity, "Over capacity")
 		return
 	}
-	defer a.removeConn(c)
+	defer s.disconnect(r.Context(), a, c)
 	c.enqueue(encodeFrame(frame{Event: "pusher:connection_established", Data: jsonOf(struct {
 		SocketID        string `json:"socket_id"`
 		ActivityTimeout int    `json:"activity_timeout"`
@@ -259,6 +293,18 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	go c.writeLoop()
 	c.readLoop(ctx)
 	c.close(int(websocket.StatusNormalClosure), "")
+}
+
+// disconnect forgets a connection that ended and, with a PresenceStore,
+// its subscriptions in the store.
+func (s *Server) disconnect(ctx context.Context, a *appState, c *conn) {
+	left := a.removeConn(c)
+	if s.store == nil {
+		return
+	}
+	for name, user := range left {
+		s.leaveShared(ctx, c.node, a.ID, name, user)
+	}
 }
 
 // originAllowed matches an Origin header against host patterns.

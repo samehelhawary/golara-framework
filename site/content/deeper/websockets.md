@@ -110,7 +110,7 @@ if err != nil {
 return srv.Run(ctx)
 ```
 
-Options: `WithLogger`, `WithDebug` (log frames), `WithPubSub` (scaling), `WithSendBuffer` (messages queued per client, 256), `WithWriteTimeout` (10s), `WithShutdownTimeout` (10s). `srv.Stats()` counts connections and channels per application.
+Options: `WithLogger`, `WithDebug` (log frames), `WithPubSub` and `WithPresenceStore` (scaling), `WithHeartbeat` (10s, 30s), `WithSendBuffer` (messages queued per client, 256), `WithWriteTimeout` (10s), `WithShutdownTimeout` (10s). `srv.Stats()` counts connections and channels per application.
 
 ## The browser
 
@@ -138,7 +138,7 @@ Clients that wrap `pusher-js` take the same options (`key`, `wsHost`, `wsPort`, 
 
 - **Public** channels need no authorization.
 - **`private-`** channels need the `auth` signature that `/broadcasting/auth` returns: the server checks it with the application's secret.
-- **`presence-`** channels are private channels whose signature also covers the member's `user_id` and `user_info`. The subscriber receives the current members, and the others hear `member_added` and `member_removed`. A user with several connections counts once.
+- **`presence-`** channels are private channels whose signature also covers the member's `user_id` and `user_info`. The subscriber receives the current members, and the others hear `member_added` and `member_removed`. A user with several connections counts once, across processes too when [scaling](#scaling-with-redis) is on.
 - **`private-encrypted-`** channels are relayed as they are: the publisher encrypts with its master key and the browser decrypts, so the server never sees the content.
 
 ### Client events
@@ -168,11 +168,49 @@ On shutdown the server stops accepting connections and closes the open ones with
 
 ## Scaling with Redis
 
-Several processes can serve the same applications behind a load balancer. Set `WS_SCALING_ENABLED=true` (or `scaling.enabled`): each event published to one process, through the HTTP API or as a client event, is sent on a Redis channel and delivered by every process to its own clients. The Redis connection is one of the application's [Redis connections](../database/redis.md).
+Several processes can serve the same applications behind a load balancer. Set `WS_SCALING_ENABLED=true` (or `scaling.enabled`) and the processes (nodes) share, through one of the application's [Redis connections](../database/redis.md):
 
-From code, pass `wsserver.WithPubSub(wsserver.RedisPubSub(conn, "golara-websockets"))`; when you mount `Handler` yourself instead of calling `Run`, also run `srv.Subscribe(ctx)`.
+- **Events.** Each event published to one node, through the HTTP API or as a client event, is sent on a Redis channel and delivered by every node to its own clients.
+- **Presence members.** A user connected through two nodes is one member: `member_added` goes out when its first connection anywhere joins, `member_removed` when its last one leaves, and `pusher_internal:subscription_succeeded` lists the members of every node.
+- **Channel counts.** `GET /channels` (with `info=user_count`), `GET /channels/{name}` (`user_count`, `subscription_count`), `GET /channels/{name}/users` and the `info` of published events answer for the whole cluster, whichever node gets the request.
 
-Presence members and the counts of the channels API stay per process: a presence channel lists the members connected to the process the client is on, and the channel and user counts are those of the process that answers the request. Route a presence channel's users to one process (sticky sessions by channel) when the member list must be complete.
+Each join and leave is one Lua script, so two nodes that act at once agree on which of them saw the first and the last connection. Without scaling, all of this stays in the process, as before.
+
+From code, pass both options; when you mount `Handler` yourself instead of calling `Run`, also run `srv.Subscribe(ctx)`, which receives the events and keeps the node's heartbeat:
+
+```go ignore
+func scaledServer(conn *redis.Conn) (*wsserver.Server, error) {
+	return wsserver.New(wsserver.Config{
+		Apps: []wsserver.App{{ID: "1", Key: "my-key", Secret: "my-secret"}},
+	},
+		wsserver.WithPubSub(wsserver.RedisPubSub(conn, "golara-websockets")),
+		wsserver.WithPresenceStore(wsserver.RedisPresenceStore(conn, "golara-websockets")),
+	)
+}
+```
+
+### Nodes that die
+
+Every node renews a heartbeat key every 10 seconds that expires after 30 (`WithHeartbeat(interval, ttl)` changes both). On startup and at every heartbeat, a node looks for nodes whose heartbeat expired, removes their connections from every channel and sends `member_removed` for the users that thereby left. A node that crashes is cleaned up within 30 to 40 seconds; one that shuts down cleans up after itself at once.
+
+A node that could not reach Redis for longer than the TTL, or whose write to Redis failed, may have been cleaned up while its clients were still connected. When it notices, it takes a new node ID and closes its connections with code 4200: the clients reconnect at once and subscribe again, and the other nodes see their members leave and come back. A subscription that cannot be recorded closes the connection with code 4101, and the client reconnects after a pause.
+
+### Redis keys
+
+The keys start with the connection's prefix and the scaling channel name in braces, a hash tag that keeps them in one slot of a Redis Cluster (`{golara-websockets}` by default):
+
+| Key | Holds |
+|---|---|
+| `{p}:nodes` | Set of the nodes that joined channels |
+| `{p}:node:<node>` | The node's heartbeat, with the TTL |
+| `{p}:node:<node>:channels` | Set of the channels the node joined, as `<app>` and `<channel>` separated by a newline |
+| `{p}:app:<app>:channels` | Hash of channel to subscription count: the occupied channels |
+| `{p}:app:<app>:channel:<name>:nodes` | Hash of node to subscription count |
+| `{p}:app:<app>:channel:<name>:users` | Hash of user ID to `user_info` |
+| `{p}:app:<app>:channel:<name>:conns` | Hash of user ID to connections, cluster-wide |
+| `{p}:app:<app>:channel:<name>:node:<node>` | Hash of user ID to connections through the node |
+
+Keys are deleted when their channel empties, so an idle cluster leaves only its heartbeats. Two clusters on one Redis need different scaling channels.
 
 ## Behind a reverse proxy
 
@@ -213,6 +251,8 @@ ts := httptest.NewServer(srv.Handler())
 defer ts.Close()
 // Point the pusher connection at ts.URL and connect to ws://.../app/key.
 ```
+
+To test scaling without Redis, give two servers in the same test a shared `wsserver.NewMemoryPresenceStore()` with `WithPresenceStore`, and a `PubSub` of your own that hands each message to both.
 
 To test the application's side without a server, use `broadcast.Recorder` ([Broadcasting](broadcasting.md#testing)).
 

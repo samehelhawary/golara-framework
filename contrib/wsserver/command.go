@@ -160,7 +160,8 @@ func (c *startCommand) Handle(ctx context.Context, io *console.IO) error {
 		if err != nil {
 			return console.Fail("scaling: %s", err.Error())
 		}
-		opts = append(opts, WithPubSub(RedisPubSub(conn, cfg.Scaling.Channel)))
+		opts = append(opts, WithPubSub(RedisPubSub(conn, cfg.Scaling.Channel)),
+			WithPresenceStore(RedisPresenceStore(conn, cfg.Scaling.Channel)))
 	}
 	srv, err := New(cfg, append(opts, c.opts...)...)
 	if err != nil {

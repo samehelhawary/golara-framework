@@ -59,26 +59,11 @@ func startNode(t *testing.T, ps PubSub) *harness {
 // clusterTest publishes on one node and expects delivery on both, once.
 func clusterTest(t *testing.T, ps PubSub) {
 	a, b := startNode(t, ps), startNode(t, ps)
+	// Wait until both nodes listen.
+	link(t, a, b)
 	ca, cb := a.connect(), b.connect()
 	a.subscribe(ca, "private-news")
 	b.subscribe(cb, "private-news")
-
-	// Wait until both nodes listen: publish until b's client hears it.
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		if err := a.client.Trigger(context.Background(), []string{"private-news"}, "probe", "", ""); err != nil {
-			t.Fatal(err)
-		}
-		ca.expect("probe")
-		if r, err := cb.read(200 * time.Millisecond); err == nil && r.Event == "probe" {
-			break
-		} else if err != nil {
-			t.Fatal("not delivered by the other node: ", err)
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("not delivered by the other node")
-		}
-	}
 	if err := a.client.Trigger(context.Background(), []string{"private-news"}, "posted", "1", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -154,6 +139,17 @@ func TestSubscribeRetries(t *testing.T) {
 // TestRedisCluster runs the cluster over Redis when GOLARA_REDIS_URL is
 // set (docker compose up -d redis).
 func TestRedisCluster(t *testing.T) {
+	conn := testRedis(t)
+	clusterTest(t, RedisPubSub(conn, "golara-wsserver-test-"+newSocketID()))
+	if RedisPubSub(conn, "").(*redisPubSub).channel != DefaultChannel {
+		t.Error("default channel")
+	}
+}
+
+// testRedis connects to GOLARA_REDIS_URL, or skips the test when it is
+// unset or Redis does not answer.
+func testRedis(t *testing.T) *redis.Conn {
+	t.Helper()
 	u := os.Getenv("GOLARA_REDIS_URL")
 	if u == "" {
 		t.Skip("set GOLARA_REDIS_URL to run against redis")
@@ -163,15 +159,11 @@ func TestRedisCluster(t *testing.T) {
 		t.Fatal(err)
 	}
 	client := goredis.NewClient(opt)
-	defer client.Close()
+	t.Cleanup(func() { _ = client.Close() })
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	if err := client.Ping(ctx).Err(); err != nil {
 		t.Skip("redis does not answer: ", err)
 	}
-	conn := redis.NewConn("default", "", client)
-	clusterTest(t, RedisPubSub(conn, "golara-wsserver-test-"+newSocketID()))
-	if RedisPubSub(conn, "").(*redisPubSub).channel != DefaultChannel {
-		t.Error("default channel")
-	}
+	return redis.NewConn("default", "", client)
 }
