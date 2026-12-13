@@ -2,7 +2,7 @@
 
 Golara is a batteries-included web framework for Go. It offers an expressive, convention-driven developer experience on a fast, type-safe runtime that compiles to a single binary.
 
-> **Status: stable (v1.0).** Every planned part of the framework is implemented, tested and documented: the runtime, HTTP layer, database layer, the Strata ORM, Katana views, async processing, the infrastructure services, the testing package, the `golara` CLI and the starter app. The exported API stays compatible across 1.x releases; the one exception, the surface that only generated code calls, is described in the [CHANGELOG](CHANGELOG.md), with what changed and how to upgrade.
+> **Status: stable (v1.1).** Every planned part of the framework is implemented, tested and documented: the runtime, HTTP layer, database layer, the Strata ORM, Katana views, async processing, the infrastructure services, the testing package, the `golara` CLI and the starter app. The exported API stays compatible across 1.x releases; the one exception, the surface that only generated code calls, is described in the [CHANGELOG](CHANGELOG.md), with what changed and how to upgrade.
 
 ## Features
 
