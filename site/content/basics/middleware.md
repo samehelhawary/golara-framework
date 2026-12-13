@@ -172,7 +172,7 @@ func (UserController) Middleware() []routing.ControllerMiddleware {
 | Method | Effect |
 |---|---|
 | `m.TrustProxies("10.0.0.0/8")` | Trust `X-Forwarded-*` headers from these proxies (`"*"` for all) |
-| `m.TrustHosts(true, "example.com")` | Reject requests for other hosts (sub-domains too when `true`) |
+| `m.TrustHosts(true, "example.com")` | Reject requests for other hosts. Patterns are regular expressions; with none, the host of `app.url` is trusted (its sub-domains too when `true`). `middleware.HostPattern(url)` and `HostPatternWithSubdomains(url)` build a pattern from a URL |
 | `m.CORS(middleware.CORSOptions{...})` | Configure CORS |
 | `m.ValidateCSRFTokens("stripe/*")` | Exclude paths from CSRF checks |
 | `m.EncryptCookies("theme")` | Leave cookies unencrypted |

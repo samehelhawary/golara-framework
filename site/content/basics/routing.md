@@ -174,7 +174,7 @@ func Routes(r *routing.Router) {
 
 The `web` and `api` middleware groups include `bindings`, so routes in those groups do not need it.
 
-Nested parameters can be scoped: in `/users/{user}/posts/{post:slug}`, `ScopeBindings()` makes the post be looked up among the user's posts. Use `routing.Bind` to bind a parameter to anything else, and `routebind.Enum` for a string or integer enum.
+Nested parameters can be scoped: in `/users/{user}/posts/{post:slug}`, `ScopeBindings()` makes the post be looked up among the user's posts. Use `routing.RegisterBinding` to bind a parameter to anything else, and `routebind.Enum` for a string or integer enum.
 
 ## Resource controllers
 
