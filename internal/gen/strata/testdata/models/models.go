@@ -31,6 +31,7 @@ type Account struct {
 	Blob     Blob      `db:"blob"`
 	Custom   Custom    `db:"custom"`
 	When     Moment    `db:"moment"`
+	Maybe    *Custom   `db:"maybe"`
 }
 
 // Kind is a named int.

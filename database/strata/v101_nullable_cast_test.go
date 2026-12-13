@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/samehelhawary/golara-framework/database/strata/internal/genkit"
 )
 
 // testMoney is a custom cast with value-receiver Value and MarshalJSON
@@ -58,6 +60,13 @@ func init() {
 		},
 		Value: func(m *testInvoice, i int) any {
 			return []any{m.ID, m.Number, m.Discount}[i]
+		},
+		// What the generator writes for a nullable custom cast.
+		Assign: func(m *testInvoice, i int, v any) (bool, error) {
+			if i == 2 {
+				return genkit.AssignPointer(&m.Discount, v)
+			}
+			return false, nil
 		},
 		Model: func(m *testInvoice) *Model { return &m.Model },
 	})
@@ -146,5 +155,24 @@ func TestNullableCastFill(t *testing.T) {
 	must(t, Fill(inv, map[string]any{"discount": testMoney{Cents: 9}}))
 	if inv.Discount == nil || inv.Discount.Cents != 9 {
 		t.Fatalf("value: %+v", inv.Discount)
+	}
+}
+
+// A model generated before Meta.Assign existed gets an error that says
+// to generate it again, and the field is left alone.
+func TestNullableCastFillWithoutAssign(t *testing.T) {
+	old := &Meta[*testInvoice]{
+		Name: "Invoice", Columns: []string{"id", "number", "discount"},
+		Ptr: func(m *testInvoice, i int) any {
+			return []any{&m.ID, &m.Number, &m.Discount}[i]
+		},
+	}
+	inv := &testInvoice{}
+	err := old.assign(inv, 2, "2.50")
+	if err == nil || !strings.Contains(err.Error(), "golara gen models") {
+		t.Fatalf("err = %v", err)
+	}
+	if inv.Discount != nil {
+		t.Fatalf("discount: %+v", inv.Discount)
 	}
 }

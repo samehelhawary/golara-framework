@@ -45,3 +45,10 @@ func AppendJSONFloat(b []byte, f float64, bits int) ([]byte, error) {
 func AppendJSONValue(b []byte, v any, layout string) ([]byte, error) {
 	return genkit.AppendValue(b, v, layout)
 }
+
+// AssignPointer stores v in a pointer field whose element type strata
+// cannot allocate without reflection (a nullable custom cast): nil clears
+// it, a *T or T is stored, another value is scanned into a new T when *T
+// is an sql.Scanner. It reports false for a value it cannot handle. The
+// generated Meta.Assign calls it.
+func AssignPointer[T any](d **T, v any) (bool, error) { return genkit.AssignPointer(d, v) }

@@ -29,7 +29,7 @@ func TestGeneratedCastModel(t *testing.T) {
 	t.Cleanup(func() { strata.SetEncrypter(prevEnc) })
 	ctx := context.Background()
 	if err := database.Conn().Statement(ctx, `create table profiles (id integer primary key autoincrement, created_at datetime, updated_at datetime,
-		settings text, roles text, secret text, balance numeric, birthday date, website text, ref blob)`); err != nil {
+		settings text, roles text, secret text, balance numeric, birthday date, website text, ref blob, discount numeric)`); err != nil {
 		t.Fatal(err)
 	}
 
@@ -67,5 +67,20 @@ func TestGeneratedCastModel(t *testing.T) {
 	again, err := strata.FindOrFail[*Profile](ctx, p.ID)
 	if err != nil || again.Settings.V["theme"] != "light" {
 		t.Fatalf("after save = %+v, %v", again, err)
+	}
+}
+
+// A nullable cast field (*Decimal) is filled through the generated
+// Assign, which allocates it without reflection.
+func TestGeneratedNullableCastFill(t *testing.T) {
+	p := &Profile{}
+	if err := strata.ForceFill(p, map[string]any{"discount": "2.5"}); err != nil {
+		t.Fatal(err)
+	}
+	if p.Discount == nil || p.Discount.String() != "2.50" {
+		t.Fatalf("discount = %v", p.Discount)
+	}
+	if err := strata.ForceFill(p, map[string]any{"discount": nil}); err != nil || p.Discount != nil {
+		t.Fatalf("nil: %v, %v", p.Discount, err)
 	}
 }

@@ -92,10 +92,26 @@ func (meta *Meta[T]) qualify(column string) string {
 
 // set assigns a value to column i of m.
 func (meta *Meta[T]) set(m T, i int, v any) error {
-	if err := assign(meta.Ptr(m, i), v); err != nil {
+	if err := meta.assign(m, i, v); err != nil {
 		return fmt.Errorf("strata: %s.%s: %w", meta.Name, meta.Columns[i], err)
 	}
 	return nil
+}
+
+// assign stores v in column i of m: through strata's own conversions,
+// then, for a value they cannot convert, through the generated Assign.
+func (meta *Meta[T]) assign(m T, i int, v any) error {
+	err := assign(meta.Ptr(m, i), v)
+	if err == nil || !errors.Is(err, errUnassignable) {
+		return err
+	}
+	if meta.Assign == nil {
+		return fmt.Errorf("%w (a nullable custom cast needs the Assign that \"golara gen models\" writes: run it again)", err)
+	}
+	if ok, aerr := meta.Assign(m, i, v); ok {
+		return aerr
+	}
+	return err
 }
 
 // fill assigns attributes by column name; unknown columns are an error.

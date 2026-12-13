@@ -37,6 +37,7 @@ const (
 	AccountColBlob      = "blob"
 	AccountColCustom    = "custom"
 	AccountColWhen      = "moment"
+	AccountColMaybe     = "maybe"
 )
 
 // AccountCols holds the column names of Account.
@@ -64,6 +65,7 @@ var AccountCols = struct {
 	Blob      string
 	Custom    string
 	When      string
+	Maybe     string
 }{
 	ID:        AccountColID,
 	CreatedAt: AccountColCreatedAt,
@@ -88,6 +90,7 @@ var AccountCols = struct {
 	Blob:      AccountColBlob,
 	Custom:    AccountColCustom,
 	When:      AccountColWhen,
+	Maybe:     AccountColMaybe,
 }
 
 func init() {
@@ -100,7 +103,7 @@ func init() {
 		Timestamps:   true,
 		CreatedAt:    "created_at",
 		UpdatedAt:    "updated_at",
-		Columns:      []string{AccountColID, AccountColCreatedAt, AccountColUpdatedAt, AccountColName, AccountColFlag, AccountColI8, AccountColI16, AccountColI32, AccountColU, AccountColU8, AccountColU16, AccountColU64, AccountColF32, AccountColB, AccountColR, AccountColNote, AccountColPayload, AccountColSettings, AccountColStamp, AccountColKind, AccountColBlob, AccountColCustom, AccountColWhen},
+		Columns:      []string{AccountColID, AccountColCreatedAt, AccountColUpdatedAt, AccountColName, AccountColFlag, AccountColI8, AccountColI16, AccountColI32, AccountColU, AccountColU8, AccountColU16, AccountColU64, AccountColF32, AccountColB, AccountColR, AccountColNote, AccountColPayload, AccountColSettings, AccountColStamp, AccountColKind, AccountColBlob, AccountColCustom, AccountColWhen, AccountColMaybe},
 		Track:        true,
 		Guarded:      []string{"*"},
 		Ptr: func(m *Account, i int) any {
@@ -151,6 +154,8 @@ func init() {
 				return &m.Custom
 			case 22:
 				return (*strataNullTime)(&m.When)
+			case 23:
+				return &m.Maybe
 			}
 			return nil
 		},
@@ -202,8 +207,17 @@ func init() {
 				return m.Custom
 			case 22:
 				return m.When
+			case 23:
+				return m.Maybe
 			}
 			return nil
+		},
+		Assign: func(m *Account, i int, v any) (bool, error) {
+			switch i {
+			case 23:
+				return genapi.AssignPointer(&m.Maybe, v)
+			}
+			return false, nil
 		},
 		AppendJSON: func(b []byte, m *Account, i int, layout string) ([]byte, error) {
 			switch i {
@@ -254,8 +268,10 @@ func init() {
 				return genapi.AppendJSONBytes(b, []byte(m.Blob)), nil
 			case 21:
 				return genapi.AppendJSONValue(b, &m.Custom, layout)
+			case 22:
+				return genapi.AppendJSONValue(b, &m.When, layout)
 			}
-			return genapi.AppendJSONValue(b, &m.When, layout)
+			return genapi.AppendJSONValue(b, m.Maybe, layout)
 		},
 		Model: func(m *Account) *strata.Model { return &m.Model },
 		New:   func() *Account { return new(Account) },
@@ -1178,6 +1194,15 @@ func init() {
 				return m.Settings
 			}
 			return nil
+		},
+		Assign: func(m *Member, i int, v any) (bool, error) {
+			switch i {
+			case 8:
+				return genapi.AssignPointer(&m.Grade, v)
+			case 19:
+				return genapi.AssignPointer(&m.Settings, v)
+			}
+			return false, nil
 		},
 		AppendJSON: func(b []byte, m *Member, i int, layout string) ([]byte, error) {
 			switch i {

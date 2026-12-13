@@ -14,4 +14,6 @@ type Profile struct {
 	Birthday orm.Date                 `db:"birthday"`
 	Website  orm.URI                  `db:"website"`
 	Ref      orm.BinaryUUID           `db:"ref"`
+	// Discount is a nullable cast: the generated Assign fills it.
+	Discount *orm.Decimal[orm.Scale2] `db:"discount"`
 }
