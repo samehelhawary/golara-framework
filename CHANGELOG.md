@@ -4,6 +4,26 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Added
+
+- `middleware.SecurityHeaders` sets browser security headers on every
+  response; `DefaultSecurityHeaders()` sends `X-Content-Type-Options:
+  nosniff`, `X-Frame-Options: SAMEORIGIN`, a referrer policy and a
+  cross-origin opener policy. Content-Security-Policy, Permissions-Policy
+  and Strict-Transport-Security (HTTPS only) are opt-in fields.
+- `middleware.RequestID` gives each request an ID: it reuses a
+  reasonable `X-Request-Id` from the request or makes one, adds it to the
+  context data (`request_id`) so logs and queued jobs carry it, and returns
+  it in the response. `middleware.RequestIDFrom(ctx)` reads it.
+- Neither is in the default middleware stack.
+
+### Documentation
+
+- `basics/middleware`: security headers and request IDs; the deployment
+  checklist points to them.
+
 ## v1.2.2 (2026-12-14)
 
 ### Fixed
