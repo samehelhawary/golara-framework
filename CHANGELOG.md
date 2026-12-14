@@ -26,6 +26,11 @@ change the API.
   `Router.ResolveMiddleware` (middleware), `routing.WithErrorStacks` for a
   router outside an application (errors), and how contrib modules are
   versioned and added (packages).
+- A new tutorial, a chat room over WebSockets: Golara's own WebSocket
+  server with a presence channel, broadcast messages, a typing indicator
+  made of client events, and tests that run the server in-process. It is
+  replayed like the others; a replayed `go get` of a contrib module now
+  builds the checkout's copy of it.
 
 ## v1.2.0 (2026-12-14)
 

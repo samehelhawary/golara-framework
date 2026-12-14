@@ -15,6 +15,7 @@ tutorials/auth.md
 tutorials/background-work.md
 tutorials/file-uploads.md
 tutorials/live-updates.md
+tutorials/chat.md
 
 = Guides
 ## Getting started

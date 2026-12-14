@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -167,5 +168,23 @@ func TestTutorials(t *testing.T) {
 				t.Fatalf("%v\n\nlog:\n%s", err, log.String())
 			}
 		})
+	}
+}
+
+func TestContribReplaces(t *testing.T) {
+	root := filepath.Join("work", "golara")
+	got := contribReplaces(root, []string{
+		"github.com/samehelhawary/golara-framework/contrib/wsserver",
+		"github.com/samehelhawary/golara-framework/contrib/pusher@v1.2.0",
+		"github.com/samehelhawary/golara-framework",
+		"github.com/coder/websocket",
+		"-u",
+	})
+	want := []string{
+		"-replace=github.com/samehelhawary/golara-framework/contrib/wsserver=work/golara/contrib/wsserver",
+		"-replace=github.com/samehelhawary/golara-framework/contrib/pusher=work/golara/contrib/pusher",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q\nwant %q", got, want)
 	}
 }

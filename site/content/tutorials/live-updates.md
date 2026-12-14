@@ -1068,6 +1068,7 @@ A stream is a request that stays open. A proxy in front of the application may b
 - [Broadcasting](../deeper/broadcasting.md): drivers, channels, presence channels and model broadcasting.
 - [Authorization](../security/authorization.md): policies and the gate.
 - [Mocking](../testing/mocking.md#events): the events fake and the other fakes.
+- The [chat room tutorial](chat.md) uses Golara's own WebSocket server: a presence channel, broadcast messages and client events between browsers.
 - The [background work tutorial](background-work.md) moves slow work out of the request with jobs, queued mail and listeners.
 
 <!-- names:ignore events.OrderStatusChanged golaraevents.Dispatch golaraevents.ListenHandler -->

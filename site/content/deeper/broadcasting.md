@@ -274,6 +274,6 @@ In application tests, use `broadcast.Recorder` (see [Testing](#testing)). To tes
 
 `broadcast.Recorder` records broadcasts instead of sending them; with `events.Fake`, assert that the event was dispatched.
 
-The [live updates tutorial](../tutorials/live-updates.md) builds a page that updates over server-sent events, with an event that is also broadcast and an authorized private channel.
+The [chat room tutorial](../tutorials/chat.md) tests broadcasting end to end, against the [WebSocket server](websockets.md) running inside the test. The [live updates tutorial](../tutorials/live-updates.md) builds a page that updates over server-sent events, with an event that is also broadcast and an authorized private channel.
 
 API reference: [`broadcast`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/broadcast).

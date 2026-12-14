@@ -2,6 +2,8 @@
 
 The `contrib/wsserver` module is a WebSocket server that speaks the Pusher Channels protocol. Run it next to your application to carry [broadcast](broadcasting.md) events to browsers without a hosted service: the `pusher` broadcasting driver publishes to it over the Pusher HTTP API, and browsers connect with the standard Pusher JavaScript client (`pusher-js`) unchanged.
 
+The [chat room tutorial](../tutorials/chat.md) builds a complete application with it: a presence channel, broadcast messages, a typing indicator made of client events, and tests that run the server in-process.
+
 Use it when you want real-time updates on your own infrastructure: no account, no per-message pricing, events that do not leave your network. It supports public, private, presence and end-to-end encrypted channels, client events, and several processes behind a load balancer. For one-way updates to a page, [server-sent events](../basics/responses.md#server-sent-events) need no extra process at all.
 
 ## Quick start

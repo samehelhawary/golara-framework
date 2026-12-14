@@ -94,7 +94,10 @@ import (
 // The attributes can be combined on one marker line.
 //
 // Commands: "golara" is the CLI built from this checkout, and "golara
-// new" creates the application against this checkout. "go run ./cmd/app"
+// new" creates the application against this checkout. "go get" of a
+// module under contrib/ first replaces it with this checkout's copy, so
+// the page builds the contrib code of the change being tested rather
+// than a published version. "go run ./cmd/app"
 // with no command is the server: it is started on a free port, later
 // curl commands to localhost:8000 are sent to it, and it is stopped when
 // the page ends (or restarted by the next such line). A curl request
@@ -538,6 +541,15 @@ func (r *tutorialRun) command(ctx context.Context, line string, status int) ([]b
 			return nil, fmt.Errorf("%q would not end: give the step a body", line)
 		}
 	case "go":
+		if len(words) > 2 && words[1] == "get" {
+			if flags := contribReplaces(r.Root, words[2:]); len(flags) > 0 {
+				edit := exec.CommandContext(ctx, "go", append([]string{"mod", "edit"}, flags...)...)
+				edit.Dir = r.cwd
+				if out, err := edit.CombinedOutput(); err != nil {
+					return nil, fmt.Errorf("%q: point contrib at the checkout: %w\n%s", line, err, out)
+				}
+			}
+		}
 		if slices.Equal(words, []string{"go", "run", "./cmd/app"}) || slices.Equal(words, []string{"go", "run", "./cmd/app", "serve"}) {
 			return nil, r.startServer(ctx, env)
 		}
@@ -590,6 +602,26 @@ func (r *tutorialRun) command(ctx context.Context, line string, status int) ([]b
 		fmt.Fprintf(r.Log, "%s\n", indent(out))
 	}
 	return out, nil
+}
+
+// contribPrefix is the module path prefix of the framework's separate
+// modules.
+const contribPrefix = "github.com/samehelhawary/golara-framework/contrib/"
+
+// contribReplaces returns the "go mod edit" flags that replace the
+// contrib modules named in the arguments of a "go get" with their
+// directories in the checkout root.
+func contribReplaces(root string, args []string) []string {
+	var flags []string
+	for _, a := range args {
+		path, _, _ := strings.Cut(a, "@")
+		name, ok := strings.CutPrefix(path, contribPrefix)
+		if !ok || name == "" || strings.Contains(name, "/") {
+			continue
+		}
+		flags = append(flags, "-replace="+path+"="+filepath.ToSlash(filepath.Join(root, "contrib", name)))
+	}
+	return flags
 }
 
 // endless reports whether the application command in args runs until it
