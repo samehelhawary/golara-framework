@@ -104,14 +104,15 @@ Every channel takes `level`, the minimum level it writes. `async: true` buffers 
 Values added to a context with the `ctxdata` package are added to every log entry written with that context, and travel with queued jobs dispatched from it:
 
 ```go
-func AssignRequestID(next http.Handler) http.Handler {
+func AssignTenant(next http.Handler) http.Handler {
 	return func(c *http.Ctx) error {
-		id := c.Header("X-Request-ID")
-		c.R = c.R.WithContext(ctxdata.Add(c.R.Context(), "request_id", id))
+		c.R = c.R.WithContext(ctxdata.Add(c.R.Context(), "tenant", c.Host()))
 		return next(c)
 	}
 }
 ```
+
+For a request ID, use the built-in [`middleware.RequestID`](middleware.md#security-headers-and-request-ids): it reuses an ID a proxy sent, makes one otherwise, and returns it in the response.
 
 `ctxdata.AddHidden` adds a value that travels with the context but is never logged. To add attributes to one logger, use `slog`'s `With`: `app.Logger().With("user_id", 1)`.
 

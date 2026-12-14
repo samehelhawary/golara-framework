@@ -208,4 +208,49 @@ func (UserController) Middleware() []routing.ControllerMiddleware {
 | `m.RedirectGuestsTo(fn)`, `m.RedirectUsersTo(fn)` | Where `auth` and `guest` redirect |
 | `m.ThrottleAPI()` | Add `throttle:api` to the `api` group |
 
+## Security headers and request IDs
+
+Two middleware are available but not in the default stack. Behind a proxy or a CDN that already sets these headers or IDs, leave them out; otherwise, add them in `bootstrap/app.go`:
+
+```go
+func App() *foundation.Builder {
+	return foundation.Configure(foundation.UseBasePath(".")).
+		WithMiddleware(func(m *foundation.Middleware) {
+			m.Prepend(middleware.RequestID(middleware.RequestIDOptions{}))
+			m.Append(middleware.SecurityHeaders(middleware.DefaultSecurityHeaders()))
+		})
+}
+```
+
+`middleware.SecurityHeaders` sets response headers that make browsers stricter with the application's pages. `DefaultSecurityHeaders()` sends:
+
+| Header | Value | Effect |
+|---|---|---|
+| `X-Content-Type-Options` | `nosniff` | The browser uses the response's `Content-Type` and does not guess, so an uploaded text file is never run as a script |
+| `X-Frame-Options` | `SAMEORIGIN` | Only the application's own pages can show it in a frame (against clickjacking) |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Other sites see the origin of a link, not its full URL |
+| `Cross-Origin-Opener-Policy` | `same-origin` | A page opened from another site cannot reach the application's window |
+
+Set a field of `middleware.SecurityHeadersOptions` to `""` to leave its header out. `ContentSecurityPolicy`, `PermissionsPolicy` and `StrictTransportSecurity` have no default: a policy depends on the scripts and hosts a site uses, and `Strict-Transport-Security` makes browsers refuse plain HTTP for its whole `max-age`, so turn it on once the site (and its sub-domains, with `includeSubDomains`) is served over HTTPS only. It is sent on HTTPS requests only.
+
+```go
+func securityHeaders() http.Middleware {
+	o := middleware.DefaultSecurityHeaders()
+	o.ContentSecurityPolicy = "default-src 'self'"
+	o.StrictTransportSecurity = "max-age=31536000; includeSubDomains"
+	return middleware.SecurityHeaders(o)
+}
+```
+
+The headers are set before the handler runs, so a route can change one for its own responses: `c.W.Header().Del("X-Frame-Options")` lets that page be framed anywhere.
+
+`middleware.RequestID` gives each request an ID, to find every log line of one request. The ID comes from the request's `X-Request-Id` header when a proxy or a client sent a reasonable one (up to 128 letters, digits, `-`, `_`, `.` and `:`), and is otherwise a random 32-character hex string. The middleware:
+
+- adds the ID to the request's [context data](../deeper/context.md#contextual-data) under `request_id`, so every log entry written with the request's context has it, the error log included, and jobs dispatched with that context carry it to the worker;
+- sends it back in the response's `X-Request-Id` header, so a user can quote it in a support request.
+
+`middleware.RequestIDFrom(ctx)` returns the ID, from a request or a job's context. `RequestIDOptions.Header` names another header (`X-Correlation-Id`), and `IgnoreIncoming` gives every request a new ID even when it brings one. Prepend it, so the middleware after it log with the ID too.
+
+Together they add about 0.7 µs to a request, most of it the request ID.
+
 API reference: [`http/middleware`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/http/middleware).

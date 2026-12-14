@@ -35,6 +35,7 @@ APP_URL=https://example.com
 
 - Keep `APP_KEY` secret and stable: it encrypts cookies and sessions and signs URLs. To rotate it, move the old key to `APP_PREVIOUS_KEYS` so existing cookies still decrypt.
 - Use a shared session, cache and queue backend (database or Redis) when you run more than one server.
+- Unless a proxy or a CDN in front already does it, add the [security headers and request ID middleware](../basics/middleware.md#security-headers-and-request-ids).
 - Check the [database connection pool](../database/queries.md#connection-pool): each process opens up to 25 connections by default (`DB_MAX_OPEN`), and all processes together must stay under the database server's connection limit.
 - Set `TrustProxies` in the middleware configuration when the application runs behind a load balancer, so `c.IP()`, `c.Scheme()` and URL generation see the client's values.
 
