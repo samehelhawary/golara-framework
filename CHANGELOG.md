@@ -4,6 +4,15 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Fixed
+
+- `golara version` no longer prints "commit unknown, built unknown" for a
+  tool installed with `go install ...@version`, whose build has no VCS
+  data: it leaves out what it does not know, as in
+  `golara v1.3.0 (darwin/arm64, go1.27.5)`.
+
 ## v1.3.0 (2026-12-15)
 
 ### Added

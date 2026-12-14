@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"runtime"
 	"runtime/debug"
+	"strings"
 
 	"github.com/spf13/cobra"
 )
@@ -14,8 +15,10 @@ import (
 //	          -X github.com/samehelhawary/golara-framework/cmd/golara/internal/cli.commit=abc123
 //	          -X github.com/samehelhawary/golara-framework/cmd/golara/internal/cli.date=2026-12-09T00:00:00Z"
 //
-// When they are empty, the values come from the Go build info instead. That
-// covers `go install ...@version` and builds made from a VCS checkout.
+// When they are empty, the values come from the Go build info instead. A
+// build made in a VCS checkout has all three there; `go install ...@version`
+// builds from the module zip, which has no VCS data, so only the version is
+// known and the commit and date are left out of the output.
 var (
 	version string
 	commit  string
@@ -25,7 +28,8 @@ var (
 // buildInfo is replaceable in tests.
 var buildInfo = debug.ReadBuildInfo
 
-// Info describes the running golara binary.
+// Info describes the running golara binary. Commit and Date are empty when
+// the build does not record them.
 type Info struct {
 	Version   string
 	Commit    string
@@ -62,12 +66,6 @@ func currentInfo() Info {
 	if info.Version == "" {
 		info.Version = "(devel)"
 	}
-	if info.Commit == "" {
-		info.Commit = "unknown"
-	}
-	if info.Date == "" {
-		info.Date = "unknown"
-	}
 	if len(info.Commit) > 12 {
 		info.Commit = info.Commit[:12]
 	}
@@ -75,7 +73,15 @@ func currentInfo() Info {
 }
 
 func (i Info) String() string {
-	return fmt.Sprintf("golara %s (commit %s, built %s, %s, %s)", i.Version, i.Commit, i.Date, i.Platform, i.GoVersion)
+	var parts []string
+	if i.Commit != "" {
+		parts = append(parts, "commit "+i.Commit)
+	}
+	if i.Date != "" {
+		parts = append(parts, "built "+i.Date)
+	}
+	parts = append(parts, i.Platform, i.GoVersion)
+	return fmt.Sprintf("golara %s (%s)", i.Version, strings.Join(parts, ", "))
 }
 
 func newVersionCmd() *cobra.Command {

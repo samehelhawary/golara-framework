@@ -60,7 +60,22 @@ func TestVersion(t *testing.T) {
 		{
 			name: "no metadata at all",
 			args: []string{"version"},
-			want: "golara (devel) (commit unknown, built unknown, " + platform + ", " + runtime.Version() + ")",
+			want: "golara (devel) (" + platform + ", " + runtime.Version() + ")",
+		},
+		{
+			name: "go install at a version: no VCS data",
+			bi:   &debug.BuildInfo{Main: debug.Module{Version: "v1.3.0"}},
+			args: []string{"version"},
+			want: "golara v1.3.0 (" + platform + ", " + runtime.Version() + ")",
+		},
+		{
+			name: "a commit without a time",
+			bi: &debug.BuildInfo{
+				Main:     debug.Module{Version: "(devel)"},
+				Settings: []debug.BuildSetting{{Key: "vcs.revision", Value: "feedface"}},
+			},
+			args: []string{"version"},
+			want: "golara (devel) (commit feedface, " + platform + ", " + runtime.Version() + ")",
 		},
 		{
 			name: "short flag",
