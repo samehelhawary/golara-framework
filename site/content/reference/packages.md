@@ -88,3 +88,5 @@ The import path of a package is `github.com/samehelhawary/golara-framework/` fol
 ## Separate modules
 
 Drivers that pull in a large dependency live in their own modules under `contrib/`, so an application only downloads what it uses. Each is imported from `github.com/samehelhawary/golara-framework/contrib/<name>` and documented in the guide of the feature it extends.
+
+Contrib modules are released with the framework, under tags of their own (`contrib/<name>/vX.Y.Z`), and each version requires the framework version it was released with. Add one with `go get github.com/samehelhawary/golara-framework/contrib/<name>@latest`. Go then upgrades the framework in your `go.mod` to at least that version if it is older.

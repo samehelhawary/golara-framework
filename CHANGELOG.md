@@ -19,6 +19,14 @@ change the API.
   editors, and `dev contrib-version` pins and tags the modules at a
   release.
 
+### Documentation
+
+- Documented APIs added in v1.1 and v1.2 that had no guide: reading
+  standard input and `console.ConfirmToProceed` (console commands),
+  `Router.ResolveMiddleware` (middleware), `routing.WithErrorStacks` for a
+  router outside an application (errors), and how contrib modules are
+  versioned and added (packages).
+
 ## v1.2.0 (2026-12-14)
 
 ### Fixed
