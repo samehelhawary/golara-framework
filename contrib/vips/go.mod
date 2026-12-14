@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/davidbyttow/govips/v2 v2.20.0
-	github.com/samehelhawary/golara-framework v1.2.0
+	github.com/samehelhawary/golara-framework v1.2.1
 	golang.org/x/image v0.49.0
 )
 

@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/pkg/sftp v1.13.13
-	github.com/samehelhawary/golara-framework v1.2.0
+	github.com/samehelhawary/golara-framework v1.2.1
 	golang.org/x/crypto v0.61.0
 )
 
