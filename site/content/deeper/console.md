@@ -117,6 +117,45 @@ func (s *SendEmails) report(io *console.IO) error {
 
 `io.Secret` reads a value without showing it in prompts' history (input is echoed: the standard library has no terminal control). When input is not interactive (`--no-interaction`), questions return their default.
 
+### Reading standard input
+
+`io.Stdin()` is the input the command was run with, for a command that reads data piped into it (`cat emails.txt | go run ./cmd/app mail:import`). Prompts read from the same input. A command run with `io.Call` gets an empty input.
+
+```go
+func importEmails(io *console.IO) (int, error) {
+	n := 0
+	lines := bufio.NewScanner(io.Stdin())
+	for lines.Scan() {
+		io.Line("importing " + lines.Text())
+		n++
+	}
+	return n, lines.Err()
+}
+```
+
+### Confirming in production
+
+`console.ConfirmToProceed` asks before a destructive command runs in production, as `migrate` and `db:seed` do. It returns true at once outside production, or when the command was given `--force`, so declare that option in the signature. Otherwise it shows an alert and asks; without interaction the answer is no, and a cancelled command prints a warning.
+
+```go
+type PurgeUsers struct {
+	App *foundation.App
+}
+
+func (*PurgeUsers) Signature() string {
+	return "users:purge {--force : Force the operation to run when in production}"
+}
+
+func (p *PurgeUsers) Handle(ctx context.Context, io *console.IO) error {
+	ok, err := console.ConfirmToProceed(io, p.App.IsProduction())
+	if err != nil || !ok {
+		return err
+	}
+	io.Info("Purged.")
+	return nil
+}
+```
+
 ## Calling commands
 
 From another command:

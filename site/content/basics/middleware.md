@@ -136,6 +136,32 @@ func Configure(m *foundation.Middleware, r *routing.Router) {
 
 Middleware run in the order they are listed, but some must run before others (the session before authentication, for example). Like the source framework, the router sorts each route's middleware by a priority list; change it with `m.Priority(...)`.
 
+### Resolving middleware by name
+
+`r.ResolveMiddleware` turns middleware entries (aliases with their parameters, group names and `http.Middleware` values) into one middleware, as a route with those entries would run them: groups expanded, sorted by priority, duplicates removed. Use it in a middleware that runs other middleware only for some requests. Resolve the list on the first request, once every alias is registered, as [API tokens](../security/api-tokens.md)' `stateful` middleware does:
+
+```go
+func ForBrowsers(r *routing.Router) http.Middleware {
+	resolve := sync.OnceValues(func() (http.Middleware, error) {
+		return r.ResolveMiddleware("web", "auth")
+	})
+	return func(next http.Handler) http.Handler {
+		return func(c *http.Ctx) error {
+			if c.Header("Authorization") != "" {
+				return next(c)
+			}
+			m, err := resolve()
+			if err != nil {
+				return err
+			}
+			return m(next)(c)
+		}
+	}
+}
+```
+
+An unknown alias or group is an error.
+
 ## Terminable middleware
 
 `routing.Terminable` adds a callback that runs after the response has been sent:
