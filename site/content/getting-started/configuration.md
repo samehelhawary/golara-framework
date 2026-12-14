@@ -45,7 +45,7 @@ These sections exist with the source framework's defaults, read from the same en
 | Section | Main variables |
 |---|---|
 | `app` | `APP_NAME`, `APP_ENV`, `APP_DEBUG`, `APP_URL`, `APP_TIMEZONE`, `APP_LOCALE`, `APP_KEY`, `APP_PREVIOUS_KEYS` |
-| `database` | `DB_CONNECTION`, `DB_URL`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` |
+| `database` | `DB_CONNECTION`, `DB_URL`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_MAX_OPEN`, `DB_MAX_IDLE` ([pool](../database/queries.md#connection-pool)) |
 | `cache` | `CACHE_STORE`, `CACHE_PREFIX` |
 | `queue` | `QUEUE_CONNECTION` |
 | `session` | `SESSION_DRIVER`, `SESSION_LIFETIME`, `SESSION_ENCRYPT`, `SESSION_COOKIE`, ... |

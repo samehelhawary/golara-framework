@@ -111,3 +111,21 @@ func TestStickyWritesThroughKernel(t *testing.T) {
 		t.Errorf("read in a new request = %q, want 0 (from the reader)", got)
 	}
 }
+
+func TestDatabasePoolFromEnv(t *testing.T) {
+	pool := func(env map[string]string) database.PoolConfig {
+		t.Helper()
+		app := mustCreate(t, newBuilder(t).WithEnvLookup(lookupOf(env)))
+		cfg, err := database.ConfigFromRepository(app.Config())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg.Connections["pgsql"].Pool
+	}
+	if got := pool(map[string]string{}); got != (database.PoolConfig{}) {
+		t.Errorf("default pool = %+v, want the zero value (the package defaults)", got)
+	}
+	if got := pool(map[string]string{"DB_MAX_OPEN": "40", "DB_MAX_IDLE": "10"}); got.MaxOpen != 40 || got.MaxIdle != 10 {
+		t.Errorf("pool = %+v, want max_open 40 and max_idle 10", got)
+	}
+}

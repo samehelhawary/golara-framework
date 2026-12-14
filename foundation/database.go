@@ -32,6 +32,9 @@ func defaultDatabaseConfig(e *env.Env, a *App) map[string]any {
 			"prefix":    "",
 			// Keep binding values out of query error messages (and logs).
 			"redact_bindings": e.Bool("DB_REDACT_BINDINGS", false),
+			// The connection pool; 0 is the default (database.DefaultMaxOpen).
+			"max_open": e.Int("DB_MAX_OPEN", 0),
+			"max_idle": e.Int("DB_MAX_IDLE", 0),
 		}
 	}
 	mysql := server("mysql", "3306", "utf8mb4", "utf8mb4_unicode_ci")
@@ -68,6 +71,8 @@ func defaultDatabaseConfig(e *env.Env, a *App) map[string]any {
 				"synchronous":             nil,
 				"transaction_mode":        "DEFERRED",
 				"redact_bindings":         e.Bool("DB_REDACT_BINDINGS", false),
+				"max_open":                e.Int("DB_MAX_OPEN", 0),
+				"max_idle":                e.Int("DB_MAX_IDLE", 0),
 			},
 			"mysql":   mysql,
 			"mariadb": mariadb,

@@ -60,6 +60,28 @@ SQLite, by default, reads a double-quoted name that is not a column as a string:
 "sqlite": map[string]any{"driver": "sqlite", "database": "database/database.sqlite", "double_quoted_strings": true},
 ```
 
+### Connection pool
+
+Each connection keeps a pool of database sessions, shared by every request and job of the process. A query takes a session from the pool and gives it back when it is done, so the sessions are opened once and reused.
+
+By default a pool opens up to 25 sessions (`database.DefaultMaxOpen`) and keeps all of them open between queries. When 25 queries are already running, the next one waits for a session to come back rather than opening another, so one process never holds more than 25 connections to the server. Set the sizes in `.env`:
+
+```sh
+DB_MAX_OPEN=50   # sessions open at most; -1 is unlimited
+DB_MAX_IDLE=50   # sessions kept open between queries (up to DB_MAX_OPEN); -1 keeps none
+```
+
+or per connection, with the keys `max_open`, `max_idle`, `conn_max_lifetime` and `conn_max_idle_time` (the last two in seconds or as a duration such as `"5m"`):
+
+```go ignore
+"pgsql": map[string]any{"driver": "pgsql", "host": "db", "max_open": 50, "conn_max_lifetime": "30m"},
+```
+
+- Keep `max_open` for all processes together under the server's connection limit (100 by default on PostgreSQL, 151 on MySQL): web servers, queue workers and scheduled commands each have their own pools.
+- Keep `max_idle` close to `max_open`. A pool that keeps fewer opens and closes a session for most queries once more of them run at once: each costs a connection handshake, and at thousands a second the process runs out of local ports and queries fail with "cannot assign requested address".
+- Raise `max_open` for queries that wait on the server (long reports, locks), which hold a session longer; a busy pool shows up as queries waiting rather than failing.
+- `conn_max_lifetime` closes sessions after a time, for a load balancer or a proxy in front of the database that drops long-lived connections. MySQL closes a session idle for `wait_timeout`; the pool then opens a new one on the next query.
+
 ## Retrieving results
 
 ```go

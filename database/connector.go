@@ -196,6 +196,29 @@ func openPool(cfgs []ConnectionConfig) (*sql.DB, error) {
 	return db, nil
 }
 
+// limits returns the database/sql pool sizes of p: the open connections
+// (0 is unlimited) and the idle ones (0 keeps none).
+func (p PoolConfig) limits() (maxOpen, maxIdle int) {
+	switch {
+	case p.MaxOpen == 0:
+		maxOpen = DefaultMaxOpen
+	case p.MaxOpen > 0:
+		maxOpen = p.MaxOpen
+	}
+	switch {
+	case p.MaxIdle > 0:
+		maxIdle = p.MaxIdle
+	case p.MaxIdle == 0 && maxOpen > 0:
+		maxIdle = maxOpen
+	case p.MaxIdle == 0:
+		maxIdle = DefaultMaxIdle
+	}
+	if maxOpen > 0 && maxIdle > maxOpen {
+		maxIdle = maxOpen
+	}
+	return maxOpen, maxIdle
+}
+
 func applyPool(db *sql.DB, cfg ConnectionConfig) {
 	p := cfg.Pool
 	if cfg.Driver == "sqlite" && sqliteInMemory(cfg.Database) {
@@ -209,12 +232,9 @@ func applyPool(db *sql.DB, cfg ConnectionConfig) {
 		db.SetConnMaxIdleTime(0)
 		return
 	}
-	if p.MaxOpen > 0 {
-		db.SetMaxOpenConns(p.MaxOpen)
-	}
-	if p.MaxIdle != 0 {
-		db.SetMaxIdleConns(p.MaxIdle)
-	}
+	maxOpen, maxIdle := p.limits()
+	db.SetMaxOpenConns(maxOpen)
+	db.SetMaxIdleConns(maxIdle)
 	if p.MaxLifetime > 0 {
 		db.SetConnMaxLifetime(p.MaxLifetime)
 	}

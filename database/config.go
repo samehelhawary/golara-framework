@@ -20,11 +20,29 @@ type Config struct {
 	Connections map[string]ConnectionConfig
 }
 
-// PoolConfig tunes the database/sql pool of a connection. Zero values keep
-// the database/sql defaults.
+// The pool of a connection whose configuration does not size it.
+const (
+	// DefaultMaxOpen is the most connections a pool opens at once.
+	// Queries beyond it wait for a connection to come back.
+	DefaultMaxOpen = 25
+	// DefaultMaxIdle is the most idle connections a pool keeps when
+	// MaxOpen is unlimited; otherwise the pool keeps up to MaxOpen.
+	DefaultMaxIdle = 25
+)
+
+// PoolConfig tunes the database/sql pool of a connection. A zero MaxOpen
+// or MaxIdle takes the default; a negative one turns the limit off.
+//
+// Keeping idle connections matters under load: a pool that keeps too few
+// opens and closes a connection for most queries, which costs a connection
+// handshake each time and, at a high rate, runs out of local ports.
 type PoolConfig struct {
-	MaxOpen     int           // max_open: maximum open connections (0 = unlimited)
-	MaxIdle     int           // max_idle: maximum idle connections
+	// max_open: maximum open connections. 0 is DefaultMaxOpen; negative
+	// is unlimited.
+	MaxOpen int
+	// max_idle: maximum idle connections kept for reuse. 0 is MaxOpen
+	// (DefaultMaxIdle when MaxOpen is unlimited); negative keeps none.
+	MaxIdle     int
 	MaxLifetime time.Duration // conn_max_lifetime: seconds or a duration string
 	MaxIdleTime time.Duration // conn_max_idle_time: seconds or a duration string
 }

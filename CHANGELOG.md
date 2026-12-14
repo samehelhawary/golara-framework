@@ -4,6 +4,27 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Fixed
+
+- A database connection kept only 2 idle sessions (the database/sql
+  default), so under concurrent load most queries opened and closed a
+  connection. On PostgreSQL with 64 concurrent requests that cut a
+  20-row JSON endpoint from about 11,900 to about 1,300 requests a
+  second, and at that rate the process ran out of local ports and queries
+  failed ("cannot assign requested address"). A pool now opens up to 25
+  sessions and keeps them open between queries (`database.DefaultMaxOpen`).
+  A `max_open` of 0 now means that default; a negative one is unlimited.
+
+### Added
+
+- `DB_MAX_OPEN` and `DB_MAX_IDLE` size the connection pool from `.env`.
+
+### Documentation
+
+- `database/queries`: the connection pool, its keys and how to size it.
+
 ## v1.2.1 (2026-12-14)
 
 ### Changed
