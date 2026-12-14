@@ -118,3 +118,4 @@ recipes/fake-external-api.md
 ## Reference
 generators.md
 reference/packages.md
+reference/benchmarks.md

@@ -4,6 +4,14 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Documentation
+
+- `reference/benchmarks`: requests per second, latency and memory of
+  Golara, Laravel 13 (PHP-FPM and Octane), Laravel Go and Goravel on the
+  same three endpoints, with how they were measured.
+
 ## v1.2.3 (2026-12-14)
 
 ### Added
