@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/jlaffaye/ftp v0.2.4
-	github.com/samehelhawary/golara-framework v1.2.3
+	github.com/samehelhawary/golara-framework v1.2.4
 )
 
 require (
