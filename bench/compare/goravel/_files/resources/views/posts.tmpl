@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="csrf-token" content="{{ .csrf }}">
+<title>Posts</title>
+</head>
+<body>
+<h1>Posts</h1>
+<form method="POST" action="/posts">
+<input type="hidden" name="_token" value="{{ .csrf }}" autocomplete="off">
+<input name="title"><button type="submit">Add</button>
+</form>
+<table>
+<tr><th>ID</th><th>Title</th><th>Created</th></tr>
+{{ range .posts }}
+<tr><td>{{ .ID }}</td><td>{{ .Title }}</td><td>{{ .CreatedAt.StdTime.Format "2006-01-02 15:04" }}</td></tr>
+{{ end }}
+</table>
+</body>
+</html>

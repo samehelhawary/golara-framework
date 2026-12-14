@@ -11,6 +11,9 @@ change the API.
 - `reference/benchmarks`: requests per second, latency and memory of
   Golara, Laravel 13 (PHP-FPM and Octane), Laravel Go and Goravel on the
   same three endpoints, with how they were measured.
+- `bench/compare`: the benchmark kit behind that page: an application for
+  each stack, its Dockerfile, and `run.sh`, which builds, runs and
+  measures them.
 
 ## v1.2.3 (2026-12-14)
 

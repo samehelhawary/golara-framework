@@ -54,6 +54,8 @@ Golara compared to each stack:
 
 Treat the ratios as indicative: they come from one machine, and a real application's routes do more work than these.
 
+The applications, Dockerfiles and the script that runs them are in [`bench/compare`](https://github.com/samehelhawary/golara-framework/tree/main/bench/compare) of the repository: `./run.sh build`, `./run.sh setup`, then `./run.sh golara laravel-go` (or any of the stacks) reproduces a row. Its `GOLARA=checkout` builds Golara from a working tree, to measure a change against the others.
+
 ## Versions
 
 | Stack | Version |

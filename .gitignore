@@ -29,3 +29,6 @@ go.work.sum
 # Docs site build output and snippet compile scratch
 /site/public/
 /internal/tools/docsite/zz_snippets_*/
+
+# Framework comparison output (bench/compare/run.sh)
+bench/compare/results.tsv
