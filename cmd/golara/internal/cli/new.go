@@ -6,9 +6,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/samehelhawary/golara-framework/cmd/golara/internal/dock"
 	"github.com/samehelhawary/golara-framework/cmd/golara/internal/starter"
 )
 
@@ -16,6 +18,7 @@ import (
 type newOptions struct {
 	starter.Options
 	noTidy bool
+	dock   string
 }
 
 func newNewCmd() *cobra.Command {
@@ -44,6 +47,9 @@ func newNewCmd() *cobra.Command {
 	f.StringVar(&o.Framework, "framework", "", "a local framework checkout to use instead of the published module (a go.mod replace)")
 	f.BoolVar(&o.Force, "force", false, "write into the directory even if it is not empty")
 	f.BoolVar(&o.noTidy, "no-tidy", false, "do not run go mod tidy")
+	f.StringVar(&o.dock, "dock", "", "add the Docker development environment with these services (golara dock:install --with); "+
+		"--dock alone installs "+strings.Join(dock.DefaultServices, ","))
+	f.Lookup("dock").NoOptDefVal = strings.Join(dock.DefaultServices, ",")
 	return cmd
 }
 
@@ -62,6 +68,14 @@ func runNew(out io.Writer, o newOptions) error {
 		if err := tidy(out, dir); err != nil {
 			return err
 		}
+	}
+	if o.dock != "" {
+		r, err := dock.Install(dock.Options{Dir: dir, Services: dock.SplitList(o.dock), Force: o.Force})
+		if err != nil {
+			return err
+		}
+		dockReport(out, r)
+		o.Dock = true
 	}
 	starter.Summary(out, dir, o.Options)
 	return nil

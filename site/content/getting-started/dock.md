@@ -1,0 +1,111 @@
+# Docker development environment
+
+`golara dock` runs an application and the services it uses in Docker: a container with Go and the golara tool that serves the application and rebuilds it on every change, plus a database, Redis, a mail catcher, S3 storage or a search server as you choose. It is the equivalent of the source framework's Docker development environment. You need Docker with Compose v2; you do not need Go, PostgreSQL or Redis on your machine to work on the application (installing the golara tool itself still takes Go).
+
+The environment is for development. To run an application in production, build an image of its binary as [Deploying with Docker](../tutorials/deploying.md) shows.
+
+## Installing
+
+In an application:
+
+```sh
+golara dock:install                      # PostgreSQL, Redis and Mailpit
+golara dock:install --with=mysql,redis   # choose the services
+golara dock:install --with=              # no services: SQLite
+```
+
+Or when you create the application:
+
+```sh
+golara new blog --dock                   # PostgreSQL, Redis and Mailpit
+golara new blog --dock=mariadb,mailpit
+```
+
+`dock:install` writes two files and edits a third:
+
+| File | What |
+|---|---|
+| `compose.yaml` | The `app` service and the services you chose, with their health checks and data volumes |
+| `docker/dev/Dockerfile` | The development image: Go, the golara tool at the version your `go.mod` requires, and the PostgreSQL, MySQL and Redis clients |
+| `.env` | Points the application at the services: `DB_HOST=pgsql`, `REDIS_HOST=redis`, `MAIL_HOST=mailpit` and so on |
+
+Both files are yours: commit them and change them as you need. `dock:install` refuses to overwrite them unless you pass `--force`. `--force` rewrites both files but does not take back the `.env` values of services you no longer list.
+
+## Starting and stopping
+
+```sh
+golara dock up -d          # start in the background; the first start builds the image
+golara dock app migrate    # run the migrations in the container
+golara dock logs -f app    # follow the application's output
+golara dock stop           # stop the containers
+golara dock down           # remove them; down -v also removes the data volumes
+```
+
+The application is served on <http://localhost:8000>. The `app` container runs `golara serve ./cmd/app --watch -- serve --host=0.0.0.0` over your source, which is mounted at `/app`: change a Go file, a template or `go.mod` and the application is rebuilt and restarted within seconds ([Serving](serving.md)). The Go module and build caches live in volumes, so rebuilds stay fast after `down` and `up`.
+
+## Commands
+
+`golara dock <command>` runs a command in the right container. Commands that run in a container check first that it is running.
+
+| Command | Runs |
+|---|---|
+| `up`, `down`, `stop`, `restart`, `ps`, `logs`, `build`, `pull` | The `docker compose` command of the same name, with your arguments |
+| `app <command>` | A console command of the application: `app migrate`, `app db:seed`, `app queue:work`, `app route:list` |
+| `test [arguments]` | `go test ./...` with your arguments; name packages (`./tests/feature/...`) to test only those |
+| `go <arguments>` | The go tool: `go mod tidy`, `go get example.com/pkg` |
+| `golara <arguments>` | The golara tool: `golara make:model Post -m`, `golara gen models app/models` |
+| `shell`, `root-shell` | A shell in the application container, as your user or as root |
+| `psql`, `mysql`, `mariadb` | A database shell on the application's database, in the database container |
+| `redis` | `redis-cli` in the Redis container |
+| `open` | Opens the application in the browser |
+
+Any other command goes to `docker compose` as it is, so `golara dock exec pgsql bash` and `golara dock config` work too. Arguments after the command are passed on unchanged: `golara dock psql -c "select count(*) from users"`. A command that fails returns its exit code, so `golara dock test` works in scripts and CI.
+
+The tests use `.env.testing` (SQLite in memory) as they do outside Docker, so `golara dock test` needs no database service.
+
+## Services
+
+| `--with` | Service | Image | `.env` values | Ports on your machine |
+|---|---|---|---|---|
+| `pgsql` | PostgreSQL | `postgres:17-alpine` | `DB_CONNECTION=pgsql`, `DB_HOST=pgsql`, `DB_PORT=5432`, `DB_DATABASE`, `DB_USERNAME=golara`, `DB_PASSWORD=password` | `FORWARD_DB_PORT` (5432) |
+| `mysql` | MySQL | `mysql:8.4` | The same, with `mysql` and port 3306 | `FORWARD_DB_PORT` (3306) |
+| `mariadb` | MariaDB | `mariadb:11` | The same, with `mariadb` and port 3306 | `FORWARD_DB_PORT` (3306) |
+| `redis` | Redis | `redis:7-alpine` | `REDIS_HOST=redis` | `FORWARD_REDIS_PORT` (6379) |
+| `mailpit` | Mailpit | `axllent/mailpit:v1` | `MAIL_MAILER=smtp`, `MAIL_HOST=mailpit`, `MAIL_PORT=1025` | `FORWARD_MAILPIT_PORT` (1025), `FORWARD_MAILPIT_DASHBOARD_PORT` (8025) |
+| `s3` | RustFS, S3-compatible storage | `rustfs/rustfs:1.0.7` | `AWS_ACCESS_KEY_ID=golara`, `AWS_SECRET_ACCESS_KEY=password`, `AWS_BUCKET=local`, `AWS_ENDPOINT=http://s3:9000`, `AWS_USE_PATH_STYLE_ENDPOINT=true` | `FORWARD_S3_PORT` (9000), `FORWARD_S3_CONSOLE_PORT` (9001) |
+| `meilisearch` | Meilisearch | `getmeili/meilisearch:v1` | `MEILISEARCH_HOST=http://meilisearch:7700`, `MEILISEARCH_KEY=masterKey` | `FORWARD_MEILISEARCH_PORT` (7700) |
+
+An application has one database service. `DB_DATABASE` is the application's directory name in snake case. The database containers create the database and the user from the `.env` values the first time they start, so change those values before the first `up`, or remove the data volume with `down -v` afterwards.
+
+- **Mailpit** catches every mail the application sends; read them at <http://localhost:8025>.
+- **S3**: the `s3` disk needs the [contrib/aws/s3](../deeper/filesystem.md) module in the application. `FILESYSTEM_DISK` is left as it is, so choose the disk yourself. The service creates the `AWS_BUCKET` bucket (`local`) when it starts; browse it in the console at <http://localhost:9001/rustfs/console/> (user `golara`, password `password`). `minio` is accepted as another name for this service: MinIO's images are no longer published for anonymous use.
+- **Meilisearch**: Golara has no search package. The service runs the server and sets `MEILISEARCH_HOST` and `MEILISEARCH_KEY` for the Meilisearch Go client.
+
+## Adding a service later
+
+```sh
+golara dock:add redis mailpit
+golara dock up -d
+```
+
+`dock:add` adds the service, its volume and a `depends_on` entry for `app` to `compose.yaml`, and sets its `.env` values. It edits the layout `dock:install` writes; if you changed `compose.yaml` so much that it cannot find the `services:` and `volumes:` sections, it says so and you add the service by hand.
+
+## Ports
+
+Every port on your machine can be changed in `.env`, which Docker Compose reads for the `${...}` values in `compose.yaml`:
+
+```sh
+APP_PORT=8081
+FORWARD_DB_PORT=55432
+FORWARD_REDIS_PORT=56379
+```
+
+Then run `golara dock up -d` again. The application and the services still talk to each other on the standard ports inside Docker, so `DB_PORT` stays 5432.
+
+## Files on Linux
+
+On Linux the container writes into your project as your own user: `golara dock` passes your user and group ids to the image build (`DOCK_UID`, `DOCK_GID`), and the image runs as a user with those ids. If you build the image another way, set them yourself, or files the container creates (generated code, `storage/logs`) belong to user 1000. Docker Desktop on macOS and Windows maps ownership itself.
+
+## A local framework checkout
+
+An application made with `golara new --framework=path` replaces the framework with a directory on your machine, which the container cannot see. `dock:install` warns about it: builds in the container fail until you remove the `replace` line from `go.mod`, or mount the checkout into the container and point the `replace` at its path there.

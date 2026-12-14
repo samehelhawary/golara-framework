@@ -322,7 +322,7 @@ A running server checks the maintenance state at most once a second, so the chan
 
 ## 8. A container image
 
-The rest of this page runs the blog in containers. Two files tell Docker how to build the image. `.dockerignore` keeps the secrets, the local databases and earlier builds out of the build context:
+The rest of this page runs the blog in containers. This is a production image; for development in Docker, see [golara dock](../getting-started/dock.md). Two files tell Docker how to build the image. `.dockerignore` keeps the secrets, the local databases and earlier builds out of the build context:
 
 <!-- tutorial-file .dockerignore -->
 ```text

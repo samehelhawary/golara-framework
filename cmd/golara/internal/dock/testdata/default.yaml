@@ -1,0 +1,75 @@
+# The Docker development environment of My Shop, written by
+# "golara dock:install". "golara dock up -d" starts it and "golara dock"
+# lists the other commands. ${NAME} values come from .env.
+services:
+  app:
+    build:
+      context: ./docker/dev
+      args:
+        UID: ${DOCK_UID:-1000}
+        GID: ${DOCK_GID:-1000}
+        GOLARA_VERSION: v1.2.4
+    working_dir: /app
+    command: ["golara", "serve", "./cmd/app", "--watch", "--", "serve", "--host=0.0.0.0"]
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    environment:
+      GOFLAGS: -buildvcs=false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - .:/app
+      - go-mod:/go/pkg/mod
+      - go-build:/home/golara/.cache/go-build
+    depends_on:
+      pgsql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+
+  pgsql:
+    image: postgres:17-alpine
+    ports:
+      - "${FORWARD_DB_PORT:-5432}:5432"
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-password}
+    volumes:
+      - dock-pgsql:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-q", "-d", "${DB_DATABASE}", "-U", "${DB_USERNAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${FORWARD_REDIS_PORT:-6379}:6379"
+    volumes:
+      - dock-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1
+    ports:
+      - "${FORWARD_MAILPIT_PORT:-1025}:1025"
+      - "${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  go-mod:
+  go-build:
+  dock-pgsql:
+  dock-redis:

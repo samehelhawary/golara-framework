@@ -1,0 +1,27 @@
+# The Docker development environment of [[ .Name ]], written by
+# "golara dock:install". "golara dock up -d" starts it and "golara dock"
+# lists the other commands. ${NAME} values come from .env.
+services:
+  app:
+    build:
+      context: ./docker/dev
+      args:
+        UID: ${DOCK_UID:-1000}
+        GID: ${DOCK_GID:-1000}
+        GOLARA_VERSION: [[ .Version ]]
+    working_dir: /app
+    command: ["golara", "serve", "./cmd/app", "--watch", "--", "serve", "--host=0.0.0.0"]
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    environment:
+      GOFLAGS: -buildvcs=false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - .:/app
+      - go-mod:/go/pkg/mod
+      - go-build:/home/golara/.cache/go-build
+
+volumes:
+  go-mod:
+  go-build:

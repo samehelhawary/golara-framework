@@ -70,6 +70,9 @@ type Options struct {
 	Force bool
 	// Key is the APP_KEY to write; a new random key when empty.
 	Key string
+	// Dock makes Summary show the commands of the Docker development
+	// environment (golara dock), which the caller installed.
+	Dock bool
 }
 
 // ErrAPIAuth is returned for an API-only application with the
@@ -288,6 +291,16 @@ func sortedKeys(m map[string][]byte) []string {
 func Summary(w io.Writer, dir string, o Options) {
 	fmt.Fprintf(w, "\n   INFO  Application ready in [%s].\n\n", dir)
 	fmt.Fprintf(w, "  cd %s\n", filepath.Base(dir))
+	if o.Dock {
+		fmt.Fprintln(w, "  golara dock up -d          (the first start builds the image)")
+		fmt.Fprintln(w, "  golara dock app migrate")
+		fmt.Fprintln(w, "  golara dock test")
+		if o.Auth {
+			fmt.Fprintln(w, "\n  Register at http://localhost:8000/register.")
+		}
+		fmt.Fprintln(w)
+		return
+	}
 	fmt.Fprintln(w, "  go run ./cmd/app migrate")
 	fmt.Fprintln(w, "  golara serve ./cmd/app      (or: go run ./cmd/app serve)")
 	fmt.Fprintln(w, "  go test ./...")

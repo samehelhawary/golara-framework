@@ -1,0 +1,121 @@
+# The Docker development environment of My Shop, written by
+# "golara dock:install". "golara dock up -d" starts it and "golara dock"
+# lists the other commands. ${NAME} values come from .env.
+services:
+  app:
+    build:
+      context: ./docker/dev
+      args:
+        UID: ${DOCK_UID:-1000}
+        GID: ${DOCK_GID:-1000}
+        GOLARA_VERSION: v1.2.4
+    working_dir: /app
+    command: ["golara", "serve", "./cmd/app", "--watch", "--", "serve", "--host=0.0.0.0"]
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    environment:
+      GOFLAGS: -buildvcs=false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - .:/app
+      - go-mod:/go/pkg/mod
+      - go-build:/home/golara/.cache/go-build
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
+      meilisearch:
+        condition: service_healthy
+
+  mariadb:
+    image: mariadb:11
+    ports:
+      - "${FORWARD_DB_PORT:-3306}:3306"
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:-password}
+      MARIADB_ROOT_HOST: "%"
+      MARIADB_DATABASE: ${DB_DATABASE}
+      MARIADB_USER: ${DB_USERNAME}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-password}
+    volumes:
+      - dock-mariadb:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${FORWARD_REDIS_PORT:-6379}:6379"
+    volumes:
+      - dock-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1
+    ports:
+      - "${FORWARD_MAILPIT_PORT:-1025}:1025"
+      - "${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  s3:
+    image: rustfs/rustfs:1.0.7
+    ports:
+      - "${FORWARD_S3_PORT:-9000}:9000"
+      - "${FORWARD_S3_CONSOLE_PORT:-9001}:9001"
+    environment:
+      RUSTFS_ACCESS_KEY: ${AWS_ACCESS_KEY_ID:-golara}
+      RUSTFS_SECRET_KEY: ${AWS_SECRET_ACCESS_KEY:-password}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
+    volumes:
+      - dock-s3:/data
+    # Healthy once the server answers and the bucket exists: the check
+    # creates it (creating a bucket you own again is not an error).
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -fs http://127.0.0.1:9000/health && curl -fs -o /dev/null --aws-sigv4 aws:amz:us-east-1:s3 --user \"$$RUSTFS_ACCESS_KEY:$$RUSTFS_SECRET_KEY\" -X PUT http://127.0.0.1:9000/${AWS_BUCKET:-local}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  meilisearch:
+    image: getmeili/meilisearch:v1
+    ports:
+      - "${FORWARD_MEILISEARCH_PORT:-7700}:7700"
+    environment:
+      MEILI_ENV: development
+      MEILI_NO_ANALYTICS: "true"
+      MEILI_MASTER_KEY: ${MEILISEARCH_KEY:-masterKey}
+    volumes:
+      - dock-meilisearch:/meili_data
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--spider", "http://127.0.0.1:7700/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  go-mod:
+  go-build:
+  dock-mariadb:
+  dock-redis:
+  dock-s3:
+  dock-meilisearch:

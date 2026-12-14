@@ -20,6 +20,7 @@ tutorials/chat.md
 = Guides
 ## Getting started
 getting-started/installation.md
+getting-started/dock.md
 getting-started/structure.md
 getting-started/configuration.md
 getting-started/serving.md

@@ -4,6 +4,24 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Added
+
+- `golara dock`: a Docker development environment for an application.
+  `golara dock:install --with=pgsql,redis,mailpit` (or `golara new
+  --dock`) writes `compose.yaml` and a development image with Go and the
+  golara tool, which serves the application with `golara serve --watch`,
+  and points `.env` at the services: `pgsql`, `mysql`, `mariadb`,
+  `redis`, `mailpit`, `s3` (RustFS) and `meilisearch`. `golara dock:add`
+  adds services later. `golara dock up`, `app <command>`, `test`, `go`,
+  `golara`, `shell`, `psql`, `mysql`, `mariadb` and `redis` run in the
+  containers; other commands go to `docker compose`.
+
+### Documentation
+
+- `getting-started/dock`: the Docker development environment.
+
 ## v1.2.4 (2026-12-14)
 
 ### Documentation

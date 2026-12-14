@@ -13,6 +13,15 @@ go test ./...                   # run the tests
 `go run ./cmd/app <command>` runs a console command (`list` shows them all);
 `go run ./cmd/app` alone serves HTTP.
 
+### With Docker
+
+```sh
+golara dock:install             # compose.yaml with PostgreSQL, Redis and Mailpit
+golara dock up -d               # serve on http://localhost:8000, rebuilding on changes
+golara dock app migrate         # console commands run in the container
+golara dock test
+```
+
 ## Layout
 
 | Path | What |

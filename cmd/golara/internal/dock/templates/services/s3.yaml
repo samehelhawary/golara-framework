@@ -1,0 +1,21 @@
+  s3:
+    image: rustfs/rustfs:1.0.7
+    ports:
+      - "${FORWARD_S3_PORT:-9000}:9000"
+      - "${FORWARD_S3_CONSOLE_PORT:-9001}:9001"
+    environment:
+      RUSTFS_ACCESS_KEY: ${AWS_ACCESS_KEY_ID:-golara}
+      RUSTFS_SECRET_KEY: ${AWS_SECRET_ACCESS_KEY:-password}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
+    volumes:
+      - dock-s3:/data
+    # Healthy once the server answers and the bucket exists: the check
+    # creates it (creating a bucket you own again is not an error).
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -fs http://127.0.0.1:9000/health && curl -fs -o /dev/null --aws-sigv4 aws:amz:us-east-1:s3 --user \"$$RUSTFS_ACCESS_KEY:$$RUSTFS_SECRET_KEY\" -X PUT http://127.0.0.1:9000/${AWS_BUCKET:-local}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

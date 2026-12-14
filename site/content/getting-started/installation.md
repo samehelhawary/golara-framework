@@ -52,6 +52,7 @@ go build -o bin/app ./cmd/app && ./bin/app queue:work
 
 ## Next steps
 
+- [Docker development environment](dock.md): run the application, a database, Redis and a mail catcher in Docker with `golara dock`.
 - [Directory structure](structure.md)
 - [Configuration](configuration.md)
 - The [tutorial](../tutorial.md) builds a blog with authentication.

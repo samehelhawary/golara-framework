@@ -1,0 +1,49 @@
+# The Docker development environment of My Shop, written by
+# "golara dock:install". "golara dock up -d" starts it and "golara dock"
+# lists the other commands. ${NAME} values come from .env.
+services:
+  app:
+    build:
+      context: ./docker/dev
+      args:
+        UID: ${DOCK_UID:-1000}
+        GID: ${DOCK_GID:-1000}
+        GOLARA_VERSION: v1.2.4
+    working_dir: /app
+    command: ["golara", "serve", "./cmd/app", "--watch", "--", "serve", "--host=0.0.0.0"]
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    environment:
+      GOFLAGS: -buildvcs=false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - .:/app
+      - go-mod:/go/pkg/mod
+      - go-build:/home/golara/.cache/go-build
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:8.4
+    ports:
+      - "${FORWARD_DB_PORT:-3306}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-password}
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-password}
+    volumes:
+      - dock-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${DB_PASSWORD:-password}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  go-mod:
+  go-build:
+  dock-mysql:

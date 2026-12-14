@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"errors"
 	"io"
 	"os"
 
@@ -21,12 +22,17 @@ func NewRootCmd(out io.Writer) *cobra.Command {
 	root.SetErr(out)
 	root.AddCommand(newVersionCmd(), newNewCmd(), newGenCmd(), newServeCmd(), newKatanaConvertCmd())
 	root.AddCommand(newMakeCmds()...)
+	root.AddCommand(newDockCmds()...)
 	return root
 }
 
 // Execute runs the CLI with the process arguments and returns the exit code.
 func Execute() int {
 	if err := NewRootCmd(os.Stdout).Execute(); err != nil {
+		var ee exitError
+		if errors.As(err, &ee) && ee.code > 0 {
+			return ee.code
+		}
 		return 1
 	}
 	return 0
