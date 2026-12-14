@@ -33,7 +33,7 @@ Golara is a batteries-included web framework for Go. It offers an expressive, co
   - hashing and encryption that are compatible with PHP in both directions
   - translation and JSON Schema
 - **Testing:** the `testing` package (`gtest`), which boots a separate app for each test, sends HTTP requests in-process, and provides fluent response and JSON assertions and per-app time travel; plus fakes for events, mail, notifications, the HTTP client, processes, storage and sleep
-- **The `golara` CLI:** code generation (`gen models|views|events|policies|rules|schemas`), `serve --watch`, the Katana converter, and app commands such as `migrate`, `queue:work`, `schedule:run`, `route:list`, `about` and `key:generate`
+- **The `golara` CLI:** code generation (`gen models|views|events|policies|rules|schemas`), `serve --watch`, a Docker development environment (`golara dock`), the Katana converter, and app commands such as `migrate`, `queue:work`, `schedule:run`, `route:list`, `about` and `key:generate`
 
 These are its design principles:
 - explicit code instead of runtime magic
@@ -50,6 +50,17 @@ cd blog
 go run ./cmd/app migrate
 golara serve --watch
 ```
+
+Or work in Docker, with no local database or Go toolchain needed beyond the `golara` tool. `golara dock` runs the application with PostgreSQL, MySQL or MariaDB, Redis, Mailpit, S3-compatible storage and Meilisearch, and rebuilds the application on every change:
+
+```sh
+golara new blog --dock     # or, in an existing application: golara dock:install --with=pgsql,redis,mailpit
+cd blog
+golara dock up -d          # serves on http://localhost:8000
+golara dock app migrate    # console commands, tests (golara dock test) and database shells run in the containers
+```
+
+See [Docker development environment](site/content/getting-started/dock.md).
 
 The documentation, including a tutorial and a guide for developers coming from the source framework, is in [`site/content`](site/content) and is published at https://samehelhawary.github.io/golara-framework/.
 
