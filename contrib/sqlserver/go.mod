@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/microsoft/go-mssqldb v1.12.0
-	github.com/samehelhawary/golara-framework v1.3.1
+	github.com/samehelhawary/golara-framework v1.4.0
 )
 
 require (
