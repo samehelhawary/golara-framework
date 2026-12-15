@@ -6,7 +6,7 @@ Golara is a batteries-included web framework for Go. It offers an expressive, co
 
 ## Features
 
-- **Core:** a type-keyed dependency injection container without reflection, providers, config and `.env` loading, structured logging (`log/slog`), the console with Laravel-style command signatures, and maintenance mode
+- **Core:** a type-keyed dependency injection container without reflection, providers, config and `.env` loading, structured logging (`log/slog`), the console with the source framework's command signatures, and maintenance mode
 - **HTTP:**
   - a zero-allocation radix router with named and signed routes, model binding and resource controllers
   - middleware chains built once at startup
