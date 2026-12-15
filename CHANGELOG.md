@@ -44,6 +44,12 @@ change the API.
   `bridge.Always`). `bridge.Share`, `bridge.Location`.
 - `testing`: `AssertBridge`, `AssertBridgeMissing` and `BridgePage` for
   Bridge pages.
+- The Bridge clients, npm packages in `js/`: `@golara/bridge` (the
+  router: visits, history, partial reloads, file uploads, the
+  asset-version reload, the progress bar) and `@golara/bridge-react`,
+  `@golara/bridge-vue` and `@golara/bridge-svelte` (`createBridgeApp`,
+  `Link`, `useForm`, `usePage`, `Head`, persistent layouts). CI runs
+  their type checks, tests and builds.
 - `http.ResponseWriter.SetStatus` replaces the status from a
   `BeforeWriteHeader` hook.
 

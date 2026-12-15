@@ -122,6 +122,150 @@ func boot() {
 
 Call `bridge.SetDefault` in a service provider's `Boot`. The package functions `Render` and `Middleware` use the default Bridge.
 
+## The client
+
+Install the package for your framework. It brings `@golara/bridge`, the protocol, with it:
+
+```sh
+npm install @golara/bridge-react   # or @golara/bridge-vue, @golara/bridge-svelte
+```
+
+### Starting the application
+
+`resources/js/app.jsx` reads the page from the root view, resolves its component and mounts the application:
+
+```jsx
+import { createRoot } from 'react-dom/client';
+import { createBridgeApp, resolvePageComponent } from '@golara/bridge-react';
+
+createBridgeApp({
+    resolve: (name) => resolvePageComponent(`./Pages/${name}.jsx`, import.meta.glob('./Pages/**/*.jsx')),
+    title: (title) => `${title} - Blog`,
+    setup: ({ el, App, props }) => createRoot(el).render(<App {...props} />),
+});
+```
+
+With Vue, `setup` mounts the `App` and installs the `plugin`, which registers `Link` and `Head` globally:
+
+```js
+import { createApp, h } from 'vue';
+import { createBridgeApp, resolvePageComponent } from '@golara/bridge-vue';
+
+createBridgeApp({
+    resolve: (name) => resolvePageComponent(`./Pages/${name}.vue`, import.meta.glob('./Pages/**/*.vue')),
+    setup: ({ el, App, props, plugin }) => createApp({ render: () => h(App, props) }).use(plugin).mount(el),
+});
+```
+
+With Svelte, leave `setup` out and `createBridgeApp` mounts the application on the element.
+
+`createBridgeApp` takes:
+
+| Option | Does |
+|---|---|
+| `resolve` | Turns a component name into the component, or a module whose default export it is |
+| `setup` | Mounts the `App` on `el` with `props` |
+| `id` | The id of the element with `data-page`; `app` by default |
+| `title` | Builds the document title from the title a page gives `Head` |
+| `progress` | The progress bar shown during slow visits: `{ delay, color }`, or `false` for none |
+
+### Pages and layouts
+
+A page component gets the props as its props. A page can name a layout that stays mounted from page to page, so its state, such as an open menu, survives the visits. In React the layout is a function, and in Vue it is a component or a list of components, outermost first:
+
+```jsx
+export default function Show({ post }) {
+    return <article><Head title={post.title} /><h1>{post.title}</h1></article>;
+}
+
+Show.layout = (page) => <AppLayout>{page}</AppLayout>;
+```
+
+`usePage()` returns the current page, with its `component`, `props`, `url` and `version`: the place to read shared props such as `auth.user`. In Vue it is reactive. In Svelte the page is the store `page`, read as `$page.props`.
+
+### Links
+
+`Link` renders an `a` that visits its `href` with the client instead of loading the page. A click with a modifier key, or on a link with a `target`, is left to the browser:
+
+```jsx
+<Link href="/posts">Posts</Link>
+<Link href="/logout" method="post">Log out</Link>
+<Link href="/posts?page=2" preserveScroll only={['posts']}>Next</Link>
+```
+
+A link with a method other than `get` renders a `button`; `as` chooses the element. Links take the visit options below. In Svelte, the action `use:link` makes any `a` or `button` such a link: `<a href="/posts" use:link>`.
+
+### Forms
+
+`useForm` holds a form's data, its validation errors and its submission:
+
+```jsx
+export default function Create() {
+    const form = useForm({ title: '', body: '' });
+
+    function submit(e) {
+        e.preventDefault();
+        form.post('/posts', { onSuccess: () => form.reset() });
+    }
+
+    return (
+        <form onSubmit={submit}>
+            <input value={form.data.title} onChange={(e) => form.setData('title', e.target.value)} />
+            {form.errors.title && <p>{form.errors.title}</p>}
+            <button disabled={form.processing}>Save</button>
+        </form>
+    );
+}
+```
+
+In Vue the form is reactive, so `v-model="form.data.title"` binds a field. In Svelte it is a store: `bind:value={$form.data.title}`, `$form.errors.title`, `$form.post('/posts')`.
+
+| Member | Is |
+|---|---|
+| `data`, `setData(key, value)`, `setData({...})` | The field values |
+| `errors`, `hasErrors` | The messages of the last submission, by field |
+| `processing` | True while the form is submitting |
+| `wasSuccessful`, `recentlySuccessful` | The last submission succeeded; `recentlySuccessful` turns false after two seconds, for a "Saved." message |
+| `isDirty` | The data differ from the defaults |
+| `reset(...fields)`, `setDefaults()` | Restores the defaults, or makes the current data the defaults |
+| `clearErrors(...fields)`, `setError(field, message)` | Change the errors |
+| `transform(fn)` | Changes the data before it is sent |
+| `submit(method, url)`, `get`, `post`, `put`, `patch`, `delete`, `cancel` | Submit the form |
+
+A form with a file is sent as `multipart/form-data`, and a `PUT`, `PATCH` or `DELETE` with a file is sent as a `POST` with a `_method` field, which the router reads as the method.
+
+### Visits from code
+
+The `router` makes the same visits as links and forms:
+
+```js
+import { router } from '@golara/bridge';
+
+router.visit('/posts', { method: 'get', data: { q: 'go' } });
+router.post('/posts', { title: 'Hello' }, { onSuccess: (page) => {} });
+router.delete(`/posts/${id}`, { preserveScroll: true });
+router.reload({ only: ['notifications'] });
+```
+
+| Option | Does |
+|---|---|
+| `method`, `data` | The request; a `get` puts the data in the query string |
+| `replace` | Replaces the history entry instead of adding one |
+| `preserveState` | Keeps the component's state when the next page has the same component; `'errors'` keeps it only when there are errors. Forms and non-`get` links keep it by default |
+| `preserveScroll` | Keeps the scroll position; `'errors'` keeps it only when there are errors |
+| `only`, `except` | A partial reload of these props; the other props keep their values |
+| `errorBag` | The error bag of the form, for a page with several forms |
+| `headers` | More request headers |
+| `onBefore`, `onStart`, `onSuccess`, `onError`, `onCancel`, `onFinish` | Callbacks; `onBefore` returning `false` cancels the visit |
+
+A new visit cancels the visit in progress. `router.on('navigate', (page) => {})` listens to the router's events, which are also dispatched on `document` as `bridge:before`, `bridge:start`, `bridge:success`, `bridge:error`, `bridge:invalid`, `bridge:exception`, `bridge:cancel`, `bridge:finish` and `bridge:navigate`. A listener of `before` or `invalid` that returns `false` cancels it.
+
+A response that is not a page, such as the error page of an exception in development, is shown in a dialog over the application. Escape or a click closes it.
+
+### The document title
+
+`Head` sets the document title through the `title` option of `createBridgeApp`: `<Head title="Posts" />` gives "Posts - Blog".
+
 ## Testing
 
 `AssertBridge` checks the component of a page and, optionally, some of its props, by dotted path. It reads the JSON of a Bridge visit or the root view's page on a first visit:

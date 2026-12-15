@@ -1,0 +1,35 @@
+{
+    "name": "@golara/bridge-react",
+    "version": "0.1.0",
+    "description": "Golara Bridge for React: createBridgeApp, Link, useForm, usePage and Head.",
+    "license": "MIT",
+    "type": "module",
+    "sideEffects": false,
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        }
+    },
+    "files": ["dist", "src", "README.md"],
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/samehelhawary/golara-framework.git",
+        "directory": "js/packages/bridge-react"
+    },
+    "homepage": "https://github.com/samehelhawary/golara-framework/blob/main/site/content/basics/bridge.md",
+    "keywords": ["golara", "bridge", "react", "spa"],
+    "scripts": {
+        "build": "tsc -p tsconfig.build.json",
+        "typecheck": "tsc -p tsconfig.json --noEmit",
+        "test": "vitest run"
+    },
+    "dependencies": {
+        "@golara/bridge": "^0.1.0"
+    },
+    "peerDependencies": {
+        "react": "^19.0.0"
+    }
+}

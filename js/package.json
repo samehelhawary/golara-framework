@@ -1,0 +1,31 @@
+{
+    "name": "golara-js",
+    "private": true,
+    "description": "The npm packages of Golara: the Golara Bridge clients.",
+    "type": "module",
+    "workspaces": [
+        "packages/bridge",
+        "packages/bridge-react",
+        "packages/bridge-vue",
+        "packages/bridge-svelte"
+    ],
+    "scripts": {
+        "build": "npm run build --workspaces",
+        "typecheck": "npm run typecheck --workspaces",
+        "test": "npm run test --workspaces"
+    },
+    "devDependencies": {
+        "@sveltejs/vite-plugin-svelte": "^7.3.3",
+        "@types/react": "^19.3.4",
+        "@types/react-dom": "^19.3.0",
+        "jsdom": "^31.3.0",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "svelte": "^5.61.0",
+        "svelte-check": "^4.8.0",
+        "typescript": "^6.0.3",
+        "vite": "^8.4.3",
+        "vitest": "^5.1.2",
+        "vue": "^3.5.47"
+    }
+}

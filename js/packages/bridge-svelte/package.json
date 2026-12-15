@@ -1,0 +1,48 @@
+{
+    "name": "@golara/bridge-svelte",
+    "version": "0.1.0",
+    "description": "Golara Bridge for Svelte 5: createBridgeApp, Link, the link action, useForm, the page store and Head.",
+    "license": "MIT",
+    "type": "module",
+    "sideEffects": [
+        "*.svelte"
+    ],
+    "svelte": "./dist/index.js",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "svelte": "./dist/index.js",
+            "import": "./dist/index.js"
+        }
+    },
+    "files": [
+        "dist",
+        "src",
+        "README.md"
+    ],
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/samehelhawary/golara-framework.git",
+        "directory": "js/packages/bridge-svelte"
+    },
+    "homepage": "https://github.com/samehelhawary/golara-framework/blob/main/site/content/basics/bridge.md",
+    "keywords": [
+        "golara",
+        "bridge",
+        "svelte",
+        "spa"
+    ],
+    "scripts": {
+        "build": "tsc -p tsconfig.build.json && node scripts/copy-svelte.mjs",
+        "typecheck": "tsc -p tsconfig.json --noEmit && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+        "test": "vitest run"
+    },
+    "dependencies": {
+        "@golara/bridge": "^0.1.0"
+    },
+    "peerDependencies": {
+        "svelte": "^5.0.0"
+    }
+}

@@ -1,0 +1,9 @@
+{
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": {
+        "jsx": "react-jsx",
+        "types": [],
+        "paths": { "@golara/bridge": ["../bridge/src/index.ts"] }
+    },
+    "include": ["src", "test"]
+}
