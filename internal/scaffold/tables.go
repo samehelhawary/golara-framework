@@ -45,6 +45,11 @@ var tableSpecs = []tableSpec{
 		table:       "cache", skeleton: skeletonCacheMigration, stub: cacheTableStub,
 	},
 	{
+		command: "make:features-table", alias: "features:table",
+		description: "Create a migration for the features database table",
+		table:       "features", option: "features.stores.database.table", stub: featuresTableStub,
+	},
+	{
 		command: "make:notifications-table", alias: "notifications:table",
 		description: "Create a migration for the notifications table",
 		table:       "notifications", stub: notificationsTableStub,
@@ -72,8 +77,9 @@ var tableSpecs = []tableSpec{
 }
 
 // TableCommands returns the make:*-table commands (make:cache-table,
-// make:notifications-table, make:queue-table, make:queue-batches-table,
-// make:queue-failed-table and make:session-table) for a tool that runs
+// make:features-table, make:notifications-table, make:queue-table,
+// make:queue-batches-table, make:queue-failed-table and
+// make:session-table) for a tool that runs
 // without booting the application, the golara command. They write the
 // migrations the application's own commands of the same names write.
 //
@@ -348,6 +354,38 @@ func init() {
 		// Reverse the migrations.
 		func(ctx context.Context, s *schema.Builder) error {
 			return s.DropIfExists(ctx, "notifications")
+		},
+	)
+}
+`
+
+// featuresTableStub is the migration of the features table of the
+// database feature store.
+const featuresTableStub = `package migrations
+
+import (
+	"context"
+
+	"github.com/samehelhawary/golara-framework/database/migrate"
+	"github.com/samehelhawary/golara-framework/database/schema"
+)
+
+func init() {
+	migrate.Register("{{ migration }}",
+		// Run the migrations.
+		func(ctx context.Context, s *schema.Builder) error {
+			return s.Create(ctx, "{{ table }}", func(t *schema.Blueprint) {
+				t.ID()
+				t.String("name")
+				t.String("scope")
+				t.Text("value")
+				t.Timestamps()
+				t.Unique([]string{"name", "scope"})
+			})
+		},
+		// Reverse the migrations.
+		func(ctx context.Context, s *schema.Builder) error {
+			return s.DropIfExists(ctx, "{{ table }}")
 		},
 	)
 }

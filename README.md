@@ -32,6 +32,7 @@ Golara gives you Laravel's conventions and productivity (routing, an ORM, templa
   - notifications
   - broadcasting: Redis, Pusher, Ably
   - auth with gates and policies
+  - feature flags per user or team: rollouts, A/B variants, kill switches
   - hashing and encryption that are compatible with PHP in both directions
   - translation and JSON Schema
 - **Starter kits and Bridge:**

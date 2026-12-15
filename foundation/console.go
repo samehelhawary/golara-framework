@@ -182,5 +182,6 @@ func frameworkCommands(a *App) []console.Command {
 	cmds = append(cmds, cacheCommands(a)...)
 	cmds = append(cmds, authCommands(a)...)
 	cmds = append(cmds, notificationCommands(a)...)
+	cmds = append(cmds, featureCommands(a)...)
 	return append(cmds, seedCommands(a)...)
 }

@@ -122,7 +122,7 @@ var importTable = map[string]string{
 	"messagebag": "support/messagebag", "jsonschema": "jsonschema", "timebox": "support/timebox",
 	"inflector": "support/inflector", "omap": "support/omap", "routebind": "database/strata/routebind", "authprovider": "database/strata/authprovider",
 	"dbrule": "validation/dbrule", "notifications": "auth/notifications", "htest": "http/httptest",
-	"tinker": "console/tinker",
+	"tinker": "console/tinker", "feature": "feature",
 }
 
 // stdTable maps the standard library names snippets use to import paths.

@@ -140,6 +140,15 @@ func init() {
 		&Spec{Name: "elsecan", Kind: Branch, Args: RequiredArgs},
 		&Spec{Name: "elsecannot", Kind: Branch, Args: RequiredArgs},
 		&Spec{Name: "elsecanany", Kind: Branch, Args: RequiredArgs},
+		block("feature", RequiredArgs, ifBranches, emitConditional(featureCond)),
+		block("featureany", RequiredArgs, ifBranches, emitConditional(func(e *emitter, d *Directive) (string, error) {
+			a, err := e.oneArg(d, "a list of features: @featureany(['a', 'b'])")
+			if err != nil {
+				return "", err
+			}
+			names, err := e.stringSlice(a, "@featureany features")
+			return "katana.FeatureAny(w, " + names + ")", err
+		})),
 		block("error", RequiredArgs, ifBranches, emitScoped("message", func(e *emitter, d *Directive) (string, error) {
 			as := e.args(d)
 			if len(as) > 2 {
@@ -173,7 +182,7 @@ func init() {
 		})),
 	)
 	ends("endlang", "endenv", "endproduction", "endauth", "endguest", "endcan", "endcannot", "endcanany",
-		"enderror", "endsession", "endcontext")
+		"endfeature", "endfeatureany", "enderror", "endsession", "endcontext")
 }
 
 // pkg makes the generated file import path and returns the name to use
@@ -344,6 +353,28 @@ func authCond(guest bool) func(e *emitter, d *Directive) (string, error) {
 		}
 		return call, nil
 	}
+}
+
+// featureCond is the condition of @feature('name') and of
+// @feature('name', value), which compares the feature's value.
+func featureCond(e *emitter, d *Directive) (string, error) {
+	as := e.args(d)
+	if len(as) == 0 || len(as) > 2 || as[0].src == "" {
+		return "", &Error{Pos: d.Pos, Msg: "@feature takes a feature and an optional value: @feature('beta') or @feature('theme', 'dark')"}
+	}
+	xs := []string{"w"}
+	for i, a := range as {
+		what := "@feature name"
+		if i == 1 {
+			what = "@feature value"
+		}
+		x, err := e.valueArg(a, what)
+		if err != nil {
+			return "", err
+		}
+		xs = append(xs, x)
+	}
+	return "katana.Feature(" + strings.Join(xs, ", ") + ")", nil
 }
 
 // canCall returns fn(w, ability, args...) for @can and @canany: the

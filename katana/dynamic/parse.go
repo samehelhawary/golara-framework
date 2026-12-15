@@ -141,7 +141,7 @@ func init() {
 	// The rest of compiled Katana's directives.
 	for _, n := range strings.Fields(`auth can canany cannot choice context csrf data dd
 		dump elseauth elsecan elsecanany elsecannot elseguest endauth endcan endcanany endcannot endcontext endenv
-		enderror endgo endguest endlang endproduction endsession env error extendsFirst fonts
+		endfeature endfeatureany feature featureany enderror endgo endguest endlang endproduction endsession env error extendsFirst fonts
 		go guest inject lang method php production session unset use vite viteReactRefresh`) {
 		unsupported[strings.ToLower(n)] = n
 	}

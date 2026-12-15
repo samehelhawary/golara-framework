@@ -171,3 +171,48 @@ func TestInject(t *testing.T) {
 		t.Error("an unbound type resolves")
 	}
 }
+
+type fakeFeatures map[string]any
+
+func (f fakeFeatures) Value(_ context.Context, name string) (any, error) {
+	if name == "broken" {
+		return nil, errors.New("down")
+	}
+	v, ok := f[name]
+	if !ok {
+		return false, nil
+	}
+	return v, nil
+}
+
+func TestFeature(t *testing.T) {
+	prev := defaultFeatures.Load()
+	t.Cleanup(func() { defaultFeatures.Store(prev) })
+	w := NewWriter(context.Background())
+
+	defaultFeatures.Store(nil)
+	if Feature(w, "on") {
+		t.Error("a feature was active without a manager")
+	}
+	SetFeatures(fakeFeatures{"on": true, "off": false, "color": "blue", "limit": 10.0})
+	for _, c := range []struct {
+		got, want bool
+		what      string
+	}{
+		{Feature(w, "on"), true, "on"},
+		{Feature(w, "off"), false, "off"},
+		{Feature(w, "missing"), false, "missing"},
+		{Feature(w, "broken"), false, "an error"},
+		{Feature(w, "color"), true, "a variant is active"},
+		{Feature(w, "color", "blue"), true, "the variant"},
+		{Feature(w, "color", "green"), false, "another variant"},
+		{Feature(w, "limit", 10), true, "an int against a JSON number"},
+		{Feature(w, "limit", 11), false, "another number"},
+		{FeatureAny(w, []string{"off", "on"}), true, "any"},
+		{FeatureAny(w, []string{"off", "missing"}), false, "none"},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s: got %v", c.what, c.got)
+		}
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"github.com/samehelhawary/golara-framework/container"
 	"github.com/samehelhawary/golara-framework/crypt"
 	"github.com/samehelhawary/golara-framework/errors"
+	"github.com/samehelhawary/golara-framework/feature"
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/http/middleware"
 	"github.com/samehelhawary/golara-framework/routing"
@@ -323,6 +324,7 @@ func (b *Builder) installMiddleware(a *App) error {
 		routing.MiddlewareThrottle:      a.throttle(m.throttleRedis).Factory,
 		routing.MiddlewareBindings:      routing.Simple(routing.SubstituteBindings(r)),
 		routing.MiddlewareCan:           gate.CanFactory(a.gate),
+		feature.MiddlewareName:          feature.Factory(a.features),
 		routing.MiddlewareQueuedCookies: routing.Simple(func(next http.Handler) http.Handler { return next }),
 		routing.MiddlewareShareErrors:   routing.Simple(middleware.ShareErrorsFromSession()),
 		routing.MiddlewareEncryptCookie: routing.Simple(needKey(func(enc *crypt.Encrypter) http.Middleware {

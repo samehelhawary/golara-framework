@@ -194,6 +194,105 @@ func CanAny(w *Writer, abilities []string, args ...any) bool {
 	return false
 }
 
+// Features answers @feature and @featureany. The application installs
+// its feature manager when it boots; until then every feature is
+// inactive.
+type Features interface {
+	// Value returns the feature's value for the current user.
+	Value(ctx context.Context, name string) (any, error)
+}
+
+type featuresBox struct{ f Features }
+
+var defaultFeatures atomic.Pointer[featuresBox]
+
+// SetFeatures sets the Features views use. Call it at boot; it is not
+// for parallel tests.
+func SetFeatures(f Features) { defaultFeatures.Store(&featuresBox{f}) }
+
+func featureValue(w *Writer, name string) (any, bool) {
+	b := defaultFeatures.Load()
+	if b == nil || b.f == nil {
+		return nil, false
+	}
+	v, err := b.f.Value(w.Context(), name)
+	return v, err == nil
+}
+
+// Feature reports whether the feature is active for the current user:
+// its value is neither false nor nil (@feature('name')). With a value,
+// whether the feature has that value (@feature('theme', 'dark')).
+func Feature(w *Writer, name string, value ...any) bool {
+	v, ok := featureValue(w, name)
+	if !ok {
+		return false
+	}
+	if len(value) > 0 {
+		return sameValue(v, value[0])
+	}
+	return v != nil && v != false
+}
+
+// FeatureAny reports whether any of the features is active for the
+// current user (@featureany).
+func FeatureAny(w *Writer, names []string) bool {
+	for _, n := range names {
+		if Feature(w, n) {
+			return true
+		}
+	}
+	return false
+}
+
+// sameValue compares a feature's value, as JSON decoded it, with a
+// template's: numbers by value whatever their Go type, strings and bools
+// as they are. Lists and maps never match.
+func sameValue(a, b any) bool {
+	if x, ok := toFloat(a); ok {
+		y, ok := toFloat(b)
+		return ok && x == y
+	}
+	switch x := a.(type) {
+	case string:
+		y, ok := b.(string)
+		return ok && x == y
+	case bool:
+		y, ok := b.(bool)
+		return ok && x == y
+	}
+	return false
+}
+
+func toFloat(v any) (float64, bool) {
+	switch n := v.(type) {
+	case float64:
+		return n, true
+	case float32:
+		return float64(n), true
+	case int:
+		return float64(n), true
+	case int8:
+		return float64(n), true
+	case int16:
+		return float64(n), true
+	case int32:
+		return float64(n), true
+	case int64:
+		return float64(n), true
+	case uint:
+		return float64(n), true
+	case uint8:
+		return float64(n), true
+	case uint16:
+		return float64(n), true
+	case uint32:
+		return float64(n), true
+	case uint64:
+		return float64(n), true
+	}
+	return 0, false
+}
+
 var (
 	envFunc      atomic.Pointer[func(ctx context.Context) string]
 	resolverFunc atomic.Pointer[func(ctx context.Context) container.Resolver]

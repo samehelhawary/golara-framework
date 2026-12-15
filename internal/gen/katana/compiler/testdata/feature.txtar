@@ -1,0 +1,47 @@
+Not ported: the source framework's feature flags package registers
+@feature and @featureany as custom if directives; these check that
+Katana's built-in ones compile to the katana.Feature helpers.
+-- feature.katana --
+@feature('new-dashboard')
+new
+@else
+old
+@endfeature
+-- feature.go --
+if katana.Feature(w, "new-dashboard") {
+	w.Raw("new\n")
+} else {
+	w.Raw("old\n")
+}
+-- feature_value.katana --
+@feature('purchase-button', 'blue')
+blue
+@elseif(x)
+x
+@endfeature
+-- feature_value.go --
+if katana.Feature(w, "purchase-button", "blue") {
+	w.Raw("blue\n")
+} else if x {
+	w.Raw("x\n")
+}
+-- featureany.katana --
+@featureany(['a', 'b'])
+any
+@endfeatureany
+-- featureany.go --
+if katana.FeatureAny(w, []string{"a", "b"}) {
+	w.Raw("any\n")
+}
+-- feature_bad.katana --
+@feature()
+x
+@endfeature
+-- feature_bad.err --
+feature_bad.katana.html:1:1: @feature takes a feature and an optional value: @feature('beta') or @feature('theme', 'dark')
+-- feature_three.katana --
+@feature('a', 'b', 'c')
+x
+@endfeature
+-- feature_three.err --
+feature_three.katana.html:1:1: @feature takes a feature and an optional value: @feature('beta') or @feature('theme', 'dark')

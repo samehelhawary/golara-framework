@@ -18,7 +18,7 @@ Run them in the application root. Each writes a file into the conventional direc
 | `make:job ProcessPodcast` | A queued job (`--sync` for a synchronous one) |
 | `make:command SendEmails` | A console command |
 | `make:mail`, `make:notification` | A mailable (registered for queueing), a notification |
-| `make:cache-table`, `make:session-table`, `make:notifications-table`, `make:queue-table`, `make:queue-failed-table`, `make:queue-batches-table` | The migration of a table that a database driver of the framework uses |
+| `make:cache-table`, `make:features-table`, `make:session-table`, `make:notifications-table`, `make:queue-table`, `make:queue-failed-table`, `make:queue-batches-table` | The migration of a table that a database driver of the framework uses |
 | `make:factory`, `make:seeder` | A model factory, a seeder |
 | `make:rule Uppercase` | A validation rule |
 | `make:provider`, `make:resource`, `make:observer`, `make:scope`, `make:cast`, `make:channel`, `make:enum`, `make:exception`, `make:view`, `make:component`, `make:test`, `make:config`, `make:class`, `make:interface`, `make:trait`, `make:job-middleware` | The other building blocks |

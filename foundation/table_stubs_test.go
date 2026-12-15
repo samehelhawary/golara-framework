@@ -12,6 +12,7 @@ import (
 func TestTableStubsMatchTheScaffoldCopies(t *testing.T) {
 	want := map[string]string{
 		"make:cache-table":         cacheTableStub,
+		"make:features-table":      featuresTableStub,
 		"make:notifications-table": notificationsTableStub,
 		"make:queue-batches-table": batchesTableStub,
 		"make:queue-failed-table":  failedQueueTableStub,

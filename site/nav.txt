@@ -44,6 +44,7 @@ basics/urls.md
 ## Digging deeper
 deeper/console.md
 deeper/events.md
+deeper/feature-flags.md
 deeper/broadcasting.md
 deeper/websockets.md
 deeper/cache.md

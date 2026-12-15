@@ -40,6 +40,17 @@ change the API.
   register forms, the routes and a controller that signs in the linked
   user, links an account whose email address the service verified, or
   creates a user, and a `social_accounts` table.
+- Package `feature`: feature flags. Define a feature with a resolver
+  (`feature.Func` over the user, `Unscoped`, `Static`, `Lottery`); its
+  value for each user, team or other scope is decided on the first
+  check and stored, so it stays the same. `feature.Active`, `Value`,
+  `ValueAs[T]` (variants), `For(scope)`, `Activate`, `Deactivate`,
+  `Forget`, `ActivateForEveryone`, `Purge`; the array store (default) or
+  the database store (`FEATURE_STORE=database`, `make:features-table`);
+  values read once per request. The `features:name,...` middleware,
+  `@feature` and `@featureany` in views, `feature.Prop` for Bridge
+  pages, the `feature:purge` command, events, and `feature.Fake` for
+  tests.
 - `golara dock:add jaeger`: a Jaeger service to view the traces.
 - `(*foundation.App).WrapHandler`: net/http middleware around the HTTP
   kernel, which sees every request and its final response.

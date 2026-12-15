@@ -31,6 +31,7 @@ import (
 	"github.com/samehelhawary/golara-framework/crypt"
 	"github.com/samehelhawary/golara-framework/errors"
 	"github.com/samehelhawary/golara-framework/events"
+	"github.com/samehelhawary/golara-framework/feature"
 	"github.com/samehelhawary/golara-framework/filesystem"
 	"github.com/samehelhawary/golara-framework/foundation/maintenance"
 	"github.com/samehelhawary/golara-framework/hash"
@@ -140,6 +141,7 @@ type App struct {
 	redis       *redis.Manager
 	cache       *cache.Manager
 	gate        *gate.Gate
+	features    *feature.Manager
 	hash        *hash.Manager
 	storage     *filesystem.Manager
 	images      *image.Manager

@@ -334,6 +334,7 @@ func (b *Builder) loadConfiguration(_ context.Context, a *App) error {
 		"queue":    defaultQueueConfig(e),
 		"cache":    defaultCacheConfig(e, a.StoragePath()),
 		"hashing":  defaultHashingConfig(e),
+		"features": defaultFeaturesConfig(e),
 
 		"filesystems": defaultFilesystemsConfig(e, a),
 		"images":      defaultImagesConfig(e),
@@ -454,6 +455,9 @@ func (b *Builder) registerProviders(ctx context.Context, a *App) error {
 	}
 	a.registerEvents()
 	a.registerGate()
+	if err := a.registerFeatures(); err != nil {
+		return err
+	}
 	a.registerHash()
 	a.registerQueue()
 	if err := a.registerCache(); err != nil {

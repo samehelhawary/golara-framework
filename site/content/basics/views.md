@@ -256,6 +256,10 @@ func pageTitle(w *katana.Writer, title string) string {
     <a href="/posts/{{ post.ID }}/edit">Edit</a>
 @endcan
 
+@feature("new-dashboard")
+    <a href="/dashboard/new">Try the new dashboard</a>
+@endfeature
+
 @session("status")
     <div class="alert">{{ value }}</div>
 @endsession

@@ -90,6 +90,7 @@ These aliases are built in:
 | `verified` | Requires a verified email address; see [Email verification](../security/verification.md) |
 | `password.confirm` | Requires the password to have been confirmed recently |
 | `can:ability,param` | Authorizes with the gate ([Authorization](../security/authorization.md)) |
+| `features:name,...` | Requires active [feature flags](../deeper/feature-flags.md#routes) |
 | `throttle:limiter` or `throttle:60,1` | Rate limiting |
 | `signed` | Requires a valid [signed URL](urls.md#signed-urls) |
 | `cache.headers:public;max_age=600;etag` | Sets cache headers |
