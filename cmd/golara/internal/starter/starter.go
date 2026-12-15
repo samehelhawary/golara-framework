@@ -80,7 +80,17 @@ type Options struct {
 	// NoAgents leaves out the files for coding agents: AGENTS.md,
 	// CLAUDE.md and the skills in .agents/skills.
 	NoAgents bool
+	// Social adds sign-in with other services (GitHub, Google...) to the
+	// authentication stack: the contrib/social module, a controller and
+	// routes, the social_accounts table, and buttons on the login and
+	// register pages. It needs a stack with pages.
+	Social bool
 }
+
+// ErrSocialStack is returned for social sign-in without a stack of
+// pages: it signs users in to a session.
+var ErrSocialStack = errors.New("starter: social sign-in needs an authentication stack with pages " +
+	"(katana, react, vue, svelte or plain): it signs users in to a session")
 
 // ErrAPIAuth is returned for an API-only application with a stack of
 // pages, which needs sessions and views.
@@ -102,6 +112,7 @@ type data struct {
 	Node      bool // the stack has frontend assets that Vite builds
 	Bridge    bool // the stack's pages are Golara Bridge components
 	Web       bool // !API
+	Social    bool // sign-in with other services (Options.Social)
 }
 
 // File is one file New wrote, relative to the application directory.
@@ -121,6 +132,9 @@ func New(o Options) ([]File, error) {
 		} else if o.API {
 			return nil, ErrAPIAuth
 		}
+	}
+	if o.Social && (stack.Name == "" || stack.API) {
+		return nil, ErrSocialStack
 	}
 	dir, err := filepath.Abs(o.Dir)
 	if err != nil {
@@ -146,6 +160,7 @@ func New(o Options) ([]File, error) {
 	d := data{
 		Name: o.Name, Module: o.Module, Framework: FrameworkModule, Key: o.Key,
 		API: o.API, Auth: o.AuthStack != "", Stack: stack.Name, Dark: o.Dark && stack.Dark, Web: !o.API,
+		Social: o.Social,
 	}
 	layers := []string{"common"}
 	if o.API {
@@ -183,6 +198,12 @@ func New(o Options) ([]File, error) {
 		files["go.mod"] = addTokensModule(files["go.mod"])
 		for _, name := range []string{".env", ".env.example"} {
 			files[name] = addEnv(files[name], frontendEnv)
+		}
+	}
+	if d.Social {
+		files["go.mod"] = addSocialModule(files["go.mod"])
+		for _, name := range []string{".env", ".env.example"} {
+			files[name] = addEnvLines(files[name], socialEnv)
 		}
 	}
 
@@ -343,6 +364,7 @@ func Summary(w io.Writer, dir string, o Options) {
 		if o.AuthStack != "" {
 			fmt.Fprintln(w, "\n  "+registerHint(o.AuthStack))
 		}
+		socialHint(w, o)
 		fmt.Fprintln(w)
 		return
 	}
@@ -355,7 +377,18 @@ func Summary(w io.Writer, dir string, o Options) {
 	if o.AuthStack != "" {
 		fmt.Fprintln(w, "\n  "+registerHint(o.AuthStack))
 	}
+	socialHint(w, o)
 	fmt.Fprintln(w)
+}
+
+// socialHint says how to turn on the sign-in buttons after New with
+// social sign-in.
+func socialHint(w io.Writer, o Options) {
+	if !o.Social {
+		return
+	}
+	fmt.Fprintln(w, "  Sign-in with GitHub or Google: set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET (or")
+	fmt.Fprintln(w, "  GOOGLE_...) in .env; register http://localhost:8000/auth/github/callback with the service.")
 }
 
 // isNode reports whether the stack named has frontend assets.

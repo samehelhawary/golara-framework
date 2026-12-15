@@ -1,0 +1,71 @@
+package auth_test
+
+import (
+	"testing"
+
+	"github.com/samehelhawary/golara-framework/contrib/social"
+	"github.com/samehelhawary/golara-framework/database/strata"
+	gtest "github.com/samehelhawary/golara-framework/testing"
+
+	"[[ .Module ]]/app/models"
+)
+
+// signInWith runs the sign-in with a faked account: the redirect to the
+// service, which sends the user straight back to the callback.
+func signInWith(t *testing.T, app *gtest.App, account *social.User) *gtest.Response {
+	t.Helper()
+	social.Fake(t, account)
+	callback := app.Get("/auth/" + account.Provider + "/redirect").AssertRedirect().Header().Get("Location")
+	return app.Get(callback)
+}
+
+func TestNewUsersCanSignInWithAnotherService(t *testing.T) {
+	app := newApp(t)
+
+	signInWith(t, app, &social.User{Provider: "github", ID: "42", Name: "Ada", Email: "Ada@Example.com", EmailVerified: true}).
+		AssertRedirect("/dashboard")
+
+	app.AssertAuthenticated()
+	app.AssertDatabaseHas("users", map[string]any{"email": "ada@example.com", "name": "Ada"})
+	app.AssertDatabaseHas("social_accounts", map[string]any{"provider": "github", "provider_user_id": "42"})
+}
+
+func TestLinkedAccountsSignInTheirUser(t *testing.T) {
+	app := newApp(t)
+	u := createUser(t, app)
+	if err := strata.Create(app.Context(), &models.SocialAccount{UserID: u.ID, Provider: "google", ProviderUserID: "g-1"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// The account's address may have changed at the service.
+	signInWith(t, app, &social.User{Provider: "google", ID: "g-1", Email: "new@example.com"}).AssertRedirect("/dashboard")
+
+	app.AssertAuthenticatedAs(u)
+}
+
+func TestVerifiedAddressesLinkTheExistingUser(t *testing.T) {
+	app := newApp(t)
+	u := createUser(t, app)
+
+	signInWith(t, app, &social.User{Provider: "github", ID: "7", Email: u.Email, EmailVerified: true}).AssertRedirect("/dashboard")
+
+	app.AssertAuthenticatedAs(u)
+	app.AssertDatabaseHas("social_accounts", map[string]any{"user_id": u.ID, "provider": "github"})
+}
+
+func TestUnverifiedAddressesCannotTakeOverAUser(t *testing.T) {
+	app := newApp(t)
+	u := createUser(t, app)
+
+	signInWith(t, app, &social.User{Provider: "github", ID: "7", Email: u.Email}).
+		AssertRedirect("/login").AssertSessionHasErrors("email")
+
+	app.AssertGuest()
+	app.AssertDatabaseMissing("social_accounts", map[string]any{"provider_user_id": "7"})
+}
+
+func TestUnknownServicesAreNotFound(t *testing.T) {
+	app := newApp(t)
+
+	app.Get("/auth/myspace/redirect").AssertNotFound()
+}

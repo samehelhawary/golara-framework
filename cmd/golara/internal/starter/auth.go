@@ -41,6 +41,8 @@ type AuthOptions struct {
 	// NoAgents leaves the files for coding agents alone. Otherwise they
 	// are updated for the stack when the application has AGENTS.md.
 	NoAgents bool
+	// Social adds sign-in with other services, as Options.Social does.
+	Social bool
 }
 
 // AuthResult is what InstallAuth did, with paths relative to the
@@ -114,9 +116,11 @@ func InstallAuth(o AuthOptions) (AuthResult, error) {
 		return r, ErrAuthAPI
 	case !api && stack.API:
 		return r, ErrAuthWeb
+	case o.Social && stack.API:
+		return r, ErrSocialStack
 	}
 	r.Stack = stack
-	d := data{Module: string(m[1]), Framework: FrameworkModule, API: api, Web: !api, Auth: true, Stack: stack.Name, Dark: o.Dark && stack.Dark}
+	d := data{Module: string(m[1]), Framework: FrameworkModule, API: api, Web: !api, Auth: true, Stack: stack.Name, Dark: o.Dark && stack.Dark, Social: o.Social}
 	auth, err := renderStack(stack, d)
 	if err != nil {
 		return r, err
@@ -205,6 +209,19 @@ func InstallAuth(o AuthOptions) (AuthResult, error) {
 			return r, err
 		}
 	}
+	if d.Social {
+		if err := r.edit(dir, "go.mod", addSocialModule); err != nil {
+			return r, err
+		}
+		for _, name := range []string{".env", ".env.example"} {
+			if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+				continue // a deployed .env may live elsewhere
+			}
+			if err := r.edit(dir, name, func(b []byte) []byte { return addEnvLines(b, socialEnv) }); err != nil {
+				return r, err
+			}
+		}
+	}
 	if stack.API {
 		if err := r.edit(dir, "go.mod", addTokensModule); err != nil {
 			return r, err
@@ -261,7 +278,8 @@ func sameText(a, b []byte) bool {
 }
 
 // starterFiles renders what the starter can have written, by path: the
-// web layer, and every stack with and without dark mode.
+// web layer, and every stack with and without dark mode and social
+// sign-in.
 func starterFiles(d data) (map[string][][]byte, error) {
 	out := map[string][][]byte{}
 	// The application's own files, as golara new writes them.
@@ -288,9 +306,12 @@ func starterFiles(d data) (map[string][][]byte, error) {
 		}
 	}
 	for _, s := range Stacks {
-		for _, dark := range []bool{false, true} {
+		for _, variant := range []struct{ dark, social bool }{{false, false}, {true, false}, {false, true}, {true, true}} {
+			if variant.social && s.API {
+				continue
+			}
 			sd := d
-			sd.Stack, sd.Dark = s.Name, dark
+			sd.Stack, sd.Dark, sd.Social = s.Name, variant.dark, variant.social
 			files, err := renderStack(s, sd)
 			if err != nil {
 				return nil, err

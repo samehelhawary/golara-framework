@@ -3,6 +3,7 @@ package starter
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -27,14 +28,18 @@ type Stack struct {
 	// frontend components that the controllers render with Golara
 	// Bridge instead of Katana views.
 	Bridge bool
+	// SocialLayer is the layer, under skeleton/auth, of the stack's
+	// sign-in buttons for other services (Options.Social), when it has
+	// its own; the auth/social layer is added in any case.
+	SocialLayer string
 }
 
 // Stacks are the authentication stacks, the default first.
 var Stacks = []Stack{
-	{Name: "katana", Description: "Katana views with Tailwind and Alpine", Layers: []string{"web", "vite", "katana"}, Node: true, Dark: true},
-	{Name: "react", Description: "React with Golara Bridge", Layers: []string{"web", "vite", "bridge", "react"}, Node: true, Dark: true, Bridge: true},
-	{Name: "vue", Description: "Vue with Golara Bridge", Layers: []string{"web", "vite", "bridge", "vue"}, Node: true, Dark: true, Bridge: true},
-	{Name: "svelte", Description: "Svelte with Golara Bridge", Layers: []string{"web", "vite", "bridge", "svelte"}, Node: true, Dark: true, Bridge: true},
+	{Name: "katana", Description: "Katana views with Tailwind and Alpine", Layers: []string{"web", "vite", "katana"}, Node: true, Dark: true, SocialLayer: "social-katana"},
+	{Name: "react", Description: "React with Golara Bridge", Layers: []string{"web", "vite", "bridge", "react"}, Node: true, Dark: true, Bridge: true, SocialLayer: "social-react"},
+	{Name: "vue", Description: "Vue with Golara Bridge", Layers: []string{"web", "vite", "bridge", "vue"}, Node: true, Dark: true, Bridge: true, SocialLayer: "social-vue"},
+	{Name: "svelte", Description: "Svelte with Golara Bridge", Layers: []string{"web", "vite", "bridge", "svelte"}, Node: true, Dark: true, Bridge: true, SocialLayer: "social-svelte"},
 	{Name: "api", Description: "JSON API with tokens, for an SPA or a mobile app", Layers: []string{"api"}, API: true},
 	{Name: "plain", Description: "Katana views with plain CSS, no Node needed", Layers: []string{"web", "plain"}},
 }
@@ -70,12 +75,20 @@ func stripDark(b []byte) []byte {
 	return darkClassRe.ReplaceAll(b, nil)
 }
 
-// renderStack renders the layers of a stack, without the dark mode
-// classes unless d.Dark.
+// renderStack renders the layers of a stack, and its social sign-in
+// layers when d.Social, without the dark mode classes unless d.Dark.
 func renderStack(s Stack, d data) (map[string][]byte, error) {
 	d.Stack, d.Node, d.Bridge = s.Name, s.Node, s.Bridge
+	d.Social = d.Social && !s.API
+	layers := s.Layers
+	if d.Social {
+		layers = append(slices.Clone(layers), "social")
+		if s.SocialLayer != "" {
+			layers = append(layers, s.SocialLayer)
+		}
+	}
 	files := map[string][]byte{}
-	for _, l := range s.Layers {
+	for _, l := range layers {
 		layer := map[string][]byte{}
 		if err := render("auth/"+l, d, layer); err != nil {
 			return nil, err
@@ -123,13 +136,22 @@ var (
 	replaceFrameworkRe = regexp.MustCompile(`(?m)^replace\s+` + regexp.QuoteMeta(FrameworkModule) + `\s+=>\s+(\S+)\s*$|^\s+` + regexp.QuoteMeta(FrameworkModule) + `\s+=>\s+(\S+)\s*$`)
 )
 
-// addTokensModule makes go.mod require the API tokens module at the
+// socialModule is the module of social sign-in (Options.Social).
+const socialModule = FrameworkModule + "/contrib/social"
+
+// addTokensModule makes go.mod require the API tokens module.
+func addTokensModule(mod []byte) []byte { return addContribModule(mod, tokensModule) }
+
+// addSocialModule makes go.mod require the social sign-in module.
+func addSocialModule(mod []byte) []byte { return addContribModule(mod, socialModule) }
+
+// addContribModule makes go.mod require a contrib module at the
 // framework's version, and replace it with the checkout's copy when the
 // framework is replaced by a local directory. go.mod is returned as it
 // is when it already requires the module.
-func addTokensModule(mod []byte) []byte {
+func addContribModule(mod []byte, module string) []byte {
 	text := string(mod)
-	if strings.Contains(text, tokensModule+" ") {
+	if strings.Contains(text, module+" ") {
 		return mod
 	}
 	version := "v0.0.0"
@@ -139,11 +161,11 @@ func addTokensModule(mod []byte) []byte {
 	if !strings.HasSuffix(text, "\n") {
 		text += "\n"
 	}
-	text += "\nrequire " + tokensModule + " " + version + "\n"
+	text += "\nrequire " + module + " " + version + "\n"
 	if m := replaceFrameworkRe.FindStringSubmatch(text); m != nil {
 		// A directory: a module replacement has a version after it.
 		dir := m[1] + m[2]
-		text += "\nreplace " + tokensModule + " => " + strings.TrimRight(dir, "/") + "/contrib/apitokens\n"
+		text += "\nreplace " + module + " => " + strings.TrimRight(dir, "/") + strings.TrimPrefix(module, FrameworkModule) + "\n"
 	}
 	return []byte(text)
 }
@@ -152,13 +174,48 @@ func addTokensModule(mod []byte) []byte {
 // frontend the mails link to.
 const frontendEnv = "FRONTEND_URL=http://localhost:3000"
 
-// addEnv appends line, KEY=value, to an .env file that does not set KEY.
-func addEnv(text []byte, line string) []byte {
+// socialEnv are the .env lines of social sign-in: the credentials of
+// the services, empty until the developer registers the application
+// with them. A service without a client id has no button.
+var socialEnv = []string{
+	"GITHUB_CLIENT_ID=", "GITHUB_CLIENT_SECRET=",
+	"GOOGLE_CLIENT_ID=", "GOOGLE_CLIENT_SECRET=",
+}
+
+// addEnvLines appends the lines, KEY=value, whose KEY the .env file
+// does not set, after a blank line.
+func addEnvLines(text []byte, lines []string) []byte {
+	var add []string
+	for _, line := range lines {
+		if !hasEnvKey(text, line) {
+			add = append(add, line)
+		}
+	}
+	if len(add) == 0 {
+		return text
+	}
+	out := string(text)
+	if out != "" && !strings.HasSuffix(out, "\n") {
+		out += "\n"
+	}
+	return []byte(out + "\n" + strings.Join(add, "\n") + "\n")
+}
+
+// hasEnvKey reports whether an .env file sets the KEY of line, KEY=value.
+func hasEnvKey(text []byte, line string) bool {
 	key := line[:strings.Index(line, "=")+1]
 	for _, l := range strings.Split(strings.ReplaceAll(string(text), "\r\n", "\n"), "\n") {
 		if strings.HasPrefix(strings.TrimSpace(l), key) {
-			return text
+			return true
 		}
+	}
+	return false
+}
+
+// addEnv appends line, KEY=value, to an .env file that does not set KEY.
+func addEnv(text []byte, line string) []byte {
+	if hasEnvKey(text, line) {
+		return text
 	}
 	out := string(text)
 	if out != "" && !strings.HasSuffix(out, "\n") {

@@ -6,8 +6,9 @@
     import PrimaryButton from '@/Components/PrimaryButton.svelte';
     import TextInput from '@/Components/TextInput.svelte';
     import GuestLayout from '@/Layouts/GuestLayout.svelte';
-
-    let { status, canResetPassword } = $props();
+[[ if .Social ]]    import SocialButtons from '@/Components/SocialButtons.svelte';
+[[ end ]]
+    let { status, canResetPassword[[ if .Social ]], socialProviders = [][[ end ]] } = $props();
 
     const form = useForm({ email: '', password: '', remember: false });
 
@@ -51,4 +52,6 @@
             <PrimaryButton class="ms-4" disabled={$form.processing}>Log in</PrimaryButton>
         </div>
     </form>
-</GuestLayout>
+[[ if .Social ]]
+    <SocialButtons providers={socialProviders} />
+[[ end ]]</GuestLayout>

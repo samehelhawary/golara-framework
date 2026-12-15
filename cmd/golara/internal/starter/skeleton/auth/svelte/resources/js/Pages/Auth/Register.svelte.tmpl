@@ -5,7 +5,10 @@
     import PrimaryButton from '@/Components/PrimaryButton.svelte';
     import TextInput from '@/Components/TextInput.svelte';
     import GuestLayout from '@/Layouts/GuestLayout.svelte';
+[[ if .Social ]]    import SocialButtons from '@/Components/SocialButtons.svelte';
 
+    let { socialProviders = [] } = $props();
+[[ end ]]
     const form = useForm({ name: '', email: '', password: '', password_confirmation: '' });
 
     function submit(e) {
@@ -54,4 +57,6 @@
             <PrimaryButton class="ms-4" disabled={$form.processing}>Register</PrimaryButton>
         </div>
     </form>
-</GuestLayout>
+[[ if .Social ]]
+    <SocialButtons providers={socialProviders} />
+[[ end ]]</GuestLayout>

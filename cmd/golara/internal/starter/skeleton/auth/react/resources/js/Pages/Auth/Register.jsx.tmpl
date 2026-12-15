@@ -4,8 +4,9 @@ import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import GuestLayout from '@/Layouts/GuestLayout';
-
-export default function Register() {
+[[ if .Social ]]import SocialButtons from '@/Components/SocialButtons';
+[[ end ]]
+export default function Register([[ if .Social ]]{ socialProviders }[[ end ]]) {
     const form = useForm({ name: '', email: '', password: '', password_confirmation: '' });
 
     const submit = (e) => {
@@ -53,6 +54,8 @@ export default function Register() {
                     </PrimaryButton>
                 </div>
             </form>
-        </GuestLayout>
+[[ if .Social ]]
+            <SocialButtons providers={socialProviders} />
+[[ end ]]        </GuestLayout>
     );
 }

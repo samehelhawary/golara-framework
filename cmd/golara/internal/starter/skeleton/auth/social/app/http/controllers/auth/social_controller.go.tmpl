@@ -1,0 +1,153 @@
+package auth
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"strings"
+
+	gauth "github.com/samehelhawary/golara-framework/auth"
+	"github.com/samehelhawary/golara-framework/contrib/social"
+	"github.com/samehelhawary/golara-framework/database"
+	"github.com/samehelhawary/golara-framework/database/strata"
+	gerrors "github.com/samehelhawary/golara-framework/errors"
+	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/routing"
+	"github.com/samehelhawary/golara-framework/support/chrono"
+
+	"[[ .Module ]]/app/models"
+)
+
+// SocialController signs users in with their accounts at other
+// services: GitHub, Google, Microsoft or an OpenID Connect provider,
+// those whose credentials .env sets (GITHUB_CLIENT_ID, ...).
+type SocialController struct{}
+
+// Redirect sends the user to the service to sign in.
+func (SocialController) Redirect(c *http.Ctx) error {
+	err := social.Redirect(c, c.Param("provider"))
+	if errors.Is(err, social.ErrUnknownProvider) {
+		return gerrors.Abort(404)
+	}
+	return err
+}
+
+// Callback signs in the user the service sent back: the owner of the
+// linked account, else the user with the account's verified email
+// address, else a new user.
+func (SocialController) Callback(c *http.Ctx) error {
+	account, err := social.Callback(c, c.Param("provider"))
+	switch {
+	case errors.Is(err, social.ErrUnknownProvider):
+		return gerrors.Abort(404)
+	case errors.Is(err, social.ErrDenied), errors.Is(err, social.ErrInvalidState):
+		return backToLogin(c, "The sign-in was cancelled or has expired. Please try again.")
+	case err != nil:
+		return err
+	}
+	u, created, err := userFor(c, account)
+	switch {
+	case errors.Is(err, errEmailTaken):
+		return backToLogin(c, "An account with this email address already exists. Log in with your password to use it.")
+	case errors.Is(err, errNoEmail):
+		return backToLogin(c, "The service did not share an email address, which an account needs.")
+	case err != nil:
+		return err
+	}
+	if created {
+		// Registered sends the email verification notice when the
+		// service did not verify the address.
+		if err := gauth.Fire(c, app(c).Events(), gauth.Registered{User: u}); err != nil {
+			return err
+		}
+	}
+	guard, err := gauth.Stateful(c, "web")
+	if err != nil {
+		return err
+	}
+	if err := guard.Login(u, false); err != nil {
+		return err
+	}
+	if err := c.Session().Regenerate(); err != nil {
+		return err
+	}
+	return routing.Redirect(c).Intended(dashboard(c)).Send()
+}
+
+var (
+	errEmailTaken = errors.New("auth: a user has the account's email address, which the service did not verify")
+	errNoEmail    = errors.New("auth: the account has no email address")
+)
+
+// userFor finds or creates the user of a service account, and reports
+// whether it created one.
+func userFor(c *http.Ctx, a *social.User) (*models.User, bool, error) {
+	link, found, err := strata.Query[*models.SocialAccount](c).
+		Where("provider", a.Provider).Where("provider_user_id", a.ID).First(c)
+	if err != nil {
+		return nil, false, err
+	}
+	if found {
+		u, ok, err := strata.Find[*models.User](c, link.UserID)
+		if err != nil || ok {
+			return u, false, err
+		}
+	}
+	email := strings.ToLower(strings.TrimSpace(a.Email))
+	if email == "" {
+		return nil, false, errNoEmail
+	}
+	u, found, err := strata.Query[*models.User](c).Where("email", email).First(c)
+	if err != nil {
+		return nil, false, err
+	}
+	// Only an address the service verified may sign in to an existing
+	// account: anyone can open an account elsewhere with someone else's
+	// address.
+	if found && !a.EmailVerified {
+		return nil, false, errEmailTaken
+	}
+	created := !found
+	err = database.Conn().Transaction(c, func(ctx context.Context) error {
+		if !found {
+			if u, err = newUser(c, ctx, a, email); err != nil {
+				return err
+			}
+		}
+		return strata.Create(ctx, &models.SocialAccount{UserID: u.ID, Provider: a.Provider, ProviderUserID: a.ID})
+	})
+	return u, created, err
+}
+
+// newUser creates the user of a new service account. It gets a random
+// password, which "Forgot your password?" replaces if the user wants one.
+func newUser(c *http.Ctx, ctx context.Context, a *social.User, email string) (*models.User, error) {
+	secret := make([]byte, 32)
+	if _, err := rand.Read(secret); err != nil {
+		return nil, err
+	}
+	hash, err := app(c).Hash().Make(base64.RawURLEncoding.EncodeToString(secret))
+	if err != nil {
+		return nil, err
+	}
+	name := a.Name
+	if name == "" {
+		name = a.Nickname
+	}
+	if name == "" {
+		name, _, _ = strings.Cut(email, "@")
+	}
+	u := &models.User{Name: name, Email: email, Password: hash}
+	if a.EmailVerified {
+		now := chrono.Now(ctx)
+		u.EmailVerifiedAt = &now
+	}
+	return u, strata.Create(ctx, u)
+}
+
+// backToLogin returns to the login page with a message under the email
+// field.
+func backToLogin(c *http.Ctx, message string) error {
+	return routing.Redirect(c).Route("login").WithErrors(map[string][]string{"email": {message}}).Send()
+}

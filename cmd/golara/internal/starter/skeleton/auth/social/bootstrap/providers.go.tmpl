@@ -1,0 +1,19 @@
+package bootstrap
+
+import (
+	"github.com/samehelhawary/golara-framework/contrib/social"
+	"github.com/samehelhawary/golara-framework/foundation"
+
+	"[[ .Module ]]/app/providers"
+)
+
+// Providers lists the application's service providers: the source
+// framework's bootstrap/providers.php. make:provider adds new ones here.
+func Providers() []foundation.Provider {
+	return []foundation.Provider{
+		providers.AppServiceProvider{},
+		// Sign-in with GitHub, Google, Microsoft or OpenID Connect:
+		// the services whose credentials .env sets.
+		social.Provider{},
+	}
+}

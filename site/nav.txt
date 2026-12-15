@@ -70,6 +70,7 @@ deeper/tracing.md
 security/authentication.md
 security/starter-kits.md
 security/api-tokens.md
+security/social-login.md
 security/passwords.md
 security/verification.md
 security/authorization.md

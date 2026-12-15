@@ -3,6 +3,7 @@ package auth
 import (
 	gauth "github.com/samehelhawary/golara-framework/auth"
 [[ if .Bridge ]]	"github.com/samehelhawary/golara-framework/bridge"
+[[ end ]][[ if and .Bridge .Social ]]	"github.com/samehelhawary/golara-framework/contrib/social"
 [[ end ]]	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/routing"
 	"github.com/samehelhawary/golara-framework/validation"
@@ -16,7 +17,7 @@ type AuthenticatedSessionController struct{}
 
 // Create displays the login view.
 func (AuthenticatedSessionController) Create(c *http.Ctx) error {
-[[ if .Bridge ]]	return bridge.Render(c, "Auth/Login", bridge.Props{"canResetPassword": true})
+[[ if .Bridge ]]	return bridge.Render(c, "Auth/Login", bridge.Props{"canResetPassword": true[[ if .Social ]], "socialProviders": social.Enabled()[[ end ]]})
 [[ else ]]	return http.RenderView(c, 200, views.AuthLogin, views.AuthLoginData{
 		CanResetPassword: true,
 	})

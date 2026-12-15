@@ -14,7 +14,7 @@ import (
 )
 
 func newAuthInstallCmd() *cobra.Command {
-	var force, dark, noBuild, noAgents bool
+	var force, dark, noBuild, noAgents, social bool
 	cmd := &cobra.Command{
 		Use:   "auth:install [stack]",
 		Short: "Add the authentication scaffolding of golara new --auth to the application",
@@ -48,7 +48,7 @@ func newAuthInstallCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			r, err := starter.InstallAuth(starter.AuthOptions{Dir: dir, Stack: c.Stack, Dark: c.Dark, Force: force, NoAgents: noAgents})
+			r, err := starter.InstallAuth(starter.AuthOptions{Dir: dir, Stack: c.Stack, Dark: c.Dark, Force: force, NoAgents: noAgents, Social: social})
 			if errors.Is(err, starter.ErrAuthConflict) {
 				fmt.Fprintln(out, "\n   ERROR  These files exist with other contents:")
 				for _, f := range r.Conflicts {
@@ -85,8 +85,8 @@ func newAuthInstallCmd() *cobra.Command {
 			if n := len(r.Unchanged); n > 0 {
 				fmt.Fprintf(out, "  %d files were already up to date\n", n)
 			}
-			if r.Stack.API {
-				// go.mod requires the API tokens module now.
+			if r.Stack.API || social {
+				// go.mod requires the API tokens or social module now.
 				if err := tidy(out, dir); err != nil {
 					return err
 				}
@@ -108,6 +108,10 @@ func newAuthInstallCmd() *cobra.Command {
 			} else {
 				fmt.Fprintln(out, "  Register at /register; in development, mail goes to MAIL_MAILER (log by default).")
 			}
+			if social {
+				fmt.Fprintln(out, "  Social sign-in: set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET (or GOOGLE_...) in .env;")
+				fmt.Fprintln(out, "  the callback URL to register is APP_URL/auth/github/callback.")
+			}
 			fmt.Fprintln(out)
 			return nil
 		},
@@ -116,6 +120,7 @@ func newAuthInstallCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&dark, "dark", false, "keep the dark mode classes of the stack")
 	cmd.Flags().BoolVar(&noBuild, "no-build", false, "do not run npm install and npm run build")
 	cmd.Flags().BoolVar(&noAgents, "no-agents", false, "leave AGENTS.md, CLAUDE.md and the agent skills as they are")
+	cmd.Flags().BoolVar(&social, "social", false, "add sign-in with GitHub, Google and other services (contrib/social)")
 	return cmd
 }
 

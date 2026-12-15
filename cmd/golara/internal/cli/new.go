@@ -35,6 +35,7 @@ func newNewCmd() *cobra.Command {
 			"a stack (" + strings.Join(starter.StackNames(), ", ") + "): --auth alone asks which, " +
 			"or uses " + starter.DefaultStack + " without a terminal. The api stack makes an " +
 			"API-only application with token authentication, and is what --api --auth means. " +
+			"--social adds sign-in with GitHub, Google, Microsoft or OpenID Connect to a stack with pages. " +
 			"new then generates the model " +
 			"and view code, runs go mod tidy and, for a stack with frontend assets, npm install " +
 			"and npm run build.",
@@ -74,6 +75,7 @@ func newNewCmd() *cobra.Command {
 	f.BoolVar(&o.Force, "force", false, "write into the directory even if it is not empty")
 	f.BoolVar(&o.noTidy, "no-tidy", false, "do not run go mod tidy")
 	f.BoolVar(&o.NoAgents, "no-agents", false, "leave out AGENTS.md, CLAUDE.md and the skills for coding agents")
+	f.BoolVar(&o.Social, "social", false, "with --auth: add sign-in with GitHub, Google and other services (contrib/social)")
 	f.StringVar(&o.dock, "dock", "", "add the Docker development environment with these services (golara dock:install --with); "+
 		"--dock alone installs "+strings.Join(dock.DefaultServices, ","))
 	f.Lookup("dock").NoOptDefVal = strings.Join(dock.DefaultServices, ",")

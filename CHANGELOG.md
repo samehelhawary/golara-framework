@@ -29,6 +29,17 @@ change the API.
   and adds `trace_id` and `span_id` to log records. It is configured with
   the standard `OTEL_*` variables, which may be in `.env`, and exports
   over OTLP/HTTP.
+- `contrib/social`: social login. `social.Redirect` and `social.Callback`
+  run the OAuth 2.0 flow, with `state` and PKCE kept in the session, for
+  GitHub, Google, Microsoft and any OpenID Connect provider (found through
+  its discovery document); `social.WithDriver` adds others. Services are
+  configured from `GITHUB_CLIENT_ID` and the like, or the `social` config
+  section. `social.Fake` returns a given user in tests.
+- `--social` on `golara new` and `golara auth:install`, for the stacks
+  with pages: buttons for the configured services under the login and
+  register forms, the routes and a controller that signs in the linked
+  user, links an account whose email address the service verified, or
+  creates a user, and a `social_accounts` table.
 - `golara dock:add jaeger`: a Jaeger service to view the traces.
 - `(*foundation.App).WrapHandler`: net/http middleware around the HTTP
   kernel, which sees every request and its final response.

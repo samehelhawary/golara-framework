@@ -100,7 +100,7 @@ go get github.com/samehelhawary/golara-framework/contrib/aws
 |---|---|
 | `/` (module `github.com/samehelhawary/golara-framework`) | Framework packages: `foundation`, `container`, `http`, `routing`, `validation`, `database`, `database/strata`, `katana`, `queue`, `bus`, `events`, `cache`, `mail`, `testing`, … |
 | `cmd/golara` | The `golara` CLI |
-| `contrib/*` | Separate modules for drivers with heavy dependencies: `aws` (S3, SES, SQS, DynamoDB), `pusher`, `ably`, `memcached`, `beanstalkd`, `ftp`, `sftp`, `mailproviders`, `sqlserver`, `vips`, `otel` (OpenTelemetry tracing) |
+| `contrib/*` | Separate modules for drivers with heavy dependencies: `aws` (S3, SES, SQS, DynamoDB), `pusher`, `ably`, `memcached`, `beanstalkd`, `ftp`, `sftp`, `mailproviders`, `sqlserver`, `vips`, `otel` (OpenTelemetry tracing), `social` (sign-in with GitHub, Google, Microsoft or OpenID Connect) |
 | `tools/` | Pinned developer tools (benchstat, govulncheck), run with `go tool` |
 | `internal/tools/dev` | Cross-platform task runner used locally and in CI |
 | `bench/gated.txt` | Benchmarks the Benchmarks workflow protects against regressions |

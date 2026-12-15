@@ -39,6 +39,7 @@ An API-only application takes only the `api` stack, and the stacks with pages ne
 | Flag | Does |
 |---|---|
 | `--dark` | Keeps the `dark:` classes of the views or components, so the pages follow the system's dark mode. Without it they are removed when the files are written |
+| `--social` | Adds sign-in with GitHub, Google, Microsoft or OpenID Connect: buttons under the login and register forms, the routes, a controller and the `social_accounts` table. Not with the `api` stack. See [Social login](social-login.md) |
 | `--no-build` | Skips `npm install` and `npm run build` |
 | `--force` | (`auth:install`) Overwrites files that exist with other contents |
 

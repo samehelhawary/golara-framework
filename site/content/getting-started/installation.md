@@ -33,6 +33,7 @@ Open <http://localhost:8000>. `golara new` accepts these flags:
 | `--api` | An API-only application: no views, sessions or CSRF |
 | `--auth[=stack]` | Add authentication scaffolding: registration, login, password reset and email verification, with views and tests, built with a stack: `katana` (Tailwind, the default), `react`, `vue` or `svelte` (pages on [Golara Bridge](../basics/bridge.md)), `api` (JSON with API tokens, in an API-only application) or `plain`. `--auth` alone asks which on a terminal. `golara auth:install` adds it to an existing application ([Starter kits](../security/starter-kits.md)) |
 | `--dark` | Keep the dark mode classes of the auth stack |
+| `--social` | With a stack that has pages: add sign-in with GitHub, Google, Microsoft or OpenID Connect ([Social login](../security/social-login.md)) |
 | `--no-build` | Skip `npm install` and `npm run build` for the auth stack |
 | `--no-agents` | Leave out the files for coding agents (see [below](#coding-agents)) |
 | `--framework=path` | Use a local checkout of the framework (adds a `replace` directive), for working on Golara itself |
