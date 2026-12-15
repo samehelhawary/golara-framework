@@ -1,0 +1,26 @@
+package {{ package }}
+
+import (
+	"context"
+
+	"github.com/samehelhawary/golara-framework/workflow"
+)
+
+func init() { workflow.Register[{{ class }}]("{{ workflowName }}") }
+
+// {{ class }} is a durable workflow: start it with
+// workflow.Start(ctx, {{ package }}.{{ class }}{}). Its exported fields are
+// its input, stored with the run as JSON.
+type {{ class }} struct{}
+
+// Handle runs the workflow. It is replayed from the top on every
+// advance, with the recorded results of the steps that ran: do side
+// effects in steps, and use run.Now instead of time.Now.
+func (w {{ class }}) Handle(run *workflow.Run) error {
+	if err := run.Do("first step", func(ctx context.Context) error {
+		return nil
+	}); err != nil {
+		return err
+	}
+	return nil
+}

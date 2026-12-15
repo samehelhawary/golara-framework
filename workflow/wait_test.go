@@ -211,7 +211,7 @@ type racyStore struct {
 	resume error
 }
 
-func (s *racyStore) Release(ctx context.Context, id, owner string, u workflow.RunUpdate) error {
+func (s *racyStore) Release(ctx context.Context, id, owner string, u workflow.RunUpdate) (bool, error) {
 	if u.Status == workflow.StatusWaiting && !s.once {
 		s.once = true
 		s.resume = s.m().Resume(s.ctx, id, "approval", Decision{Approved: true})

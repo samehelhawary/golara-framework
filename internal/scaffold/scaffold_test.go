@@ -521,6 +521,19 @@ func TestJobMakeBatched(t *testing.T) {
 	e.has("app/jobs/foo_created.go", "queue.Register[FooCreated]", "bus.BatchFrom(ctx)")
 }
 
+func TestWorkflowMake(t *testing.T) {
+	e := newEnv(t)
+	e.ok("make:workflow", "OnboardUser")
+	e.has("app/workflows/onboard_user.go", "package workflows", `workflow.Register[OnboardUser]("workflows.OnboardUser")`,
+		"func (w OnboardUser) Handle(run *workflow.Run) error")
+	e.missing("tests/feature/workflows/onboard_user_test.go")
+	if out := e.ok("make:workflow", "OnboardUser"); !strings.Contains(out, "Workflow already exists.") {
+		t.Errorf("a second make:workflow: %s", out)
+	}
+	e.ok("make:workflow", "OnboardUser", "--force", "--test")
+	e.has("tests/feature/workflows/onboard_user_test.go", "func TestOnboardUser(t *testing.T)")
+}
+
 func TestJobMakeWithTest(t *testing.T) {
 	e := newEnv(t)
 	e.ok("make:job", "FooCreated", "--test")

@@ -483,6 +483,7 @@ func (b *Builder) registerProviders(ctx context.Context, a *App) error {
 	a.registerBroadcasting()
 	a.registerNotifications()
 	a.registerSchedule()
+	a.scheduleWorkflows()
 
 	for _, fn := range b.bindings {
 		fn(c)

@@ -37,6 +37,9 @@ func defaultWorkflowConfig(e *env.Env) map[string]any {
 			"connection": e.String("WORKFLOW_QUEUE_CONNECTION", ""),
 			"queue":      e.String("WORKFLOW_QUEUE", ""),
 		},
+		// workflow:resume-stalled every minute, in applications with
+		// workflows.
+		"resume_stalled": e.Bool("WORKFLOW_RESUME_STALLED", true),
 		// The route a resume URL (workflow.ResumeURL) posts to.
 		"routes": map[string]any{
 			"enabled": e.Bool("WORKFLOW_ROUTES", true),
@@ -66,6 +69,7 @@ func (a *App) registerWorkflows() error {
 		workflow.WithQueue(config.Get(a.config, "workflow.queue.connection", ""), config.Get(a.config, "workflow.queue.queue", "")),
 		workflow.ReportErrorsUsing(a.handler.Report),
 		workflow.WithRouter(a.router),
+		workflow.WithEvents(a.events),
 	)
 	// The route of resume URLs, for an application with workflows (they
 	// register in init functions, before the application is built).
@@ -78,6 +82,15 @@ func (a *App) registerWorkflows() error {
 	return nil
 }
 
+// scheduleWorkflows schedules workflow:resume-stalled every minute in
+// an application with workflows: it queues the runs whose advance was
+// lost.
+func (a *App) scheduleWorkflows() {
+	if len(workflow.Names()) > 0 && config.Get(a.config, "workflow.resume_stalled", true) {
+		a.Schedule().Command("workflow:resume-stalled").EveryMinute()
+	}
+}
+
 func workflowPrefix(a *App) string {
 	if p := config.Get(a.config, "workflow.database.prefix", "workflow"); p != "" {
 		return p
@@ -86,7 +99,7 @@ func workflowPrefix(a *App) string {
 }
 
 func workflowCommands(a *App) []console.Command {
-	return []console.Command{&makeWorkflowTablesCommand{app: a}}
+	return append([]console.Command{&makeWorkflowTablesCommand{app: a}}, workflowOpsCommands(a)...)
 }
 
 // workflowTablesStub is the migration of the database workflow store's

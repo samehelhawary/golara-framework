@@ -36,6 +36,19 @@ change the API.
   application with workflows; `WORKFLOW_ROUTES`, `WORKFLOW_PATH`). Queued advances carry their wake time, so a run has
   one timer at a time and an advance that finds the run held by a dead
   worker comes back when its lease ends.
+- Workflow operations: `workflow.Cancel` (the run stops before its next
+  step), `workflow.Retry` (a failed run replays; its failed steps get new
+  tries; a `StartOnce` run takes its key again or gets `ErrKeyTaken`),
+  the `Failed(ctx, info, err)` hook (`workflow.Failer`), attributes
+  (`workflow.Attribute` at start, `run.SetAttribute`), `workflow.List`,
+  `workflow.PurgeWhenCompleted`, `(*workflow.Manager).Prune` and
+  `ResumeStalled`. Events `RunStarted`, `StepTrySucceeded`,
+  `StepTryFailed`, `RunSuspended`, `RunCompleted`, `RunFailed`,
+  `RunCancelled` on the application's dispatcher. Commands
+  `workflow:list`, `workflow:show`, `workflow:retry`, `workflow:cancel`,
+  `workflow:resume`, `workflow:prune`, `workflow:resume-stalled`
+  (scheduled every minute in an application with workflows;
+  `WORKFLOW_RESUME_STALLED`) and `make:workflow`.
 - `(*queue.Connection).RunsAtOnce`.
 - Server-side rendering of Bridge pages. With `BRIDGE_SSR_ENABLED=true`,
   the first visit of a page posts it to a Node server, and the root view

@@ -238,6 +238,19 @@ func simpleCommands(b base) []*gen {
 			},
 		}),
 		newClass(b, class{
+			signature: `make:workflow
+				{name : The name of the workflow}
+				{--f|force : Create the class even if the workflow already exists}` + testOptions,
+			description: "Create a new durable workflow class",
+			typ:         "Workflow",
+			dir:         fixed("app/workflows"),
+			test:        true,
+			stub:        stubFile("workflow.go.stub"),
+			extra: func(_ *run, n name, dir string) (map[string]string, error) {
+				return map[string]string{"workflowName": packageName(dir) + "." + n.Class}, nil
+			},
+		}),
+		newClass(b, class{
 			signature: `make:job-middleware
 				{name : The name of the job middleware}
 				{--f|force : Create the class even if the job middleware already exists}` + testOptions,

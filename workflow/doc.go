@@ -40,6 +40,11 @@
 // NewToken makes a token for a caller who does not know the run, used
 // with ResumeToken or as the URL of ResumeURL, which Routes serves.
 //
+// Cancel stops a run, Retry runs a failed one again, and a workflow
+// with a Failed method (Failer) hears of its failures. Attributes tag
+// runs for List. The manager dispatches events (RunStarted, RunFailed,
+// ...) and ResumeStalled queues runs whose queued advance was lost.
+//
 // Runs and their histories live in a Store: Database, with the tables
 // of CreateTables (make:workflow-tables writes their migration), or
 // Memory, for tests. The queue connection must delay jobs (database,

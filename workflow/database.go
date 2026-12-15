@@ -46,6 +46,7 @@ const (
 	tableSteps   = "steps"
 	tableKeys    = "keys"
 	tableResumes = "resumes"
+	tableAttrs   = "attributes"
 )
 
 // CreateTables creates the database store's tables with prefix
@@ -64,6 +65,8 @@ func CreateTables(ctx context.Context, s *schema.Builder, prefix string) error {
 		t.Text("error").Nullable()
 		t.String("connection").Nullable()
 		t.String("queue").Nullable()
+		t.String("once_key").Nullable()
+		t.Boolean("purge_when_completed").Default(false)
 		t.String("lease_owner", 36).Nullable()
 		t.BigInteger("lease_until").Nullable()
 		t.BigInteger("wake_at").Nullable()
@@ -97,12 +100,21 @@ func CreateTables(ctx context.Context, s *schema.Builder, prefix string) error {
 	}); err != nil {
 		return err
 	}
-	return s.Create(ctx, prefix+tableResumes, func(t *schema.Blueprint) {
+	if err := s.Create(ctx, prefix+tableResumes, func(t *schema.Blueprint) {
 		t.String("run_id", 36)
 		t.String("wait_name")
 		t.LongText("payload")
 		t.BigInteger("created_at")
 		t.Primary([]string{"run_id", "wait_name"})
+	}); err != nil {
+		return err
+	}
+	return s.Create(ctx, prefix+tableAttrs, func(t *schema.Blueprint) {
+		t.String("run_id", 36)
+		t.String("attr_key")
+		t.String("attr_value")
+		t.Primary([]string{"run_id", "attr_key"})
+		t.Index([]string{"attr_key", "attr_value"})
 	})
 }
 
@@ -111,7 +123,7 @@ func DropTables(ctx context.Context, s *schema.Builder, prefix string) error {
 	if prefix == "" {
 		prefix = "workflow_"
 	}
-	for _, t := range []string{tableResumes, tableKeys, tableSteps, tableRuns} {
+	for _, t := range []string{tableAttrs, tableResumes, tableKeys, tableSteps, tableRuns} {
 		if err := s.DropIfExists(ctx, prefix+t); err != nil {
 			return err
 		}
@@ -140,6 +152,7 @@ func (s *Database) CreateRun(ctx context.Context, run RunRecord, key string) (st
 		return s.table(c, tableRuns).Insert(ctx, map[string]any{
 			"id": run.ID, "name": run.Name, "status": run.Status, "input": string(run.Input),
 			"output": nil, "error": nil, "connection": nullable(run.Connection), "queue": nullable(run.Queue),
+			"once_key": nullable(key), "purge_when_completed": run.PurgeWhenCompleted,
 			"lease_owner": nil, "lease_until": nil, "wake_at": millis(run.WakeAt),
 			"created_at": run.CreatedAt.UnixMilli(), "updated_at": run.UpdatedAt.UnixMilli(), "finished_at": nil,
 		})
@@ -182,21 +195,27 @@ func (s *Database) Run(ctx context.Context, id string) (RunRecord, bool, error) 
 	if err != nil || !ok {
 		return RunRecord{}, false, err
 	}
+	return runFrom(r), true, nil
+}
+
+func runFrom(r database.Record) RunRecord {
 	return RunRecord{
-		ID:         asString(r.Value("id")),
-		Name:       asString(r.Value("name")),
-		Status:     asString(r.Value("status")),
-		Input:      asRaw(r.Value("input")),
-		Output:     asRaw(r.Value("output")),
-		Error:      asString(r.Value("error")),
-		Connection: asString(r.Value("connection")),
-		Queue:      asString(r.Value("queue")),
-		WakeAt:     asTime(r.Value("wake_at")),
-		LeaseUntil: asTime(r.Value("lease_until")),
-		CreatedAt:  asTime(r.Value("created_at")),
-		UpdatedAt:  asTime(r.Value("updated_at")),
-		FinishedAt: asTime(r.Value("finished_at")),
-	}, true, nil
+		ID:                 asString(r.Value("id")),
+		Name:               asString(r.Value("name")),
+		Status:             asString(r.Value("status")),
+		Input:              asRaw(r.Value("input")),
+		Output:             asRaw(r.Value("output")),
+		Error:              asString(r.Value("error")),
+		Connection:         asString(r.Value("connection")),
+		Queue:              asString(r.Value("queue")),
+		Key:                asString(r.Value("once_key")),
+		PurgeWhenCompleted: asInt(r.Value("purge_when_completed")) != 0,
+		WakeAt:             asTime(r.Value("wake_at")),
+		LeaseUntil:         asTime(r.Value("lease_until")),
+		CreatedAt:          asTime(r.Value("created_at")),
+		UpdatedAt:          asTime(r.Value("updated_at")),
+		FinishedAt:         asTime(r.Value("finished_at")),
+	}
 }
 
 // Claim implements Store.
@@ -207,7 +226,7 @@ func (s *Database) Claim(ctx context.Context, id, owner string, now, until time.
 	}
 	n, err := s.table(c, tableRuns).
 		Where("id", id).
-		WhereNotIn("status", []string{StatusCompleted, StatusFailed, StatusCancelled}).
+		WhereNotIn("status", finishedStatuses).
 		WhereNested(func(q *query.Builder) {
 			q.WhereNull("lease_until").OrWhere("lease_until", "<", now.UnixMilli())
 		}).
@@ -235,10 +254,10 @@ func (s *Database) Renew(ctx context.Context, id, owner string, until time.Time)
 }
 
 // Release implements Store.
-func (s *Database) Release(ctx context.Context, id, owner string, u RunUpdate) error {
+func (s *Database) Release(ctx context.Context, id, owner string, u RunUpdate) (bool, error) {
 	c, err := s.conn()
 	if err != nil {
-		return err
+		return false, err
 	}
 	values := map[string]any{
 		"lease_owner": nil, "lease_until": nil, "status": u.Status, "error": nullable(u.Error),
@@ -251,14 +270,20 @@ func (s *Database) Release(ctx context.Context, id, owner string, u RunUpdate) e
 	if finished {
 		values["finished_at"] = u.Now.UnixMilli()
 	}
-	return c.Transaction(ctx, func(ctx context.Context) error {
+	var released bool
+	err = c.Transaction(ctx, func(ctx context.Context) error {
 		n, err := s.table(c, tableRuns).Where("id", id).Where("lease_owner", owner).Update(ctx, values)
-		if err != nil || n == 0 || !finished {
+		if err != nil || n == 0 {
 			return err
+		}
+		released = true
+		if !finished {
+			return nil
 		}
 		_, err = s.table(c, tableKeys).Where("run_id", id).Delete(ctx)
 		return err
 	})
+	return released, err
 }
 
 // Steps implements Store.
@@ -336,6 +361,216 @@ func (s *Database) Resume(ctx context.Context, id, name string) (json.RawMessage
 	return p, true, nil
 }
 
+// Cancel implements Store.
+func (s *Database) Cancel(ctx context.Context, id string, now time.Time) (bool, error) {
+	c, err := s.conn()
+	if err != nil {
+		return false, err
+	}
+	var done bool
+	err = c.Transaction(ctx, func(ctx context.Context) error {
+		n, err := s.table(c, tableRuns).Where("id", id).WhereNotIn("status", finishedStatuses).Update(ctx, map[string]any{
+			"status": StatusCancelled, "lease_owner": nil, "lease_until": nil, "wake_at": nil,
+			"updated_at": now.UnixMilli(), "finished_at": now.UnixMilli(),
+		})
+		if err != nil || n == 0 {
+			return err
+		}
+		done = true
+		_, err = s.table(c, tableKeys).Where("run_id", id).Delete(ctx)
+		return err
+	})
+	return done, err
+}
+
+var finishedStatuses = []string{StatusCompleted, StatusFailed, StatusCancelled}
+
+// Reopen implements Store.
+func (s *Database) Reopen(ctx context.Context, id string, now time.Time) (bool, error) {
+	c, err := s.conn()
+	if err != nil {
+		return false, err
+	}
+	var done bool
+	err = c.Transaction(ctx, func(ctx context.Context) error {
+		r, ok, err := s.table(c, tableRuns).Where("id", id).Where("status", StatusFailed).First(ctx, "once_key")
+		if err != nil || !ok {
+			return err
+		}
+		if key := asString(r.Value("once_key")); key != "" {
+			n, err := s.table(c, tableKeys).InsertOrIgnore(ctx, map[string]any{"once_key": key, "run_id": id})
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				k, _, err := s.table(c, tableKeys).Where("once_key", key).First(ctx, "run_id")
+				if err != nil {
+					return err
+				}
+				if other := asString(k.Value("run_id")); other != id {
+					return fmt.Errorf("%w: %q (run %s)", ErrKeyTaken, key, other)
+				}
+			}
+		}
+		n, err := s.table(c, tableRuns).Where("id", id).Where("status", StatusFailed).Update(ctx, map[string]any{
+			"status": StatusRunning, "error": nil, "output": nil, "wake_at": nil,
+			"updated_at": now.UnixMilli(), "finished_at": nil,
+		})
+		if err != nil || n == 0 {
+			return err
+		}
+		done = true
+		_, err = s.table(c, tableSteps).Where("run_id", id).Where("status", StepFailed).Update(ctx, map[string]any{
+			"status": StepRetrying, "tries": 0, "wake_at": nil, "finished_at": nil,
+		})
+		return err
+	})
+	return done, err
+}
+
+// List implements Store.
+func (s *Database) List(ctx context.Context, q Query) ([]RunRecord, error) {
+	c, err := s.conn()
+	if err != nil {
+		return nil, err
+	}
+	b := s.table(c, tableRuns)
+	if q.Status != "" {
+		b.Where("status", q.Status)
+	}
+	if q.Name != "" {
+		b.Where("name", q.Name)
+	}
+	for k, v := range q.Attributes {
+		b.WhereIn("id", func(sub *query.Builder) {
+			sub.From(s.opts.Prefix+tableAttrs).Select("run_id").Where("attr_key", k).Where("attr_value", v)
+		})
+	}
+	limit := q.Limit
+	if limit <= 0 {
+		limit = 50
+	}
+	rows, err := b.OrderByDesc("id").Limit(limit).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]RunRecord, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, runFrom(r))
+	}
+	return out, nil
+}
+
+// Stalled implements Store.
+func (s *Database) Stalled(ctx context.Context, overdue time.Time, limit int) ([]RunRecord, error) {
+	c, err := s.conn()
+	if err != nil {
+		return nil, err
+	}
+	ms := overdue.UnixMilli()
+	b := s.table(c, tableRuns).
+		WhereNotIn("status", finishedStatuses).
+		WhereNested(func(q *query.Builder) {
+			q.WhereNull("lease_until").OrWhere("lease_until", "<", ms)
+		}).
+		WhereNested(func(q *query.Builder) {
+			q.WhereNested(func(q *query.Builder) {
+				q.WhereIn("status", []string{StatusPending, StatusRunning}).Where("updated_at", "<", ms).
+					WhereNested(func(q *query.Builder) { q.WhereNull("wake_at").OrWhere("wake_at", "<", ms) })
+			}).WhereNested(func(q *query.Builder) {
+				q.WhereIn("status", []string{StatusSleeping, StatusWaiting}).WhereNotNull("wake_at").Where("wake_at", "<", ms)
+			}, "or")
+		}).
+		OrderBy("id")
+	if limit > 0 {
+		b.Limit(limit)
+	}
+	rows, err := b.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]RunRecord, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, runFrom(r))
+	}
+	return out, nil
+}
+
+// Delete implements Store.
+func (s *Database) Delete(ctx context.Context, ids ...string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	c, err := s.conn()
+	if err != nil {
+		return err
+	}
+	return c.Transaction(ctx, func(ctx context.Context) error {
+		for _, t := range []string{tableAttrs, tableResumes, tableKeys, tableSteps} {
+			if _, err := s.table(c, t).WhereIn("run_id", ids).Delete(ctx); err != nil {
+				return err
+			}
+		}
+		_, err := s.table(c, tableRuns).WhereIn("id", ids).Delete(ctx)
+		return err
+	})
+}
+
+// Prune implements Store.
+func (s *Database) Prune(ctx context.Context, before time.Time, limit int) (int, error) {
+	c, err := s.conn()
+	if err != nil {
+		return 0, err
+	}
+	b := s.table(c, tableRuns).WhereIn("status", finishedStatuses).Where("finished_at", "<=", before.UnixMilli()).OrderBy("id")
+	if limit > 0 {
+		b.Limit(limit)
+	}
+	ids, err := b.Pluck(ctx, "id")
+	if err != nil || len(ids) == 0 {
+		return 0, err
+	}
+	list := make([]string, len(ids))
+	for i, id := range ids {
+		list[i] = asString(id)
+	}
+	return len(list), s.Delete(ctx, list...)
+}
+
+// SetAttributes implements Store.
+func (s *Database) SetAttributes(ctx context.Context, id string, attrs map[string]string) error {
+	if len(attrs) == 0 {
+		return nil
+	}
+	c, err := s.conn()
+	if err != nil {
+		return err
+	}
+	rows := make([]map[string]any, 0, len(attrs))
+	for k, v := range attrs {
+		rows = append(rows, map[string]any{"run_id": id, "attr_key": k, "attr_value": v})
+	}
+	_, err = s.table(c, tableAttrs).Upsert(ctx, rows, []string{"run_id", "attr_key"}, []any{"attr_value"})
+	return err
+}
+
+// Attributes implements Store.
+func (s *Database) Attributes(ctx context.Context, id string) (map[string]string, error) {
+	c, err := s.conn()
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.table(c, tableAttrs).Where("run_id", id).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[asString(r.Value("attr_key"))] = asString(r.Value("attr_value"))
+	}
+	return out, nil
+}
+
 func nullable(s string) any {
 	if s == "" {
 		return nil
@@ -372,6 +607,11 @@ func asRaw(v any) json.RawMessage {
 
 func asInt(v any) int64 {
 	switch x := v.(type) {
+	case bool:
+		if x {
+			return 1
+		}
+		return 0
 	case int64:
 		return x
 	case int:

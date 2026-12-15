@@ -121,14 +121,14 @@ func TestDatabaseStoreStartOnceAndLeases(t *testing.T) {
 		t.Error("an expired lease was not taken over")
 	}
 	// The old owner's release is ignored.
-	if err := store.Release(ctx, a.ID, "w1", workflow.RunUpdate{Status: workflow.StatusCompleted, Now: now}); err != nil {
-		t.Fatal(err)
+	if ok, err := store.Release(ctx, a.ID, "w1", workflow.RunUpdate{Status: workflow.StatusCompleted, Now: now}); ok || err != nil {
+		t.Fatal("a stale release applied:", ok, err)
 	}
 	if r, _, _ := store.Run(ctx, a.ID); r.Status != workflow.StatusRunning {
 		t.Errorf("status after a stale release: %s", r.Status)
 	}
-	if err := store.Release(ctx, a.ID, "w2", workflow.RunUpdate{Status: workflow.StatusFailed, Error: "x", Now: now}); err != nil {
-		t.Fatal(err)
+	if ok, err := store.Release(ctx, a.ID, "w2", workflow.RunUpdate{Status: workflow.StatusFailed, Error: "x", Now: now}); !ok || err != nil {
+		t.Fatal("release:", ok, err)
 	}
 	if c, _ := workflow.StartOnce(e.ctx, "k", Onboard{UserID: 1}); c.Outcome != workflow.StartedNew || c.ID == a.ID {
 		t.Errorf("the key was not released: %+v", c)

@@ -3,6 +3,7 @@ package workflow
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 )
 
@@ -49,11 +50,14 @@ type RunRecord struct {
 	Error      string
 	Connection string
 	Queue      string
-	WakeAt     time.Time // when a sleeping run, or a waiting one's timeout, is due
-	LeaseUntil time.Time // when the lease of the advance holding the run ends
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	FinishedAt time.Time
+	Key        string // the StartOnce key
+	// PurgeWhenCompleted deletes the run when it completes.
+	PurgeWhenCompleted bool
+	WakeAt             time.Time // when a sleeping run, or a waiting one's timeout, is due
+	LeaseUntil         time.Time // when the lease of the advance holding the run ends
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	FinishedAt         time.Time
 }
 
 // StepRecord is a durable call of a run, at its position Seq (from 1).
@@ -69,6 +73,10 @@ type StepRecord struct {
 	StartedAt  time.Time
 	FinishedAt time.Time
 }
+
+// ErrKeyTaken is returned when a failed run is retried while another
+// unfinished run holds its StartOnce key.
+var ErrKeyTaken = errors.New("workflow: another unfinished run holds the key")
 
 // RunUpdate is what an advance saves when it releases a run.
 type RunUpdate struct {
@@ -94,8 +102,9 @@ type Store interface {
 	// Renew extends owner's lease; false when owner lost it.
 	Renew(ctx context.Context, id, owner string, until time.Time) (bool, error)
 	// Release ends owner's lease and saves the run's new state; a
-	// finished status releases the run's key.
-	Release(ctx context.Context, id, owner string, u RunUpdate) error
+	// finished status releases the run's key. false when owner no
+	// longer holds the run (it was cancelled, or its lease taken over).
+	Release(ctx context.Context, id, owner string, u RunUpdate) (bool, error)
 	// Steps returns the run's durable calls, by Seq.
 	Steps(ctx context.Context, id string) ([]StepRecord, error)
 	// SaveStep inserts or replaces the durable call at s.Seq.
@@ -105,4 +114,34 @@ type Store interface {
 	AddResume(ctx context.Context, id, name string, payload json.RawMessage, now time.Time) (added bool, err error)
 	// Resume returns the payload kept for the run's wait name.
 	Resume(ctx context.Context, id, name string) (json.RawMessage, bool, error)
+
+	// Cancel makes an unfinished run cancelled, ends its lease and
+	// releases its key; false when the run is finished or missing.
+	Cancel(ctx context.Context, id string, now time.Time) (bool, error)
+	// Reopen makes a failed run running again, its failed steps
+	// retrying with new tries, and takes its key again (ErrKeyTaken
+	// when an unfinished run holds it); false when the run did not fail.
+	Reopen(ctx context.Context, id string, now time.Time) (bool, error)
+	// List returns runs, newest first.
+	List(ctx context.Context, q Query) ([]RunRecord, error)
+	// Stalled returns unfinished runs that no lease holds and that have
+	// been due since before overdue: their advance was lost.
+	Stalled(ctx context.Context, overdue time.Time, limit int) ([]RunRecord, error)
+	// Delete deletes runs and all their records.
+	Delete(ctx context.Context, ids ...string) error
+	// Prune deletes up to limit runs that finished at or before before,
+	// and returns how many.
+	Prune(ctx context.Context, before time.Time, limit int) (int, error)
+	// SetAttributes sets attributes of a run.
+	SetAttributes(ctx context.Context, id string, attrs map[string]string) error
+	// Attributes returns a run's attributes.
+	Attributes(ctx context.Context, id string) (map[string]string, error)
+}
+
+// Query selects runs for List.
+type Query struct {
+	Status     string
+	Name       string
+	Attributes map[string]string // all must match
+	Limit      int               // 50 when 0
 }

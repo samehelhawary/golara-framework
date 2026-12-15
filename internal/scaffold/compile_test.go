@@ -52,6 +52,7 @@ func TestGeneratedCodeCompiles(t *testing.T) {
 		{"make:interface", "Payer"},
 		{"make:job", "Ship", "--test"}, {"make:job", "ShipNow", "--sync"}, {"make:job", "ShipMany", "--batched"},
 		{"make:job-middleware", "RateLimited"},
+		{"make:workflow", "Onboard", "--test"},
 		{"make:listener", "L1"}, {"make:listener", "L2", "--queued"},
 		{"make:listener", "L3", "--event=OrderShipped"}, {"make:listener", "L4", "--event=Admin/UserCreated", "--queued"},
 		{"make:listener", "L5", `--event=Illuminate\Auth\Events\Login`},

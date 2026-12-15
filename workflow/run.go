@@ -34,8 +34,9 @@ type Run struct {
 	status    string    // the run's status while suspended
 	wake      time.Time // when a suspended run is due; zero for now
 	waiting   string    // the wait a waiting run is suspended on
-	fault     error     // fails the run: nondeterminism, duplicate names
-	abort     error     // a store error: the advance gives up and is retried
+	attrs     map[string]string
+	fault     error // fails the run: nondeterminism, duplicate names
+	abort     error // a store error: the advance gives up and is retried
 	lost      atomic.Bool
 }
 
@@ -116,12 +117,10 @@ func (r *Run) suspend(status string, wake time.Time) error {
 	return ErrSuspended
 }
 
-// keepLease renews the lease when a third of it has passed.
+// keepLease renews the lease before a step runs; a run that was
+// cancelled, or taken over, stops there.
 func (r *Run) keepLease() error {
 	now := r.now()
-	if now.Sub(r.renewed) < r.m.lease/3 {
-		return nil
-	}
 	ok, err := r.m.store.Renew(r.ctx, r.rec.ID, r.owner, now.Add(r.m.lease))
 	switch {
 	case err != nil:
@@ -268,12 +267,14 @@ func (r *Run) step(name string, fn func(ctx context.Context) (json.RawMessage, e
 	}
 
 	r.executed++
+	began := time.Now()
 	result, err := r.exec(name, rec.Tries, pol, fn)
 	if r.lost.Load() {
 		return nil, ErrSuspended
 	}
 	now = r.now()
 	if err == nil {
+		emit(r.ctx, r.m, StepTrySucceeded{RunID: r.rec.ID, Name: r.rec.Name, Step: name, Try: rec.Tries, Duration: time.Since(began)})
 		rec.Status, rec.Result, rec.FinishedAt = StepCompleted, result, now
 		if err := r.save(rec); err != nil {
 			return nil, err
@@ -282,7 +283,9 @@ func (r *Run) step(name string, fn func(ctx context.Context) (json.RawMessage, e
 	}
 	rec.Error = err.Error()
 	var fatal *fatalError
-	if errors.As(err, &fatal) || (pol.tries > 0 && rec.Tries >= pol.tries) {
+	final := errors.As(err, &fatal) || (pol.tries > 0 && rec.Tries >= pol.tries)
+	emit(r.ctx, r.m, StepTryFailed{RunID: r.rec.ID, Name: r.rec.Name, Step: name, Try: rec.Tries, Err: err, Final: final})
+	if final {
 		rec.Status, rec.FinishedAt = StepFailed, now
 		if serr := r.save(rec); serr != nil {
 			return nil, serr

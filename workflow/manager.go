@@ -11,6 +11,7 @@ import (
 	"github.com/samehelhawary/golara-framework/bus"
 	"github.com/samehelhawary/golara-framework/database"
 	gerrors "github.com/samehelhawary/golara-framework/errors"
+	"github.com/samehelhawary/golara-framework/events"
 	"github.com/samehelhawary/golara-framework/routing"
 	"github.com/samehelhawary/golara-framework/support/chrono"
 	"github.com/samehelhawary/golara-framework/support/str"
@@ -44,6 +45,7 @@ type Manager struct {
 	budget     time.Duration
 	report     func(ctx context.Context, err error)
 	router     *routing.Router
+	events     *events.Dispatcher
 }
 
 // Option configures a Manager.
@@ -186,6 +188,8 @@ type startOptions struct {
 	connection, queue string
 	delay             time.Duration
 	at                time.Time
+	attrs             map[string]string
+	purge             bool
 }
 
 // StartOption configures a start.
@@ -258,9 +262,11 @@ func (m *Manager) StartNamed(ctx context.Context, name string, wf Workflow, key 
 		Input:      input,
 		Connection: first(so.connection, wo.Connection, m.connection),
 		Queue:      first(so.queue, wo.Queue, m.queue),
+		Key:        key,
 		CreatedAt:  now,
 		UpdatedAt:  now,
 	}
+	rec.PurgeWhenCompleted = so.purge
 	if delay > 0 {
 		rec.WakeAt = now.Add(delay)
 	}
@@ -271,6 +277,10 @@ func (m *Manager) StartNamed(ctx context.Context, name string, wf Workflow, key 
 	if !created {
 		return StartResult{ID: id, Outcome: StartedExisting}, nil
 	}
+	if err := m.store.SetAttributes(ctx, rec.ID, so.attrs); err != nil {
+		return StartResult{}, err
+	}
+	emit(ctx, m, RunStarted{RunID: rec.ID, Name: name})
 	// Queue the first advance now, or when the transaction in ctx
 	// commits; a failure then can only be reported.
 	var ran, deferred atomic.Bool
@@ -348,7 +358,7 @@ func (m *Manager) advance(ctx context.Context, id string, wake time.Time) error 
 		}
 		return again(cur.LeaseUntil.Add(time.Second))
 	}
-	release := func(u RunUpdate) error {
+	release := func(u RunUpdate) (bool, error) {
 		u.Now = m.now(ctx)
 		return m.store.Release(ctx, id, owner, u)
 	}
@@ -356,16 +366,16 @@ func (m *Manager) advance(ctx context.Context, id string, wake time.Time) error 
 	if !ok {
 		// Not registered in this process, perhaps one of an older
 		// deploy: give the run back and let the queue retry.
-		_ = release(RunUpdate{Status: rec.Status, WakeAt: rec.WakeAt})
+		_, _ = release(RunUpdate{Status: rec.Status, WakeAt: rec.WakeAt})
 		return fmt.Errorf("%w: %s (run %s)", ErrNotRegistered, rec.Name, id)
 	}
 	wf, err := def.decode(rec.Input)
 	if err != nil {
-		return release(RunUpdate{Status: StatusFailed, Error: err.Error()})
+		return m.fail(ctx, rec, nil, err, release)
 	}
 	steps, err := m.store.Steps(ctx, id)
 	if err != nil {
-		_ = release(RunUpdate{Status: rec.Status, WakeAt: rec.WakeAt})
+		_, _ = release(RunUpdate{Status: rec.Status, WakeAt: rec.WakeAt})
 		return err
 	}
 	run := &Run{
@@ -380,12 +390,12 @@ func (m *Manager) advance(ctx context.Context, id string, wake time.Time) error 
 	herr := call(wf, run)
 	switch {
 	case run.lost.Load():
-		return nil // another advance has the run
+		return nil // cancelled, or another advance has the run
 	case run.abort != nil:
-		_ = release(RunUpdate{Status: StatusRunning})
+		_, _ = release(RunUpdate{Status: StatusRunning})
 		return run.abort
 	case run.fault != nil:
-		return release(RunUpdate{Status: StatusFailed, Error: run.fault.Error()})
+		return m.fail(ctx, rec, wf, run.fault, release)
 	case run.suspended:
 		return m.suspended(ctx, run, release)
 	case herr == nil:
@@ -393,20 +403,59 @@ func (m *Manager) advance(ctx context.Context, id string, wake time.Time) error 
 		if !run.setOut {
 			out = nil
 		}
-		return release(RunUpdate{Status: StatusCompleted, Output: out})
+		ok, err := release(RunUpdate{Status: StatusCompleted, Output: out})
+		if err != nil || !ok {
+			return err
+		}
+		emit(ctx, m, RunCompleted{RunID: id, Name: rec.Name})
+		if rec.PurgeWhenCompleted {
+			return m.store.Delete(ctx, id)
+		}
+		return nil
 	default:
-		return release(RunUpdate{Status: StatusFailed, Error: herr.Error()})
+		return m.fail(ctx, rec, wf, herr, release)
 	}
+}
+
+// fail saves the run failed, dispatches RunFailed and calls the
+// workflow's Failed hook (wf is nil when its input did not decode).
+func (m *Manager) fail(ctx context.Context, rec RunRecord, wf Workflow, cause error, release func(RunUpdate) (bool, error)) error {
+	ok, err := release(RunUpdate{Status: StatusFailed, Error: cause.Error()})
+	if err != nil || !ok {
+		return err
+	}
+	emit(ctx, m, RunFailed{RunID: rec.ID, Name: rec.Name, Err: cause})
+	if f, isFailer := wf.(Failer); isFailer {
+		info, err := m.Find(ctx, rec.ID)
+		if err == nil {
+			err = callFailed(ctx, f, info, cause)
+		}
+		if err != nil {
+			m.reportErr(ctx, fmt.Errorf("workflow: the Failed hook of run %s: %w", rec.ID, err))
+		}
+	}
+	return nil
+}
+
+func callFailed(ctx context.Context, f Failer, info RunInfo, cause error) (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			err = gerrors.NewPanicError(p)
+		}
+	}()
+	return f.Failed(ctx, info, cause)
 }
 
 // suspended saves a suspended run and queues what wakes it: an advance
 // now, or a timer for its wake time unless the run has that timer
 // already.
-func (m *Manager) suspended(ctx context.Context, run *Run, release func(RunUpdate) error) error {
+func (m *Manager) suspended(ctx context.Context, run *Run, release func(RunUpdate) (bool, error)) error {
 	rec := run.rec
-	if err := release(RunUpdate{Status: run.status, WakeAt: run.wake}); err != nil {
+	ok, err := release(RunUpdate{Status: run.status, WakeAt: run.wake})
+	if err != nil || !ok {
 		return err
 	}
+	emit(ctx, m, RunSuspended{RunID: rec.ID, Name: rec.Name, Status: run.status, WakeAt: run.wake})
 	d := Dispatch{RunID: rec.ID, Connection: rec.Connection, Queue: rec.Queue}
 	switch {
 	case run.wake.IsZero() && run.status == StatusWaiting:
@@ -444,7 +493,7 @@ func (m *Manager) reopen(ctx context.Context, id string) {
 	owner := str.UUID().String()
 	now := m.now(ctx)
 	if ok, err := m.store.Claim(ctx, id, owner, now, now.Add(m.lease)); err == nil && ok {
-		_ = m.store.Release(ctx, id, owner, RunUpdate{Status: StatusRunning, Now: now})
+		_, _ = m.store.Release(ctx, id, owner, RunUpdate{Status: StatusRunning, Now: now})
 	}
 }
 
@@ -461,7 +510,8 @@ func call(wf Workflow, run *Run) (err error) {
 // RunInfo is a run and its history, as Find returns it.
 type RunInfo struct {
 	RunRecord
-	Steps []StepRecord
+	Steps      []StepRecord
+	Attributes map[string]string
 }
 
 // Find returns the run with id and its history.
@@ -480,7 +530,11 @@ func (m *Manager) Find(ctx context.Context, id string) (RunInfo, error) {
 	if err != nil {
 		return RunInfo{}, err
 	}
-	return RunInfo{RunRecord: rec, Steps: steps}, nil
+	attrs, err := m.store.Attributes(ctx, id)
+	if err != nil {
+		return RunInfo{}, err
+	}
+	return RunInfo{RunRecord: rec, Steps: steps, Attributes: attrs}, nil
 }
 
 // DecodeOutput decodes the run's output into v.
