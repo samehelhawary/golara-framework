@@ -83,7 +83,7 @@ Output is compared line by line. `ExpectsOutput` matches a whole line exactly as
 | `ExpectsErrorOutput(lines...)` | Each line was written to the command's error output |
 | `ExpectsErrorOutputToContain(s)` | Some line of the error output contains `s` |
 
-The output expectations read standard output and the error output as one stream, interleaved as written. `ExpectsErrorOutput` and `ExpectsErrorOutputToContain` look at the error output alone; the source framework has no equivalent.
+The output expectations read standard output and the error output as one stream, interleaved as written. `ExpectsErrorOutput` and `ExpectsErrorOutputToContain` look at the error output alone; Laravel has no equivalent.
 
 ```go
 app := gtest.NewApp(t, bootstrap.App)

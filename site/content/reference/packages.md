@@ -56,7 +56,7 @@ The import path of a package is `github.com/samehelhawary/golara-framework/` fol
 | `process` | Running external commands | [Processes](../deeper/processes.md) | [pkg.go.dev](https://pkg.go.dev/github.com/samehelhawary/golara-framework/process) |
 | `queue` | The queue manager, the drivers, the worker and the job envelope | [Queues](../deeper/queues.md) | [pkg.go.dev](https://pkg.go.dev/github.com/samehelhawary/golara-framework/queue) |
 | `queue/middleware` | Job middleware: overlap prevention, rate limiting, exception throttling | [Jobs](../deeper/jobs.md) | [pkg.go.dev](https://pkg.go.dev/github.com/samehelhawary/golara-framework/queue/middleware) |
-| `queue/phpserial` | Reading jobs queued by an application of the source framework |  | [pkg.go.dev](https://pkg.go.dev/github.com/samehelhawary/golara-framework/queue/phpserial) |
+| `queue/phpserial` | Reading jobs queued by an application of Laravel |  | [pkg.go.dev](https://pkg.go.dev/github.com/samehelhawary/golara-framework/queue/phpserial) |
 | `redis` | The Redis connection manager | [Redis](../database/redis.md) | [pkg.go.dev](https://pkg.go.dev/github.com/samehelhawary/golara-framework/redis) |
 | `routing` | The router, route groups, resource controllers and the middleware registry | [Routing](../basics/routing.md) | [pkg.go.dev](https://pkg.go.dev/github.com/samehelhawary/golara-framework/routing) |
 | `schedule` | The task scheduler | [Task scheduling](../deeper/scheduling.md) | [pkg.go.dev](https://pkg.go.dev/github.com/samehelhawary/golara-framework/schedule) |

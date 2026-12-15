@@ -4,7 +4,7 @@
 var err error
 -->
 
-Golara logs with the standard library's `log/slog`. The `log` package adds the source framework's channels: named loggers configured in the `logging` configuration section, writing to files, stderr, syslog, Slack and more.
+Golara logs with the standard library's `log/slog`. The `log` package adds Laravel's channels: named loggers configured in the `logging` configuration section, writing to files, stderr, syslog, Slack and more.
 
 ## Writing log messages
 
@@ -15,7 +15,7 @@ log.Error(ctx, "payment failed", "err", err)
 log.Debug(ctx, "cache miss", "key", "users:1")
 ```
 
-The levels are the source framework's eight: `Debug`, `Info`, `Notice`, `Warning`, `Error`, `Critical`, `Alert` and `Emergency`. Arguments after the message are key/value pairs, as with `slog`. Inside a handler, pass `c` as the context.
+The levels are Laravel's eight: `Debug`, `Info`, `Notice`, `Warning`, `Error`, `Critical`, `Alert` and `Emergency`. Arguments after the message are key/value pairs, as with `slog`. Inside a handler, pass `c` as the context.
 
 `app.Logger()` returns the default channel as a `*slog.Logger`, for code that takes one.
 
@@ -37,7 +37,7 @@ stack.Info("deployed")
 
 ## Configuration
 
-The application builds a `logging` section from the environment, like the source framework's `config/logging.php`. By default everything is written as text to stderr; these variables change that:
+The application builds a `logging` section from the environment, like Laravel's `config/logging.php`. By default everything is written as text to stderr; these variables change that:
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -49,7 +49,7 @@ The application builds a `logging` section from the environment, like the source
 | `LOG_SLACK_WEBHOOK_URL`, `LOG_SLACK_USERNAME`, `LOG_SLACK_EMOJI` | | The `slack` channel |
 | `PAPERTRAIL_URL`, `PAPERTRAIL_PORT` | | The `papertrail` channel |
 
-The `single` and `daily` channels write `storage/logs/golara.log` (`golara-2026-12-13.log` for `daily`). Unlike the source framework, the default is `stderr`, not a `stack` over a file: a supervisor or a container runtime collects standard error.
+The `single` and `daily` channels write `storage/logs/golara.log` (`golara-2026-12-13.log` for `daily`). Unlike Laravel, the default is `stderr`, not a `stack` over a file: a supervisor or a container runtime collects standard error.
 
 For channels of your own, set the whole section in configuration; it replaces the one built from the environment:
 

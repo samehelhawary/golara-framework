@@ -100,7 +100,7 @@ func usd(rate float64) map[string]any {
 }
 ```
 
-The fake records each request that got an answer, so the assertions can check the URL, the query and the headers the service sent. A request whose connection failed is not recorded, as in the source framework: here the count is four, for five attempts. Listen for `client.ConnectionFailed` events to count those.
+The fake records each request that got an answer, so the assertions can check the URL, the query and the headers the service sent. A request whose connection failed is not recorded, as in Laravel: here the count is four, for five attempts. Listen for `client.ConnectionFailed` events to count those.
 
 ## Timeouts
 

@@ -2,7 +2,7 @@
 
 Migrations are version control for the database schema: each one is a small change (create a table, add a column) with the code to apply it and to reverse it. The `migrations` table records which have run, so every environment can be brought to the same schema with one command.
 
-Migrations are Go code compiled into the binary. Each registers itself from an `init` function, with a name that follows the source framework's file naming, so the order and the `migrations` table stay compatible. A database migrated by an application of the source framework keeps its history.
+Migrations are Go code compiled into the binary. Each registers itself from an `init` function, with a name that follows Laravel's file naming, so the order and the `migrations` table stay compatible. A database migrated by an application of Laravel keeps its history.
 
 ## Creating migrations
 
@@ -205,7 +205,7 @@ func ensureAuditTable(ctx context.Context, app *foundation.App) error {
 
 ## Columns
 
-The blueprint has the source framework's column types and modifiers: `ID`, `String`, `Text`, `Integer`, `BigInteger`, `Boolean`, `Decimal`, `Date`, `DateTime`, `Timestamp`, `Timestamps`, `SoftDeletes`, `JSON`, `UUID`, `ForeignID`, `Enum`, and modifiers such as `Nullable()`, `Default(v)`, `Unique()`, `Index()`. Each column method adds a column that is `NOT NULL` unless stated, and returns a definition that the modifiers are chained on.
+The blueprint has Laravel's column types and modifiers: `ID`, `String`, `Text`, `Integer`, `BigInteger`, `Boolean`, `Decimal`, `Date`, `DateTime`, `Timestamp`, `Timestamps`, `SoftDeletes`, `JSON`, `UUID`, `ForeignID`, `Enum`, and modifiers such as `Nullable()`, `Default(v)`, `Unique()`, `Index()`. Each column method adds a column that is `NOT NULL` unless stated, and returns a definition that the modifiers are chained on.
 
 ```go
 func createProducts(ctx context.Context, s *schema.Builder) error {
@@ -371,7 +371,7 @@ The actions are `CascadeOnDelete`, `RestrictOnDelete`, `NullOnDelete`, `NoAction
 
 The schema builder supports PostgreSQL (`pgsql`), MySQL, MariaDB and SQLite; `contrib/sqlserver` adds SQL Server. A type or operation that a database lacks returns a `*schema.UnsupportedError` when the migration runs.
 
-- **Transactions.** On PostgreSQL and SQL Server each step runs in a transaction, so a failing migration leaves nothing behind. MySQL, MariaDB and SQLite steps run without one: a migration that fails halfway stays half applied, so keep each migration to one change there. MySQL and MariaDB commit before every schema statement, so a transaction would not help. SQLite could roll a schema change back, but it ignores `pragma foreign_keys` inside a transaction, and the table rebuild described below depends on switching the foreign keys off: inside a transaction, dropping the old table would run the `ON DELETE` actions of the tables that reference it, and a cascade would delete their rows. The source framework does the same.
+- **Transactions.** On PostgreSQL and SQL Server each step runs in a transaction, so a failing migration leaves nothing behind. MySQL, MariaDB and SQLite steps run without one: a migration that fails halfway stays half applied, so keep each migration to one change there. MySQL and MariaDB commit before every schema statement, so a transaction would not help. SQLite could roll a schema change back, but it ignores `pragma foreign_keys` inside a transaction, and the table rebuild described below depends on switching the foreign keys off: inside a transaction, dropping the old table would run the `ON DELETE` actions of the tables that reference it, and a cascade would delete their rows. Laravel does the same.
 - **PostgreSQL.** An index created with `Online()` cannot be built inside a transaction: register that migration with `migrate.WithinTransaction(false)`. `s.EnsureExtensionExists(ctx, name)` and `s.EnsureVectorExtensionExists(ctx)` create extensions. `Deferrable()`, `InitiallyImmediate()` and `NotValid()` on a foreign key are Postgres options.
 - **MySQL and MariaDB.** `After`, `First`, `Unsigned`, `UseCurrentOnUpdate`, `Invisible`, `Set`, `Instant()`, `Inplace()` and `Lock(mode)` apply here only.
 - **SQLite.** Changing a column, and adding or dropping a primary key or foreign key, rebuilds the table. SQLite has no spatial indexes, cannot rename a primary key index, and drops a foreign key by its columns only, not by name. `Enum` becomes a `varchar` with a check constraint, and JSON columns are stored as `text`.

@@ -1,6 +1,6 @@
 # Serialization
 
-Serialization turns a model into JSON, or into a map, for an API response or a message. `golara gen models` gives each model a `MarshalJSON` method that encodes it as the source framework's `toJson` does: column names as keys, relations that were loaded, and dates in ISO 8601. Because it is the standard `json.Marshaler` method, everything that encodes JSON uses it: `c.JSON`, `json.Marshal`, a slice of models, or a struct that holds one.
+Serialization turns a model into JSON, or into a map, for an API response or a message. `golara gen models` gives each model a `MarshalJSON` method that encodes it as Laravel's `toJson` does: column names as keys, relations that were loaded, and dates in ISO 8601. Because it is the standard `json.Marshaler` method, everything that encodes JSON uses it: `c.JSON`, `json.Marshal`, a slice of models, or a struct that holds one.
 
 This page covers what is written by default and how to change it per model and per call. When a response needs a shape of its own, use an [API resource](resources.md) instead.
 
@@ -62,7 +62,7 @@ A `nil` pointer field is written as `null`. So is a zero `time.Time`, as a NULL 
 
 ### Serializing to a map
 
-`strata.ToMap` returns the same keys in the same order as an ordered map (`*omap.Map[string, any]`), the source framework's `toArray`. Times are already formatted strings, pointers to basic values are dereferenced, and a loaded relation is a map or a slice of maps. Use it to add or remove keys in code before encoding:
+`strata.ToMap` returns the same keys in the same order as an ordered map (`*omap.Map[string, any]`), Laravel's `toArray`. Times are already formatted strings, pointers to basic values are dereferenced, and a loaded relation is a map or a slice of maps. Use it to add or remove keys in code before encoding:
 
 ```go group=ser
 func showWithLinks(c *http.Ctx) error {
@@ -175,7 +175,7 @@ A value that needs the request, or a query, does not belong in an append: comput
 
 ## Dates
 
-A `time.Time` or `strata.Date` column is written as ISO 8601 in UTC with microseconds, the source framework's format: `"2026-12-10T08:30:00.000000Z"`. To change it:
+A `time.Time` or `strata.Date` column is written as ISO 8601 in UTC with microseconds, Laravel's format: `"2026-12-10T08:30:00.000000Z"`. To change it:
 
 - `format:"2006-01-02"` on a field sets the Go time layout of that field.
 - `dateformat=` in the directive sets it for every time of the model, the `created_at` and `updated_at` of `IDModel` included. Quote a layout that has spaces: `//golara:model dateformat="2006-01-02 15:04:05"`.
@@ -199,7 +199,7 @@ A cast type decides how its column is serialized (see [mutators and casts](casts
 | `[]byte` | A string when it is valid UTF-8, else base64 |
 | Any type with a `MarshalJSON` method | What the method returns |
 
-An encrypted column is stored encrypted but serialized as its decrypted value, as in the source framework: encryption protects the column at rest, not the output. Tag the field `hidden:""` unless clients are meant to read it.
+An encrypted column is stored encrypted but serialized as its decrypted value, as in Laravel: encryption protects the column at rest, not the output. Tag the field `hidden:""` unless clients are meant to read it.
 
 ## Relationships
 

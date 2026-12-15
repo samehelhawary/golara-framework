@@ -77,11 +77,11 @@ func stats(ctx context.Context, store *cache.Repository) (Stats, error) {
 func computeStats(ctx context.Context) (Stats, error) { return Stats{Users: 10, Posts: 20}, nil }
 ```
 
-`RememberForever` stores without an expiry. `Flexible` serves a stale value while it is recomputed in the background ("stale while revalidate"), as the source framework's `Cache::flexible` does.
+`RememberForever` stores without an expiry. `Flexible` serves a stale value while it is recomputed in the background ("stale while revalidate"), as Laravel's `Cache::flexible` does.
 
 ## Tags
 
-The `array` and `redis` stores (not `file` or `database`, as in the source framework) can tag keys and flush them together:
+The `array` and `redis` stores (not `file` or `database`, as in Laravel) can tag keys and flush them together:
 
 ```go
 func tagged(ctx context.Context, store *cache.Repository) error {

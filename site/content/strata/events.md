@@ -51,7 +51,7 @@ Saving a new model fires `saving`, `creating`, `created`, `saved`, in that order
 
 ### Cancelling an operation
 
-An error returned from a before-event (`saving`, `creating`, `updating`, `deleting`, `restoring`, `forceDeleting`) cancels the operation: nothing is written, and `strata.Save` or `strata.Delete` returns the error. This is the source framework's "return false" from a listener.
+An error returned from a before-event (`saving`, `creating`, `updating`, `deleting`, `restoring`, `forceDeleting`) cancels the operation: nothing is written, and `strata.Save` or `strata.Delete` returns the error. This is Laravel's "return false" from a listener.
 
 ```go group=events
 var ErrLocked = errors.New("post is locked")
@@ -188,7 +188,7 @@ func (InvoiceObserver) Created(ctx context.Context, p *Post) error {
 }
 ```
 
-The source framework's "handle events after commit" switch on an observer does not exist; `database.AfterCommit` is the one way to do it, and it works the same in hooks, listeners and observers.
+Laravel's "handle events after commit" switch on an observer does not exist; `database.AfterCommit` is the one way to do it, and it works the same in hooks, listeners and observers.
 
 ## Broadcasting
 

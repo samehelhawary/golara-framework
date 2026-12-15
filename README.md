@@ -6,7 +6,7 @@ Golara is a batteries-included web framework for Go. It offers an expressive, co
 
 ## Features
 
-- **Core:** a type-keyed dependency injection container without reflection, providers, config and `.env` loading, structured logging (`log/slog`), the console with the source framework's command signatures, and maintenance mode
+- **Core:** a type-keyed dependency injection container without reflection, providers, config and `.env` loading, structured logging (`log/slog`), the console with Laravel's command signatures, and maintenance mode
 - **HTTP:**
   - a zero-allocation radix router with named and signed routes, model binding and resource controllers
   - middleware chains built once at startup
@@ -15,7 +15,7 @@ Golara is a batteries-included web framework for Go. It offers an expressive, co
 - **Validation:** rule sets compiled once, typed form requests, and rules generated from struct tags
 - **Database:** a query builder and schema builder for PostgreSQL, MySQL, MariaDB, SQLite and SQL Server, migrations, seeders, read/write connections and transactions carried in `context.Context`
 - **Strata:** an ORM with typed generic queries, generated row scanners, relations (including polymorphic and pivot relations), eager loading, casts, soft deletes, observers and factories
-- **Katana:** templates compiled to Go code at build time, so template errors are build errors; components, layouts, fragments and a converter from the source framework's template syntax
+- **Katana:** templates compiled to Go code at build time, so template errors are build errors; components, layouts, fragments and a converter from Laravel's template syntax
 - **Async:**
   - queues with goroutine worker pools on the database, Redis, SQS and Beanstalkd drivers
   - failed-job stores
@@ -84,7 +84,7 @@ golara auth:install vue           # in an existing application
 
 See [Starter kits](site/content/security/starter-kits.md).
 
-The documentation, including a tutorial and a guide for developers coming from the source framework, is in [`site/content`](site/content) and is published at https://samehelhawary.github.io/golara-framework/.
+The documentation, including a tutorial and a guide for developers coming from Laravel, is in [`site/content`](site/content) and is published at https://samehelhawary.github.io/golara-framework/.
 
 Drivers with heavy dependencies are separate modules under `contrib/`, for example:
 

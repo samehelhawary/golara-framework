@@ -229,7 +229,7 @@ func process(ctx context.Context, path string) error {
 
 ### Callbacks
 
-The source framework passes closures to `catch`, `then` and similar methods and serializes them. Go cannot, and the callback may run in another process than the one that dispatched the chain. So a callback is given by name: `bus.RegisterCallback(name, fn)` registers the function in an `init`, in every process that runs the jobs, and `bus.Callback(name)` refers to it. The function receives the batch (`nil` for a chain) and the error (`nil` when there is none).
+Laravel passes closures to `catch`, `then` and similar methods and serializes them. Go cannot, and the callback may run in another process than the one that dispatched the chain. So a callback is given by name: `bus.RegisterCallback(name, fn)` registers the function in an `init`, in every process that runs the jobs, and `bus.Callback(name)` refers to it. The function receives the batch (`nil` for a chain) and the error (`nil` when there is none).
 
 A callback can also be any registered job: it is run in place, not queued, and finds its batch and error with `bus.BatchFrom(ctx)` and `bus.CallbackError(ctx)`.
 
@@ -320,7 +320,7 @@ func importStatus(c *http.Ctx) error {
 }
 ```
 
-A batch also has `ProcessedJobs()`, `HasFailures()`, `Cancelled()`, `Cancel(ctx, cause)`, `Fresh(ctx)` to read it again, `Delete(ctx)`, and `Add(ctx, jobs...)` to add jobs to a running batch, which a job of the batch may do itself. Encoded as JSON, a batch has the same fields as in the source framework. The dispatcher's `Batches(ctx, limit, before)` lists stored batches, newest first.
+A batch also has `ProcessedJobs()`, `HasFailures()`, `Cancelled()`, `Cancel(ctx, cause)`, `Fresh(ctx)` to read it again, `Delete(ctx)`, and `Add(ctx, jobs...)` to add jobs to a running batch, which a job of the batch may do itself. Encoded as JSON, a batch has the same fields as in Laravel. The dispatcher's `Batches(ctx, limit, before)` lists stored batches, newest first.
 
 ### Storing batches
 

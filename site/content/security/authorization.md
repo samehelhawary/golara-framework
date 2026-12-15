@@ -242,7 +242,7 @@ func (PostPolicy) Delete(ctx context.Context, user *User, post *Post) (bool, err
 
 ### Registering policies
 
-The source framework finds a policy's method by name at run time. Golara generates that dispatch instead. Run the generator after adding or changing policy methods:
+Laravel finds a policy's method by name at run time. Golara generates that dispatch instead. Run the generator after adding or changing policy methods:
 
 ```sh
 golara gen policies              # scans app/policies

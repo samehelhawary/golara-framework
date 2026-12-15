@@ -1,6 +1,6 @@
 # Email verification
 
-Email verification makes a new user prove that the address they registered with is theirs. The application mails a signed link that expires; following it sets the user's `email_verified_at` column, and the `verified` middleware keeps unverified users away from the routes you choose. It ports the source framework's email verification, with the same route names and link format.
+Email verification makes a new user prove that the address they registered with is theirs. The application mails a signed link that expires; following it sets the user's `email_verified_at` column, and the `verified` middleware keeps unverified users away from the routes you choose. It ports Laravel's email verification, with the same route names and link format.
 
 Three things make it work: a user model that implements `auth.MustVerifyEmail`, three routes, and the `verified` middleware on the routes to protect.
 
@@ -57,7 +57,7 @@ Verification is opt-in per user type. A user that does not implement `auth.MustV
 
 ## Routes
 
-The flow uses three routes, with the source framework's names. The names matter: the mailed link is built for the route named `verification.verify`, and the `verified` middleware redirects to the route named `verification.notice`.
+The flow uses three routes, with Laravel's names. The names matter: the mailed link is built for the route named `verification.verify`, and the `verified` middleware redirects to the route named `verification.notice`.
 
 ```go group=verify
 // verifyNotice tells the user to check their mail.

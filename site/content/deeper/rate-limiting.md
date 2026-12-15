@@ -28,7 +28,7 @@ r.Post("/upload", upload).Middleware("throttle:uploads")
 r.Get("/search", search).Middleware("throttle:30,1") // 30 per minute, without a named limiter
 ```
 
-A request over the limit gets 429 with `Retry-After` and `X-RateLimit-*` headers. The [middleware priority](../basics/middleware.md) puts `auth` before `throttle`, as in the source framework, so a request that fails authentication is answered with 401 before the limiter runs: it carries no rate-limit headers and does not count against the limit. `m.ThrottleAPI()` in the middleware configuration adds `throttle:api` to the `api` group, and `m.ThrottleWithRedis()` keeps counters in Redis.
+A request over the limit gets 429 with `Retry-After` and `X-RateLimit-*` headers. The [middleware priority](../basics/middleware.md) puts `auth` before `throttle`, as in Laravel, so a request that fails authentication is answered with 401 before the limiter runs: it carries no rate-limit headers and does not count against the limit. `m.ThrottleAPI()` in the middleware configuration adds `throttle:api` to the `api` group, and `m.ThrottleWithRedis()` keeps counters in Redis.
 
 ## Limiting anything
 

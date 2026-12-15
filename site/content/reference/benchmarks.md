@@ -1,6 +1,6 @@
 # Benchmarks
 
-How fast Golara serves requests, measured against the PHP framework it ports (Laravel, under PHP-FPM and Octane) and two other Go frameworks in the same style: Laravel Go and Goravel. The measurements were taken on 2026-12-14 with Golara v1.2.3; the other versions are listed [below](#versions).
+How fast Golara serves requests, measured against Laravel, the PHP framework it ports (under PHP-FPM and Octane) and two other Go frameworks in the same style: Laravel Go and Goravel. The measurements were taken on 2026-12-14 with Golara v1.2.3; the other versions are listed [below](#versions).
 
 Each stack served the same three endpoints:
 

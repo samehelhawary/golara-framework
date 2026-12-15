@@ -4,7 +4,7 @@ The `golara` CLI writes code: new files from stubs (`make:*`), and generated Go 
 
 ## make commands
 
-Run them in the application root. Each writes a file into the conventional directory of a new application, with the source framework's names and options:
+Run them in the application root. Each writes a file into the conventional directory of a new application, with Laravel's names and options:
 
 | Command | Creates |
 |---|---|

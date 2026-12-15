@@ -137,7 +137,7 @@ A renderer registered for a broad type, such as `error` itself, receives these e
 
 Reported errors are logged on the default log channel at the error level, with the error type and the request context (and the stack, for panics). These are not reported: `*errors.HTTPError` values (whatever their status), authentication and authorization failures, and any error type with a `ShouldntReport()` method.
 
-CSRF mismatches are HTTP errors, so they are not reported either. Unlike the source framework, validation errors and model-not-found errors are reported. To keep them out of the logs:
+CSRF mismatches are HTTP errors, so they are not reported either. Unlike Laravel, validation errors and model-not-found errors are reported. To keep them out of the logs:
 
 ```go
 func Quiet(h *errors.Handler) {

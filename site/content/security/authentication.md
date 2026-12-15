@@ -1,6 +1,6 @@
 # Authentication
 
-Golara ports the source framework's guards and user providers. The default `web` guard keeps the user in the session; the `auth` middleware protects routes.
+Golara ports Laravel's guards and user providers. The default `web` guard keeps the user in the session; the `auth` middleware protects routes.
 
 ## Setup
 

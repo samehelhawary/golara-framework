@@ -177,7 +177,7 @@ var TaskFactory = factory.New(func(f *factory.F) *models.Task {
 
 ## 6. Token authentication
 
-This API uses the simplest form of token authentication that the core framework offers: the `token` guard, the source framework's guard of the same name. It reads a token from the request (an `Authorization: Bearer` header, or an `api_token` query or input value) and finds the user whose column holds it. That gives each user one token at a time, which is enough for this API. See also [API tokens](../security/api-tokens.md), the `contrib/apitokens` module, for several named tokens per user with abilities and expiry dates. [Authentication](../security/authentication.md) describes guards and user providers.
+This API uses the simplest form of token authentication that the core framework offers: the `token` guard, Laravel's guard of the same name. It reads a token from the request (an `Authorization: Bearer` header, or an `api_token` query or input value) and finds the user whose column holds it. That gives each user one token at a time, which is enough for this API. See also [API tokens](../security/api-tokens.md), the `contrib/apitokens` module, for several named tokens per user with abilities and expiry dates. [Authentication](../security/authentication.md) describes guards and user providers.
 
 In `config/config.go`, add an `api` guard and make it the default:
 
@@ -538,7 +538,7 @@ import (
 	"example.com/tasks/app/http/controllers"
 )
 
-// API registers the API routes: the source framework's routes/api.php.
+// API registers the API routes: Laravel's routes/api.php.
 // They are served under /api with the "api" middleware group (stateless:
 // no sessions or CSRF).
 func API(r *routing.Router) {

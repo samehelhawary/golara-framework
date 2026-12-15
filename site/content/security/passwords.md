@@ -1,6 +1,6 @@
 # Resetting passwords
 
-The `auth/passwords` package lets a user who forgot their password choose a new one. A broker creates a single-use token for the user, the user receives it in a mailed link, and the broker checks the token before your code stores the new password. It ports the source framework's password broker, with the same table, statuses and configuration keys.
+The `auth/passwords` package lets a user who forgot their password choose a new one. A broker creates a single-use token for the user, the user receives it in a mailed link, and the broker checks the token before your code stores the new password. It ports Laravel's password broker, with the same table, statuses and configuration keys.
 
 The flow has two requests:
 
@@ -68,7 +68,7 @@ func init() {
 }
 ```
 
-There is one row per email address: a new token replaces the previous one. The table stores a hash of the token, made with the application's [hasher](hashing.md); the plain token exists only in the link that is mailed. Rows have the source framework's format, so the two can share the table.
+There is one row per email address: a new token replaces the previous one. The table stores a hash of the token, made with the application's [hasher](hashing.md); the plain token exists only in the link that is mailed. Rows have Laravel's format, so the two can share the table.
 
 ## Sending the reset link
 
@@ -213,7 +213,7 @@ When the function returns nil the broker deletes the token, so a link works once
 
 ## Routes
 
-The reset mail needs the `password.reset` route; the other names are the source framework's and the ones the starter uses.
+The reset mail needs the `password.reset` route; the other names are Laravel's and the ones the starter uses.
 
 ```go group=reset
 func Routes(r *routing.Router) {

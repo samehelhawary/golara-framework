@@ -76,7 +76,7 @@ lang/
 }
 ```
 
-A key is looked up in the strings file first, then as `group.item`. Language files are JSON only; the source framework's PHP language files map one to one once converted.
+A key is looked up in the strings file first, then as `group.item`. Language files are JSON only; Laravel's PHP language files map one to one once converted.
 
 The roots are `fs.FS` values, so language files can be embedded in the binary with `embed` instead of read from disk. Later roots override earlier ones. `loader.AddPath(root)` adds a root and `loader.AddJSONPath(root)` adds a location that only holds strings files.
 
@@ -158,7 +158,7 @@ The `:count` placeholder is the number unless you pass your own. The number may 
 
 The translator is created with a default locale. A lookup uses, in this order: the locale passed to the method, the locale stored in the context, the translator's default.
 
-`translation.WithLocale` stores a locale in a context. The translator is shared by every request, so this is the per-request form of the source framework's `App::setLocale`: the locale travels with the request instead of being set on the application.
+`translation.WithLocale` stores a locale in a context. The translator is shared by every request, so this is the per-request form of Laravel's `App::setLocale`: the locale travels with the request instead of being set on the application.
 
 ### The locale of a request
 
@@ -250,7 +250,7 @@ Views use the request's context, so they translate into the locale the middlewar
 <p>@choice('messages.cart.items', len(items))</p>
 ```
 
-`__()` and `trans()` call `translation.T`, and `trans_choice()` calls `translation.Choice`. Printed with `{{ }}` the result is escaped. `@lang` and `@choice` print the line unescaped, as in the source framework, so use them for lines that hold HTML and never with untrusted replacements.
+`__()` and `trans()` call `translation.T`, and `trans_choice()` calls `translation.Choice`. Printed with `{{ }}` the result is escaped. `@lang` and `@choice` print the line unescaped, as in Laravel, so use them for lines that hold HTML and never with untrusted replacements.
 
 ## Validation messages
 

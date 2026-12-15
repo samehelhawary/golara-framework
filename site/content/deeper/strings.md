@@ -1,6 +1,6 @@
 # Strings
 
-The `support/str` package holds the source framework's string helpers. Lengths, offsets and paddings count characters, not bytes.
+The `support/str` package holds Laravel's string helpers. Lengths, offsets and paddings count characters, not bytes.
 
 ```go
 str.Snake("fooBar")                    // "foo_bar"

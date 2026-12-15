@@ -63,7 +63,7 @@ func rehashIfNeeded(app *foundation.App, plain, stored string) (string, bool, er
 }
 ```
 
-The authentication guards do this themselves after a successful login (`hashing.rehash_on_login`, on by default), as the source framework does.
+The authentication guards do this themselves after a successful login (`hashing.rehash_on_login`, on by default), as Laravel does.
 
 ## Other drivers and inspection
 

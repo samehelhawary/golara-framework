@@ -2,7 +2,7 @@
 
 A cross-site request forgery makes a logged-in user's browser send a request the user did not intend: a hidden form on another site posts to your application, and the browser attaches the session cookie. The application cannot tell that request from a real one by the cookie alone.
 
-Golara closes the hole the way the source framework does. Each session holds a random token that only your own pages can read. Every `POST`, `PUT`, `PATCH` or `DELETE` request must send it back, or it is rejected with 419 "CSRF token mismatch.". Routes in the `web` middleware group are protected without any setup.
+Golara closes the hole the way Laravel does. Each session holds a random token that only your own pages can read. Every `POST`, `PUT`, `PATCH` or `DELETE` request must send it back, or it is rejected with 419 "CSRF token mismatch.". Routes in the `web` middleware group are protected without any setup.
 
 <!-- go:prelude
 func saveProfile(c *http.Ctx) error { return nil }
@@ -123,7 +123,7 @@ func Configure(m *foundation.Middleware) {
 | `AllowSameSite` | Also accept `Sec-Fetch-Site: same-site`, that is, requests from other subdomains of your site. Off by default |
 | `OriginOnly` | Verify by `Sec-Fetch-Site` alone. Tokens are not checked, no `XSRF-TOKEN` cookie is sent, and any other request fails with 403 "Origin mismatch." |
 | `DisableCookie` | Do not send the `XSRF-TOKEN` cookie |
-| `SerializedCookie` | Read the `X-XSRF-TOKEN` header as a PHP-serialized value, for an application that shares cookies with a source framework application that serializes them |
+| `SerializedCookie` | Read the `X-XSRF-TOKEN` header as a PHP-serialized value, for an application that shares cookies with a Laravel application that serializes them |
 | `Skip` | A function that lets a request through unchecked when it returns true |
 
 `OriginOnly` suits an application whose users all have current browsers: forms need no `@csrf` field. Clients that do not send the header, such as command-line tools and old browsers, are then refused on protected routes.
@@ -168,7 +168,7 @@ A front end on another subdomain is a same-site, not a same-origin, client. Eith
 
 ## Testing
 
-The check is skipped while the application runs in the `testing` environment, which is the default of `gtest.NewApp`, as in the source framework. An [HTTP test](../testing/http.md) posts without a token:
+The check is skipped while the application runs in the `testing` environment, which is the default of `gtest.NewApp`, as in Laravel. An [HTTP test](../testing/http.md) posts without a token:
 
 ```go
 func TestProfileIsSaved(t *testing.T) {

@@ -1,6 +1,6 @@
 # HTTP client
 
-The `http/client` package is the source framework's `Http` facade: fluent requests over `net/http`, with retries, timeouts, pools and fakes for tests.
+The `http/client` package is Laravel's `Http` facade: fluent requests over `net/http`, with retries, timeouts, pools and fakes for tests.
 
 ## Making requests
 
@@ -21,7 +21,7 @@ func fetchUsers(ctx context.Context) error {
 }
 ```
 
-As in the source framework, a 4xx or 5xx response is **not** an error: check `resp.Failed()`, `resp.Successful()` or a specific status (`resp.NotFound()`), or call `Throw` to turn it into a `*client.RequestError`. A request that gets no response returns a `*client.ConnectionError`.
+As in Laravel, a 4xx or 5xx response is **not** an error: check `resp.Failed()`, `resp.Successful()` or a specific status (`resp.NotFound()`), or call `Throw` to turn it into a `*client.RequestError`. A request that gets no response returns a `*client.ConnectionError`.
 
 ### Building a request
 

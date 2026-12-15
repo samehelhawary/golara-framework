@@ -1,6 +1,6 @@
 # Console commands
 
-A Golara application is its own command-line tool: `go run ./cmd/app <command>` (or the built binary, `./app <command>`) runs the application's commands, the equivalent of the source framework's `artisan`.
+A Golara application is its own command-line tool: `go run ./cmd/app <command>` (or the built binary, `./app <command>`) runs the application's commands, the equivalent of Laravel's `artisan`.
 
 ```sh
 go run ./cmd/app list              # every command
@@ -72,7 +72,7 @@ var inspire = console.NewClosure("inspire", func(ctx context.Context, io *consol
 
 ## Signatures
 
-The signature uses the source framework's syntax:
+The signature uses Laravel's syntax:
 
 | Signature | Meaning |
 |---|---|

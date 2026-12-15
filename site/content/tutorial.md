@@ -303,7 +303,7 @@ Create `resources/views/posts/index.katana.html`:
 @endsection
 ```
 
-`route()` and `old()` are the source framework's view helpers; see [views](basics/views.md#helpers). Compile the views:
+`route()` and `old()` are Laravel's view helpers; see [views](basics/views.md#helpers). Compile the views:
 
 <!-- tutorial-step -->
 ```sh

@@ -1,6 +1,6 @@
 # Validation
 
-Golara ports the source framework's validator: the same rule names, the same messages and the same responses. Rules are written as strings, checked when they are compiled (once, at the start of the program, for static rules).
+Golara ports Laravel's validator: the same rule names, the same messages and the same responses. Rules are written as strings, checked when they are compiled (once, at the start of the program, for static rules).
 
 ## Validating a request
 
@@ -22,7 +22,7 @@ func store(c *http.Ctx) error {
 }
 ```
 
-When validation fails, `ValidateRequest` returns a `*validation.Error`. Return it: the error handler renders it like the source framework does.
+When validation fails, `ValidateRequest` returns a `*validation.Error`. Return it: the error handler renders it like Laravel does.
 
 - A request that wants JSON gets a 422 response: `{"message": "The body field is required. (and 1 more error)", "errors": {"body": ["The body field is required."], "title": ["The title field is required."]}}`.
 - Any other request is redirected back, with the errors and the old input flashed to the session. Templates show them with `@error` and `katana.Old` ([Views](views.md#forms)).
@@ -51,7 +51,7 @@ A map compiles in sorted attribute order. When the order of the error messages m
 
 ### Available rules
 
-All of the source framework's rules are available, among them: `accepted`, `active_url`, `after`, `alpha`, `alpha_dash`, `alpha_num`, `array`, `before`, `between`, `boolean`, `confirmed`, `date`, `date_format`, `decimal`, `different`, `digits`, `dimensions`, `distinct`, `email`, `ends_with`, `exclude_if`, `exists`, `file`, `filled`, `gt`, `gte`, `image`, `in`, `integer`, `ip`, `json`, `lowercase`, `lt`, `max`, `mimes`, `min`, `multiple_of`, `not_in`, `nullable`, `numeric`, `present`, `prohibited`, `regex`, `required`, `required_if`, `required_with`, `same`, `size`, `sometimes`, `starts_with`, `string`, `timezone`, `unique`, `uppercase`, `url`, `uuid`.
+All of Laravel's rules are available, among them: `accepted`, `active_url`, `after`, `alpha`, `alpha_dash`, `alpha_num`, `array`, `before`, `between`, `boolean`, `confirmed`, `date`, `date_format`, `decimal`, `different`, `digits`, `dimensions`, `distinct`, `email`, `ends_with`, `exclude_if`, `exists`, `file`, `filled`, `gt`, `gte`, `image`, `in`, `integer`, `ip`, `json`, `lowercase`, `lt`, `max`, `mimes`, `min`, `multiple_of`, `not_in`, `nullable`, `numeric`, `present`, `prohibited`, `regex`, `required`, `required_if`, `required_with`, `same`, `size`, `sometimes`, `starts_with`, `string`, `timezone`, `unique`, `uppercase`, `url`, `uuid`.
 
 `exists` and `unique` query the database through the application's default connection.
 
@@ -67,7 +67,7 @@ var orderRules = validation.Rules{
 
 ## Form requests
 
-A form request is a struct type that describes the input, its rules and its authorization. `golara make:request StorePostRequest` creates one. As in the source framework, the generated `Authorize` method refuses every request (403) until you write the check: return `nil` to allow the request, or delete the method when middleware or a policy already authorizes it. `validation.Validated` authorizes the request, validates it and returns the struct filled with the validated data:
+A form request is a struct type that describes the input, its rules and its authorization. `golara make:request StorePostRequest` creates one. As in Laravel, the generated `Authorize` method refuses every request (403) until you write the check: return `nil` to allow the request, or delete the method when middleware or a policy already authorizes it. `validation.Validated` authorizes the request, validates it and returns the struct filled with the validated data:
 
 ```go
 type StorePostRequest struct {
@@ -163,6 +163,6 @@ A named rule, usable in rule strings, is registered with `validation.Extend("nam
 
 ## Messages
 
-Messages come from the `validation` translation file of the current locale, as in the source framework. See [Localization](../deeper/localization.md#validation-messages). Override them per rule set with `validation.WithMessages(map[string]string{"title.required": "..."})`, or per form request with `Messages()`.
+Messages come from the `validation` translation file of the current locale, as in Laravel. See [Localization](../deeper/localization.md#validation-messages). Override them per rule set with `validation.WithMessages(map[string]string{"title.required": "..."})`, or per form request with `Messages()`.
 
 API reference: [`validation`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/validation), [`validation/rule`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/validation/rule).

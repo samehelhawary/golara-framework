@@ -1,6 +1,6 @@
 # Strata models
 
-Strata is Golara's ORM, the port of the source framework's Eloquent. A model is a plain struct; `golara gen models` generates its metadata (table, columns, relations, JSON encoding) as Go code, so queries need no reflection.
+Strata is Golara's ORM, the port of Laravel's Eloquent. A model is a plain struct; `golara gen models` generates its metadata (table, columns, relations, JSON encoding) as Go code, so queries need no reflection.
 
 ## Defining models
 
@@ -90,7 +90,7 @@ func recent(ctx context.Context) ([]*Post, error) {
 
 They are values rather than methods to keep build times low: Go compiles every method of a generic type for each model.
 
-Returning the error of `FindOrFail` from a handler answers 404, as the source framework's `ModelNotFoundException` does. To read which model and keys were missing, use `errors.As` with a `*strata.NotFoundError`. Large results are processed with `Chunk(ctx, 100, fn)`, or iterated with `Lazy(ctx)` and `Cursor(ctx)`, which yield `(model, error)` pairs.
+Returning the error of `FindOrFail` from a handler answers 404, as Laravel's `ModelNotFoundException` does. To read which model and keys were missing, use `errors.As` with a `*strata.NotFoundError`. Large results are processed with `Chunk(ctx, 100, fn)`, or iterated with `Lazy(ctx)` and `Cursor(ctx)`, which yield `(model, error)` pairs.
 
 ### Models by name
 
@@ -135,7 +135,7 @@ func writes(ctx context.Context) error {
 
 ### Column defaults
 
-An insert writes every column of the model. A Go field always has a value, so a field you did not set is written as its zero value (`""`, `0`, `false`), and the default of the column in the migration does not apply. This differs from the source framework, which inserts only the attributes that were assigned.
+An insert writes every column of the model. A Go field always has a value, so a field you did not set is written as its zero value (`""`, `0`, `false`), and the default of the column in the migration does not apply. This differs from Laravel, which inserts only the attributes that were assigned.
 
 To let the database default apply, name the columns once at boot:
 
@@ -173,7 +173,7 @@ func relations(ctx context.Context, user *User) error {
 }
 ```
 
-Relation kinds: `belongsTo` and `hasOne` (`*Related` fields), `hasMany` and `belongsToMany` (`[]Related`), with options such as `foreignKey=`, `table=` and `withPivot=`. `WithCount("posts")`, `WhereHas` and `Has` work as in the source framework. See [relationships](relationships.md) for every kind, eager loading and pivot tables, and [mutators and casts](casts.md) for field types.
+Relation kinds: `belongsTo` and `hasOne` (`*Related` fields), `hasMany` and `belongsToMany` (`[]Related`), with options such as `foreignKey=`, `table=` and `withPivot=`. `WithCount("posts")`, `WhereHas` and `Has` work as in Laravel. See [relationships](relationships.md) for every kind, eager loading and pivot tables, and [mutators and casts](casts.md) for field types.
 
 ## Events
 

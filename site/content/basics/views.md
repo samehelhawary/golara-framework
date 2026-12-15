@@ -4,7 +4,7 @@
 var posts []string
 -->
 
-Katana is Golara's template language: the source framework's Blade syntax, with Go expressions. Templates are compiled into Go code by `golara gen views` (and by `golara serve`, which runs it for you), so a template with a type error fails `go build` instead of a request.
+Katana is Golara's template language: Laravel's Blade syntax, with Go expressions. Templates are compiled into Go code by `golara gen views` (and by `golara serve`, which runs it for you), so a template with a type error fails `go build` instead of a request.
 
 ## Writing a view
 
@@ -74,7 +74,7 @@ The time is {{ time.Now().Format("15:04") }}.
 <script>const app = @json(data);</script>
 ```
 
-Expressions are Go: fields are `post.Title`, string concatenation is `+`, and the source framework's helpers, such as `route("posts.show", post.ID)` and `old("email")`, work as they are (see [helpers](#helpers)). `w`, the `*katana.Writer`, is also in scope.
+Expressions are Go: fields are `post.Title`, string concatenation is `+`, and Laravel's helpers, such as `route("posts.show", post.ID)` and `old("email")`, work as they are (see [helpers](#helpers)). `w`, the `*katana.Writer`, is also in scope.
 
 ## Control structures
 
@@ -104,7 +104,7 @@ Expressions are Go: fields are `post.Title`, string concatenation is `+`, and th
 @endswitch
 ```
 
-A directive is recognised at the start of a line or after a character that is not a letter, a digit or `_`, as in the source framework. An `@` straight after a word is text, which is what keeps `joe@example.com` intact. On one line, leave a space before the directive:
+A directive is recognised at the start of a line or after a character that is not a letter, a digit or `_`, as in Laravel. An `@` straight after a word is text, which is what keeps `joe@example.com` intact. On one line, leave a space before the directive:
 
 ```html
 @if(ok) yes @else no @endif
@@ -197,7 +197,7 @@ Attributes named like a prop set it (`:title` binds a Go expression; a plain att
 
 ## Helpers
 
-Templates call the source framework's view helpers by name. The compiler turns each call into a call of the Go function that does the work:
+Templates call Laravel's view helpers by name. The compiler turns each call into a call of the Go function that does the work:
 
 | Helper | Returns |
 |---|---|

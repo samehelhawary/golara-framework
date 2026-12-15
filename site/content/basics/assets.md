@@ -2,7 +2,7 @@
 
 The `vite` package connects [Vite](https://vite.dev), the JavaScript and CSS bundler, to Katana views. A view names its entry points; the package prints the `<script>` and `<link>` tags for them. While the Vite dev server runs, the tags point at it, so the browser gets hot reloading. Otherwise they point at the built, versioned files listed in the build manifest.
 
-The package only writes tags. Vite itself, with the source framework's Vite plugin, is installed and run with npm as in the source framework; the plugin writes the hot file and the manifest that this package reads.
+The package only writes tags. Vite itself, with Laravel's Vite plugin, is installed and run with npm as in Laravel; the plugin writes the hot file and the manifest that this package reads.
 
 ## The smallest example
 

@@ -118,7 +118,7 @@ fmt.Println(v, err) // bulk <nil>
 | `number_format(n[, decimals[, point[, thousands]]])` | `1,234.50` |
 | `round(x[, precision])`, `abs(x)`, `min(...)`, `max(...)` | numbers |
 | `int(x)`, `float(x)`, `str(x)` | conversions |
-| `date(format[, t])`, `now()` | `t` (a time, Unix seconds or a date string; now by default) in the source framework's date format: `date("Y-m-d H:i", post.created)` |
+| `date(format[, t])`, `now()` | `t` (a time, Unix seconds or a date string; now by default) in Laravel's date format: `date("Y-m-d H:i", post.created)` |
 | `e(x)` | `x` escaped, as trusted HTML |
 | `json(x)` | `x` as JSON text |
 | `isset(x, ...)`, `empty(x)`, `default(x, d)` | tests that accept undefined values |

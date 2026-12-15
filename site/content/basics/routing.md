@@ -106,7 +106,7 @@ A request whose parameter does not match gets 404. A constraint for every route 
 r.Pattern("id", routing.PatternNumber)
 ```
 
-Unlike the source framework, which tries routes in registration order, the router prefers static segments, then constrained parameters, then unconstrained ones: `/posts/create` beats `/posts/{post}` whatever the order.
+Unlike Laravel, which tries routes in registration order, the router prefers static segments, then constrained parameters, then unconstrained ones: `/posts/create` beats `/posts/{post}` whatever the order.
 
 ## Named routes
 

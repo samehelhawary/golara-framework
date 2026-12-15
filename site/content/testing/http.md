@@ -93,7 +93,7 @@ The client keeps the cookies the application sets and sends them back, so a sess
 | `Cookie(name)` | The value of a cookie the application set, as the client would send it back |
 | `FlushCookies()` | Forget every cookie, as a new browser would |
 
-JSON requests do not send cookies unless `WithCredentials()` was called, as in the source framework. Call it before testing a JSON endpoint that reads the session.
+JSON requests do not send cookies unless `WithCredentials()` was called, as in Laravel. Call it before testing a JSON endpoint that reads the session.
 
 ### File uploads
 

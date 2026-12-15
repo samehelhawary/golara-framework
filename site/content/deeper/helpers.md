@@ -1,6 +1,6 @@
 # Helpers
 
-The packages under `support/` hold the source framework's helper classes as plain Go functions. This page covers `arr` (nested data), `number` (formatting numbers for people), `uri` (building and reading URIs), `fluent` (a typed view over loose attributes) and `chrono` (the clock and calendar helpers).
+The packages under `support/` hold Laravel's helper classes as plain Go functions. This page covers `arr` (nested data), `number` (formatting numbers for people), `uri` (building and reading URIs), `fluent` (a typed view over loose attributes) and `chrono` (the clock and calendar helpers).
 
 Two helper packages have their own pages: [Strings](strings.md) for `support/str`, and [Collections](collections.md) for `support/collection` and `support/seq`.
 
@@ -80,7 +80,7 @@ index := arr.KeyBy(rows, "id")                  // {"1": {...}, "2": {...}}
 
 ### Slices
 
-The helpers the source framework applies to plain lists are generic functions over `[]T`. Predicates receive the element and its index.
+The helpers Laravel applies to plain lists are generic functions over `[]T`. Predicates receive the element and its index.
 
 ```go
 nums := []int{3, 1, 4, 1, 5}
@@ -170,7 +170,7 @@ encoded := u.String() // "https://example.com/docs?page=2&tags%5B0%5D=a&tags%5B1
 plain := u.Decode()   // "https://example.com/docs?page=2&tags[0]=a&tags[1]=b#intro"
 ```
 
-`uri.Of` panics on an invalid URI, as the source framework throws. For input you do not control, use `uri.Parse`, which returns an error:
+`uri.Of` panics on an invalid URI, as Laravel throws. For input you do not control, use `uri.Parse`, which returns an error:
 
 ```go
 u, err := uri.Parse(c.InputString("return_to"))
@@ -190,7 +190,7 @@ u := uri.Of("https://ann:secret@example.com:8080/docs/intro?page=2&filter[name]=
 scheme := u.Scheme()        // "https"
 host := u.Host()            // "example.com"
 port := u.Port()            // 8080
-path := u.Path()            // "docs/intro": no leading slash, as in the source framework
+path := u.Path()            // "docs/intro": no leading slash, as in Laravel
 segments := u.PathSegments() // ["docs" "intro"]
 origin := u.Origin()        // "https://example.com:8080"
 user := u.User()            // "ann"

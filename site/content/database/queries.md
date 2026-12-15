@@ -1,6 +1,6 @@
 # Database: query builder
 
-Golara's query builder is the port of the source framework's: a fluent builder that compiles to SQL for PostgreSQL, MySQL, MariaDB and SQLite (SQL Server is a `contrib` module), with every value bound as a parameter. [Strata models](../strata/models.md) use it underneath; this page is about using it directly.
+Golara's query builder is the port of Laravel's: a fluent builder that compiles to SQL for PostgreSQL, MySQL, MariaDB and SQLite (SQL Server is a `contrib` module), with every value bound as a parameter. [Strata models](../strata/models.md) use it underneath; this page is about using it directly.
 
 ## Connections
 
@@ -202,7 +202,7 @@ func clauses(ctx context.Context, conn *database.Connection) ([]database.Record,
 
 ### Grouping conditions
 
-`WhereNested` wraps conditions in parentheses, the source framework's `where(function ($query) {...})`:
+`WhereNested` wraps conditions in parentheses, Laravel's `where(function ($query) {...})`:
 
 ```go
 func grouped(ctx context.Context, conn *database.Connection) ([]database.Record, error) {
@@ -328,7 +328,7 @@ func transfer(ctx context.Context, conn *database.Connection) error {
 
 `ToSQL()` returns the SQL and bindings, `ToRawSQL()` the SQL with the bindings inlined. `conn.EnableQueryLog()` records queries, read back with `conn.QueryLog()`; `conn.Listen(fn)` is called for every query.
 
-A failed query returns a `*database.QueryError` whose message names the connection and shows the SQL with the bindings inlined, as in the source framework: `no such table: nope (Connection: sqlite, Database: database/database.sqlite, SQL: select * from nope where id = 5)`. That message usually ends up in the logs, and a binding can be a secret: a session id, a token. Set `DB_REDACT_BINDINGS=true` (the connection option `redact_bindings`) to show the placeholders instead; the error's `Bindings` field still holds the values for code that needs them.
+A failed query returns a `*database.QueryError` whose message names the connection and shows the SQL with the bindings inlined, as in Laravel: `no such table: nope (Connection: sqlite, Database: database/database.sqlite, SQL: select * from nope where id = 5)`. That message usually ends up in the logs, and a binding can be a secret: a session id, a token. Set `DB_REDACT_BINDINGS=true` (the connection option `redact_bindings`) to show the placeholders instead; the error's `Bindings` field still holds the values for code that needs them.
 
 ## Pagination
 

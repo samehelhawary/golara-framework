@@ -4,7 +4,7 @@ Go code passes a `context.Context` through every call that does I/O. Golara uses
 
 ## Contextual data
 
-The `ctxdata` package is the source framework's `Context` facade: data that describes the current unit of work (a request ID, a tenant, a trace ID) and that is:
+The `ctxdata` package is Laravel's `Context` facade: data that describes the current unit of work (a request ID, a tenant, a trace ID) and that is:
 
 - added to every log entry written with the context;
 - carried into the queued jobs dispatched with the context, and restored when the job runs.

@@ -1,6 +1,6 @@
 # Mutators and casts
 
-The source framework converts attributes with a `$casts` array and accessor or mutator methods. A Strata model does both with Go types: a field's type decides how its column is read and written, and accessors are plain methods.
+Laravel converts attributes with a `$casts` array and accessor or mutator methods. A Strata model does both with Go types: a field's type decides how its column is read and written, and accessors are plain methods.
 
 ## Cast types
 
@@ -65,7 +65,7 @@ func useCasts(ctx context.Context, a *Account) error {
 
 Dirty tracking sees in-place changes to a map or slice inside `JSON`. It ignores a different key order or spacing in the stored JSON. Encrypted columns are compared by their plaintext, so saving an unchanged model does not rewrite them.
 
-Encrypted casts use the application's encrypter, which is set at boot when `APP_KEY` is set. The payloads match the source framework's, so both can read the same rows with the same key. See [encryption](../security/encryption.md).
+Encrypted casts use the application's encrypter, which is set at boot when `APP_KEY` is set. The payloads match Laravel's, so both can read the same rows with the same key. See [encryption](../security/encryption.md).
 
 ## Enums
 

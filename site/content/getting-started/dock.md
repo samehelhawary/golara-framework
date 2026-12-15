@@ -1,6 +1,6 @@
 # Docker development environment
 
-`golara dock` runs an application and the services it uses in Docker: a container with Go and the golara tool that serves the application and rebuilds it on every change, plus a database, Redis, a mail catcher, S3 storage or a search server as you choose. It is the equivalent of the source framework's Docker development environment. You need Docker with Compose v2; you do not need Go, PostgreSQL or Redis on your machine to work on the application (installing the golara tool itself still takes Go).
+`golara dock` runs an application and the services it uses in Docker: a container with Go and the golara tool that serves the application and rebuilds it on every change, plus a database, Redis, a mail catcher, S3 storage or a search server as you choose. It is the equivalent of Laravel's Docker development environment. You need Docker with Compose v2; you do not need Go, PostgreSQL or Redis on your machine to work on the application (installing the golara tool itself still takes Go).
 
 The environment is for development. To run an application in production, build an image of its binary as [Deploying with Docker](../tutorials/deploying.md) shows.
 

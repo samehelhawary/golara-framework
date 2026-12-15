@@ -1,10 +1,10 @@
 # Processes
 
-The `process` package runs external commands: a builder over `os/exec` with timeouts, input, environment variables, live output, pools and pipes, and fakes for tests. It is the port of the source framework's `Process` facade.
+The `process` package runs external commands: a builder over `os/exec` with timeouts, input, environment variables, live output, pools and pipes, and fakes for tests. It is the port of Laravel's `Process` facade.
 
 ## Running a command
 
-`process.Command` runs a program with arguments, without a shell. `process.Shell` runs a command line through the platform shell (`sh -c`, or `cmd /C` on Windows), as the source framework does for string commands.
+`process.Command` runs a program with arguments, without a shell. `process.Shell` runs a command line through the platform shell (`sh -c`, or `cmd /C` on Windows), as Laravel does for string commands.
 
 ```go
 func gitStatus(ctx context.Context, repo string) (string, error) {

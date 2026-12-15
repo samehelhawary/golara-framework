@@ -1,6 +1,6 @@
 # Pagination
 
-Golara paginates query builder and Strata queries the way the source framework does: the page comes from the request's `page` query parameter, the links keep the path, and the JSON has the same shape (`current_page`, `data`, `per_page`, `next_page_url`...), so front ends written for the source framework keep working.
+Golara paginates query builder and Strata queries the way Laravel does: the page comes from the request's `page` query parameter, the links keep the path, and the JSON has the same shape (`current_page`, `data`, `per_page`, `next_page_url`...), so front ends written for Laravel keep working.
 
 ## Paginating Strata queries
 

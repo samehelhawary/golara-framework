@@ -18,7 +18,7 @@ Connections are read from the `database.redis` configuration section, which the 
 | `REDIS_MAX_RETRIES` | `3` | Retries of a failed command; 0 disables them |
 | `REDIS_BACKOFF_BASE`, `REDIS_BACKOFF_CAP` | `100`, `1000` | Retry backoff, in milliseconds |
 
-Two connections exist from the start: `default` and `cache`. They point at the same server and differ in the database number. `REDIS_CLIENT` is kept for compatibility with the source framework's configuration; the client is always go-redis.
+Two connections exist from the start: `default` and `cache`. They point at the same server and differ in the database number. `REDIS_CLIENT` is kept for compatibility with Laravel's configuration; the client is always go-redis.
 
 Add or change connections in `config.Configure`. A connection is a map, or just a URL:
 
@@ -101,7 +101,7 @@ Commands are the methods of go-redis: each returns a command value whose `Err()`
 
 ### The key prefix
 
-The source framework's Redis client adds the configured prefix to every key by itself. go-redis does not, so the prefix is explicit here: `conn.Key("visits")` returns the prefixed key, and `conn.Prefix()` the prefix. The framework's own cache store, locks, queue and limiters use it. Use it for your keys too, so that several applications can share a server, and always when a PHP application reads the same keys.
+Laravel's Redis client adds the configured prefix to every key by itself. go-redis does not, so the prefix is explicit here: `conn.Key("visits")` returns the prefixed key, and `conn.Prefix()` the prefix. The framework's own cache store, locks, queue and limiters use it. Use it for your keys too, so that several applications can share a server, and always when a PHP application reads the same keys.
 
 ## Pipelines and transactions
 
@@ -182,7 +182,7 @@ func rebuildReport(ctx context.Context, conn *redis.Conn) error {
 
 `Block` is how long `Then` waits for a free place (3 seconds by default), and `Sleep` the pause between tries. When the wait runs out, `Then` returns `redis.ErrLimiterTimeout`, or calls the optional failure function with it. `ReleaseAfter` frees a funnel slot whose holder crashed (60 seconds by default).
 
-The limiters use the source framework's scripts and key layout, so Go and PHP processes can share a limit.
+The limiters use Laravel's scripts and key layout, so Go and PHP processes can share a limit.
 
 ## Command events
 

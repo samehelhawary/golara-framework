@@ -134,7 +134,7 @@ func Configure(m *foundation.Middleware, r *routing.Router) {
 
 ### Sorting
 
-Middleware run in the order they are listed, but some must run before others (the session before authentication, for example). Like the source framework, the router sorts each route's middleware by a priority list; change it with `m.Priority(...)`.
+Middleware run in the order they are listed, but some must run before others (the session before authentication, for example). Like Laravel, the router sorts each route's middleware by a priority list; change it with `m.Priority(...)`.
 
 ### Resolving middleware by name
 

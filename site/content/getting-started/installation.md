@@ -40,7 +40,7 @@ The new application has an `.env` file with a fresh `APP_KEY` and uses SQLite (`
 
 ## Two kinds of commands
 
-The source framework runs every command through one script that loads the application. Go cannot load your code into a tool at run time, so Golara splits commands in two:
+Laravel runs every command through one script that loads the application. Go cannot load your code into a tool at run time, so Golara splits commands in two:
 
 - **Framework tool commands** (`golara new`, `golara make:*`, `golara gen *`, `golara serve`) do not need your application to boot.
 - **Application commands** (`migrate`, `db:seed`, `queue:work`, `schedule:run`, `route:list`, `about`, your own commands) are compiled into your application. Run them with `go run ./cmd/app <command>`, or with the built binary.

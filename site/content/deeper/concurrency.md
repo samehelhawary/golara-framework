@@ -16,7 +16,7 @@ func sendMetrics(ctx context.Context) error { return nil }
 
 The `concurrency` package runs independent pieces of work at the same time and collects their results, and hands work to the background so that a response does not wait for it. Use it when a handler makes several slow calls that do not depend on each other: three queries of 100 ms each take 100 ms together instead of 300.
 
-The source framework starts PHP processes for this. Go runs the tasks on goroutines of the same process, so there are no drivers to configure and results are ordinary Go values that need no serialization.
+Laravel starts PHP processes for this. Go runs the tasks on goroutines of the same process, so there are no drivers to configure and results are ordinary Go values that need no serialization.
 
 ## Running tasks concurrently
 
@@ -172,7 +172,7 @@ Deferred work lives in the memory of one process: it is lost when the process is
 
 ## Running in order
 
-`concurrency.WithSync` returns a context in which the functions of this package run their tasks one after another, in order, on the calling goroutine. It is the counterpart of the source framework's `sync` driver, for tests that need a fixed order and for debugging:
+`concurrency.WithSync` returns a context in which the functions of this package run their tasks one after another, in order, on the calling goroutine. It is the counterpart of Laravel's `sync` driver, for tests that need a fixed order and for debugging:
 
 ```go
 func TestCounts(t *testing.T) {
@@ -191,7 +191,7 @@ func TestCounts(t *testing.T) {
 
 In this mode the first error stops the run: later tasks do not start.
 
-`Defer` is the exception on both counts. Under `WithSync` its tasks run in order and a failing task does not stop the later ones. Without an application they run at once, on the calling goroutine. Inside an application `WithSync` does not make deferred work run inline: as with the source framework's `sync` driver, the tasks of one `Defer` call still wait for the end of the request or command, then run one after another as a single deferred callback, and their failures are reported together. A test therefore waits for the pool, as shown below, with or without `WithSync`.
+`Defer` is the exception on both counts. Under `WithSync` its tasks run in order and a failing task does not stop the later ones. Without an application they run at once, on the calling goroutine. Inside an application `WithSync` does not make deferred work run inline: as with Laravel's `sync` driver, the tasks of one `Defer` call still wait for the end of the request or command, then run one after another as a single deferred callback, and their failures are reported together. A test therefore waits for the pool, as shown below, with or without `WithSync`.
 
 ## Testing
 

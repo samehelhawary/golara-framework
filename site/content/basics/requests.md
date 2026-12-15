@@ -32,7 +32,7 @@ preferred := c.PrefersType("text/html", "application/json")
 
 ## Input
 
-Input merges the query string and the body (JSON, URL-encoded form or multipart), and the body wins per top-level key, as in the source framework. Bracket-style names (`user[name]`, `tags[]`) become nested values. Dot notation reads nested values.
+Input merges the query string and the body (JSON, URL-encoded form or multipart), and the body wins per top-level key, as in Laravel. Bracket-style names (`user[name]`, `tags[]`) become nested values. Dot notation reads nested values.
 
 ```go
 all := c.All()
@@ -49,7 +49,7 @@ only := c.Only("username", "password")
 except := c.Except("credit_card")
 ```
 
-`InputString` is the source framework's `$request->string()`; `JSONBody` is `$request->json()`. Those names changed because `c.String` and `c.JSON` write responses.
+`InputString` is Laravel's `$request->string()`; `JSONBody` is `$request->json()`. Those names changed because `c.String` and `c.JSON` write responses.
 
 ### Presence
 

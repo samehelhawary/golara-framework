@@ -440,7 +440,7 @@ func deleteAvatarFile(c *http.Ctx, path *string) error {
 }
 ```
 
-The rules come first. `rule.ImageFile()` is `file|image`: the file's content, not its name or the type the browser claims, must be a JPEG, PNG, GIF, BMP, WebP, AVIF, HEIC or HEIF image. `Max("2mb")` is the `max` rule in kilobytes, and like the source framework it counts a megabyte as 1000 kilobytes, so the message says "2000 kilobytes". `rule.Dimensions()` reads the image's size and rejects avatars smaller than 100 by 100 pixels. The other file rules are `file`, `mimes`, `mimetypes`, `extensions` and `dimensions`; see [Validation](../basics/validation.md).
+The rules come first. `rule.ImageFile()` is `file|image`: the file's content, not its name or the type the browser claims, must be a JPEG, PNG, GIF, BMP, WebP, AVIF, HEIC or HEIF image. `Max("2mb")` is the `max` rule in kilobytes, and like Laravel it counts a megabyte as 1000 kilobytes, so the message says "2000 kilobytes". `rule.Dimensions()` reads the image's size and rejects avatars smaller than 100 by 100 pixels. The other file rules are `file`, `mimes`, `mimetypes`, `extensions` and `dimensions`; see [Validation](../basics/validation.md).
 
 `c.FormFile("avatar")` returns the upload as an `*http.UploadedFile` (`c.HasFile` and `c.FormFiles` are its siblings). The [image package](../deeper/images.md) reads it with `image.FromUpload`, and each method adds a step:
 

@@ -103,7 +103,7 @@ func (RoleSeeder) Run(ctx context.Context) error {
 }
 ```
 
-`seed.Container(ctx)` returns the application's [container](../deeper/container.md), where the source framework injects services into the seeder's `run` method. It is nil when the seeder is not run by `db:seed`.
+`seed.Container(ctx)` returns the application's [container](../deeper/container.md), where Laravel injects services into the seeder's `run` method. It is nil when the seeder is not run by `db:seed`.
 
 ## Calling other seeders
 
@@ -125,7 +125,7 @@ func (AppSeeder) Run(ctx context.Context) error {
 - `seed.CallOnce` skips the seeders that already ran in this run, for a seeder that several others depend on.
 - A name that is not registered returns an error that matches `seed.ErrNotFound`; `errors.As` with a `*seed.NotFoundError` gives the name.
 
-Names are matched with or without the source framework's `Database\Seeders\` prefix, so a name copied from a ported application still finds the seeder.
+Names are matched with or without Laravel's `Database\Seeders\` prefix, so a name copied from a ported application still finds the seeder.
 
 A seeder called by value is shown in the output under its Go type name. Give it a `SeederName() string` method, or wrap it with `seed.As("Name", seeder)`, to choose the name; `CallOnce` uses the same name to tell seeders apart.
 

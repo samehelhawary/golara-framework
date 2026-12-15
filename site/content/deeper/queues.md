@@ -65,7 +65,7 @@ go run ./cmd/app migrate
 
 The contrib drivers are separate Go modules, so an application that does not use them does not download their clients. A driver of your own implements `queue.Driver` (`Push`, `Pop`, `Size`) and is registered with `app.Queue().Extend(name, factory)`.
 
-Payloads keep the source framework's envelope, so tools that read the outer fields work with both, and workers of both frameworks can share a queue.
+Payloads keep Laravel's envelope, so tools that read the outer fields work with both, and workers of both frameworks can share a queue.
 
 ## Creating jobs
 
@@ -147,7 +147,7 @@ The optional argument is the connection; without it the worker uses the default 
 
 The flags that take seconds accept fractions (`--sleep=0.5`). A worker that exits because of `--max-jobs`, `--max-time` or `--memory` finishes the job in hand first; the process supervisor then starts a new one.
 
-`queue:listen` is an alias of `queue:work`. The source framework's listener starts a new process per job to pick up code changes; a compiled worker cannot, so in development restart the worker after you change a job.
+`queue:listen` is an alias of `queue:work`. Laravel's listener starts a new process per job to pick up code changes; a compiled worker cannot, so in development restart the worker after you change a job.
 
 Each job runs in a [container](container.md) scope of its own, and work a job defers with `concurrency.Defer` runs once that attempt is over. While the application is in maintenance mode the worker sleeps instead of popping, unless `--force` is given.
 
@@ -173,7 +173,7 @@ An attempt that returns an error (or panics) is retried until the job has used i
 - **Attempts.** The job's `Options().Tries` decides, else the worker's `--tries`. `RetryUntil` replaces the count with a deadline. Note that `--tries` defaults to 1: without either setting, the first error fails the job.
 - **Backoff.** The job is released back onto the queue and becomes available after the delay for that attempt: `Backoff[0]` after the first error, `Backoff[1]` after the second, the last value from then on. A job without `Backoff` uses `--backoff`.
 - **Timeout.** Each attempt gets a context that is cancelled after the job's `Timeout`, else `--timeout`. A job that then returns an error is retried like any failed attempt, or failed at once with `FailOnTimeout`. Go cannot stop a goroutine, so a job that ignores its context for 5 more seconds is failed and left running. Pass `ctx` to everything that can block.
-- **The `sync` connection.** None of this applies there: the job runs once in the caller's goroutine, a failed attempt fails the job (its `Failed` method runs and `queue.JobFailed` is dispatched; nothing is written to the failed-job store: as in the source framework, only the worker stores failed jobs) and the error goes back to the code that dispatched it. Retries need a connection with a worker.
+- **The `sync` connection.** None of this applies there: the job runs once in the caller's goroutine, a failed attempt fails the job (its `Failed` method runs and `queue.JobFailed` is dispatched; nothing is written to the failed-job store: as in Laravel, only the worker stores failed jobs) and the error goes back to the code that dispatched it. Retries need a connection with a worker.
 - **Stopping early.** An error with a `StopRetries() bool` method that returns true (`queue.RetryStopper`) fails the job at once. So does `MaxExceptions`, described in [Jobs](jobs.md#job-options).
 
 Inside `Handle`, `queue.Current(ctx)` is the job's queue record. It reports `Attempts()`, and lets the job decide for itself:

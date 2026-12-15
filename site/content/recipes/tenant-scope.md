@@ -86,7 +86,7 @@ func projectShow(c *http.Ctx) error {
 
 Another team's project answers 404, as a missing one does. Because the scope's conditions are grouped, an `OrWhere` in the query cannot widen it: `strata.Query[*Project](ctx).Where("name", "x").OrWhere("name", "y")` runs `where ("name" = ? or "name" = ?) and "projects"."team_id" = ?`. Relation queries, eager loads, `WhereHas` and `WithCount` of projects have the scope too. Route model binding (`routebind`) looks a model up with the request's context as well, so it is scoped when the tenant middleware runs before the `bindings` middleware.
 
-Saving a model you loaded updates it by its key, without the scope, as in the source framework: the scope decides which rows a query finds, not which models can be saved.
+Saving a model you loaded updates it by its key, without the scope, as in Laravel: the scope decides which rows a query finds, not which models can be saved.
 
 ## Set the tenant on create
 

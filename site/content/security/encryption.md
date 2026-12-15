@@ -1,6 +1,6 @@
 # Encryption
 
-Golara encrypts with AES-256-CBC and an HMAC-SHA-256 signature, or with AES-GCM, using the `crypt` package. Payloads use the source framework's format: a value encrypted by a PHP application with the same key decrypts in Golara, and the other way round.
+Golara encrypts with AES-256-CBC and an HMAC-SHA-256 signature, or with AES-GCM, using the `crypt` package. Payloads use Laravel's format: a value encrypted by a PHP application with the same key decrypts in Golara, and the other way round.
 
 ## Configuration
 
@@ -48,7 +48,7 @@ func storeToken(ctx context.Context, app *foundation.App, token string) (string,
 
 `EncryptString` and `DecryptString` work on strings, `Encrypt` and `Decrypt` on bytes. A payload that was tampered with, or that no current or previous key can open, fails with an error wrapping `crypt.ErrDecrypt`.
 
-The source framework's `encrypt()` serializes the value with PHP's `serialize` first. `EncryptPHPString` and `DecryptPHPString` read and write that form, for values shared with a PHP application.
+Laravel's `encrypt()` serializes the value with PHP's `serialize` first. `EncryptPHPString` and `DecryptPHPString` read and write that form, for values shared with a PHP application.
 
 ### An encrypter of your own
 
@@ -65,7 +65,7 @@ func ownEncrypter() (*crypt.Encrypter, error) {
 
 ## Encrypted model attributes
 
-A Strata model field of type `strata.Encrypted[T]` is stored encrypted and decrypted when read, the source framework's `encrypted` cast. See [Mutators and casts](../strata/casts.md).
+A Strata model field of type `strata.Encrypted[T]` is stored encrypted and decrypted when read, Laravel's `encrypted` cast. See [Mutators and casts](../strata/casts.md).
 
 ## Cookies
 

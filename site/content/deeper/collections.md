@@ -2,7 +2,7 @@
 
 ## Collections
 
-`support/collection` is the Go form of the source framework's `Collection`: a fluent wrapper around a slice.
+`support/collection` is the Go form of Laravel's `Collection`: a fluent wrapper around a slice.
 
 ```go group=coll
 type User struct {
@@ -37,7 +37,7 @@ Go methods cannot have their own type parameters, so `Map`, `GroupBy`, `KeyBy`, 
 
 A collection is a list: its keys are its indexes, and operations that remove items reindex the result. Results keyed by something else (`GroupBy`, `KeyBy`, `MapWithKeys`) are insertion-ordered maps (`*omap.Map`), since Go maps have no order.
 
-Methods never change the collection they are called on, except the few that do so in the source framework (`Push`, `Pop`, `Shift`, `Put`, `Forget`, `Pull`, `Splice`, `Transform`), which have a pointer receiver.
+Methods never change the collection they are called on, except the few that do so in Laravel (`Push`, `Pop`, `Shift`, `Put`, `Forget`, `Pull`, `Splice`, `Transform`), which have a pointer receiver.
 
 ```go
 nums := collection.New(1, 1, 2, 3, 4, 5)
@@ -49,7 +49,7 @@ json, err := nums.ToJSON()
 
 ### Lazy collections
 
-The source framework's `LazyCollection` is `support/seq`, adapters over Go's `iter.Seq`. They only pull as many items as the consumer asks for, so a large file or query is never loaded into memory:
+Laravel's `LazyCollection` is `support/seq`, adapters over Go's `iter.Seq`. They only pull as many items as the consumer asks for, so a large file or query is never loaded into memory:
 
 ```go
 func firstErrors(r io.Reader) []string {
@@ -63,7 +63,7 @@ Strata's `Cursor` and `Lazy` query methods return sequences you can use with the
 
 ## Array helpers
 
-`support/arr` reads and writes nested JSON-like data (`map[string]any`, `[]any`) with dot notation, the source framework's `Arr`. [Helpers](helpers.md) covers it in depth, with `number`, `uri`, `fluent` and `chrono`.
+`support/arr` reads and writes nested JSON-like data (`map[string]any`, `[]any`) with dot notation, Laravel's `Arr`. [Helpers](helpers.md) covers it in depth, with `number`, `uri`, `fluent` and `chrono`.
 
 ```go
 data := map[string]any{"user": map[string]any{"name": "Ann", "address": map[string]any{"city": "Cairo"}}}
@@ -73,11 +73,11 @@ arr.Set(data, "user.address.zip", "11511")
 flat := arr.Dot(data)                           // {"user.name": "Ann", "user.address.city": "Cairo", ...}
 ```
 
-`support/fluent` wraps such data in a `Fluent` value with typed readers (`Integer`, `Boolean`, `String`), as the source framework's `Fluent` does.
+`support/fluent` wraps such data in a `Fluent` value with typed readers (`Integer`, `Boolean`, `String`), as Laravel's `Fluent` does.
 
 ## Other helpers
 
-| Source framework | Golara |
+| Laravel | Golara |
 |---|---|
 | `now()`, `Carbon` | `chrono.Now(ctx)`, plain `time.Time`; see [Mocking time](../testing/time.md) |
 | `Str::` | [`support/str`](strings.md) |

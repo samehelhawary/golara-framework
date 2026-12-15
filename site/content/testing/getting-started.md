@@ -1,6 +1,6 @@
 # Testing
 
-Golara tests are ordinary Go tests, run with `go test ./...`. The `testing` package (imported as `gtest`) boots the application in the testing environment and adds the source framework's HTTP, database and fake helpers.
+Golara tests are ordinary Go tests, run with `go test ./...`. The `testing` package (imported as `gtest`) boots the application in the testing environment and adds Laravel's HTTP, database and fake helpers.
 
 ```go
 import gtest "github.com/samehelhawary/golara-framework/testing"

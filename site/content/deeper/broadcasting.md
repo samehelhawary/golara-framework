@@ -1,6 +1,6 @@
 # Broadcasting
 
-Broadcasting sends server-side events to the browser over WebSockets (or server-sent events with Mercure), so a page can update when something happens: an order ships, a message arrives. Golara implements the source framework's broadcasting protocol, so the Laravel Echo JavaScript client works unchanged.
+Broadcasting sends server-side events to the browser over WebSockets (or server-sent events with Mercure), so a page can update when something happens: an order ships, a message arrives. Golara implements Laravel's broadcasting protocol, so the Laravel Echo JavaScript client works unchanged.
 
 ## Configuration
 
@@ -26,7 +26,7 @@ b.Booting(func(app *foundation.App) error {
 })
 ```
 
-The `REVERB_*` and `PUSHER_*` variables configure them, as in the source framework.
+The `REVERB_*` and `PUSHER_*` variables configure them, as in Laravel.
 
 To run your own Pusher-protocol server instead of a hosted service, use the [WebSocket server](websockets.md) of the `contrib/wsserver` module.
 
@@ -132,7 +132,7 @@ The pattern is matched without the `private-` or `presence-` prefix. Return `fal
 
 ## Client side
 
-Install Echo and the Pusher client as for the source framework, and point it at your server:
+Install Echo and the Pusher client as for Laravel, and point it at your server:
 
 ```js
 import Echo from 'laravel-echo';

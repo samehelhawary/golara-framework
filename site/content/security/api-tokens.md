@@ -213,7 +213,7 @@ func TestUpdatePost(t *testing.T) {
 
 `apitokens.ActingAsOn("api", user, ...)` does the same on another guard. To test the real flow, create a token with `apitokens.CreateToken(app.Context(), ...)` and send it with `app.WithToken(nt.PlainText)`.
 
-## Differences from the source framework
+## Differences from Laravel
 
 - Tokens are looked up with the query builder, not a model, and the owner is resolved through the guard's user provider, not a polymorphic relation.
 - The `tokens` guard does not run a custom token validation callback or dispatch an event when a token authenticates.

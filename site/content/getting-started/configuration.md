@@ -4,7 +4,7 @@ Configuration is a tree of values read with dot paths (`app.name`, `database.con
 
 ## Environment variables and .env
 
-At boot the application reads `.env` from the base path. When `APP_ENV` is set (in the process environment or with `--env=staging`) and `.env.staging` exists, that file is read **instead of** `.env`, as in the source framework. Variables already set in the process environment win over both files, and the process environment is never modified.
+At boot the application reads `.env` from the base path. When `APP_ENV` is set (in the process environment or with `--env=staging`) and `.env.staging` exists, that file is read **instead of** `.env`, as in Laravel. Variables already set in the process environment win over both files, and the process environment is never modified.
 
 ```sh
 APP_NAME=Blog
@@ -21,7 +21,7 @@ MAIL_FROM_NAME="${APP_NAME}"
 export QUEUE_CONNECTION=database
 ```
 
-The special values `true`, `false`, `null` and `empty` (also in parentheses, `(true)`) are read as in the source framework. `.env` holds secrets: keep it out of version control and commit an `.env.example` instead.
+The special values `true`, `false`, `null` and `empty` (also in parentheses, `(true)`) are read as in Laravel. `.env` holds secrets: keep it out of version control and commit an `.env.example` instead.
 
 Read variables in configuration hooks with the `env` package:
 
@@ -40,7 +40,7 @@ go run ./cmd/app key:generate
 
 ## The built-in sections
 
-These sections exist with the source framework's defaults, read from the same environment variables:
+These sections exist with Laravel's defaults, read from the same environment variables:
 
 | Section | Main variables |
 |---|---|

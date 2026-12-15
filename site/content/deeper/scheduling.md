@@ -1,6 +1,6 @@
 # Task scheduling
 
-The scheduler replaces a crontab full of entries with a schedule defined in Go: one cron entry runs it every minute, and it starts the tasks that are due. It is the port of the source framework's scheduler, with the same frequencies, conditions, overlap locks and hooks.
+The scheduler replaces a crontab full of entries with a schedule defined in Go: one cron entry runs it every minute, and it starts the tasks that are due. It is the port of Laravel's scheduler, with the same frequencies, conditions, overlap locks and hooks.
 
 ## Defining schedules
 

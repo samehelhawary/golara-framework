@@ -44,7 +44,7 @@ func popularPosts(ctx context.Context) ([]*Post, error) {
 }
 ```
 
-The source framework finds scopes by a method-name prefix on the model. Here a scope is an ordinary function, so it can live next to the model, be exported, and be tested on its own.
+Laravel finds scopes by a method-name prefix on the model. Here a scope is an ordinary function, so it can live next to the model, be exported, and be tested on its own.
 
 A scope that takes arguments is a function returning a scope:
 

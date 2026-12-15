@@ -131,7 +131,7 @@ A map sets columns without regard to `fillable`. States given to `Make` or `Crea
 
 ### Named states
 
-Where the source framework adds a state method to the factory class, name the state with `Define` and apply it by name:
+Where Laravel adds a state method to the factory class, name the state with `Define` and apply it by name:
 
 ```go group=factories
 var ArticleFactory = PostFactory.

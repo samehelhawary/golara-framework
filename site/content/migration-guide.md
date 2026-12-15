@@ -1,10 +1,10 @@
-# Migrating from the PHP framework
+# Migrating from Laravel
 
-Golara follows the source framework's design and names closely, so most of what you know carries over: routes, middleware, validation rules, Blade syntax, Eloquent concepts, artisan commands and configuration keys. What changes is how things are wired: Go has no runtime reflection over classes, so what the source framework discovers at run time is declared in Go or generated at build time.
+Golara follows Laravel's design and names closely, so most of what you know carries over: routes, middleware, validation rules, Blade syntax, Eloquent concepts, artisan commands and configuration keys. What changes is how things are wired: Go has no runtime reflection over classes, so what Laravel discovers at run time is declared in Go or generated at build time.
 
 ## Concept mapping
 
-| Source framework | Golara |
+| Laravel | Golara |
 |---|---|
 | Facades (`Cache::get`, `Log::info`) | Package functions (`log.Info(ctx, ...)`, `events.Dispatch`) or application accessors (`app.Cache()`, `app.Storage()`) |
 | `app()`, `resolve()` | `foundation.FromContext(ctx)`, `container.Make[T](app.Container())` |
