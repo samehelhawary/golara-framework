@@ -1,0 +1,47 @@
+---
+name: add-a-route-and-controller
+description: Add JSON endpoints backed by a controller, with validation and authorization. Use when adding an API resource or endpoint.
+---
+
+# Add an API route and a controller
+
+1. Generate the controller and form request: `golara make:controller PostController --api` and `golara make:request PostRequest`. With a new table, start from the add-a-model-and-migration skill (`golara make:model Post -mfc --api`).
+2. Write the handlers. Each is `func(c *http.Ctx) error` and answers JSON:
+
+   ```go
+   func (PostController) Index(c *http.Ctx) error {
+   	posts, err := strata.Query[*models.Post](c).Latest().Get(c)
+   	if err != nil {
+   		return err
+   	}
+   	return c.JSON(200, map[string]any{"data": posts})
+   }
+
+   func (PostController) Store(c *http.Ctx) error {
+   	req, err := validation.Validated[requests.PostRequest](c) // 422 with the errors
+   	if err != nil {
+   		return err
+   	}
+   	post := &models.Post{Title: req.Title, Body: req.Body}
+   	if err := strata.Save(c, post); err != nil {
+   		return err
+   	}
+   	return c.JSON(201, map[string]any{"data": post})
+   }
+   ```
+
+   - Models encode with their column names as JSON keys.
+   - Read a bound `{post}` parameter with `post, _ := routebind.Get[*models.Post](c, "post")`.
+   - Check a policy with `gate.Authorize(c, "update", post)`.
+3. Register the routes in `routes/api.go`. They are served under `/api`:
+
+   ```go
+   r.Group(func(r *routing.Router) {
+   	r.APIResource("posts", controllers.PostController{})
+   }, routing.Middleware("[[ if .Auth ]]auth:tokens[[ else ]]auth[[ end ]]"))
+   ```
+
+4. In `app/providers/app_service_provider.go` `Boot`, bind the model: `routebind.Model[*models.Post](app.Router(), "post")`.
+5. Add feature tests with `PostJSON`, `GetJSON` and `AssertJSONPath` (see the write-a-feature-test skill). Then `go build ./...` and `go test ./...`.
+
+Read more: `golara docs basics/routing`, `golara docs basics/controllers`, `golara docs basics/validation`[[ if .Auth ]], `golara docs security/api-tokens`[[ end ]].

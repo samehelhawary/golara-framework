@@ -166,3 +166,25 @@ func addEnv(text []byte, line string) []byte {
 	}
 	return []byte(out + "\n" + line + "\n")
 }
+
+// agentFiles renders the files for coding agents: AGENTS.md, CLAUDE.md
+// and the skills in .agents/skills, for the kind of application d
+// describes (an API, Bridge pages or Katana views).
+func agentFiles(d data) (map[string][]byte, error) {
+	layers := []string{"agents/common"}
+	switch {
+	case d.API:
+		layers = append(layers, "agents/api")
+	case d.Bridge:
+		layers = append(layers, "agents/bridge")
+	default:
+		layers = append(layers, "agents/web")
+	}
+	files := map[string][]byte{}
+	for _, l := range layers {
+		if err := render(l, d, files); err != nil {
+			return nil, err
+		}
+	}
+	return files, nil
+}

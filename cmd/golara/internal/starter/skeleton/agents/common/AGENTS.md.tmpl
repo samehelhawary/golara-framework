@@ -1,0 +1,80 @@
+[[- define "framework" ]][[ if eq .Stack "react" ]]React[[ else if eq .Stack "vue" ]]Vue[[ else ]]Svelte[[ end ]][[ end -]]
+# Working on this application
+
+This is a [Golara](https://github.com/samehelhawary/golara-framework) application: a Go web framework with routing, the Strata ORM, [[ if .Bridge ]]Golara Bridge pages in [[ template "framework" . ]][[ else if .API ]]a JSON API[[ else ]]Katana templates[[ end ]], queues, mail and auth. The module path is `[[ .Module ]]`.
+
+## Read the framework's docs
+
+The docs of the framework version this application uses are on disk; read them instead of guessing an API:
+
+```sh
+golara docs                      # list the pages
+golara docs basics/routing       # print a page (the path or its last part: "routing")
+golara docs --search "route model binding"
+```
+
+They come from the framework module in the Go module cache, at the version in `go.mod`.
+
+## Commands
+
+```sh
+go build ./...                       # compile; generated code must be up to date
+go test ./...                        # run the tests
+go vet ./...
+go run ./cmd/app migrate             # run the migrations (migrate:rollback reverses the last batch)
+go run ./cmd/app list                # every console command
+golara serve ./cmd/app --watch       # serve on http://localhost:8000, rebuilding on changes
+[[- if not .API ]]
+golara gen views resources/views     # after changing a .katana.html file
+[[- end ]]
+golara gen models app/models         # after changing a model's fields or tags
+golara make:model Post -mfc          # model + migration + factory + controller (see golara make:model --help)
+golara make:<kind> <Name>            # controller, request, job, event, listener, policy, test, ... (golara --help)
+[[- if .Node ]]
+npm run dev                          # Vite with hot reloading
+npm run build                        # build the assets into public/build
+[[- end ]]
+```
+
+## Layout
+
+| Path | What |
+|---|---|
+| `cmd/app` | the binary: serves HTTP, or runs a console command |
+| `bootstrap` | `App()` configures the application; `providers.go` lists the service providers |
+| `app/http/controllers` | controllers: methods with the signature `func(c *http.Ctx) error` |
+| `app/http/requests` | form requests: a struct with `Rules()`, validated with `validation.Validated[T](c)` |
+| `app/models` | Strata models: structs marked `//golara:model` |
+| `app/providers` | service providers: register policies, route model bindings, listeners in `Boot` |
+| `database/migrations`, `factories`, `seeders` | schema changes and test data |
+[[- if .Bridge ]]
+| `resources/js/Pages` | the pages: [[ template "framework" . ]] components rendered by `bridge.Render` |
+| `resources/js/Layouts`, `Components` | layouts and shared components |
+| `resources/views/app.katana.html` | the root view that loads the pages |
+[[- else if not .API ]]
+| `resources/views` | Katana templates (`*.katana.html`), compiled to Go |
+[[- end ]]
+| `routes` | [[ if .API ]]`api.go` (under `/api`)[[ else ]]`web.go`[[ if .Auth ]], `auth.go`[[ end ]], `api.go` (under `/api`)[[ end ]] and `console.go` |
+| `tests/feature`, `tests/unit` | tests |
+
+## Rules
+
+- **Generated code:** files named `zz_*.go` are generated. Never edit them; change the source and run the generator again:
+  - `golara gen models` for models;
+[[- if not .API ]]
+  - `golara gen views` for views;
+[[- end ]]
+  - `golara gen policies` for policies.
+- **Errors are values:** a handler returns an error, and the framework renders it. Use `errors.Abort(404)` for an HTTP error.
+- **Context:** `*http.Ctx` is a `context.Context`. Pass `c` (or a job's `ctx`) to every database, cache, queue and HTTP-client call.
+- **Database:** query with Strata, e.g. `strata.Query[*models.Post](c).Where("user_id", id).Latest().Get(c)`. Save with `strata.Save(c, m)`.
+- **Validation:** use a form request with `validation.Validated[requests.X](c)`. On failure it redirects back with the errors, or answers 422 to a JSON request.
+- **Migrations:** schema changes go in a new migration (`golara make:migration`), with an `up` and a `down` function. Never edit a migration that has run.
+- **Tests:** feature tests boot the application with `gtest.NewApp(t, bootstrap.App, gtest.RefreshDatabase())` and send in-process requests. Every change gets a test, and `go test ./...` must pass.
+[[- if .Bridge ]]
+- **Pages:** a controller returns `bridge.Render(c, "Posts/Index", bridge.Props{...})`. The name is the file under `resources/js/Pages` without its extension. Links and forms use the client's `Link` and `useForm`, never plain `fetch`. `app/http/middleware/handle_bridge_requests.go` shares props with every page (`auth.user`, `status`).
+[[- end ]]
+
+## Skills
+
+Step-by-step guides for common tasks are in `.agents/skills/`: read the matching `SKILL.md` before starting the task.

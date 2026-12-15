@@ -1,0 +1,76 @@
+---
+name: write-a-feature-test
+description: Write a feature test that boots the application and sends requests in-process. Use for every new route, controller or behaviour change.
+---
+
+# Write a feature test
+
+Feature tests live in `tests/feature` (package `feature`); `golara make:test PostTest` writes one.
+
+```go
+package feature
+
+import (
+	"testing"
+
+[[- if and .API .Auth ]]
+	"github.com/samehelhawary/golara-framework/contrib/apitokens"
+[[- end ]]
+	gtest "github.com/samehelhawary/golara-framework/testing"
+[[- if .Node ]]
+	"github.com/samehelhawary/golara-framework/vite"
+[[- end ]]
+
+	"[[ .Module ]]/bootstrap"
+	"[[ .Module ]]/database/factories"
+)
+
+func TestUsersCanCreatePosts(t *testing.T) {
+	app := gtest.NewApp(t, bootstrap.App, gtest.RefreshDatabase())
+[[- if .Node ]]
+	vite.Fake(t) // after NewApp: pages render without built assets
+[[- end ]]
+	user, err := factories.UserFactory.CreateOne(app.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+[[- if and .API .Auth ]]
+	app.WithContext(apitokens.ActingAs(user)) // a token with every ability
+	app.PostJSON("/api/posts", map[string]any{"title": "Hello", "body": "Text"}).
+		AssertCreated().
+		AssertJSONPath("data.title", "Hello")
+[[- else if .API ]]
+	app.ActingAs(user).
+		PostJSON("/api/posts", map[string]any{"title": "Hello", "body": "Text"}).
+		AssertCreated().
+		AssertJSONPath("data.title", "Hello")
+[[- else ]]
+	app.ActingAs(user).
+		Post("/posts", map[string]any{"title": "Hello", "body": "Text"}).
+		AssertSessionHasNoErrors().
+		AssertRedirect("/posts")
+[[- end ]]
+
+	app.AssertDatabaseHas("posts", map[string]any{"title": "Hello"})
+}
+```
+
+- `gtest.RefreshDatabase()` migrates an in-memory database, and rolls back after each test.
+[[- if and .API .Auth ]]
+- `app.WithContext(apitokens.ActingAs(user, "posts:write"))` authenticates the requests on the `tokens` guard with a token of those abilities (none: every ability). To test the real flow, create a token with `apitokens.CreateToken` and send it with `app.WithToken(nt.PlainText)`.
+[[- else ]]
+- `ActingAs(user)` signs the requests in.
+[[- end ]]
+[[- if .Node ]]
+- `vite.Fake(t)` lets pages render in tests without `npm run build`. Call it after `gtest.NewApp`, which installs the real Vite. Without it, a page answers 500 ("Vite manifest not found").
+[[- end ]]
+[[- if .Bridge ]]
+- For a Bridge page, assert the component and its props: `app.Get("/posts").AssertOk().AssertBridge("Posts/Index", map[string]any{"posts.0.title": "Hello"})`. Props are dotted paths, compared as JSON.
+[[- else if not .API ]]
+- For a page, `app.Get("/posts").AssertOk().AssertSee("Hello")`.
+- `AssertSessionHasErrors([]string{"title"})` checks validation.
+[[- end ]]
+- Run with `go test ./...`. Tests run against SQLite in memory, with mail and queues faked by `.env.testing`.
+
+Read more: `golara docs testing/http`, `golara docs testing/database`, `golara docs testing/mocking`.

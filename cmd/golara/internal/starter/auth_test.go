@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -56,13 +57,25 @@ func TestInstallAuthMatchesNewWithAuth(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				wantReplaced := []string{"routes/web.go"}
+				// AGENTS.md describes the stack, so it changes; with Vite,
+				// the test skill fakes the assets.
+				wantReplaced := []string{"AGENTS.md", "routes/web.go"}
+				if s.Node {
+					wantReplaced = []string{".agents/skills/write-a-feature-test/SKILL.md", "AGENTS.md", "routes/web.go"}
+				}
 				if s.Bridge {
-					// The welcome page becomes a Bridge page.
-					wantReplaced = append(wantReplaced, "tests/feature/example_test.go")
+					// The welcome page becomes a Bridge page, and the
+					// skills describe Bridge pages.
+					wantReplaced = []string{
+						".agents/skills/add-a-route-and-controller/SKILL.md", ".agents/skills/write-a-feature-test/SKILL.md",
+						"AGENTS.md", "routes/web.go", "tests/feature/example_test.go",
+					}
 				}
 				if s.API {
-					wantReplaced = []string{"app/providers/app_service_provider.go", "bootstrap/providers.go", "routes/api.go"}
+					wantReplaced = []string{
+						".agents/skills/add-a-route-and-controller/SKILL.md", ".agents/skills/write-a-feature-test/SKILL.md",
+						"app/providers/app_service_provider.go", "bootstrap/providers.go", "routes/api.go",
+					}
 				}
 				if strings.Join(r.Replaced, " ") != strings.Join(wantReplaced, " ") || len(r.Conflicts) != 0 {
 					t.Errorf("replaced %v, conflicts %v", r.Replaced, r.Conflicts)
@@ -168,7 +181,7 @@ func TestInstallAuthConflicts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(web); !strings.Contains(string(b), "Auth(r)") || len(r.Replaced) != 1 {
+	if b, _ := os.ReadFile(web); !strings.Contains(string(b), "Auth(r)") || !slices.Contains(r.Replaced, "routes/web.go") {
 		t.Errorf("--force did not overwrite routes/web.go: replaced %v", r.Replaced)
 	}
 }
@@ -183,7 +196,7 @@ func TestInstallAuthCRLFCheckout(t *testing.T) {
 	if err := os.WriteFile(web, []byte(strings.ReplaceAll(string(b), "\n", "\r\n")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r, err := InstallAuth(AuthOptions{Dir: dir}); err != nil || len(r.Replaced) != 1 {
+	if r, err := InstallAuth(AuthOptions{Dir: dir}); err != nil || !slices.Contains(r.Replaced, "routes/web.go") {
 		t.Errorf("a CRLF copy of the starter's routes/web.go: replaced %v, err %v", r.Replaced, err)
 	}
 }

@@ -4,6 +4,24 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Added
+
+- Files for coding agents in new applications: `AGENTS.md` (the
+  application's commands, layout and rules, for its stack), a `CLAUDE.md`
+  that points to it, and skills in `.agents/skills` (add a model and
+  migration, a route and controller, a feature test, a queued job, a
+  Katana view or a Bridge page). `golara auth:install` updates them for
+  the stack it installs, and removes the skills of the previous stack
+  when they are unchanged. `--no-agents` on `golara new` and
+  `golara auth:install` leaves them out, or alone.
+- `golara docs`: the framework's documentation in the terminal: the list
+  of pages, one page (`golara docs routing`), or a search
+  (`golara docs --search "route model binding"`). In an application it
+  reads the docs of the framework version `go.mod` requires, from the
+  module cache.
+
 ## v1.4.0 (2026-12-15)
 
 ### Added

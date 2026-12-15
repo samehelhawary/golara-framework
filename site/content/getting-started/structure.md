@@ -27,6 +27,8 @@ blog/
 ├── storage/                 logs, sessions, cache files, uploads
 ├── public/                  static files served as they are
 ├── .env                     local environment variables (not committed)
+├── AGENTS.md, CLAUDE.md     instructions for coding agents
+├── .agents/skills/          step-by-step guides for coding agents
 └── go.mod
 ```
 

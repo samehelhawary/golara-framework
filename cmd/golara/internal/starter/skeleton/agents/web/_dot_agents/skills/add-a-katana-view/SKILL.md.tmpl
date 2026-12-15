@@ -1,0 +1,35 @@
+---
+name: add-a-katana-view
+description: Write a Katana template (*.katana.html) and render it from a handler. Use when adding or changing an HTML page.
+---
+
+# Add a Katana view
+
+Katana templates compile to Go: a mistake in a template is a build error.
+
+1. Create `resources/views/posts/index.katana.html`. `@props` declares its typed data, and `@use` imports a Go package:
+
+   ```html
+   @use("[[ .Module ]]/app/models")
+   @props(posts []*models.Post)
+   @extends("layouts.app", {title: "Posts"})
+   @section("content")
+       @session("status")
+           <p>{{ value }}</p>
+       @endsession
+       @forelse(posts as post)
+           <a href="{{ route("posts.show", post.ID) }}">{{ post.Title }}</a>
+       @empty
+           <p>No posts yet.</p>
+       @endforelse
+   @endsection
+   ```
+
+2. Forms need `@csrf`, and `@method("PUT")` for PUT, PATCH and DELETE. Show validation errors with `@error("title")<p>{{ message }}</p>@enderror`, and keep the input with `old("title", post.Title)`.
+3. Compile: `golara gen views resources/views`. It writes `views.PostsIndex` and `views.PostsIndexData` (from the path `posts/index`).
+4. Render it: `http.RenderView(c, 200, views.PostsIndex, views.PostsIndexData{Posts: posts})`.
+5. Reuse markup with components in `resources/views/components` (`<x-name :prop="value">`), and the layouts in `resources/views/layouts`.
+
+`{{ }}` escapes its output; `{!! !!}` does not, so use it only for trusted HTML.
+
+Read more: `golara docs basics/views`, and `golara docs basics/views --search component`.

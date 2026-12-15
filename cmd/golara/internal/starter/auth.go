@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -37,6 +38,9 @@ type AuthOptions struct {
 	Dark bool
 	// Force overwrites files that exist with other contents.
 	Force bool
+	// NoAgents leaves the files for coding agents alone. Otherwise they
+	// are updated for the stack when the application has AGENTS.md.
+	NoAgents bool
 }
 
 // AuthResult is what InstallAuth did, with paths relative to the
@@ -55,6 +59,10 @@ type AuthResult struct {
 	Updated []File
 	// Unchanged are the files that already had the right contents.
 	Unchanged []File
+	// Removed are the agent skills of the previous stack, which the
+	// new one has no use for (a Katana view skill in a Bridge
+	// application), when they still had the starter's contents.
+	Removed []File
 	// Conflicts are the files that exist with other contents. Without
 	// Force, InstallAuth writes nothing when there are any.
 	Conflicts []File
@@ -113,6 +121,17 @@ func InstallAuth(o AuthOptions) (AuthResult, error) {
 	if err != nil {
 		return r, err
 	}
+	agents := false
+	if _, err := os.Stat(filepath.Join(dir, "AGENTS.md")); err == nil && !o.NoAgents {
+		agents = true
+		ad := d
+		ad.Node, ad.Bridge = stack.Node, stack.Bridge
+		agents, err := agentFiles(ad)
+		if err != nil {
+			return r, err
+		}
+		maps.Copy(auth, agents)
+	}
 	// Files the starter wrote, which the stack may replace: the plain
 	// application's own, and those of every stack, light and dark.
 	pristine, err := starterFiles(d)
@@ -149,6 +168,26 @@ func InstallAuth(o AuthOptions) (AuthResult, error) {
 		r.Replaced = append(r.Replaced, r.Conflicts...)
 		sort.Strings(write)
 		sort.Strings(r.Replaced)
+	}
+
+	if agents {
+		// The skills of the stack the application had, which this one
+		// does not have, go away when nobody changed them.
+		for _, name := range slices.Sorted(maps.Keys(pristine)) {
+			if _, ok := auth[name]; ok || !strings.HasPrefix(name, ".agents/") {
+				continue
+			}
+			path := filepath.Join(dir, filepath.FromSlash(name))
+			have, err := os.ReadFile(path)
+			if err != nil || !slices.ContainsFunc(pristine[name], func(p []byte) bool { return sameText(have, p) }) {
+				continue
+			}
+			if err := os.Remove(path); err != nil {
+				return r, err
+			}
+			_ = os.Remove(filepath.Dir(path)) // the skill's directory, when empty
+			r.Removed = append(r.Removed, name)
+		}
 	}
 
 	for _, name := range write {
@@ -237,6 +276,17 @@ func starterFiles(d data) (map[string][][]byte, error) {
 			out[name] = append(out[name], b)
 		}
 	}
+	for _, api := range []bool{false, true} {
+		ad := plain
+		ad.API, ad.Web = api, !api
+		files, err := agentFiles(ad)
+		if err != nil {
+			return nil, err
+		}
+		for name, b := range files {
+			out[name] = append(out[name], b)
+		}
+	}
 	for _, s := range Stacks {
 		for _, dark := range []bool{false, true} {
 			sd := d
@@ -245,6 +295,13 @@ func starterFiles(d data) (map[string][][]byte, error) {
 			if err != nil {
 				return nil, err
 			}
+			sd.Node, sd.Bridge = s.Node, s.Bridge
+			sd.API, sd.Web = s.API, !s.API
+			agents, err := agentFiles(sd)
+			if err != nil {
+				return nil, err
+			}
+			maps.Copy(files, agents)
 			for name, b := range files {
 				out[name] = append(out[name], b)
 			}

@@ -73,6 +73,7 @@ func newNewCmd() *cobra.Command {
 	f.StringVar(&o.Framework, "framework", "", "a local framework checkout to use instead of the published module (a go.mod replace)")
 	f.BoolVar(&o.Force, "force", false, "write into the directory even if it is not empty")
 	f.BoolVar(&o.noTidy, "no-tidy", false, "do not run go mod tidy")
+	f.BoolVar(&o.NoAgents, "no-agents", false, "leave out AGENTS.md, CLAUDE.md and the skills for coding agents")
 	f.StringVar(&o.dock, "dock", "", "add the Docker development environment with these services (golara dock:install --with); "+
 		"--dock alone installs "+strings.Join(dock.DefaultServices, ","))
 	f.Lookup("dock").NoOptDefVal = strings.Join(dock.DefaultServices, ",")

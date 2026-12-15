@@ -77,6 +77,9 @@ type Options struct {
 	// Dock makes Summary show the commands of the Docker development
 	// environment (golara dock), which the caller installed.
 	Dock bool
+	// NoAgents leaves out the files for coding agents: AGENTS.md,
+	// CLAUDE.md and the skills in .agents/skills.
+	NoAgents bool
 }
 
 // ErrAPIAuth is returned for an API-only application with a stack of
@@ -165,6 +168,15 @@ func New(o Options) ([]File, error) {
 		if stack.Node {
 			files[".gitignore"] = addLines(files[".gitignore"], nodeIgnores)
 		}
+	}
+	if !o.NoAgents {
+		ad := d
+		ad.Node, ad.Bridge = stack.Node, stack.Bridge
+		agents, err := agentFiles(ad)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(files, agents)
 	}
 	files["go.mod"] = goMod(o)
 	if stack.API {

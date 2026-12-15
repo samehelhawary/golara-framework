@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -13,7 +14,7 @@ import (
 )
 
 func newAuthInstallCmd() *cobra.Command {
-	var force, dark, noBuild bool
+	var force, dark, noBuild, noAgents bool
 	cmd := &cobra.Command{
 		Use:   "auth:install [stack]",
 		Short: "Add the authentication scaffolding of golara new --auth to the application",
@@ -47,13 +48,16 @@ func newAuthInstallCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			r, err := starter.InstallAuth(starter.AuthOptions{Dir: dir, Stack: c.Stack, Dark: c.Dark, Force: force})
+			r, err := starter.InstallAuth(starter.AuthOptions{Dir: dir, Stack: c.Stack, Dark: c.Dark, Force: force, NoAgents: noAgents})
 			if errors.Is(err, starter.ErrAuthConflict) {
 				fmt.Fprintln(out, "\n   ERROR  These files exist with other contents:")
 				for _, f := range r.Conflicts {
 					fmt.Fprintf(out, "  %s\n", f)
 				}
 				fmt.Fprintln(out, "\n  Merge them by hand, or run golara auth:install --force to overwrite them.")
+				if slices.ContainsFunc(r.Conflicts, isAgentFile) {
+					fmt.Fprintln(out, "  --no-agents leaves AGENTS.md, CLAUDE.md and .agents/ as they are.")
+				}
 				fmt.Fprintln(out)
 				return errors.New("auth:install: nothing was written")
 			}
@@ -74,6 +78,9 @@ func newAuthInstallCmd() *cobra.Command {
 					verb = v
 				}
 				fmt.Fprintf(out, "  %-8s %s\n", verb, f)
+			}
+			for _, f := range r.Removed {
+				fmt.Fprintf(out, "  %-8s %s\n", "removed", f)
 			}
 			if n := len(r.Unchanged); n > 0 {
 				fmt.Fprintf(out, "  %d files were already up to date\n", n)
@@ -108,6 +115,7 @@ func newAuthInstallCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&force, "force", false, "overwrite files that exist with other contents")
 	cmd.Flags().BoolVar(&dark, "dark", false, "keep the dark mode classes of the stack")
 	cmd.Flags().BoolVar(&noBuild, "no-build", false, "do not run npm install and npm run build")
+	cmd.Flags().BoolVar(&noAgents, "no-agents", false, "leave AGENTS.md, CLAUDE.md and the agent skills as they are")
 	return cmd
 }
 
@@ -118,4 +126,9 @@ func stackList() string {
 		parts[i] = s.Name + " (" + s.Description + ")"
 	}
 	return strings.Join(parts, ", ")
+}
+
+// isAgentFile reports whether name is one of the files for coding agents.
+func isAgentFile(name string) bool {
+	return name == "AGENTS.md" || name == "CLAUDE.md" || strings.HasPrefix(name, ".agents/")
 }
