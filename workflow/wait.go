@@ -67,8 +67,10 @@ func (r *Run) Wait(name string, opts ...WaitOption) error {
 
 func (r *Run) wait(name string, opts []WaitOption) (json.RawMessage, error) {
 	if name == "" {
-		r.fault = errors.New("workflow: a wait needs a name")
-		return nil, r.fault
+		return nil, r.failWith(errors.New("workflow: a wait needs a name"))
+	}
+	if err := r.checkWaited(fmt.Sprintf("the wait %q", name)); err != nil {
+		return nil, err
 	}
 	var o waitOptions
 	for _, f := range opts {
@@ -97,8 +99,7 @@ func (r *Run) wait(name string, opts []WaitOption) (json.RawMessage, error) {
 	}
 	payload, ok, err := r.m.store.Resume(r.ctx, r.rec.ID, name)
 	if err != nil {
-		r.abort = fmt.Errorf("workflow: reading the resumes of run %s: %w", r.rec.ID, err)
-		return nil, r.abort
+		return nil, r.abortWith(fmt.Errorf("workflow: reading the resumes of run %s: %w", r.rec.ID, err))
 	}
 	if ok {
 		rec.Status, rec.Result, rec.WakeAt, rec.FinishedAt = StepCompleted, payload, time.Time{}, now
@@ -114,7 +115,9 @@ func (r *Run) wait(name string, opts []WaitOption) (json.RawMessage, error) {
 		}
 		return nil, ErrTimedOut
 	}
+	r.mu.Lock()
 	r.waiting = name
+	r.mu.Unlock()
 	return nil, r.suspend(StatusWaiting, rec.WakeAt)
 }
 
@@ -125,8 +128,7 @@ func (r *Run) wait(name string, opts []WaitOption) (json.RawMessage, error) {
 // resume the wait: treat it as a secret.
 func (r *Run) NewToken(name string) (string, error) {
 	if name == "" {
-		r.fault = errors.New("workflow: a token needs a wait name")
-		return "", r.fault
+		return "", r.failWith(errors.New("workflow: a token needs a wait name"))
 	}
 	seq, rec, recorded, err := r.next(KindToken, name)
 	if err != nil {

@@ -167,7 +167,36 @@ func (Charge) WorkflowOptions() workflow.Options {
 }
 ```
 
-## Time
+### Parallel steps
+
+`workflow.Go(run, name, fn)` starts a step and returns at once: its tries run in a goroutine while `Handle` goes on. `Wait` on the returned future gives its result:
+
+```go group=onboard
+type Quote struct {
+	Item string `json:"item"`
+}
+
+func (w Quote) Handle(run *workflow.Run) error {
+	a := workflow.Go(run, "price from A", func(ctx context.Context) (int, error) { return priceFrom(ctx, "a", w.Item) })
+	b := workflow.Go(run, "price from B", func(ctx context.Context) (int, error) { return priceFrom(ctx, "b", w.Item) })
+	pa, err := a.Wait()
+	if err != nil {
+		return err
+	}
+	pb, err := b.Wait()
+	if err != nil {
+		return err
+	}
+	return run.SetOutput(min(pa, pb))
+}
+
+func priceFrom(ctx context.Context, supplier, item string) (int, error) { return 100, nil }
+```
+
+- Each future is a step of its own, with its own tries and policy, saved in the order `Handle` called `Go`. A replay returns the saved results, as for `Step`.
+- When one future's try fails and must wait for its next try, its `Wait` returns `workflow.ErrSuspended`: return it from `Handle`. The run comes back at the earliest wake time of its futures, and only the steps without a saved result run again.
+- Wait for every future before a sleep or a wait, and before `Handle` returns nil. Otherwise the run fails with `workflow.ErrUnwaited`: a future left running across a suspension would save its result after the advance ended.
+
 
 `run.Sleep(d)` and `run.SleepUntil(t)` suspend the run. The wake time is computed once and saved, so a replay does not push it back. `run.Now()` is the saved time of that point of the run.
 
@@ -244,6 +273,40 @@ func (w Report) Handle(run *workflow.Run) error {
 ```
 
 The link's route is `POST /_workflow/resume/{token}`. It answers 202 when the wait is resumed, 404 for an unknown token, 409 when the run no longer waits, and 422 for a body that is not JSON. The token is the credential, so the route needs no session or CSRF token. Treat tokens as secrets. `workflow.ResumeToken(ctx, token, payload)` does the same from Go code.
+
+## Changing a workflow while runs are in flight
+
+A deploy changes the code that waiting runs replay. Changes after the point a run has reached are safe: it was never there. A change before that point would make the replay ask for other calls than the run saved, and the run fails with `workflow.ErrNondeterministic` instead of mixing up results.
+
+`run.Changed(name)` lets old and new runs take different paths through the same code:
+
+```go group=onboard
+type Receipt struct {
+	OrderID int64 `json:"order_id"`
+}
+
+func (w Receipt) Handle(run *workflow.Run) error {
+	if err := run.Do("mail receipt", func(ctx context.Context) error { return nil }); err != nil {
+		return err
+	}
+	// Added in a later deploy.
+	if run.Changed("sms receipt") {
+		if err := run.Do("sms receipt", func(ctx context.Context) error { return nil }); err != nil {
+			return err
+		}
+	}
+	if err := run.Sleep(24 * time.Hour); err != nil {
+		return err
+	}
+	return run.Do("ask for a review", func(ctx context.Context) error { return nil })
+}
+```
+
+- A run that gets to the call after the deploy records that, and `Changed` returns true, on this advance and on every replay.
+- A run that had passed the point before the deploy (here: one already sleeping) has something else saved there. `Changed` returns false and takes no place in its history, so the run replays as before.
+- Once no run from before the change is left (`workflow:list --status=sleeping --name=...`), delete the old path. The `Changed` call may go too: a replay passes over a saved marker that the code no longer asks for.
+
+For a larger rework, register the new code under a new name, start new runs with it, and let the old runs finish on the old code.
 
 ## Output, failure and cancellation
 

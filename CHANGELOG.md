@@ -48,6 +48,12 @@ change the API.
   `workflow:resume`, `workflow:prune`, `workflow:resume-stalled`
   (scheduled every minute in an application with workflows;
   `WORKFLOW_RESUME_STALLED`) and `make:workflow`.
+- Workflow parallel steps and versioning: `workflow.Go(run, name, fn)`
+  runs a step in its own goroutine and returns a `*workflow.Future[T]`
+  (`Wait`); futures must be waited for before a sleep, a wait or the end
+  of `Handle` (`ErrUnwaited`). `run.Changed(name)` is true for runs that
+  reach it after a deploy and false for runs that passed the point
+  before; a replay passes over a marker the code no longer asks for.
 - Package `workflow/workflowtest`: `Start` runs a workflow in a test on a
   memory store and a fake clock, replaying `Handle` on every advance;
   `Travel`, `TravelTo`, `Resume`, `ResumeToken`, `Token`, `Cancel`,

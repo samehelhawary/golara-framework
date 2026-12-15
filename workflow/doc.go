@@ -34,6 +34,9 @@
 // A run whose history stops matching its code fails with
 // ErrNondeterministic.
 //
+// Go runs steps in parallel and returns futures; Changed lets runs that
+// started on older code replay after a deploy changes Handle.
+//
 // A run can also wait for the outside world: WaitFor suspends it until
 // Resume (from a controller, a webhook handler or a job) delivers a
 // payload for the wait's name, or until its timeout (Within) passes.

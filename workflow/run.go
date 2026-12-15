@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -16,6 +17,9 @@ import (
 // position of the run's history; a call already recorded there returns
 // its recorded result without running again.
 type Run struct {
+	// mu guards the state below that parallel steps (Go) share.
+	mu    sync.Mutex
+	wg    sync.WaitGroup // the futures' goroutines
 	ctx   context.Context
 	m     *Manager
 	rec   RunRecord
@@ -27,7 +31,6 @@ type Run struct {
 
 	started   time.Time // when the advance started, for the time budget
 	executed  int       // the steps the advance ran
-	renewed   time.Time // when the lease was last renewed
 	output    json.RawMessage
 	setOut    bool
 	suspended bool
@@ -35,6 +38,7 @@ type Run struct {
 	wake      time.Time // when a suspended run is due; zero for now
 	waiting   string    // the wait a waiting run is suspended on
 	attrs     map[string]string
+	unwaited  int   // futures that Handle has not waited for
 	fault     error // fails the run: nondeterminism, duplicate names
 	abort     error // a store error: the advance gives up and is retried
 	lost      atomic.Bool
@@ -67,6 +71,8 @@ func (r *Run) now() time.Time { return r.m.now(r.ctx) }
 // next takes the next position for a durable call of kind and name, and
 // returns its record when there is one.
 func (r *Run) next(kind, name string) (int, StepRecord, bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	switch {
 	case r.abort != nil:
 		return 0, StepRecord{}, false, r.abort
@@ -76,6 +82,15 @@ func (r *Run) next(kind, name string) (int, StepRecord, bool, error) {
 		return 0, StepRecord{}, false, ErrSuspended
 	}
 	r.seq++
+	// A marker of Changed that the code no longer asks for (the call
+	// was removed once no old run needed it) is passed over.
+	for kind != KindChanged {
+		if rec, ok := r.steps[r.seq]; ok && rec.Kind == KindChanged {
+			r.seq++
+			continue
+		}
+		break
+	}
 	seq := r.seq
 	if name != "" {
 		// Steps, waits and tokens name themselves apart: a token and
@@ -104,16 +119,51 @@ func describe(kind, name string) string {
 // save records a durable call; a store error aborts the advance.
 func (r *Run) save(rec StepRecord) error {
 	if err := r.m.store.SaveStep(r.ctx, r.rec.ID, rec); err != nil {
-		r.abort = fmt.Errorf("workflow: saving %s of run %s: %w", describe(rec.Kind, rec.Name), r.rec.ID, err)
-		return r.abort
+		return r.abortWith(fmt.Errorf("workflow: saving %s of run %s: %w", describe(rec.Kind, rec.Name), r.rec.ID, err))
 	}
+	r.mu.Lock()
 	r.steps[rec.Seq] = rec
+	r.mu.Unlock()
 	return nil
 }
 
+// abortWith ends the advance on a store error; it is retried.
+func (r *Run) abortWith(err error) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.abort == nil {
+		r.abort = err
+	}
+	return r.abort
+}
+
+// failWith fails the run.
+func (r *Run) failWith(err error) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.fault == nil {
+		r.fault = err
+	}
+	return r.fault
+}
+
 // suspend ends the advance: the run goes on at wake (zero for now).
+//
+// Parallel steps may suspend it more than once: it goes on at the
+// earliest of their wake times.
 func (r *Run) suspend(status string, wake time.Time) error {
-	r.suspended, r.status, r.wake = true, status, wake
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	switch {
+	case !r.suspended:
+		r.suspended, r.status, r.wake = true, status, wake
+	case r.status == StatusRunning && r.wake.IsZero():
+		// due now already
+	case wake.IsZero() && status == StatusRunning:
+		r.status, r.wake = status, wake
+	case !wake.IsZero() && (r.wake.IsZero() || wake.Before(r.wake)):
+		r.status, r.wake = status, wake
+	}
 	return ErrSuspended
 }
 
@@ -124,13 +174,11 @@ func (r *Run) keepLease() error {
 	ok, err := r.m.store.Renew(r.ctx, r.rec.ID, r.owner, now.Add(r.m.lease))
 	switch {
 	case err != nil:
-		r.abort = fmt.Errorf("workflow: renewing the lease of run %s: %w", r.rec.ID, err)
-		return r.abort
+		return r.abortWith(fmt.Errorf("workflow: renewing the lease of run %s: %w", r.rec.ID, err))
 	case !ok:
 		r.lost.Store(true)
 		return ErrSuspended
 	}
-	r.renewed = now
 	return nil
 }
 
@@ -147,6 +195,9 @@ func (r *Run) SleepUntil(t time.Time) error {
 }
 
 func (r *Run) sleep(wakeAt func(now time.Time) time.Time) error {
+	if err := r.checkWaited("a sleep"); err != nil {
+		return err
+	}
 	seq, rec, recorded, err := r.next(KindSleep, "")
 	if err != nil {
 		return err
@@ -225,32 +276,52 @@ func (r *Run) Do(name string, fn func(ctx context.Context) error, opts ...StepOp
 }
 
 func (r *Run) step(name string, fn func(ctx context.Context) (json.RawMessage, error), opts []StepOption) (json.RawMessage, error) {
+	rec, run, raw, err := r.prepare(name)
+	if !run {
+		return raw, err
+	}
+	return r.try(rec, fn, opts)
+}
+
+// prepare takes a step's position in the run's history. It returns
+// the step's outcome when the history settles it (run false): its
+// recorded result or failure, or a suspension until its next try.
+// Otherwise the step must run a try, from rec.
+func (r *Run) prepare(name string) (rec StepRecord, run bool, result json.RawMessage, err error) {
 	if name == "" {
-		r.fault = errors.New("workflow: a step needs a name")
-		return nil, r.fault
+		return rec, false, nil, r.failWith(errors.New("workflow: a step needs a name"))
 	}
 	seq, rec, recorded, err := r.next(KindStep, name)
 	if err != nil {
-		return nil, err
+		return rec, false, nil, err
 	}
-	now := r.now()
-	if recorded {
-		switch rec.Status {
-		case StepCompleted:
-			return rec.Result, nil
-		case StepFailed:
-			return nil, &StepError{Name: name, Tries: rec.Tries, Err: &recordedError{rec.Error}}
-		case StepRetrying:
-			if rec.WakeAt.After(now) {
-				return nil, r.suspend(StatusSleeping, rec.WakeAt)
-			}
+	if !recorded {
+		return StepRecord{Seq: seq, Name: name, Kind: KindStep}, true, nil, nil
+	}
+	switch rec.Status {
+	case StepCompleted:
+		return rec, false, rec.Result, nil
+	case StepFailed:
+		return rec, false, nil, &StepError{Name: name, Tries: rec.Tries, Err: &recordedError{rec.Error}}
+	case StepRetrying:
+		if rec.WakeAt.After(r.now()) {
+			return rec, false, nil, r.suspend(StatusSleeping, rec.WakeAt)
 		}
-	} else {
-		rec = StepRecord{Seq: seq, Name: name, Kind: KindStep}
 	}
+	return rec, true, nil, nil
+}
+
+// try runs a try of the step rec and saves its outcome: a result, a
+// failure for good, or a retry, which suspends the run.
+func (r *Run) try(rec StepRecord, fn func(ctx context.Context) (json.RawMessage, error), opts []StepOption) (json.RawMessage, error) {
+	name := rec.Name
+	now := r.now()
 	// After the first step of the advance, a spent budget hands the run
 	// to the next advance.
-	if r.executed > 0 && now.Sub(r.started) >= r.m.budget {
+	r.mu.Lock()
+	spent := r.executed > 0 && now.Sub(r.started) >= r.m.budget
+	r.mu.Unlock()
+	if spent {
 		return nil, r.suspend(StatusRunning, time.Time{})
 	}
 	if err := r.keepLease(); err != nil {
@@ -266,7 +337,9 @@ func (r *Run) step(name string, fn func(ctx context.Context) (json.RawMessage, e
 		return nil, err
 	}
 
+	r.mu.Lock()
 	r.executed++
+	r.mu.Unlock()
 	began := time.Now()
 	result, err := r.exec(name, rec.Tries, pol, r.intercepted(fn))
 	if r.lost.Load() {

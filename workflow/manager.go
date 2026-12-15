@@ -386,13 +386,18 @@ func (m *Manager) advance(ctx context.Context, id string, wake time.Time) error 
 	run := &Run{
 		ctx: ctx, m: m, rec: rec, owner: owner, opts: optionsOf(wf),
 		steps: make(map[int]StepRecord, len(steps)), names: map[string]int{},
-		started: now, renewed: now,
+		started: now,
 	}
 	for _, s := range steps {
 		run.steps[s.Seq] = s
 	}
 
 	herr := call(wf, run)
+	// Futures that Handle did not wait for still finish in this advance.
+	run.wg.Wait()
+	if herr == nil && run.unwaited > 0 && run.fault == nil && !run.suspended {
+		run.fault = fmt.Errorf("%w: %d when Handle returned", ErrUnwaited, run.unwaited)
+	}
 	switch {
 	case run.lost.Load():
 		return nil // cancelled, or another advance has the run

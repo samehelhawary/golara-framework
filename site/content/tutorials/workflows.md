@@ -493,7 +493,7 @@ What the tests show:
 
 - **Workers.** Advances are ordinary jobs, so run `queue:work` as for any queue ([Queues](../deeper/queues.md#running-in-production)). Restart workers on deploy: a run that waits keeps waiting, and its next advance runs the new code against the saved history.
 - **The scheduler.** An application with workflows schedules `workflow:resume-stalled` every minute. It finds runs whose queued advance was lost, such as a job deleted by hand, and queues them again. Run `schedule:work`, or `schedule:run` from cron.
-- **Changing a workflow.** Runs in flight replay the new code against their saved history. Add steps after the existing ones, not before, and do not rename steps that runs may have saved; a replay that no longer matches fails the run with `workflow.ErrNondeterministic`, and `workflow:retry` runs it again once the code fits.
+- **Changing a workflow.** Runs in flight replay the new code against their saved history. Do not rename steps that runs may have saved. To add a step before the point some runs have reached, wrap it in `if run.Changed("...")` ([Changing a workflow](../deeper/workflows.md#changing-a-workflow-while-runs-are-in-flight)). A replay that no longer matches fails the run with `workflow.ErrNondeterministic`, and `workflow:retry` runs it again once the code fits.
 - **Cleaning up.** `workflow:prune --days=30` deletes old finished runs; schedule it daily.
 
 ## Where next
