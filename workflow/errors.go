@@ -31,7 +31,7 @@ type NondeterminismError struct {
 }
 
 func (e *NondeterminismError) Error() string {
-	return fmt.Sprintf("workflow: at durable call %d the run recorded %s, but Handle asked for %s", e.Seq, e.Recorded, e.Code)
+	return fmt.Sprintf("workflow: nondeterministic Handle: at durable call %d the run recorded %s, but Handle asked for %s", e.Seq, e.Recorded, e.Code)
 }
 
 // Is matches ErrNondeterministic.

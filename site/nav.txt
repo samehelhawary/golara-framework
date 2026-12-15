@@ -16,6 +16,7 @@ tutorials/background-work.md
 tutorials/file-uploads.md
 tutorials/live-updates.md
 tutorials/chat.md
+tutorials/workflows.md
 
 = Guides
 ## Getting started
@@ -67,6 +68,7 @@ deeper/rate-limiting.md
 deeper/scheduling.md
 deeper/tinker.md
 deeper/tracing.md
+deeper/workflows.md
 ## Security
 security/authentication.md
 security/starter-kits.md

@@ -46,6 +46,8 @@ type Manager struct {
 	report     func(ctx context.Context, err error)
 	router     *routing.Router
 	events     *events.Dispatcher
+	intercept  StepInterceptor
+	starts     StartInterceptor
 }
 
 // Option configures a Manager.
@@ -239,6 +241,9 @@ func StartOnce[W Workflow](ctx context.Context, key string, wf W, opts ...StartO
 func (m *Manager) StartNamed(ctx context.Context, name string, wf Workflow, key string, opts ...StartOption) (StartResult, error) {
 	if _, ok := lookup(name); !ok {
 		return StartResult{}, fmt.Errorf("%w: %s", ErrNotRegistered, name)
+	}
+	if m.starts != nil {
+		return m.starts(ctx, StartRequest{Name: name, Workflow: wf, Key: key})
 	}
 	var so startOptions
 	for _, o := range opts {

@@ -1181,5 +1181,6 @@ go build -o bin/app ./cmd/app
 - [Events](../deeper/events.md) and [Scheduling](../deeper/scheduling.md).
 - [Concurrency](../deeper/concurrency.md#background-work) for work that should leave the request but does not need a queue.
 - [Mocking](../testing/mocking.md) for the fakes.
+- [A durable workflow](workflows.md): a process of several steps that waits for a decision, on the same workers.
 
 <!-- names:ignore mail.OrderReceived -->

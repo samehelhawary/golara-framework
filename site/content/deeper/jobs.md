@@ -2,7 +2,7 @@
 
 A job is a unit of work with a `Handle` method: resize an upload, call an API, send a report. The `bus` package dispatches jobs. It pushes them onto a queue for a worker, runs them at once, or runs them after the response has been sent, and it combines jobs into chains (one after the other) and batches (a group with shared progress and callbacks).
 
-This page is about writing and dispatching jobs. [Queues](queues.md) covers the connections and the `queue:work` worker that runs them.
+This page is about writing and dispatching jobs. [Queues](queues.md) covers the connections and the `queue:work` worker that runs them. For a process of several steps that waits in between, for minutes or for a person's answer, use a [workflow](workflows.md).
 
 ## Defining and dispatching a job
 
@@ -422,6 +422,7 @@ func bootstrapApp() *foundation.Builder { return foundation.Configure() }
 - [Events](events.md#queued-listeners): queued listeners are jobs too.
 - [Mail](mail.md#queueing-mail) and [Notifications](notifications.md#queued-notifications) queue through the bus.
 - [Scheduling](scheduling.md) and [Mocking](../testing/mocking.md).
+- [Workflows](workflows.md): durable processes of several steps, on the same workers.
 
 Package reference: [pkg.go.dev/github.com/samehelhawary/golara-framework/bus](https://pkg.go.dev/github.com/samehelhawary/golara-framework/bus)
 

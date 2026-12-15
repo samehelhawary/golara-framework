@@ -8,8 +8,7 @@ change the API.
 
 ### Added
 
-- Package `workflow`: durable workflows on the queue workers (core;
-  waits, operations, the test harness and the docs page follow). A
+- Package `workflow`: durable workflows on the queue workers. A
   workflow is a struct with `Handle(run *workflow.Run) error`, registered
   with `workflow.Register[W](name)`. Each advance, the queued
   `workflow.Advance` job, replays `Handle` with the recorded results of
@@ -49,6 +48,16 @@ change the API.
   `workflow:resume`, `workflow:prune`, `workflow:resume-stalled`
   (scheduled every minute in an application with workflows;
   `WORKFLOW_RESUME_STALLED`) and `make:workflow`.
+- Package `workflow/workflowtest`: `Start` runs a workflow in a test on a
+  memory store and a fake clock, replaying `Handle` on every advance;
+  `Travel`, `TravelTo`, `Resume`, `ResumeToken`, `Token`, `Cancel`,
+  `Retry`, `MockStep`, and assertions (`AssertCompleted`, `AssertFailed`,
+  `AssertWaiting`, `AssertSleepingUntil`, `AssertOutput`,
+  `AssertStepRan`, `AssertStepTries`, ...). `Fake` records starts:
+  `AssertStarted`, `AssertStartedTimes`, `AssertNotStarted`,
+  `AssertNothingStarted`. `workflow.InterceptSteps` and
+  `workflow.InterceptStarts` are their hooks.
+- Docs: the Workflows guide and the tutorial "A durable workflow".
 - `(*queue.Connection).RunsAtOnce`.
 - Server-side rendering of Bridge pages. With `BRIDGE_SSR_ENABLED=true`,
   the first visit of a page posts it to a Node server, and the root view

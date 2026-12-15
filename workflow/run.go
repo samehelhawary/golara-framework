@@ -268,7 +268,7 @@ func (r *Run) step(name string, fn func(ctx context.Context) (json.RawMessage, e
 
 	r.executed++
 	began := time.Now()
-	result, err := r.exec(name, rec.Tries, pol, fn)
+	result, err := r.exec(name, rec.Tries, pol, r.intercepted(fn))
 	if r.lost.Load() {
 		return nil, ErrSuspended
 	}

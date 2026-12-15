@@ -123,6 +123,7 @@ var importTable = map[string]string{
 	"inflector": "support/inflector", "omap": "support/omap", "routebind": "database/strata/routebind", "authprovider": "database/strata/authprovider",
 	"dbrule": "validation/dbrule", "notifications": "auth/notifications", "htest": "http/httptest",
 	"tinker": "console/tinker", "feature": "feature",
+	"workflow": "workflow", "workflowtest": "workflow/workflowtest",
 }
 
 // stdTable maps the standard library names snippets use to import paths.
@@ -331,7 +332,7 @@ func (s *Site) WritePackages(dir string) (genModels []string, origin map[string]
 			return nil, nil, err
 		}
 		pagePrelude := PagePrelude(p)
-		written := map[string][]string{} // package dir → its snippet sources
+		written := map[string][]string{} // package dir â†’ its snippet sources
 		for _, sn := range snips {
 			if sn.Ignore {
 				continue
