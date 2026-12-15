@@ -1,6 +1,6 @@
 # Golara
 
-Golara is a web framework for Go modelled on Laravel, the PHP framework. It keeps Laravel's shape: routing, middleware, controllers, validation, sessions, queues, mail, notifications, an ORM and a template engine. It moves the work that Laravel does at run time with reflection to build time, with generics and generated code.
+Golara is a batteries-included Go web framework modelled on Laravel: generics instead of reflection, templates compiled to Go, one fast binary. It keeps Laravel's shape: routing, middleware, controllers, validation, sessions, queues, mail, notifications, an ORM and a template engine. It moves the work that Laravel does at run time with reflection to build time, with generics and generated code.
 
 - **Strata** is the ORM. Models are plain structs. `golara gen models` generates their metadata, so queries never use reflection.
 - **Katana** is the template engine. Its syntax follows Laravel's templates, and `golara gen views` compiles templates to Go functions.

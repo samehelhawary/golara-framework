@@ -1,6 +1,8 @@
 # Golara
 
-Golara is a batteries-included web framework for Go. It offers an expressive, convention-driven developer experience on a fast, type-safe runtime that compiles to a single binary.
+**A batteries-included Go web framework modelled on Laravel: generics instead of reflection, templates compiled to Go, one fast binary.**
+
+Golara gives you Laravel's conventions and productivity (routing, an ORM, templates, queues, mail, auth, starter kits) on a type-safe Go runtime. What Laravel does at run time with reflection, Golara does at build time with generics and generated code, so many mistakes become compile errors and the result is a single binary.
 
 > **Status: stable (v1.2).** Every planned part of the framework is implemented, tested and documented: the runtime, HTTP layer, database layer, the Strata ORM, Katana views, async processing, the infrastructure services, the testing package, the `golara` CLI and the starter app. The exported API stays compatible across 1.x releases; the one exception, the surface that only generated code calls, is described in the [CHANGELOG](CHANGELOG.md), with what changed and how to upgrade.
 

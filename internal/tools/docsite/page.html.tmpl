@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.Title}} · Golara</title>
+<title>{{if eq .Title "Golara"}}Golara{{else}}{{.Title}} · Golara{{end}}</title>
+<meta name="description" content="A batteries-included Go web framework modelled on Laravel: generics instead of reflection, templates compiled to Go, one fast binary.">
+<meta property="og:title" content="{{if eq .Title "Golara"}}Golara{{else}}{{.Title}} · Golara{{end}}">
+<meta property="og:description" content="A batteries-included Go web framework modelled on Laravel: generics instead of reflection, templates compiled to Go, one fast binary.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Golara">
+<meta name="twitter:card" content="summary">
 <style>
 :root { --fg: #1d1d1f; --muted: #5f6368; --line: #e3e3e6; --accent: #b4441b; --code: #f6f6f7; }
 * { box-sizing: border-box; }
