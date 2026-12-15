@@ -3,6 +3,10 @@
 // the entry points from it with hot reloading. A build writes the files
 // and the manifest.json that the vite package reads to public/build.
 //
+// With ssr, the entry point of the server-side rendering bundle, "vite
+// build --ssr" writes the bundle to bootstrap/ssr, which "golara
+// bridge:start-ssr" runs.
+//
 // The dev server listens on VITE_PORT (5173 by default) and fails if the
 // port is taken, so the address in public/hot is always right. VITE_HOST
 // sets the interface it listens on: "golara dock" sets 0.0.0.0, so the
@@ -10,13 +14,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export default function golara({ input, publicDirectory = 'public', buildDirectory = 'build' }) {
+export default function golara({ input, ssr, publicDirectory = 'public', buildDirectory = 'build', ssrOutputDirectory = 'bootstrap/ssr' }) {
     const hotFile = path.join(publicDirectory, 'hot');
     const port = Number(process.env.VITE_PORT || 5173);
     const origin = `http://localhost:${port}`;
     return {
         name: 'golara',
-        config: (config, { command }) => ({
+        config: (config, { command, isSsrBuild }) => isSsrBuild ? {
+            publicDir: false,
+            build: {
+                ssr: ssr ?? config.build?.ssr,
+                outDir: ssrOutputDirectory,
+                emptyOutDir: true,
+                manifest: false,
+            },
+        } : ({
             base: command === 'build' ? `/${buildDirectory}/` : '',
             publicDir: false,
             build: {

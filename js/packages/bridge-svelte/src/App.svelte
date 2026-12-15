@@ -3,12 +3,15 @@
     import { router, type Page, type ProgressOptions } from '@golara/bridge';
     import { untrack, type Component } from 'svelte';
     import { setPage } from './page.js';
+    import { setHeadCollector } from './head.js';
 
     interface Props {
         initialPage: Page;
         initialComponent: Component<any>;
         resolveComponent: (name: string) => Promise<Component<any>>;
         progress?: ProgressOptions | false;
+        /** @internal On the server: receives the title of the page's Head. */
+        collectHead?: (title: string) => void;
     }
 
     const props: Props = $props();
@@ -17,8 +20,10 @@
 
     let current = $state.raw({ component: start.initialComponent, page: start.initialPage, key: 0 });
     setPage(start.initialPage);
+    setHeadCollector(start.collectHead);
 
-    router.init({
+    // On the server there is a page to render, and no router.
+    if (typeof window !== 'undefined') router.init({
         initialPage: start.initialPage,
         resolveComponent: start.resolveComponent,
         progress: start.progress,

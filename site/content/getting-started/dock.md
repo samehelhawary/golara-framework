@@ -75,6 +75,7 @@ The tests use `.env.testing` (SQLite in memory) as they do outside Docker, so `g
 | `mailpit` | Mailpit | `axllent/mailpit:v1` | `MAIL_MAILER=smtp`, `MAIL_HOST=mailpit`, `MAIL_PORT=1025` | `FORWARD_MAILPIT_PORT` (1025), `FORWARD_MAILPIT_DASHBOARD_PORT` (8025) |
 | `s3` | RustFS, S3-compatible storage | `rustfs/rustfs:1.0.7` | `AWS_ACCESS_KEY_ID=golara`, `AWS_SECRET_ACCESS_KEY=password`, `AWS_BUCKET=local`, `AWS_ENDPOINT=http://s3:9000`, `AWS_USE_PATH_STYLE_ENDPOINT=true` | `FORWARD_S3_PORT` (9000), `FORWARD_S3_CONSOLE_PORT` (9001) |
 | `jaeger` | Jaeger, to view traces | `jaegertracing/jaeger:2.23.0` | `OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318` | `FORWARD_JAEGER_PORT` (16686), `FORWARD_JAEGER_OTLP_PORT` (4318) |
+| `ssr` | The [Bridge server-side rendering](../basics/bridge.md#server-side-rendering) server | `node:24-bookworm-slim` | `BRIDGE_SSR_ENABLED=true`, `BRIDGE_SSR_URL=http://ssr:13714` | None |
 | `meilisearch` | Meilisearch | `getmeili/meilisearch:v1` | `MEILISEARCH_HOST=http://meilisearch:7700`, `MEILISEARCH_KEY=masterKey` | `FORWARD_MEILISEARCH_PORT` (7700) |
 
 An application has one database service. `DB_DATABASE` is the application's directory name in snake case. The database containers create the database and the user from the `.env` values the first time they start, so change those values before the first `up`, or remove the data volume with `down -v` afterwards.
@@ -82,6 +83,7 @@ An application has one database service. `DB_DATABASE` is the application's dire
 - **Mailpit** catches every mail the application sends; read them at <http://localhost:8025>.
 - **Jaeger** receives the traces of an application that uses [contrib/otel](../deeper/tracing.md); see them at <http://localhost:16686>. `otel` is accepted as another name for this service.
 - **S3**: the `s3` disk needs the [contrib/aws/s3](../deeper/filesystem.md) module in the application. `FILESYSTEM_DISK` is left as it is, so choose the disk yourself. The service creates the `AWS_BUCKET` bucket (`local`) when it starts; browse it in the console at <http://localhost:9001/rustfs/console/> (user `golara`, password `password`). `minio` is accepted as another name for this service: MinIO's images are no longer published for anonymous use.
+- **SSR** runs `bootstrap/ssr/ssr.js`, which `npm run build` writes in a React, Vue or Svelte application: run `golara dock npm run build` first, and `golara dock restart ssr` after each build. The application does not wait for it, and renders pages in the browser while it is down. `bridge-ssr` is accepted as another name for this service.
 - **Meilisearch**: Golara has no search package. The service runs the server and sets `MEILISEARCH_HOST` and `MEILISEARCH_KEY` for the Meilisearch Go client.
 
 ## Adding a service later

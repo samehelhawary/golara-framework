@@ -49,6 +49,7 @@ var goldenCases = map[string][]string{
 	"default":      DefaultServices,
 	"mysql":        {"mysql"},
 	"mariadb_rest": {"meilisearch", "s3", "mariadb", "redis", "mailpit"},
+	"ssr":          {"pgsql", "ssr"},
 }
 
 func TestInstallGolden(t *testing.T) {
@@ -89,6 +90,25 @@ func TestEveryServiceHasATemplate(t *testing.T) {
 			t.Errorf("%s: block does not mount %s", s.Name, s.Volume)
 		}
 	}
+}
+
+func TestOptionalServicesAreNotWaitedFor(t *testing.T) {
+	text, err := compose("shop", "v1.5.0", []Service{mustLookup(t, "pgsql"), mustLookup(t, "bridge-ssr")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(text, "      pgsql:\n        condition: service_healthy") || strings.Contains(text, "      ssr:\n") {
+		t.Errorf("app must wait for pgsql only:\n%s", text)
+	}
+}
+
+func mustLookup(t *testing.T, name string) Service {
+	t.Helper()
+	s, ok := lookup(name)
+	if !ok {
+		t.Fatalf("no service %s", name)
+	}
+	return s
 }
 
 func TestInstallVersion(t *testing.T) {
@@ -187,7 +207,7 @@ func TestSetEnv(t *testing.T) {
 }
 
 func TestDatabaseName(t *testing.T) {
-	for in, want := range map[string]string{"My Shop": "my_shop", "blog": "blog", "2fa-app": "app_2fa_app", "---": "golara", "café": "caf"} {
+	for in, want := range map[string]string{"My Shop": "my_shop", "blog": "blog", "2fa-app": "app_2fa_app", "---": "golara", "cafأ©": "caf"} {
 		if got := databaseName(in); got != want {
 			t.Errorf("databaseName(%q) = %q, want %q", in, got, want)
 		}

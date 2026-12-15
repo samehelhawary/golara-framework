@@ -31,6 +31,11 @@
 // only, and the others are not computed. [Optional] props are sent only
 // when asked for, and [Always] props even when not.
 //
+// With [Config].SSR, first visits are rendered on a Node server (the
+// createServer of the npm packages): the root view prints the HTML it
+// returns, and the client hydrates it. When the server fails, the client
+// renders the page.
+//
 // The protocol is described in the documentation, under Bridge; it is
 // what the clients implement.
 package bridge

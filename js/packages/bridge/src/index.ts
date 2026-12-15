@@ -1,6 +1,7 @@
 export { router, Router, shouldIntercept, errorsOf, showResponse, type RouterEvent, type RouterInit } from './router.js';
 export { hasFiles, toFormData, mergeQuery } from './data.js';
 export { ProgressBar, type ProgressOptions } from './progress.js';
+export { escapeHtml, titleHead, type RenderResult } from './head.js';
 export type {
     ActiveVisit,
     Errors,

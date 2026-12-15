@@ -1,6 +1,6 @@
 {
     "name": "@golara/bridge",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "Golara Bridge: single-page applications on Golara's server-side routes and controllers. The protocol client.",
     "license": "MIT",
     "type": "module",
@@ -11,6 +11,10 @@
         ".": {
             "types": "./dist/index.d.ts",
             "import": "./dist/index.js"
+        },
+        "./server": {
+            "types": "./dist/server.d.ts",
+            "import": "./dist/server.js"
         }
     },
     "files": [

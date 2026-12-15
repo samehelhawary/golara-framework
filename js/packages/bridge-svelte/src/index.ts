@@ -1,4 +1,4 @@
-export { createBridgeApp, type AppProps, type CreateAppOptions } from './create-app.js';
+export { createBridgeApp, type AppProps, type CreateAppOptions, type ServerAppOptions } from './create-app.js';
 export { default as App } from './App.svelte';
 export { default as Link } from './Link.svelte';
 export { default as Head } from './Head.svelte';

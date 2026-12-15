@@ -81,6 +81,8 @@ type Config struct {
 	Version func(c *http.Ctx) string
 	// Share returns props every page gets; a page's own props win.
 	Share func(c *http.Ctx) (Props, error)
+	// SSR renders first visits on the server; off unless its URL is set.
+	SSR SSR
 }
 
 // Bridge renders pages with a Config. The package functions use the
@@ -94,6 +96,9 @@ func New(cfg Config) *Bridge {
 	}
 	return &Bridge{cfg: cfg}
 }
+
+// Config returns the Bridge's configuration, to build a variant of it.
+func (b *Bridge) Config() Config { return b.cfg }
 
 var def atomic.Pointer[Bridge]
 
@@ -144,7 +149,10 @@ func Share(c *http.Ctx, props Props) {
 func IsBridge(c *http.Ctx) bool { return c.Header(HeaderBridge) == "true" }
 
 // Render sends the page: as JSON to a Bridge visit, otherwise as the
-// root view.
+// root view, with the props "page" (the page as JSON) and, when the page
+// was rendered on the server (Config.SSR), "ssrHead" and "ssrBody": the
+// HTML for the document's head and for the element the client mounts
+// on.
 func (b *Bridge) Render(c *http.Ctx, component string, props Props) error {
 	page, err := b.Page(c, component, props)
 	if err != nil {
@@ -159,7 +167,11 @@ func (b *Bridge) Render(c *http.Ctx, component string, props Props) error {
 	if err != nil {
 		return err
 	}
-	return c.View(stdhttp.StatusOK, b.cfg.RootView, map[string]any{"page": string(data)})
+	view := map[string]any{"page": string(data)}
+	if head, body, ok := b.ssrData(c, data); ok {
+		view["ssrHead"], view["ssrBody"] = head, body
+	}
+	return c.View(stdhttp.StatusOK, b.cfg.RootView, view)
 }
 
 // Page builds the page object of a response: the shared props, the

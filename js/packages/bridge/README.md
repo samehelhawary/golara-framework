@@ -16,4 +16,7 @@ router.post('/posts', { title: 'Hello' });
 router.reload({ only: ['notifications'] });
 ```
 
+`@golara/bridge/server` holds `createServer`, the Node server that renders pages for
+[server-side rendering](https://github.com/samehelhawary/golara-framework/blob/main/site/content/basics/bridge.md#server-side-rendering).
+
 The [documentation](https://github.com/samehelhawary/golara-framework/blob/main/site/content/basics/bridge.md) describes the client and the protocol.

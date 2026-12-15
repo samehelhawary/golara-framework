@@ -6,7 +6,7 @@ import golara from './vite.golara.js';
 
 export default defineConfig({
     plugins: [
-        golara({ input: ['resources/css/app.css', 'resources/js/app.js'] }),
+        golara({ input: ['resources/css/app.css', 'resources/js/app.js'], ssr: 'resources/js/ssr.js' }),
         svelte(),
         tailwindcss(),
     ],

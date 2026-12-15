@@ -1,6 +1,6 @@
 import { createBridgeApp, resolvePageComponent } from '@golara/bridge-svelte';
 
-const appName = document.title || 'Golara';
+const appName = import.meta.env.VITE_APP_NAME || 'Golara';
 
 createBridgeApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),

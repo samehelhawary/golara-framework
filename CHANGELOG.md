@@ -4,6 +4,35 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Added
+
+- Server-side rendering of Bridge pages. With `BRIDGE_SSR_ENABLED=true`,
+  the first visit of a page posts it to a Node server, and the root view
+  prints the HTML and title it renders (the props `ssrHead` and
+  `ssrBody`), which the browser hydrates. A server that is down, slow or
+  failing leaves the page to the browser, and the error is reported.
+  `bridge.Config.SSR`, `bridge.SSR`, `bridge.WithoutSSR`,
+  `(*bridge.Bridge).Config`; `BRIDGE_SSR_URL` and `BRIDGE_SSR_BUNDLE`.
+  The commands `bridge:start-ssr` and `bridge:stop-ssr`, and the `ssr`
+  service of `golara dock`.
+- The React, Vue and Svelte starter kits build the server's bundle
+  (`npm run build` runs `vite build --ssr` too, into `bootstrap/ssr`),
+  hydrate a server-rendered page, and read the application name of the
+  titles from `VITE_APP_NAME`. Their `.env` gets `VITE_APP_NAME` and
+  `BRIDGE_SSR_ENABLED=false`. The Vue kit's `Modal` teleports its dialog
+  once mounted, so a rendered page hydrates without a mismatch. The kits
+  need the 0.2.0 versions of the `@golara/bridge` packages.
+- `@golara/bridge` 0.2.0: `createServer` in `@golara/bridge/server`, and
+  `titleHead`, `escapeHtml`. `@golara/bridge-react`, `-vue` and `-svelte`
+  0.2.0: `createBridgeApp` renders a page on the server when given the
+  page and a render function, and `Head` gives the server the title;
+  their `/server` entry points export `createServer`. Svelte's
+  `createBridgeApp` hydrates a server-rendered page. Vue's `usePage` and
+  `$page` belong to their application, so concurrent server renders keep
+  their pages apart.
+
 ## v1.5.0 (2026-12-15)
 
 ### Added

@@ -55,7 +55,8 @@ func present(text string) []Service {
 }
 
 // addService adds s to the compose text: its block at the end of
-// services:, its volume under volumes: and a depends_on entry in app.
+// services:, its volume under volumes: and, unless it is optional, a
+// depends_on entry in app.
 func addService(text string, s Service) (string, error) {
 	lines := strings.Split(text, "\n")
 	sStart, sEnd := section(lines, "services:")
@@ -80,6 +81,9 @@ func addService(text string, s Service) (string, error) {
 		at--
 	}
 	lines = insert(lines, at, append([]string{""}, blk...)...)
+	if s.Optional {
+		return strings.Join(lines, "\n"), nil
+	}
 
 	dep := []string{"      " + s.Name + ":", "        condition: service_healthy"}
 	dStart, dEnd := child(lines, aStart+1, aEnd, "    depends_on:", 4)

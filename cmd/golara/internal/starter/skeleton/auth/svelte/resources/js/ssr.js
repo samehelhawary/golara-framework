@@ -1,0 +1,17 @@
+// The server-side rendering bundle: "npm run build" writes it to
+// bootstrap/ssr, and "golara bridge:start-ssr" runs it. It renders the
+// first visit of a page, which the browser then hydrates.
+import { render } from 'svelte/server';
+import { createBridgeApp, resolvePageComponent } from '@golara/bridge-svelte';
+import { createServer } from '@golara/bridge-svelte/server';
+
+const appName = import.meta.env.VITE_APP_NAME || 'Golara';
+
+createServer((page) =>
+    createBridgeApp({
+        page,
+        render,
+        title: (title) => (title ? `${title} - ${appName}` : appName),
+        resolve: (name) => resolvePageComponent(`./Pages/${name}.svelte`, import.meta.glob('./Pages/**/*.svelte', { eager: true })),
+    }),
+);

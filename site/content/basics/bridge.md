@@ -121,6 +121,7 @@ func boot() {
 | `RootView` | `app` | The Katana view of the first visit, rendered with the prop `page` |
 | `Version` | The hash of the Vite build manifest; empty while the Vite dev server runs | The asset version a client must have |
 | `Share` | None | Props for every page |
+| `SSR` | Off, unless `BRIDGE_SSR_ENABLED` is true | Renders first visits on a server; see [Server-side rendering](#server-side-rendering) |
 
 Call `bridge.SetDefault` in a service provider's `Boot`. The package functions `Render` and `Middleware` use the default Bridge.
 
@@ -267,6 +268,98 @@ A response that is not a page, such as the error page of an exception in develop
 ### The document title
 
 `Head` sets the document title through the `title` option of `createBridgeApp`: `<Head title="Posts" />` gives "Posts - Blog".
+
+## Server-side rendering
+
+Without server-side rendering, the first visit gets an empty element, and the page appears once its JavaScript has loaded and run. With it, a Node server renders the page's components, the root view prints their HTML, and the client hydrates it instead of rendering it again. The page shows before the scripts load, and search engines and link previews see its content. Later visits are rendered by the client, as always.
+
+The starter kits are ready for it. `npm run build` builds the browser assets and also `bootstrap/ssr/ssr.js`, the server's bundle. To use it:
+
+```sh
+npm run build
+golara bridge:start-ssr   # or go run ./cmd/app bridge:start-ssr
+```
+
+and in `.env`:
+
+```sh
+BRIDGE_SSR_ENABLED=true
+```
+
+`bridge:start-ssr` runs the bundle with Node (`--runtime` for another runtime) until Ctrl+C, and `bridge:stop-ssr` stops it. Restart it after each build. In production, run it next to the application under a process manager, such as a systemd unit or a container. With [`golara dock`](../getting-started/dock.md), `golara dock:add ssr` runs it in a container.
+
+When the server is down, slow or fails to render a page, the application does not fail: the page goes out without the rendered HTML, the client renders it, and the error is reported to the exception handler.
+
+| `.env` | Default | Does |
+|---|---|---|
+| `BRIDGE_SSR_ENABLED` | `false` | Sends first visits to the server |
+| `BRIDGE_SSR_URL` | `http://127.0.0.1:13714` | The server's address; its port is the one `bridge:start-ssr` listens on |
+| `BRIDGE_SSR_BUNDLE` | `bootstrap/ssr/ssr.js` | The bundle `bridge:start-ssr` runs |
+
+A `Bridge` built with `bridge.New` sets `Config.SSR` itself. Timeout is 3 seconds when left at zero:
+
+```go
+func bootSSR() {
+	bridge.SetDefault(bridge.New(bridge.Config{
+		SSR: bridge.SSR{URL: bridge.DefaultSSRURL, Timeout: 2 * time.Second},
+	}))
+}
+```
+
+A page that cannot render on the server, such as one that reads `window` while rendering, calls `bridge.WithoutSSR(c)` before `bridge.Render`: the client renders it.
+
+### The root view of a rendered page
+
+The root view gets two more props when the page was rendered: `ssrHead`, the elements for the head (the page's `<title>`), and `ssrBody`, the HTML for the element the client mounts on:
+
+```html
+@props(page string, ssrHead string = "", ssrBody string = "")
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+@if(ssrHead != "")
+{!! ssrHead !!}
+@else
+<title>{{ config("app.name") }}</title>
+@endif
+@vite(["resources/js/app.jsx"])
+</head>
+<body>
+<div id="app" data-page="{{ page }}">{!! ssrBody !!}</div>
+</body>
+</html>
+```
+
+### The bundle
+
+`resources/js/ssr.jsx` (or `ssr.js`) starts the server with `createServer`, and renders each page with `createBridgeApp`, given the page and the framework's render function:
+
+```jsx
+import { renderToString } from 'react-dom/server';
+import { createBridgeApp, resolvePageComponent } from '@golara/bridge-react';
+import { createServer } from '@golara/bridge-react/server';
+
+createServer((page) =>
+    createBridgeApp({
+        page,
+        render: renderToString,
+        title: (title) => `${title} - Blog`,
+        resolve: (name) => resolvePageComponent(`./Pages/${name}.jsx`, import.meta.glob('./Pages/**/*.jsx', { eager: true })),
+        setup: ({ App, props }) => <App {...props} />,
+    }),
+);
+```
+
+With Vue, `render` is `renderToString` from `vue/server-renderer` and `setup` returns `createSSRApp({ render: () => h(App, props) }).use(plugin)`. With Svelte, `render` is `render` from `svelte/server`, and there is no `setup`. `vite.config.js` names the bundle's entry point in the `ssr` option of the Golara plugin, and `vite build --ssr` builds it.
+
+In the browser, `app.jsx` hydrates the page when the server rendered it: `el.hasChildNodes() ? hydrateRoot(el, <App {...props} />) : createRoot(el).render(<App {...props} />)`. Vue uses `createSSRApp` instead of `createApp` in the same case, and Svelte's `createBridgeApp` hydrates on its own.
+
+Components render on the server as in the browser, without `window` or `document`. Keep code that uses them in effects (`useEffect`, `onMounted`, `$effect`), which run only in the browser. Elements a Vue component teleports to `<body>` are not part of the rendered HTML, so render the `Teleport` once the component is mounted, as the starter kits' `Modal` does.
+
+### The SSR server's protocol
+
+The application posts the page object to `POST /render` and gets back `{"head": [...], "body": "..."}`, or an error status. `GET /health` answers `{"status": "OK"}`, and `GET /shutdown` stops the server. A server for another framework needs nothing else.
 
 ## Testing
 

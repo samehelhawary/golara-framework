@@ -32,6 +32,9 @@ type Service struct {
 	Env func(db string) [][2]string
 	// Note is printed after the service is installed.
 	Note string
+	// Optional marks a service the application works without: app does
+	// not wait for it.
+	Optional bool
 }
 
 func dbEnv(conn, port string) func(string) [][2]string {
@@ -66,13 +69,17 @@ var Services = []Service{
 	{Name: "jaeger", Env: func(string) [][2]string {
 		return [][2]string{{"OTEL_EXPORTER_OTLP_ENDPOINT", "http://jaeger:4318"}}
 	}, Note: "jaeger: with the contrib/otel module, see the application's traces at http://localhost:16686"},
+	{Name: "ssr", Optional: true, Env: func(string) [][2]string {
+		return [][2]string{{"BRIDGE_SSR_ENABLED", "true"}, {"BRIDGE_SSR_URL", "http://ssr:13714"}}
+	}, Note: "ssr: renders the Bridge pages on the server from bootstrap/ssr/ssr.js; run \"golara dock npm run build\", " +
+		"then \"golara dock restart ssr\" after each build"},
 	{Name: "meilisearch", Volume: "dock-meilisearch", Env: func(string) [][2]string {
 		return [][2]string{{"MEILISEARCH_HOST", "http://meilisearch:7700"}, {"MEILISEARCH_KEY", "masterKey"}}
 	}, Note: "meilisearch: Golara has no search package; use the Meilisearch Go client with MEILISEARCH_HOST and MEILISEARCH_KEY"},
 }
 
 // aliases are other names --with accepts.
-var aliases = map[string]string{"postgres": "pgsql", "postgresql": "pgsql", "minio": "s3", "mail": "mailpit", "otel": "jaeger"}
+var aliases = map[string]string{"postgres": "pgsql", "postgresql": "pgsql", "minio": "s3", "mail": "mailpit", "otel": "jaeger", "bridge-ssr": "ssr"}
 
 // DefaultServices are installed when none are named.
 var DefaultServices = []string{"pgsql", "redis", "mailpit"}

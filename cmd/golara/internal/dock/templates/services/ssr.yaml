@@ -1,0 +1,13 @@
+  ssr:
+    image: node:24-bookworm-slim
+    working_dir: /app
+    command: ["node", "bootstrap/ssr/ssr.js"]
+    environment:
+      BRIDGE_SSR_HOST: 0.0.0.0
+    volumes:
+      - .:/app
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:13714/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

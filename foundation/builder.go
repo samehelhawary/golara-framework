@@ -335,6 +335,7 @@ func (b *Builder) loadConfiguration(_ context.Context, a *App) error {
 		"cache":    defaultCacheConfig(e, a.StoragePath()),
 		"hashing":  defaultHashingConfig(e),
 		"features": defaultFeaturesConfig(e),
+		"bridge":   defaultBridgeConfig(e),
 
 		"filesystems": defaultFilesystemsConfig(e, a),
 		"images":      defaultImagesConfig(e),
@@ -491,6 +492,9 @@ func (b *Builder) registerProviders(ctx context.Context, a *App) error {
 }
 
 func (b *Builder) loadRoutes(_ context.Context, a *App) error {
+	// After the providers booted: a Bridge set in a Boot gets the
+	// configured server-side rendering too.
+	a.configureBridgeSSR()
 	if err := b.installMiddleware(a); err != nil {
 		return fmt.Errorf("foundation: middleware: %w", err)
 	}

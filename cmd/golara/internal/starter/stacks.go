@@ -106,6 +106,15 @@ func renderStack(s Stack, d data) (map[string][]byte, error) {
 // nodeIgnores are the .gitignore lines of a stack with frontend assets.
 var nodeIgnores = []string{"/node_modules", "/public/build", "/public/hot"}
 
+// bridgeIgnores are the .gitignore lines of a Golara Bridge stack: the
+// server-side rendering bundle npm run build writes.
+var bridgeIgnores = []string{"/bootstrap/ssr"}
+
+// bridgeEnv are the .env lines of a Golara Bridge stack: the
+// application name the pages' titles end with, and server-side
+// rendering, off until the server runs ("golara bridge:start-ssr").
+var bridgeEnv = []string{`VITE_APP_NAME="${APP_NAME}"`, "BRIDGE_SSR_ENABLED=false"}
+
 // addLines appends the lines that text does not have yet.
 func addLines(text []byte, lines []string) []byte {
 	have := map[string]bool{}
