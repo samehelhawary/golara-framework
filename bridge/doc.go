@@ -4,7 +4,7 @@
 // its props, instead of a view:
 //
 //	func (PostController) Index(c *http.Ctx) error {
-//		posts, err := strata.Query[*models.Post](c).Latest().Get()
+//		posts, err := strata.Query[*models.Post](c).Latest().Get(c)
 //		if err != nil {
 //			return err
 //		}
