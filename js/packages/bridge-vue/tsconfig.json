@@ -2,7 +2,10 @@
     "extends": "../../tsconfig.base.json",
     "compilerOptions": {
         "types": [],
-        "paths": { "@golara/bridge": ["../bridge/src/index.ts"] }
+        "paths": {
+            "@golara/bridge": ["../bridge/src/index.ts"],
+            "@golara/bridge/server": ["../bridge/src/server.ts"]
+        }
     },
     "include": ["src", "test"]
 }
