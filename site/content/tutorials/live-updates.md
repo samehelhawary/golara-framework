@@ -413,6 +413,9 @@ func (OrderController) Events(c *http.Ctx) error {
 	updates, unsubscribe := hub.Subscribe(order.ID)
 	defer unsubscribe()
 	if err := strata.Refresh(c, order); err != nil {
+		if c.Err() != nil {
+			return nil // the browser went away before the first event
+		}
 		return err
 	}
 
@@ -1000,9 +1003,9 @@ func TestADisconnectedBrowserIsUnsubscribed(t *testing.T) {
 		cancel()
 	}()
 
-	app.ActingAs(owner).Get(fmt.Sprintf("/orders/%d/events", order.ID)).
-		AssertOk().
-		AssertStreamedContent(status(order.ID, "placed"))
+	// The cancel may land before or after the first event is sent, so
+	// the body is not checked: either way the subscriber must be gone.
+	app.ActingAs(owner).Get(fmt.Sprintf("/orders/%d/events", order.ID)).AssertOk()
 
 	if n := hub.Subscribers(order.ID); n != 0 {
 		t.Errorf("%d subscribers left after the browser went away", n)
