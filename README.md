@@ -32,6 +32,9 @@ Golara is a batteries-included web framework for Go. It offers an expressive, co
   - auth with gates and policies
   - hashing and encryption that are compatible with PHP in both directions
   - translation and JSON Schema
+- **Starter kits and Bridge:**
+  - `golara new --auth` and `golara auth:install` write registration, login, password reset, email verification and a profile page into your application, with Katana, React, Vue or Svelte pages, or as a JSON API with tokens
+  - Golara Bridge builds single-page applications with React, Vue or Svelte on server-side routes and controllers, with the `@golara/bridge` npm clients
 - **Testing:** the `testing` package (`gtest`), which boots a separate app for each test, sends HTTP requests in-process, and provides fluent response and JSON assertions and per-app time travel; plus fakes for events, mail, notifications, the HTTP client, processes, storage and sleep
 - **The `golara` CLI:** code generation (`gen models|views|events|policies|rules|schemas`), `serve --watch`, a Docker development environment (`golara dock`), the Katana converter, and app commands such as `migrate`, `queue:work`, `schedule:run`, `route:list`, `about` and `key:generate`
 
@@ -45,7 +48,7 @@ These are its design principles:
 
 ```sh
 go install github.com/samehelhawary/golara-framework/cmd/golara@latest
-golara new blog        # --auth[=katana|react|vue|svelte|api|plain] adds login and registration (golara auth:install later), --api an API-only app
+golara new blog        # --auth adds login and registration (see Starter kits below), --api an API-only app
 cd blog
 go run ./cmd/app migrate
 golara serve --watch
@@ -61,6 +64,25 @@ golara dock app migrate    # console commands, tests (golara dock test) and data
 ```
 
 See [Docker development environment](site/content/getting-started/dock.md).
+
+### Starter kits
+
+A starter kit gives the application registration, login, password reset, email verification, password confirmation and a profile page. It writes them as code you own: controllers, routes, pages and feature tests. Choose a stack when you create the application, or add one later:
+
+```sh
+golara new blog --auth            # asks which stack, then whether to keep dark mode
+golara new blog --auth=react --dark
+golara auth:install vue           # in an existing application
+```
+
+| Stack | Gives | Needs Node |
+|---|---|---|
+| `katana` (default) | Katana views and components with Tailwind CSS and Alpine.js, built with Vite | yes |
+| `react`, `vue`, `svelte` | A single-page application on [Golara Bridge](site/content/basics/bridge.md): the controllers render React, Vue or Svelte pages styled with Tailwind CSS | yes |
+| `api` | An API-only application: JSON endpoints with API tokens, for a separate frontend or a mobile app | no |
+| `plain` | Katana views with a small plain stylesheet; nothing to build | no |
+
+See [Starter kits](site/content/security/starter-kits.md).
 
 The documentation, including a tutorial and a guide for developers coming from the source framework, is in [`site/content`](site/content) and is published at https://samehelhawary.github.io/golara-framework/.
 
