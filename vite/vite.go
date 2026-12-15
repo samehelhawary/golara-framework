@@ -149,8 +149,13 @@ func New(cfg Config) *Vite {
 // assets are not built. Fake installs one as the default.
 func NewFake() *Vite { return &Vite{cfg: New(Config{}).cfg, fake: true} }
 
+// IsFake reports whether v is a fake (NewFake).
+func (v *Vite) IsFake() bool { return v.fake }
+
 // Fake makes a NewFake Vite the default until the test ends and returns
-// it. It is process-wide: not for parallel tests.
+// it. An application booted while it is the default keeps it, so Fake
+// works before and after the test boots the application. It is
+// process-wide: not for parallel tests.
 func Fake(t support.TB) *Vite {
 	t.Helper()
 	f := NewFake()

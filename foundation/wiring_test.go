@@ -77,6 +77,21 @@ func TestViteIsWired(t *testing.T) {
 	}
 }
 
+// A fake installed before the application boots stays the default, and
+// is the application's Vite.
+func TestViteFakeBeforeBoot(t *testing.T) {
+	prev := vite.Default()
+	t.Cleanup(func() { vite.SetDefault(prev) })
+	fake := vite.Fake(t)
+	app := mustCreate(t, Configure(UseBasePath(t.TempDir())).WithEnvLookup(noEnv))
+	if app.Vite() != fake || vite.Default() != fake {
+		t.Fatal("booting the application replaced the fake")
+	}
+	if !fake.IsFake() || vite.New(vite.Config{}).IsFake() {
+		t.Error("IsFake")
+	}
+}
+
 // With ShouldRenderJSONWhen, a request that fails authentication gets a
 // JSON 401 even without an Accept header, not a redirect to a login route.
 func TestUnauthenticatedHonoursShouldRenderJSONWhen(t *testing.T) {

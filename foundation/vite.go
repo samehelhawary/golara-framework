@@ -16,13 +16,19 @@ import (
 func (a *App) Vite() *vite.Vite { return a.vite }
 
 // registerVite builds the application's Vite and makes it the package
-// default. The manifest is read on first use.
+// default. The manifest is read on first use. When a test installed a
+// fake (vite.Fake) before booting the application, the application keeps
+// the fake as its Vite.
 func (a *App) registerVite() {
-	a.vite = vite.New(vite.Config{
-		PublicPath: a.PublicPath(),
-		AssetURL:   config.Get(a.config, "app.asset_url", ""),
-		NoHotFile:  a.envName == "production",
-	})
-	vite.SetDefault(a.vite)
+	if cur := vite.Default(); cur.IsFake() {
+		a.vite = cur
+	} else {
+		a.vite = vite.New(vite.Config{
+			PublicPath: a.PublicPath(),
+			AssetURL:   config.Get(a.config, "app.asset_url", ""),
+			NoHotFile:  a.envName == "production",
+		})
+		vite.SetDefault(a.vite)
+	}
 	container.Instance(a.container, a.vite)
 }

@@ -188,7 +188,7 @@ A string or number value is written as `key="value"`, `true` as the bare key, an
 
 ## Testing
 
-A test that renders a page fails when the assets are not built, because there is no manifest. `vite.Fake(t)` installs a `Vite` that prints nothing and resolves every asset to an empty string, until the test ends:
+A test that renders a page fails when the assets are not built, because there is no manifest. `vite.Fake(t)` installs a `Vite` that prints nothing and resolves every asset to an empty string, until the test ends. Call it before or after booting the application with `gtest.NewApp`: an application booted while a fake is installed keeps the fake as its `Vite`.
 
 ```go
 func TestHomePage(t *testing.T) {

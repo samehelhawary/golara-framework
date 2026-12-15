@@ -21,6 +21,14 @@ change the API.
   (`golara docs --search "route model binding"`). In an application it
   reads the docs of the framework version `go.mod` requires, from the
   module cache.
+- `(*vite.Vite).IsFake`.
+
+### Fixed
+
+- `vite.Fake(t)` called before the application boots (`gtest.NewApp`)
+  did nothing: booting installed the application's own Vite over the
+  fake, so pages answered 500 "Vite manifest not found". An application
+  booted while a fake is installed now keeps the fake as its Vite.
 
 ## v1.4.0 (2026-12-15)
 
