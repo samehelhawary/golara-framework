@@ -13,14 +13,26 @@
             "import": "./dist/index.js"
         }
     },
-    "files": ["dist", "src", "README.md"],
+    "files": [
+        "dist",
+        "src",
+        "README.md"
+    ],
     "repository": {
         "type": "git",
         "url": "git+https://github.com/samehelhawary/golara-framework.git",
         "directory": "js/packages/bridge-vue"
     },
     "homepage": "https://github.com/samehelhawary/golara-framework/blob/main/site/content/basics/bridge.md",
-    "keywords": ["golara", "bridge", "vue", "spa"],
+    "keywords": [
+        "golara",
+        "bridge",
+        "vue",
+        "spa"
+    ],
+    "publishConfig": {
+        "access": "public"
+    },
     "scripts": {
         "build": "tsc -p tsconfig.build.json",
         "typecheck": "tsc -p tsconfig.json --noEmit",
