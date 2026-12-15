@@ -1,0 +1,39 @@
+// Package providers holds the application's service providers.
+package providers
+
+import (
+	"context"
+	"net/url"
+
+	"github.com/samehelhawary/golara-framework/auth/notifications"
+	"github.com/samehelhawary/golara-framework/foundation"
+
+	"[[ .Module ]]/app/http/controllers/auth"
+	"[[ .Module ]]/app/models"
+)
+
+// AppServiceProvider registers and boots the application's services.
+type AppServiceProvider struct{}
+
+// Register registers services.
+func (AppServiceProvider) Register(ctx context.Context, app *foundation.App) error {
+	// The "users" provider of config/auth signs in models.User.
+	foundation.AuthModel[*models.User](app, "User")
+	return nil
+}
+
+// Boot bootstraps services.
+func (AppServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
+	// The password reset mail links to the frontend's reset page, which
+	// posts the token, the address and the new password to
+	// /api/reset-password.
+	notifications.ResetCreateURLUsing(func(ctx context.Context, notifiable any, token string) (string, error) {
+		u, _ := notifiable.(*models.User)
+		email := ""
+		if u != nil {
+			email = u.Email
+		}
+		return auth.FrontendURL(app) + "/password-reset/" + url.PathEscape(token) + "?email=" + url.QueryEscape(email), nil
+	})
+	return nil
+}

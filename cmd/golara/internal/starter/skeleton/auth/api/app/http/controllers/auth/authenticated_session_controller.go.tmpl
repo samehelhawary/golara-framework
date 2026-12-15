@@ -1,0 +1,46 @@
+package auth
+
+import (
+	"github.com/samehelhawary/golara-framework/contrib/apitokens"
+	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/validation"
+
+	"[[ .Module ]]/app/http/requests"
+)
+
+// AuthenticatedSessionController issues and revokes API tokens.
+type AuthenticatedSessionController struct{}
+
+// Store handles an incoming authentication request: it answers with a
+// new API token and the user.
+func (AuthenticatedSessionController) Store(c *http.Ctx) error {
+	req, err := validation.Validated[requests.LoginRequest](c)
+	if err != nil {
+		return err
+	}
+	u, err := req.Authenticate(c)
+	if err != nil {
+		return err
+	}
+	return issueToken(c, 200, u)
+}
+
+// Destroy revokes the token that authenticated the request.
+func (AuthenticatedSessionController) Destroy(c *http.Ctx) error {
+	if _, err := apitokens.RevokeCurrentToken(c); err != nil {
+		return err
+	}
+	return c.NoContent(204)
+}
+
+// CurrentUserController shows the signed-in user.
+type CurrentUserController struct{}
+
+// Show answers with the user the request's token belongs to.
+func (CurrentUserController) Show(c *http.Ctx) error {
+	u, err := user(c)
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, u)
+}

@@ -10,7 +10,9 @@ go get github.com/samehelhawary/golara-framework/contrib/apitokens
 
 ## Setup
 
-Add the provider and the commands to the application, and the `personal_access_tokens` table to its migrations:
+`golara new shop --auth=api` makes an API-only application with all of this set up, and with registration, login, logout, password reset and email verification endpoints that issue tokens: see [Starter kits](starter-kits.md#the-api-stack). `golara auth:install` adds the same to an existing API-only application.
+
+Otherwise, add the provider and the commands to the application, and the `personal_access_tokens` table to its migrations:
 
 ```go ignore
 import "github.com/samehelhawary/golara-framework/contrib/apitokens"

@@ -139,7 +139,7 @@ Register the handler in the `guest` group, so that a logged-in user is redirecte
 
 ## Starter
 
-`golara new <app> --auth` generates a working authentication flow as application code: controllers, routes, Katana views and feature tests that you own and can change. It needs the web stack, so it cannot be combined with `--api`. The views come in stacks, Tailwind (`katana`, the default) or plain CSS (`plain`): see [Starter kits](starter-kits.md).
+`golara new <app> --auth` generates a working authentication flow as application code: controllers, routes, Katana views and feature tests that you own and can change. It needs the web stack, so it cannot be combined with `--api`. The views come in stacks, Tailwind (`katana`, the default) or plain CSS (`plain`); the `api` stack gives an API-only application the same flows as JSON endpoints with API tokens: see [Starter kits](starter-kits.md).
 
 | Feature | Routes (names) | Controller in `app/http/controllers/auth` |
 |---|---|---|

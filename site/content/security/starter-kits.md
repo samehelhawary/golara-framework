@@ -1,10 +1,11 @@
 # Starter kits
 
-A starter kit gives a new or existing application registration, login, password reset, email verification, password confirmation and a profile page. It writes them as application code in your module: controllers, routes, views and feature tests you own and change. The server side is the same in every stack, described in [Authentication](authentication.md#starter); the stack decides how the pages look and are built.
+A starter kit gives a new or existing application registration, login, password reset, email verification, password confirmation and a profile page. It writes them as application code in your module: controllers, routes, views and feature tests you own and change. The server side of the stacks with pages is the same, described in [Authentication](authentication.md#starter); the stack decides how the pages look and are built. The `api` stack has no pages: it answers with JSON and API tokens.
 
-| Stack | Views | Needs Node |
+| Stack | Gives | Needs Node |
 |---|---|---|
 | `katana` (default) | Katana views and components styled with Tailwind CSS, with Alpine.js for the dropdown, the mobile menu and the delete-account dialog; built with Vite | yes |
+| `api` | An API-only application: JSON endpoints that issue [API tokens](api-tokens.md), for a single-page application or a mobile app | no |
 | `plain` | Katana views with a small plain stylesheet; nothing to build | no |
 
 ## Installing
@@ -15,6 +16,7 @@ In a new application:
 golara new blog --auth            # asks which stack, then whether to keep dark mode
 golara new blog --auth=katana --dark
 golara new blog --auth=plain
+golara new shop --auth=api        # an API-only application; also: --api --auth
 ```
 
 In an existing web application:
@@ -26,6 +28,8 @@ golara auth:install plain
 ```
 
 A stack named on the command line skips the question, and `--dark` skips the second one. The questions are asked only on a terminal. Without one, `golara new --auth` uses `katana`, and `golara auth:install` stops and asks you to name a stack, so scripts and `golara dock golara auth:install …` always say what they install.
+
+An API-only application takes only the `api` stack, and the stacks with pages need an application with views, so `golara auth:install` in an API-only application installs `api` without asking, and refuses the others.
 
 `auth:install` writes the same files as `golara new --auth` with that stack, and it follows the rules in [Adding it to an existing application](authentication.md#adding-it-to-an-existing-application): files that already match are left alone, the starter's own `routes/web.go` is replaced, and any other file with different contents stops the command before it writes anything, unless you pass `--force`. It refuses an API-only application, which has no views.
 
@@ -73,6 +77,27 @@ The [`golara dock`](../getting-started/dock.md) image has Node.js, and the `app`
 golara dock npm install
 golara dock npm run dev
 ```
+
+## The api stack
+
+`golara new shop --auth=api` makes an API-only application (as `--api` does) with these endpoints, under `/api`:
+
+| Endpoint | Does |
+|---|---|
+| `POST /register` | Creates the user from `name`, `email`, `password` and `password_confirmation`, sends the verification mail, and answers 201 with `{"token": …, "user": …}` |
+| `POST /login` | Answers with a new token and the user for `email` and `password`; five failures a minute per address and IP, then 422 |
+| `POST /logout` | Revokes the token of the request; 204 |
+| `GET /user` | The user the token belongs to |
+| `POST /forgot-password` | Mails a password reset link for `email` |
+| `POST /reset-password` | Sets the password from `token`, `email`, `password` and `password_confirmation` |
+| `GET /verify-email/{id}/{hash}` | The signed link of the verification mail: verifies the address and redirects to `FRONTEND_URL/dashboard?verified=1` |
+| `POST /email/verification-notification` | Sends the verification mail again; 202 |
+
+`/register` and `/login` take an optional `device_name`, the token's name (`api` by default). The client sends the token as `Authorization: Bearer <token>`; the routes that need one use the `auth:tokens` middleware. Errors are JSON: 422 with `errors` for invalid input, 401 without a valid token.
+
+The links in the mails lead to your frontend, whose address is `FRONTEND_URL` in `.env` (`http://localhost:3000` by default). The password reset mail links to `FRONTEND_URL/password-reset/{token}?email=…`: that page asks for the new password and posts it to `/api/reset-password`. `AppServiceProvider` sets this link; change it there. The verification link points at the API itself, because it is signed; it works without a token, since it is opened in a browser.
+
+The stack adds the `contrib/apitokens` module to `go.mod` at the framework's version, its provider to `bootstrap/providers.go`, and the `personal_access_tokens` migration. Run `go run ./cmd/app migrate` to create the table. The tests in `tests/feature/auth` call the endpoints with real tokens.
 
 ## The plain stack
 

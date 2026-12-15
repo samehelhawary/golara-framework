@@ -1,0 +1,55 @@
+// Package auth holds the authentication controllers of the API:
+// registration, token login and logout, password reset and email
+// verification (the source framework's starter kit, API stack). They are
+// application code: change them as needed.
+package auth
+
+import (
+	"errors"
+	"strings"
+
+	"github.com/samehelhawary/golara-framework/contrib/apitokens"
+	gauth "github.com/samehelhawary/golara-framework/auth"
+	"github.com/samehelhawary/golara-framework/foundation"
+	"github.com/samehelhawary/golara-framework/http"
+
+	"[[ .Module ]]/app/models"
+)
+
+// errNoUser is returned when a route that needs a signed-in user has
+// none (the "auth:tokens" middleware normally prevents it).
+var errNoUser = errors.New("auth: no authenticated user")
+
+// app returns the application handling the request.
+func app(c *http.Ctx) *foundation.App { return foundation.FromContext(c) }
+
+// user returns the user the request's token belongs to.
+func user(c *http.Ctx) (*models.User, error) {
+	u, ok := gauth.UserAs[*models.User](c, apitokens.GuardName)
+	if !ok || u == nil {
+		return nil, errNoUser
+	}
+	return u, nil
+}
+
+// FrontendURL is the address of the frontend that uses the API
+// (FRONTEND_URL): the links in the password reset and verification mails
+// lead there.
+func FrontendURL(a *foundation.App) string {
+	return strings.TrimRight(a.Env().String("FRONTEND_URL", "http://localhost:3000"), "/")
+}
+
+// issueToken creates an API token for the user and answers with it and
+// the user. The client sends the token as "Authorization: Bearer
+// <token>".
+func issueToken(c *http.Ctx, status int, u *models.User) error {
+	name := strings.TrimSpace(c.InputString("device_name"))
+	if name == "" {
+		name = "api"
+	}
+	t, err := apitokens.CreateToken(c, u, name, []string{"*"}, apitokens.CreateOptions{})
+	if err != nil {
+		return err
+	}
+	return c.JSON(status, map[string]any{"token": t.PlainText, "user": u})
+}

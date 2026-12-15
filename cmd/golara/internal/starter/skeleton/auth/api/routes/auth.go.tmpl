@@ -1,0 +1,28 @@
+package routes
+
+import (
+	"github.com/samehelhawary/golara-framework/routing"
+
+	"[[ .Module ]]/app/http/controllers/auth"
+)
+
+// Auth registers the authentication routes of the API, under /api: the
+// source framework's routes/auth.php of its API starter kit. A client
+// sends the token that /register and /login return as
+// "Authorization: Bearer <token>".
+func Auth(r *routing.Router) {
+	r.Post("/register", auth.RegisteredUserController{}.Store).As("register")
+	r.Post("/login", auth.AuthenticatedSessionController{}.Store).As("login")
+	r.Post("/forgot-password", auth.PasswordResetLinkController{}.Store).As("password.email")
+	r.Post("/reset-password", auth.NewPasswordController{}.Store).As("password.store")
+
+	// The link in the verification mail, opened in a browser.
+	r.Get("/verify-email/{id}/{hash}", auth.VerifyEmailController{}.Verify).
+		Middleware("signed", "throttle:6,1").As("verification.verify")
+
+	r.Group(func(r *routing.Router) {
+		r.Post("/email/verification-notification", auth.EmailVerificationNotificationController{}.Store).
+			Middleware("throttle:6,1").As("verification.send")
+		r.Post("/logout", auth.AuthenticatedSessionController{}.Destroy).As("logout")
+	}, routing.Middleware("auth:tokens"))
+}

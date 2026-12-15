@@ -18,7 +18,10 @@ func TestChooseStack(t *testing.T) {
 		want        stackChoice
 		wantErr     string
 		asked       []string
+		api         bool
 	}{
+		{name: "API app asks nothing", interactive: true, api: true, want: stackChoice{Stack: "api"}},
+		{name: "API app without a terminal", api: true, want: stackChoice{Stack: "api"}},
 		{name: "named", stack: "plain", want: stackChoice{Stack: "plain"}},
 		{name: "named dark", stack: "katana", dark: true, darkSet: true, want: stackChoice{Stack: "katana", Dark: true}},
 		{name: "named unknown", stack: "nope", wantErr: "katana"},
@@ -36,7 +39,11 @@ func TestChooseStack(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out bytes.Buffer
-			got, err := chooseStack(strings.NewReader(tc.input), &out, tc.interactive, tc.stack, tc.dark, tc.darkSet, tc.fallback)
+			offered := stacksFor(false)
+			if tc.api {
+				offered = stacksFor(true)
+			}
+			got, err := chooseStack(strings.NewReader(tc.input), &out, tc.interactive, offered, tc.stack, tc.dark, tc.darkSet, tc.fallback)
 			if tc.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("err = %v, want %q", err, tc.wantErr)
@@ -51,7 +58,7 @@ func TestChooseStack(t *testing.T) {
 					t.Errorf("output has no %q:\n%s", a, out.String())
 				}
 			}
-			if !tc.interactive && out.Len() != 0 {
+			if (!tc.interactive || tc.api) && out.Len() != 0 {
 				t.Errorf("asked without a terminal:\n%s", out.String())
 			}
 		})

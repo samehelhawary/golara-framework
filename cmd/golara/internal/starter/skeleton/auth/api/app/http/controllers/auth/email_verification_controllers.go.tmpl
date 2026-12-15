@@ -1,0 +1,64 @@
+package auth
+
+import (
+	"crypto/subtle"
+
+	gauth "github.com/samehelhawary/golara-framework/auth"
+	"github.com/samehelhawary/golara-framework/database/strata"
+	"github.com/samehelhawary/golara-framework/errors"
+	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/routing"
+
+	"[[ .Module ]]/app/models"
+)
+
+// VerifyEmailController verifies email addresses from the signed link
+// in the verification mail.
+type VerifyEmailController struct{}
+
+// Verify marks the email address of the user in the link as verified and
+// redirects to the frontend. The link is opened in a browser, which has
+// no API token: its signature, checked by the "signed" middleware,
+// proves that the application sent it.
+func (VerifyEmailController) Verify(c *http.Ctx) error {
+	u, found, err := strata.Find[*models.User](c, c.Param("id"))
+	if err != nil {
+		return err
+	}
+	if !found || !sameString(gauth.EmailHash(u.EmailForVerification()), c.Param("hash")) {
+		return errors.Abort(403, "This action is unauthorized.")
+	}
+	if !u.HasVerifiedEmail() {
+		if err := u.MarkEmailAsVerified(c); err != nil {
+			return err
+		}
+		if err := gauth.Fire(c, app(c).Events(), gauth.Verified{User: u}); err != nil {
+			return err
+		}
+	}
+	return routing.Redirect(c).Away(FrontendURL(app(c)) + "/dashboard?verified=1").Send()
+}
+
+// EmailVerificationNotificationController resends the verification
+// email.
+type EmailVerificationNotificationController struct{}
+
+// Store sends a new email verification notification.
+func (EmailVerificationNotificationController) Store(c *http.Ctx) error {
+	u, err := user(c)
+	if err != nil {
+		return err
+	}
+	if u.HasVerifiedEmail() {
+		return c.JSON(200, map[string]any{"status": "already-verified"})
+	}
+	if err := gauth.SendEmailVerification(c, u); err != nil {
+		return err
+	}
+	return c.JSON(202, map[string]any{"status": "verification-link-sent"})
+}
+
+// sameString compares in constant time.
+func sameString(a, b string) bool {
+	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
+}

@@ -1,0 +1,55 @@
+package auth_test
+
+import "testing"
+
+func TestUsersCanGetATokenAndUseIt(t *testing.T) {
+	app := newApp(t)
+	user := createUser(t, app)
+
+	token := login(t, app, user)
+
+	app.WithToken(token).GetJSON("/api/user").AssertOk().AssertJSONPath("email", user.Email)
+}
+
+func TestUsersCanNotAuthenticateWithInvalidPassword(t *testing.T) {
+	app := newApp(t)
+	user := createUser(t, app)
+
+	app.PostJSON("/api/login", map[string]any{"email": user.Email, "password": "wrong-password"}).
+		AssertJSONValidationErrors([]any{"email"})
+}
+
+func TestUnknownUsersCanNotAuthenticate(t *testing.T) {
+	app := newApp(t)
+
+	app.PostJSON("/api/login", map[string]any{"email": "nobody@example.com", "password": "password"}).
+		AssertJSONValidationErrors([]any{"email"})
+}
+
+func TestTheUserRouteNeedsAToken(t *testing.T) {
+	app := newApp(t)
+
+	app.GetJSON("/api/user").AssertUnauthorized()
+	app.WithToken("1|not-a-token").GetJSON("/api/user").AssertUnauthorized()
+}
+
+func TestUsersCanLogout(t *testing.T) {
+	app := newApp(t)
+	user := createUser(t, app)
+	token := login(t, app, user)
+
+	app.WithToken(token).PostJSON("/api/logout", nil).AssertNoContent()
+
+	app.WithToken(token).GetJSON("/api/user").AssertUnauthorized()
+}
+
+func TestLoginIsThrottled(t *testing.T) {
+	app := newApp(t)
+	user := createUser(t, app)
+
+	for range 5 {
+		app.PostJSON("/api/login", map[string]any{"email": user.Email, "password": "wrong-password"})
+	}
+	res := app.PostJSON("/api/login", map[string]any{"email": user.Email, "password": "password"})
+	res.AssertJSONValidationErrors([]any{"email"})
+}

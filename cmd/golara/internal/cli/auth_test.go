@@ -44,3 +44,27 @@ func TestAuthInstall(t *testing.T) {
 		t.Errorf("second run: out=%q err=%v", out, err)
 	}
 }
+
+func TestAuthInstallAPI(t *testing.T) {
+	old := lookGo
+	t.Cleanup(func() { lookGo = old })
+	lookGo = func() (string, error) { return "", os.ErrNotExist } // no go mod tidy
+
+	dir := filepath.Join(t.TempDir(), "shop")
+	if out, err := runCLI(t, "new", dir, "--api", "--no-tidy"); err != nil {
+		t.Fatalf("out=%q err=%v", out, err)
+	}
+	t.Chdir(dir)
+	if out, err := runCLI(t, "auth:install", "katana"); err == nil || !strings.Contains(err.Error(), "api stack") {
+		t.Fatalf("katana in an API app: out=%q err=%v", out, err)
+	}
+	out, err := runCLI(t, "auth:install") // the api stack, without asking
+	if err != nil {
+		t.Fatalf("out=%q err=%v", out, err)
+	}
+	for _, want := range []string{"(api)", "created  routes/auth.go", "replaced routes/api.go", "updated  go.mod", "updated  .env", "/api/register"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output has no %q:\n%s", want, out)
+		}
+	}
+}

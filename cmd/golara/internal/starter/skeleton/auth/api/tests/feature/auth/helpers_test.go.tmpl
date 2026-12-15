@@ -1,0 +1,54 @@
+// Package auth_test holds the authentication feature tests of the API
+// (the tests/Feature/Auth of the source framework's starter kit).
+package auth_test
+
+import (
+	"testing"
+
+	"github.com/samehelhawary/golara-framework/notify"
+	gtest "github.com/samehelhawary/golara-framework/testing"
+
+	"[[ .Module ]]/app/models"
+	"[[ .Module ]]/bootstrap"
+	"[[ .Module ]]/database/factories"
+)
+
+// newApp boots the application on a fresh in-memory database.
+func newApp(t *testing.T) *gtest.App {
+	t.Helper()
+	return gtest.NewApp(t, bootstrap.App, gtest.RefreshDatabase())
+}
+
+// createUser creates a user with the factory; states adjust it
+// ("unverified", or attributes).
+func createUser(t *testing.T, app *gtest.App, states ...any) *models.User {
+	t.Helper()
+	u, err := factories.UserFactory.CreateOne(app.Context(), states...)
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	return u
+}
+
+// login asks for a token with the factory's password and returns it.
+func login(t *testing.T, app *gtest.App, u *models.User) string {
+	t.Helper()
+	res := app.PostJSON("/api/login", map[string]any{"email": u.Email, "password": "password"}).AssertOk()
+	token, _ := res.JSON("token").(string)
+	if token == "" {
+		t.Fatalf("no token in %s", res.Body())
+	}
+	return token
+}
+
+// sentTo returns the notifications of type N sent to the user (matched by
+// id: the application loads its own copy of the user).
+func sentTo[N notify.Notification](f *notify.NotificationFake, u *models.User) []N {
+	var out []N
+	for _, s := range notify.Sent[N](f, nil) {
+		if m, ok := s.Notifiable.(*models.User); ok && m.ID == u.ID {
+			out = append(out, s.Notification.(N))
+		}
+	}
+	return out
+}

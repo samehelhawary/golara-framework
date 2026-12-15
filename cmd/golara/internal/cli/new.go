@@ -33,7 +33,9 @@ func newNewCmd() *cobra.Command {
 			"API-only application; --auth adds registration, login, password reset, email " +
 			"verification, password confirmation and profile pages with their tests, built with " +
 			"a stack (" + strings.Join(starter.StackNames(), ", ") + "): --auth alone asks which, " +
-			"or uses " + starter.DefaultStack + " without a terminal. new then generates the model " +
+			"or uses " + starter.DefaultStack + " without a terminal. The api stack makes an " +
+			"API-only application with token authentication, and is what --api --auth means. " +
+			"new then generates the model " +
 			"and view code, runs go mod tidy and, for a stack with frontend assets, npm install " +
 			"and npm run build.",
 		Args: cobra.ExactArgs(1),
@@ -41,16 +43,20 @@ func newNewCmd() *cobra.Command {
 			o.Dir = args[0]
 			o.Version = currentInfo().Version
 			if o.AuthStack != "" {
+				offered, fallback := starter.Stacks, starter.DefaultStack
 				if o.API {
-					return starter.ErrAPIAuth
+					offered, fallback = stacksFor(true), starter.APIStack
 				}
 				in := cmd.InOrStdin()
-				c, err := chooseStack(in, cmd.OutOrStdout(), isTerminal(in), o.AuthStack, o.Dark,
-					cmd.Flags().Changed("dark"), starter.DefaultStack)
+				c, err := chooseStack(in, cmd.OutOrStdout(), isTerminal(in), offered, o.AuthStack, o.Dark,
+					cmd.Flags().Changed("dark"), fallback)
 				if err != nil {
 					return err
 				}
 				o.AuthStack, o.Dark = c.Stack, c.Dark
+			}
+			if s, err := starter.LookupStack(o.AuthStack); err == nil && s.API {
+				o.API = true
 			}
 			return runNew(cmd.OutOrStdout(), o)
 		},

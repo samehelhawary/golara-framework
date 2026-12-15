@@ -1,0 +1,33 @@
+package auth_test
+
+import "testing"
+
+func TestNewUsersCanRegister(t *testing.T) {
+	app := newApp(t)
+
+	res := app.PostJSON("/api/register", map[string]any{
+		"name":                  "Test User",
+		"email":                 "test@example.com",
+		"password":              "password",
+		"password_confirmation": "password",
+	})
+
+	res.AssertCreated().
+		AssertJSONStructure(map[string]any{"token": nil, "user": []any{"id", "name", "email"}}).
+		AssertJSONPath("user.email", "test@example.com").
+		AssertJSONMissingPath("user.password")
+	token, _ := res.JSON("token").(string)
+	app.WithToken(token).GetJSON("/api/user").AssertOk().AssertJSONPath("email", "test@example.com")
+}
+
+func TestRegistrationIsValidated(t *testing.T) {
+	app := newApp(t)
+	user := createUser(t, app)
+
+	app.PostJSON("/api/register", map[string]any{
+		"name":                  "",
+		"email":                 user.Email,
+		"password":              "password",
+		"password_confirmation": "other",
+	}).AssertJSONValidationErrors([]any{"name", "email", "password"})
+}

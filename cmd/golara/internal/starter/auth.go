@@ -13,10 +13,15 @@ import (
 	"strings"
 )
 
-// ErrAuthAPI is returned by InstallAuth for an application without
-// views, which the authentication pages need.
-var ErrAuthAPI = errors.New("starter: the authentication scaffolding needs the web stack (sessions and views), " +
-	"and this application has no resources/views: it looks API-only")
+// ErrAuthAPI is returned by InstallAuth for a stack of pages in an
+// application without views.
+var ErrAuthAPI = errors.New("starter: this stack needs the web stack (sessions and views), " +
+	"and this application has no resources/views: it looks API-only; install the api stack")
+
+// ErrAuthWeb is returned by InstallAuth for the api stack in an
+// application with views.
+var ErrAuthWeb = errors.New("starter: the api stack is for API-only applications (golara new --api), " +
+	"and this application has views: install a stack with pages")
 
 // ErrAuthConflict is returned by InstallAuth when files it would write
 // exist with other contents; nothing is written.
@@ -45,6 +50,9 @@ type AuthResult struct {
 	// routes/web.go, which the scaffolding extends, or with Force any
 	// file that had other contents.
 	Replaced []File
+	// Updated are the written files that InstallAuth added lines to:
+	// .gitignore, go.mod, .env.
+	Updated []File
 	// Unchanged are the files that already had the right contents.
 	Unchanged []File
 	// Conflicts are the files that exist with other contents. Without
@@ -82,19 +90,25 @@ func InstallAuth(o AuthOptions) (AuthResult, error) {
 	if m == nil {
 		return r, fmt.Errorf("starter: %s: no module line in go.mod", dir)
 	}
-	if st, err := os.Stat(filepath.Join(dir, "resources", "views")); err != nil || !st.IsDir() {
-		return r, ErrAuthAPI
-	}
-
+	api := IsAPIApp(dir)
 	if o.Stack == "" {
 		o.Stack = DefaultStack
+		if api {
+			o.Stack = APIStack
+		}
 	}
 	stack, err := LookupStack(o.Stack)
 	if err != nil {
 		return r, err
 	}
+	switch {
+	case api && !stack.API:
+		return r, ErrAuthAPI
+	case !api && stack.API:
+		return r, ErrAuthWeb
+	}
 	r.Stack = stack
-	d := data{Module: string(m[1]), Framework: FrameworkModule, Web: true, Auth: true, Stack: stack.Name, Dark: o.Dark && stack.Dark}
+	d := data{Module: string(m[1]), Framework: FrameworkModule, API: api, Web: !api, Auth: true, Stack: stack.Name, Dark: o.Dark && stack.Dark}
 	auth, err := renderStack(stack, d)
 	if err != nil {
 		return r, err
@@ -148,22 +162,56 @@ func InstallAuth(o AuthOptions) (AuthResult, error) {
 		r.Written = append(r.Written, name)
 	}
 	if stack.Node {
-		path := filepath.Join(dir, ".gitignore")
-		have, err := os.ReadFile(path)
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := r.edit(dir, ".gitignore", func(b []byte) []byte { return addLines(b, nodeIgnores) }); err != nil {
 			return r, err
 		}
-		if want := addLines(have, nodeIgnores); !bytes.Equal(want, have) {
-			if err := os.WriteFile(path, want, 0o644); err != nil { //nolint:gosec // a project file
+	}
+	if stack.API {
+		if err := r.edit(dir, "go.mod", addTokensModule); err != nil {
+			return r, err
+		}
+		for _, name := range []string{".env", ".env.example"} {
+			if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+				continue // a deployed .env may live elsewhere
+			}
+			if err := r.edit(dir, name, func(b []byte) []byte { return addEnv(b, frontendEnv) }); err != nil {
 				return r, err
 			}
-			r.Written = append(r.Written, ".gitignore")
 		}
 	}
 	if r.Generated, err = Generate(dir); err != nil {
 		return r, err
 	}
 	return r, nil
+}
+
+// edit rewrites a project file with fn, and lists it as written when it
+// changed. A missing file is edited from empty.
+func (r *AuthResult) edit(dir, name string, fn func([]byte) []byte) error {
+	path := filepath.Join(dir, filepath.FromSlash(name))
+	have, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	want := fn(have)
+	if bytes.Equal(want, have) {
+		return nil
+	}
+	if err := os.WriteFile(path, want, 0o644); err != nil { //nolint:gosec // a project file
+		return err
+	}
+	r.Written = append(r.Written, name)
+	if have != nil {
+		r.Updated = append(r.Updated, name)
+	}
+	return nil
+}
+
+// IsAPIApp reports whether the application in dir is API-only: it has
+// no resources/views.
+func IsAPIApp(dir string) bool {
+	st, err := os.Stat(filepath.Join(dir, "resources", "views"))
+	return err != nil || !st.IsDir()
 }
 
 // sameText compares file contents, ignoring CRLF line endings (a Git
@@ -177,12 +225,17 @@ func sameText(a, b []byte) bool {
 // web layer, and every stack with and without dark mode.
 func starterFiles(d data) (map[string][][]byte, error) {
 	out := map[string][][]byte{}
-	web := map[string][]byte{}
-	if err := render("web", d, web); err != nil {
-		return nil, err
-	}
-	for name, b := range web {
-		out[name] = append(out[name], b)
+	// The application's own files, as golara new writes them.
+	plain := d
+	plain.Auth, plain.Stack, plain.Dark = false, "", false
+	for _, layer := range []string{"common", "web", "api"} {
+		files := map[string][]byte{}
+		if err := render(layer, plain, files); err != nil {
+			return nil, err
+		}
+		for name, b := range files {
+			out[name] = append(out[name], b)
+		}
 	}
 	for _, s := range Stacks {
 		for _, dark := range []bool{false, true} {

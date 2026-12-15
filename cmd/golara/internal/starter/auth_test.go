@@ -46,7 +46,7 @@ func TestInstallAuthMatchesNewWithAuth(t *testing.T) {
 				root := t.TempDir()
 				web := filepath.Join(root, "web", "blog")
 				auth := filepath.Join(root, "auth", "blog")
-				if _, err := New(Options{Dir: web, Key: key, Version: "v1.3.1"}); err != nil {
+				if _, err := New(Options{Dir: web, Key: key, Version: "v1.3.1", API: s.API}); err != nil {
 					t.Fatal(err)
 				}
 				if _, err := New(Options{Dir: auth, Key: key, Version: "v1.3.1", AuthStack: s.Name, Dark: dark}); err != nil {
@@ -56,10 +56,14 @@ func TestInstallAuthMatchesNewWithAuth(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if len(r.Replaced) != 1 || r.Replaced[0] != "routes/web.go" || len(r.Conflicts) != 0 {
+				wantReplaced := []string{"routes/web.go"}
+				if s.API {
+					wantReplaced = []string{"app/providers/app_service_provider.go", "bootstrap/providers.go", "routes/api.go"}
+				}
+				if strings.Join(r.Replaced, " ") != strings.Join(wantReplaced, " ") || len(r.Conflicts) != 0 {
 					t.Errorf("replaced %v, conflicts %v", r.Replaced, r.Conflicts)
 				}
-				if r.Stack.Name != s.Name || len(r.Written) < 20 {
+				if r.Stack.Name != s.Name || len(r.Written) < 10 {
 					t.Errorf("stack %q, wrote only %v", r.Stack.Name, r.Written)
 				}
 
@@ -95,6 +99,10 @@ func TestInstallAuthMatchesNewWithAuth(t *testing.T) {
 				}
 				if _, ok := got["package.json"]; ok != s.Node {
 					t.Errorf("package.json written = %v", ok)
+				}
+				if s.API != strings.Contains(got["go.mod"], "contrib/apitokens v1.3.1") ||
+					s.API != strings.Contains(got[".env"], "\nFRONTEND_URL=") {
+					t.Errorf("api stack %v: go.mod\n%s\n.env\n%s", s.API, got["go.mod"], got[".env"])
 				}
 
 				// A second run changes nothing.
@@ -181,10 +189,61 @@ func TestInstallAuthRefuses(t *testing.T) {
 	if _, err := New(Options{Dir: api, Version: "v1.3.1", API: true}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := InstallAuth(AuthOptions{Dir: api}); !errors.Is(err, ErrAuthAPI) {
-		t.Errorf("API app: err = %v", err)
+	if _, err := InstallAuth(AuthOptions{Dir: api, Stack: "katana"}); !errors.Is(err, ErrAuthAPI) {
+		t.Errorf("API app, katana: err = %v", err)
+	}
+	web := filepath.Join(t.TempDir(), "blog")
+	if _, err := New(Options{Dir: web, Version: "v1.3.1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InstallAuth(AuthOptions{Dir: web, Stack: APIStack}); !errors.Is(err, ErrAuthWeb) {
+		t.Errorf("web app, api: err = %v", err)
+	}
+	if _, err := New(Options{Dir: filepath.Join(t.TempDir(), "x"), API: true, AuthStack: "plain"}); !errors.Is(err, ErrAPIAuth) {
+		t.Errorf("new --api --auth=plain: err = %v", err)
 	}
 	if _, err := InstallAuth(AuthOptions{Dir: t.TempDir()}); err == nil || !strings.Contains(err.Error(), "go.mod") {
 		t.Errorf("no go.mod: err = %v", err)
+	}
+}
+
+func TestInstallAuthDefaultsToTheAPIStack(t *testing.T) {
+	api := filepath.Join(t.TempDir(), "shop")
+	if _, err := New(Options{Dir: api, Version: "v1.3.1", API: true}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := InstallAuth(AuthOptions{Dir: api})
+	if err != nil || r.Stack.Name != APIStack {
+		t.Errorf("stack %q, err %v", r.Stack.Name, err)
+	}
+}
+
+func TestAddTokensModule(t *testing.T) {
+	mod := "module shop\n\ngo 1.27\n\nrequire " + FrameworkModule + " v0.0.0\n\nreplace " + FrameworkModule + " => D:/src/golara\n"
+	got := string(addTokensModule([]byte(mod)))
+	for _, want := range []string{
+		"require " + tokensModule + " v0.0.0\n",
+		"replace " + tokensModule + " => D:/src/golara/contrib/apitokens\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in\n%s", want, got)
+		}
+	}
+	if again := string(addTokensModule([]byte(got))); again != got {
+		t.Errorf("a second call changed go.mod:\n%s", again)
+	}
+	tidied := "module shop\n\ngo 1.27\n\nrequire (\n\t" + FrameworkModule + " v1.4.0\n\tgithub.com/x/y v1.0.0\n)\n"
+	if got := string(addTokensModule([]byte(tidied))); !strings.Contains(got, "require "+tokensModule+" v1.4.0\n") || strings.Contains(got, "replace") {
+		t.Errorf("tidied go.mod:\n%s", got)
+	}
+}
+
+func TestAddEnv(t *testing.T) {
+	if got := string(addEnv([]byte("APP_NAME=x"), frontendEnv)); got != "APP_NAME=x\n\n"+frontendEnv+"\n" {
+		t.Errorf("got %q", got)
+	}
+	have := "FRONTEND_URL=https://app.example.com\n"
+	if got := string(addEnv([]byte(have), frontendEnv)); got != have {
+		t.Errorf("an existing FRONTEND_URL was changed: %q", got)
 	}
 }

@@ -27,24 +27,28 @@ type stackChoice struct {
 // no terminal to ask on.
 var errNameAStack = errors.New("name a stack: golara auth:install <" + strings.Join(starter.StackNames(), "|") + ">")
 
-// chooseStack returns the stack to install. A stack named on the command
-// line is used as it is; otherwise, on a terminal, the user is asked for
-// one and then, when it has dark mode classes and --dark was not given,
-// whether to keep them. Without a terminal, fallback is used, or
-// errNameAStack returned when fallback is empty.
-func chooseStack(in io.Reader, out io.Writer, interactive bool, stack string, dark, darkSet bool, fallback string) (stackChoice, error) {
+// chooseStack returns the stack to install, one of offered. A stack
+// named on the command line is used as it is; otherwise, on a terminal,
+// the user is asked for one (unless only one is offered) and then, when
+// it has dark mode classes and --dark was not given, whether to keep
+// them. Without a terminal, fallback is used, or errNameAStack returned
+// when fallback is empty.
+func chooseStack(in io.Reader, out io.Writer, interactive bool, offered []starter.Stack, stack string, dark, darkSet bool, fallback string) (stackChoice, error) {
 	c := stackChoice{Stack: stack, Dark: dark}
 	// One prompter for every question: it buffers its input.
 	p := console.NewLinePrompter(in, console.NewOutput(out, false, console.VerbosityNormal), true)
 	if c.Stack == "" || c.Stack == askStack {
-		if !interactive {
+		switch {
+		case len(offered) == 1:
+			c.Stack = offered[0].Name
+		case !interactive:
 			if fallback == "" {
 				return c, errNameAStack
 			}
 			c.Stack = fallback
-		} else {
+		default:
 			fmt.Fprintln(out)
-			name, err := choose(p, out, "Which stack would you like to install?", starter.Stacks)
+			name, err := choose(p, out, "Which stack would you like to install?", offered)
 			if err != nil {
 				return c, err
 			}
@@ -122,4 +126,16 @@ func buildAssets(out io.Writer, dir string) error {
 		}
 	}
 	return nil
+}
+
+// stacksFor returns the stacks that fit an application: the api stack
+// for an API-only one, the others for one with views.
+func stacksFor(api bool) []starter.Stack {
+	var out []starter.Stack
+	for _, s := range starter.Stacks {
+		if s.API == api {
+			out = append(out, s)
+		}
+	}
+	return out
 }

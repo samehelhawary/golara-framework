@@ -23,6 +23,12 @@ change the API.
   stack, both ask which one on a terminal, then whether to keep dark mode;
   `--dark` keeps the `dark:` classes, and `--no-build` skips
   `npm install` and `npm run build`.
+- The `api` starter kit stack: `golara new shop --auth=api` (or
+  `--api --auth`) makes an API-only application with JSON endpoints for
+  registration, token login and logout, the current user, password reset
+  and email verification, using `contrib/apitokens`; the mail links lead
+  to `FRONTEND_URL`. `golara auth:install` in an API-only application
+  installs it.
 - `golara dock`: the development image has Node.js, `app` publishes
   `VITE_PORT` (5173), and `golara dock npm`, `npx` and `node` run in it.
 

@@ -1,0 +1,85 @@
+// Package requests holds the application's form requests: types whose
+// Rules validate a request before a controller uses it
+// (validation.Validated[T]).
+package requests
+
+import (
+	"math"
+	"strconv"
+	"time"
+
+	"github.com/samehelhawary/golara-framework/auth"
+	"github.com/samehelhawary/golara-framework/foundation"
+	"github.com/samehelhawary/golara-framework/http"
+	"github.com/samehelhawary/golara-framework/support/str"
+	"github.com/samehelhawary/golara-framework/translation"
+	"github.com/samehelhawary/golara-framework/validation"
+
+	"[[ .Module ]]/app/models"
+)
+
+// LoginRequest is a request for an API token.
+type LoginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+// Rules are the validation rules of the request.
+func (*LoginRequest) Rules() validation.Rules {
+	return validation.Rules{
+		"email":       "required|string|email",
+		"password":    "required|string",
+		"device_name": "nullable|string|max:255",
+	}
+}
+
+// maxAttempts is how many failed sign-ins an address and IP may make per
+// minute.
+const maxAttempts = 5
+
+// Authenticate returns the user with the request's credentials. Failures
+// are rate limited per address and IP.
+func (r *LoginRequest) Authenticate(c *http.Ctx) (*models.User, error) {
+	app := foundation.FromContext(c)
+	limiter := app.RateLimiter()
+	key := r.throttleKey(c)
+	if limited, err := limiter.TooManyAttempts(c, key, maxAttempts); err != nil {
+		return nil, err
+	} else if limited {
+		wait, err := limiter.AvailableIn(c, key)
+		if err != nil {
+			return nil, err
+		}
+		seconds := int(math.Ceil(wait.Seconds()))
+		return nil, validation.NewError(map[string][]string{"email": {translation.T(c, "auth.throttle", translation.Args{
+			"seconds": strconv.Itoa(seconds),
+			"minutes": strconv.Itoa(int(math.Ceil(float64(seconds) / 60))),
+		})}})
+	}
+	users, err := app.Auth().CreateUserProvider("users")
+	if err != nil {
+		return nil, err
+	}
+	u, err := users.RetrieveByCredentials(c, auth.Credentials{"email": r.Email})
+	if err != nil {
+		return nil, err
+	}
+	user, ok := u.(*models.User)
+	if ok && user != nil {
+		if ok, err = users.ValidateCredentials(c, user, auth.Credentials{"password": r.Password}); err != nil {
+			return nil, err
+		}
+	}
+	if !ok || user == nil {
+		if _, err := limiter.Hit(c, key, time.Minute); err != nil {
+			return nil, err
+		}
+		return nil, validation.NewError(map[string][]string{"email": {translation.T(c, "auth.failed")}})
+	}
+	return user, limiter.Clear(c, key)
+}
+
+// throttleKey is the rate limiting key: the address and the client IP.
+func (r *LoginRequest) throttleKey(c *http.Ctx) string {
+	return str.Transliterate(str.Lower(r.Email), "?", false) + "|" + c.IP()
+}

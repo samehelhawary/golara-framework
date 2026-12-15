@@ -14,14 +14,27 @@ import (
 	"github.com/samehelhawary/golara-framework/cmd/golara/internal/starter"
 )
 
-func TestNewRefusesAnAPIAppWithAuth(t *testing.T) {
+func TestNewAPIAppWithAuth(t *testing.T) {
+	// A stack with pages needs views.
 	dir := filepath.Join(t.TempDir(), "shop")
-	_, err := runCLI(t, "new", dir, "--api", "--auth", "--no-tidy")
+	_, err := runCLI(t, "new", dir, "--api", "--auth=katana", "--no-tidy")
 	if !errors.Is(err, starter.ErrAPIAuth) {
 		t.Fatalf("err = %v, want ErrAPIAuth", err)
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Errorf("the refused application was written: %v", err)
+	}
+
+	// --api --auth is the api stack, without asking.
+	out, err := runCLI(t, "new", dir, "--api", "--auth", "--no-tidy")
+	if err != nil || !strings.Contains(out, "/api/register") {
+		t.Fatalf("out=%q err=%v", out, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "routes", "auth.go")); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "resources")); !os.IsNotExist(err) {
+		t.Errorf("an API application has resources/: %v", err)
 	}
 }
 
@@ -110,6 +123,7 @@ func TestNewApplicationsPass(t *testing.T) {
 		{"api", []string{"--api"}},
 		{"auth", []string{"--auth=plain"}},
 		{"katana", []string{"--auth=katana", "--no-build"}},
+		{"api-auth", []string{"--auth=api"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			start := time.Now()

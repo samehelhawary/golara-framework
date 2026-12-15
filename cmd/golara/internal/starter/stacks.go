@@ -20,11 +20,15 @@ type Stack struct {
 	Node bool
 	// Dark marks a stack whose templates carry dark mode classes.
 	Dark bool
+	// API marks the stack of API-only applications: token
+	// authentication, no views. The other stacks need the web stack.
+	API bool
 }
 
 // Stacks are the authentication stacks, the default first.
 var Stacks = []Stack{
 	{Name: "katana", Description: "Katana views with Tailwind and Alpine", Layers: []string{"web", "katana"}, Node: true, Dark: true},
+	{Name: "api", Description: "JSON API with tokens, for an SPA or a mobile app", Layers: []string{"api"}, API: true},
 	{Name: "plain", Description: "Katana views with plain CSS, no Node needed", Layers: []string{"web", "plain"}},
 }
 
@@ -98,4 +102,59 @@ func addLines(text []byte, lines []string) []byte {
 		out += l + "\n"
 	}
 	return []byte(out)
+}
+
+// APIStack is the stack of API-only applications.
+const APIStack = "api"
+
+// tokensModule is the module of API tokens, which the api stack uses.
+const tokensModule = FrameworkModule + "/contrib/apitokens"
+
+var (
+	requireFrameworkRe = regexp.MustCompile(`(?m)^require\s+` + regexp.QuoteMeta(FrameworkModule) + `\s+(\S+)|^\s+` + regexp.QuoteMeta(FrameworkModule) + `\s+(v\S+)`)
+	replaceFrameworkRe = regexp.MustCompile(`(?m)^replace\s+` + regexp.QuoteMeta(FrameworkModule) + `\s+=>\s+(\S+)\s*$|^\s+` + regexp.QuoteMeta(FrameworkModule) + `\s+=>\s+(\S+)\s*$`)
+)
+
+// addTokensModule makes go.mod require the API tokens module at the
+// framework's version, and replace it with the checkout's copy when the
+// framework is replaced by a local directory. go.mod is returned as it
+// is when it already requires the module.
+func addTokensModule(mod []byte) []byte {
+	text := string(mod)
+	if strings.Contains(text, tokensModule+" ") {
+		return mod
+	}
+	version := "v0.0.0"
+	if m := requireFrameworkRe.FindStringSubmatch(text); m != nil {
+		version = m[1] + m[2]
+	}
+	if !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+	text += "\nrequire " + tokensModule + " " + version + "\n"
+	if m := replaceFrameworkRe.FindStringSubmatch(text); m != nil {
+		// A directory: a module replacement has a version after it.
+		dir := m[1] + m[2]
+		text += "\nreplace " + tokensModule + " => " + strings.TrimRight(dir, "/") + "/contrib/apitokens\n"
+	}
+	return []byte(text)
+}
+
+// frontendEnv is the .env line of the api stack: the address of the
+// frontend the mails link to.
+const frontendEnv = "FRONTEND_URL=http://localhost:3000"
+
+// addEnv appends line, KEY=value, to an .env file that does not set KEY.
+func addEnv(text []byte, line string) []byte {
+	key := line[:strings.Index(line, "=")+1]
+	for _, l := range strings.Split(strings.ReplaceAll(string(text), "\r\n", "\n"), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), key) {
+			return text
+		}
+	}
+	out := string(text)
+	if out != "" && !strings.HasSuffix(out, "\n") {
+		out += "\n"
+	}
+	return []byte(out + "\n" + line + "\n")
 }

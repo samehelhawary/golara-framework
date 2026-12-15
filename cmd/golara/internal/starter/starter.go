@@ -79,10 +79,10 @@ type Options struct {
 	Dock bool
 }
 
-// ErrAPIAuth is returned for an API-only application with the
-// authentication scaffolding, which needs sessions and views.
-var ErrAPIAuth = errors.New("starter: --auth needs the web stack (sessions and views); an API-only application has no " +
-	"login pages, and token authentication is not part of the starter: drop --api, or add a token guard (auth.guards) yourself")
+// ErrAPIAuth is returned for an API-only application with a stack of
+// pages, which needs sessions and views.
+var ErrAPIAuth = errors.New("starter: this stack needs the web stack (sessions and views), and an API-only application " +
+	"has none: use the api stack (--auth=api), or drop --api")
 
 var modulePathRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._~/-]*$`)
 
@@ -111,7 +111,9 @@ func New(o Options) ([]File, error) {
 		if stack, err = LookupStack(o.AuthStack); err != nil {
 			return nil, err
 		}
-		if o.API {
+		if stack.API {
+			o.API = true // the api stack makes an API-only application
+		} else if o.API {
 			return nil, ErrAPIAuth
 		}
 	}
@@ -163,6 +165,12 @@ func New(o Options) ([]File, error) {
 		}
 	}
 	files["go.mod"] = goMod(o)
+	if stack.API {
+		files["go.mod"] = addTokensModule(files["go.mod"])
+		for _, name := range []string{".env", ".env.example"} {
+			files[name] = addEnv(files[name], frontendEnv)
+		}
+	}
 
 	var written []File
 	for _, name := range sortedKeys(files) {
@@ -319,7 +327,7 @@ func Summary(w io.Writer, dir string, o Options) {
 			fmt.Fprintln(w, "  golara dock npm run dev    (Vite with hot reloading; or npm run build)")
 		}
 		if o.AuthStack != "" {
-			fmt.Fprintln(w, "\n  Register at http://localhost:8000/register.")
+			fmt.Fprintln(w, "\n  "+registerHint(o.AuthStack))
 		}
 		fmt.Fprintln(w)
 		return
@@ -331,7 +339,7 @@ func Summary(w io.Writer, dir string, o Options) {
 		fmt.Fprintln(w, "  npm run dev                 (Vite with hot reloading; or npm run build)")
 	}
 	if o.AuthStack != "" {
-		fmt.Fprintln(w, "\n  Register at http://localhost:8000/register.")
+		fmt.Fprintln(w, "\n  "+registerHint(o.AuthStack))
 	}
 	fmt.Fprintln(w)
 }
@@ -340,4 +348,12 @@ func Summary(w io.Writer, dir string, o Options) {
 func isNode(stack string) bool {
 	s, err := LookupStack(stack)
 	return err == nil && s.Node
+}
+
+// registerHint says where to sign up after New with a stack.
+func registerHint(stack string) string {
+	if stack == APIStack {
+		return "POST http://localhost:8000/api/register for a token; mail links lead to FRONTEND_URL."
+	}
+	return "Register at http://localhost:8000/register."
 }

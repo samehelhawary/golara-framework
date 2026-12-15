@@ -17,9 +17,10 @@ func newAuthInstallCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "auth:install [stack]",
 		Short: "Add the authentication scaffolding of golara new --auth to the application",
-		Long: "auth:install adds what golara new --auth writes to an existing web application: " +
+		Long: "auth:install adds what golara new --auth writes to an existing application: " +
 			"registration, login, password reset, email verification, password confirmation and " +
-			"profile pages, with their controllers, form requests, views, routes and tests. The " +
+			"profile pages, with their controllers, form requests, views, routes and tests; in an " +
+			"API-only application the api stack's JSON endpoints and API tokens instead. The " +
 			"User model, migrations and configuration of every application already support them. " +
 			"Files that already have the right contents are left alone, and routes/web.go is " +
 			"replaced while it is still the starter's own; any other file that exists with other " +
@@ -36,15 +37,13 @@ func newAuthInstallCmd() *cobra.Command {
 			}
 			dir := moduleRoot(wd)
 			out := cmd.OutOrStdout()
-			if st, err := os.Stat(filepath.Join(dir, "resources", "views")); err != nil || !st.IsDir() {
-				return starter.ErrAuthAPI
-			}
+			api := starter.IsAPIApp(dir)
 			stack := ""
 			if len(args) == 1 {
 				stack = args[0]
 			}
 			in := cmd.InOrStdin()
-			c, err := chooseStack(in, out, isTerminal(in), stack, dark, cmd.Flags().Changed("dark"), "")
+			c, err := chooseStack(in, out, isTerminal(in), stacksFor(api), stack, dark, cmd.Flags().Changed("dark"), "")
 			if err != nil {
 				return err
 			}
@@ -61,20 +60,29 @@ func newAuthInstallCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			replaced := map[string]bool{}
+			verbs := map[string]string{}
 			for _, f := range r.Replaced {
-				replaced[f] = true
+				verbs[f] = "replaced"
+			}
+			for _, f := range r.Updated {
+				verbs[f] = "updated"
 			}
 			fmt.Fprintf(out, "\n   INFO  Authentication scaffolding (%s) installed in [%s].\n\n", r.Stack.Name, dir)
 			for _, f := range r.Written {
 				verb := "created"
-				if replaced[f] {
-					verb = "replaced"
+				if v, ok := verbs[f]; ok {
+					verb = v
 				}
 				fmt.Fprintf(out, "  %-8s %s\n", verb, f)
 			}
 			if n := len(r.Unchanged); n > 0 {
 				fmt.Fprintf(out, "  %d files were already up to date\n", n)
+			}
+			if r.Stack.API {
+				// go.mod requires the API tokens module now.
+				if err := tidy(out, dir); err != nil {
+					return err
+				}
 			}
 			if r.Stack.Node && !noBuild {
 				if err := buildAssets(out, dir); err != nil {
@@ -87,7 +95,12 @@ func newAuthInstallCmd() *cobra.Command {
 			} else {
 				fmt.Fprintln(out, "  go test ./...          run the new tests")
 			}
-			fmt.Fprintln(out, "  Register at /register; in development, mail goes to MAIL_MAILER (log by default).")
+			fmt.Fprintln(out, "  go run ./cmd/app migrate (or: golara dock app migrate)")
+			if r.Stack.API {
+				fmt.Fprintln(out, "  POST /api/register or /api/login for a token; mail links lead to FRONTEND_URL.")
+			} else {
+				fmt.Fprintln(out, "  Register at /register; in development, mail goes to MAIL_MAILER (log by default).")
+			}
 			fmt.Fprintln(out)
 			return nil
 		},

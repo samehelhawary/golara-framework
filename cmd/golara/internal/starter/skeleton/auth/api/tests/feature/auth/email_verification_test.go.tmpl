@@ -1,0 +1,88 @@
+package auth_test
+
+import (
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/samehelhawary/golara-framework/auth"
+	"github.com/samehelhawary/golara-framework/auth/notifications"
+	"github.com/samehelhawary/golara-framework/database/strata"
+	"github.com/samehelhawary/golara-framework/events"
+	gtest "github.com/samehelhawary/golara-framework/testing"
+
+	"[[ .Module ]]/app/models"
+)
+
+func TestEmailCanBeVerifiedFromTheMailLink(t *testing.T) {
+	app := newApp(t)
+	user := createUser(t, app, "unverified")
+	fake := gtest.FakeEvents(app)
+
+	// The link is opened in a browser, without a token.
+	response := app.Get(verificationURL(t, app, user, auth.EmailHash(user.Email)))
+
+	events.AssertDispatched[auth.Verified](t, fake)
+	if !reload(t, app, user).HasVerifiedEmail() {
+		t.Error("the email address was not verified")
+	}
+	response.AssertRedirectContains("/dashboard?verified=1")
+}
+
+func TestEmailIsNotVerifiedWithInvalidHash(t *testing.T) {
+	app := newApp(t)
+	user := createUser(t, app, "unverified")
+
+	app.Get(verificationURL(t, app, user, auth.EmailHash("wrong-email"))).AssertForbidden()
+
+	if reload(t, app, user).HasVerifiedEmail() {
+		t.Error("the email address was verified")
+	}
+}
+
+func TestEmailIsNotVerifiedWithoutSignature(t *testing.T) {
+	app := newApp(t)
+	user := createUser(t, app, "unverified")
+
+	app.Get("/api/verify-email/" + toString(user.ID) + "/" + auth.EmailHash(user.Email)).AssertForbidden()
+
+	if reload(t, app, user).HasVerifiedEmail() {
+		t.Error("the email address was verified")
+	}
+}
+
+func TestVerificationEmailCanBeResent(t *testing.T) {
+	app := newApp(t)
+	fake := gtest.FakeNotifications(app)
+	user := createUser(t, app, "unverified")
+	token := login(t, app, user)
+
+	app.WithToken(token).PostJSON("/api/email/verification-notification", nil).AssertStatus(202)
+
+	if n := len(sentTo[notifications.VerifyEmail](fake, user)); n != 1 {
+		t.Fatalf("sent %d VerifyEmail notifications, want 1", n)
+	}
+}
+
+// verificationURL is the signed verification link for the user.
+func verificationURL(t *testing.T, app *gtest.App, user *models.User, hash string) string {
+	t.Helper()
+	url, err := app.URL().For(nil).TemporarySignedRoute("verification.verify", time.Now().Add(time.Hour),
+		map[string]any{"id": user.ID, "hash": hash})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return url
+}
+
+// reload reads the user from the database again.
+func reload(t *testing.T, app *gtest.App, user *models.User) *models.User {
+	t.Helper()
+	u, ok, err := strata.Find[*models.User](app.Context(), user.ID)
+	if err != nil || !ok {
+		t.Fatalf("reload user %d: %v (found %v)", user.ID, err, ok)
+	}
+	return u
+}
+
+func toString(id int64) string { return strconv.FormatInt(id, 10) }
