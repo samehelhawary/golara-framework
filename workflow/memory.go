@@ -1,0 +1,139 @@
+package workflow
+
+import (
+	"context"
+	"slices"
+	"sync"
+	"time"
+)
+
+// Memory is a Store in the process's memory: for tests and the sync
+// queue. Its runs are lost when the process ends.
+type Memory struct {
+	mu   sync.Mutex
+	runs map[string]*memRun
+	keys map[string]string // key → run ID
+}
+
+type memRun struct {
+	rec        RunRecord
+	key        string
+	owner      string
+	leaseUntil time.Time
+	steps      map[int]StepRecord
+}
+
+var _ Store = (*Memory)(nil)
+
+// NewMemory returns an empty memory store.
+func NewMemory() *Memory {
+	return &Memory{runs: map[string]*memRun{}, keys: map[string]string{}}
+}
+
+// CreateRun implements Store.
+func (s *Memory) CreateRun(_ context.Context, run RunRecord, key string) (string, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if key != "" {
+		if id, ok := s.keys[key]; ok {
+			return id, false, nil
+		}
+		s.keys[key] = run.ID
+	}
+	s.runs[run.ID] = &memRun{rec: copyRun(run), key: key, steps: map[int]StepRecord{}}
+	return run.ID, true, nil
+}
+
+// Run implements Store.
+func (s *Memory) Run(_ context.Context, id string) (RunRecord, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.runs[id]
+	if !ok {
+		return RunRecord{}, false, nil
+	}
+	return copyRun(r.rec), true, nil
+}
+
+// Claim implements Store.
+func (s *Memory) Claim(_ context.Context, id, owner string, now, until time.Time) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.runs[id]
+	if !ok || Finished(r.rec.Status) || (r.owner != "" && r.leaseUntil.After(now)) {
+		return false, nil
+	}
+	r.owner, r.leaseUntil = owner, until
+	r.rec.Status, r.rec.UpdatedAt = StatusRunning, now
+	return true, nil
+}
+
+// Renew implements Store.
+func (s *Memory) Renew(_ context.Context, id, owner string, until time.Time) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.runs[id]
+	if !ok || r.owner != owner {
+		return false, nil
+	}
+	r.leaseUntil = until
+	return true, nil
+}
+
+// Release implements Store.
+func (s *Memory) Release(_ context.Context, id, owner string, u RunUpdate) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.runs[id]
+	if !ok || r.owner != owner {
+		return nil
+	}
+	r.owner, r.leaseUntil = "", time.Time{}
+	r.rec.Status, r.rec.Error, r.rec.WakeAt, r.rec.UpdatedAt = u.Status, u.Error, u.WakeAt, u.Now
+	if u.Output != nil {
+		r.rec.Output = slices.Clone(u.Output)
+	}
+	if Finished(u.Status) {
+		r.rec.FinishedAt = u.Now
+		if r.key != "" && s.keys[r.key] == id {
+			delete(s.keys, r.key)
+		}
+	}
+	return nil
+}
+
+// Steps implements Store.
+func (s *Memory) Steps(_ context.Context, id string) ([]StepRecord, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.runs[id]
+	if !ok {
+		return nil, nil
+	}
+	out := make([]StepRecord, 0, len(r.steps))
+	for _, st := range r.steps {
+		out = append(out, copyStep(st))
+	}
+	slices.SortFunc(out, func(a, b StepRecord) int { return a.Seq - b.Seq })
+	return out, nil
+}
+
+// SaveStep implements Store.
+func (s *Memory) SaveStep(_ context.Context, id string, st StepRecord) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if r, ok := s.runs[id]; ok {
+		r.steps[st.Seq] = copyStep(st)
+	}
+	return nil
+}
+
+func copyRun(r RunRecord) RunRecord {
+	r.Input, r.Output = slices.Clone(r.Input), slices.Clone(r.Output)
+	return r
+}
+
+func copyStep(s StepRecord) StepRecord {
+	s.Result = slices.Clone(s.Result)
+	return s
+}

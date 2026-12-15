@@ -45,6 +45,7 @@ import (
 	"github.com/samehelhawary/golara-framework/support/str"
 	"github.com/samehelhawary/golara-framework/translation"
 	"github.com/samehelhawary/golara-framework/vite"
+	"github.com/samehelhawary/golara-framework/workflow"
 )
 
 // VersionOverride replaces, when it is set, the framework version reported
@@ -142,6 +143,7 @@ type App struct {
 	cache       *cache.Manager
 	gate        *gate.Gate
 	features    *feature.Manager
+	workflows   *workflow.Manager
 	hash        *hash.Manager
 	storage     *filesystem.Manager
 	images      *image.Manager

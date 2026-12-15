@@ -18,6 +18,7 @@ func TestTableStubsMatchTheScaffoldCopies(t *testing.T) {
 		"make:queue-failed-table":  failedQueueTableStub,
 		"make:queue-table":         queueTableStub,
 		"make:session-table":       sessionTableStub,
+		"make:workflow-tables":     workflowTablesStub,
 	}
 	got := scaffold.TableStubs()
 	if len(got) != len(want) {

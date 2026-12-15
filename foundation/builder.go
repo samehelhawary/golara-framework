@@ -336,6 +336,7 @@ func (b *Builder) loadConfiguration(_ context.Context, a *App) error {
 		"hashing":  defaultHashingConfig(e),
 		"features": defaultFeaturesConfig(e),
 		"bridge":   defaultBridgeConfig(e),
+		"workflow": defaultWorkflowConfig(e),
 
 		"filesystems": defaultFilesystemsConfig(e, a),
 		"images":      defaultImagesConfig(e),
@@ -461,6 +462,9 @@ func (b *Builder) registerProviders(ctx context.Context, a *App) error {
 	}
 	a.registerHash()
 	a.registerQueue()
+	if err := a.registerWorkflows(); err != nil {
+		return err
+	}
 	if err := a.registerCache(); err != nil {
 		return err
 	}

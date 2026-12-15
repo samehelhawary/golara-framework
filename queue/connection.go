@@ -54,6 +54,14 @@ func (c *Connection) Name() string { return c.name }
 // Driver is the connection's driver.
 func (c *Connection) Driver() Driver { return c.driver }
 
+// RunsAtOnce reports whether the connection runs (or drops) jobs when
+// they are pushed instead of storing them: the sync, background,
+// deferred and null drivers. Such a connection cannot delay a job.
+func (c *Connection) RunsAtOnce() bool {
+	_, ok := c.driver.(immediate)
+	return ok
+}
+
 // Manager is the connection's manager.
 func (c *Connection) Manager() *Manager { return c.m }
 

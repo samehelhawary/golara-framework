@@ -1,0 +1,98 @@
+package workflow
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+)
+
+// The statuses of a run.
+const (
+	StatusPending   = "pending"   // started, not advanced yet
+	StatusRunning   = "running"   // advancing, or due to advance now
+	StatusSleeping  = "sleeping"  // in a sleep or a step's backoff, until WakeAt
+	StatusWaiting   = "waiting"   // waiting for a resume
+	StatusCompleted = "completed" // Handle returned nil
+	StatusFailed    = "failed"    // Handle returned an error
+	StatusCancelled = "cancelled"
+)
+
+// Finished reports whether a run with status will not advance again.
+func Finished(status string) bool {
+	return status == StatusCompleted || status == StatusFailed || status == StatusCancelled
+}
+
+// The kinds of durable calls, and the statuses of their records.
+const (
+	KindStep  = "step"
+	KindSleep = "sleep"
+	KindNow   = "now"
+
+	StepRunning   = "running"   // started; a crash leaves it so, and it runs again
+	StepRetrying  = "retrying"  // a try failed; the next is at WakeAt
+	StepSleeping  = "sleeping"  // a sleep until WakeAt
+	StepCompleted = "completed" // done, with Result
+	StepFailed    = "failed"    // failed for good, with Error
+)
+
+// RunRecord is a stored run.
+type RunRecord struct {
+	ID         string
+	Name       string
+	Status     string
+	Input      json.RawMessage
+	Output     json.RawMessage
+	Error      string
+	Connection string
+	Queue      string
+	WakeAt     time.Time // when a sleeping run is due
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	FinishedAt time.Time
+}
+
+// StepRecord is a durable call of a run, at its position Seq (from 1).
+type StepRecord struct {
+	Seq        int
+	Name       string
+	Kind       string
+	Status     string
+	Tries      int
+	Result     json.RawMessage
+	Error      string
+	WakeAt     time.Time
+	StartedAt  time.Time
+	FinishedAt time.Time
+}
+
+// RunUpdate is what an advance saves when it releases a run.
+type RunUpdate struct {
+	Status string
+	Output json.RawMessage
+	Error  string
+	WakeAt time.Time
+	Now    time.Time
+}
+
+// Store keeps runs and their steps. The memory store is for tests and
+// the sync queue; the database store is shared by every process.
+type Store interface {
+	// CreateRun saves a new run. With a key, it saves nothing when an
+	// unfinished run holds the key and returns that run's ID, created
+	// false; the key is released when its run finishes.
+	CreateRun(ctx context.Context, run RunRecord, key string) (id string, created bool, err error)
+	// Run returns a run.
+	Run(ctx context.Context, id string) (RunRecord, bool, error)
+	// Claim gives the unfinished run to owner until the lease ends,
+	// when no other owner's lease is running at now.
+	Claim(ctx context.Context, id, owner string, now, until time.Time) (bool, error)
+	// Renew extends owner's lease; false when owner lost it.
+	Renew(ctx context.Context, id, owner string, until time.Time) (bool, error)
+	// Release ends owner's lease and saves the run's new state; a
+	// finished status releases the run's key.
+	Release(ctx context.Context, id, owner string, u RunUpdate) error
+	// Steps returns the run's durable calls, by Seq.
+	Steps(ctx context.Context, id string) ([]StepRecord, error)
+	// SaveStep inserts or replaces the durable call at s.Seq.
+	SaveStep(ctx context.Context, id string, s StepRecord) error
+}

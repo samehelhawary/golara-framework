@@ -8,6 +8,25 @@ change the API.
 
 ### Added
 
+- Package `workflow`: durable workflows on the queue workers (core;
+  waits, operations, the test harness and the docs page follow). A
+  workflow is a struct with `Handle(run *workflow.Run) error`, registered
+  with `workflow.Register[W](name)`. Each advance, the queued
+  `workflow.Advance` job, replays `Handle` with the recorded results of
+  `workflow.Step` / `run.Do` (3 tries, 10s then 1m backoff by default;
+  `Tries`, `Backoff`, `Timeout`, `Fatal`, `RetryAfter`, `RetryAt`;
+  `CurrentStep` gives an idempotency key), `run.Sleep`, `run.SleepUntil`
+  and `run.Now`; a run whose history does not match its code fails with
+  `ErrNondeterministic`. `workflow.Start`, `workflow.StartOnce` (a key
+  held by one unfinished run; queued at commit inside a transaction),
+  `workflow.Find`; leases keep advances of a run apart and a time
+  budget hands long runs over. Database store (`make:workflow-tables`,
+  `WORKFLOW_STORE`, `DB_WORKFLOW_CONNECTION`, `DB_WORKFLOW_PREFIX`) and
+  memory store (the default when `APP_ENV=testing`);
+  `WORKFLOW_QUEUE_CONNECTION`, `WORKFLOW_QUEUE`. A queue connection that
+  runs jobs at once, such as sync, cannot hold a sleeping run:
+  `ErrQueueCannotDelay`.
+- `(*queue.Connection).RunsAtOnce`.
 - Server-side rendering of Bridge pages. With `BRIDGE_SSR_ENABLED=true`,
   the first visit of a page posts it to a Node server, and the root view
   prints the HTML and title it renders (the props `ssrHead` and

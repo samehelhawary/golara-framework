@@ -74,12 +74,17 @@ var tableSpecs = []tableSpec{
 		description: "Create a migration for the session database table",
 		table:       "sessions", option: "session.table", stub: sessionTableStub,
 	},
+	{
+		command: "make:workflow-tables", alias: "workflow:table",
+		description: "Create a migration for the workflow database tables",
+		table:       "workflow", option: "workflow.database.prefix", stub: workflowTablesStub,
+	},
 }
 
 // TableCommands returns the make:*-table commands (make:cache-table,
 // make:features-table, make:notifications-table, make:queue-table,
-// make:queue-batches-table, make:queue-failed-table and
-// make:session-table) for a tool that runs
+// make:queue-batches-table, make:queue-failed-table, make:session-table
+// and make:workflow-tables) for a tool that runs
 // without booting the application, the golara command. They write the
 // migrations the application's own commands of the same names write.
 //
@@ -386,6 +391,32 @@ func init() {
 		// Reverse the migrations.
 		func(ctx context.Context, s *schema.Builder) error {
 			return s.DropIfExists(ctx, "{{ table }}")
+		},
+	)
+}
+`
+
+// workflowTablesStub is the migration of the database workflow store's
+// tables; {{ table }} is their prefix, without the underscore.
+const workflowTablesStub = `package migrations
+
+import (
+	"context"
+
+	"github.com/samehelhawary/golara-framework/database/migrate"
+	"github.com/samehelhawary/golara-framework/database/schema"
+	"github.com/samehelhawary/golara-framework/workflow"
+)
+
+func init() {
+	migrate.Register("{{ migration }}",
+		// Run the migrations.
+		func(ctx context.Context, s *schema.Builder) error {
+			return workflow.CreateTables(ctx, s, "{{ table }}_")
+		},
+		// Reverse the migrations.
+		func(ctx context.Context, s *schema.Builder) error {
+			return workflow.DropTables(ctx, s, "{{ table }}_")
 		},
 	)
 }
