@@ -3,10 +3,10 @@
     import { formatTitle } from './title.js';
 
     let { title }: { title?: string } = $props();
-</script>
 
-<svelte:head>
-    {#if title !== undefined}
-        <title>{formatTitle(title)}</title>
-    {/if}
-</svelte:head>
+    // document.title, not <svelte:head>: the root view has a <title>
+    // already, and the browser shows the first one.
+    $effect(() => {
+        if (title !== undefined) document.title = formatTitle(title);
+    });
+</script>

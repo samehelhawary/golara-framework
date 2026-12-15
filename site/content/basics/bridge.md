@@ -4,6 +4,8 @@ Golara Bridge builds single-page applications with React, Vue or Svelte while ke
 
 The server side is the `bridge` package. The clients are npm packages: `@golara/bridge` holds the protocol, and `@golara/bridge-react`, `@golara/bridge-vue` and `@golara/bridge-svelte` hold the components and hooks for each framework.
 
+To start with a working application, use a [starter kit](../security/starter-kits.md#the-react-vue-and-svelte-stacks): `golara new blog --auth=react` (or `vue`, `svelte`) writes the login, registration and profile pages as Bridge pages.
+
 ## Rendering pages
 
 ```go

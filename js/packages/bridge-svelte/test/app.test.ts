@@ -27,7 +27,7 @@ beforeEach(async () => {
     window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
     fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    document.head.innerHTML = '';
+    document.head.innerHTML = '<title>Blog</title>'; // the root view's title
     document.body.innerHTML = `<div id="app"></div>`;
     document.getElementById('app')!.dataset.page = JSON.stringify(page('Posts/Index', '/posts', { posts: ['a', 'b'] }));
     await createBridgeApp({ resolve: (name) => pages[name], title: (t) => `${t} - Blog`, progress: false });

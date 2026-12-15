@@ -1,0 +1,36 @@
+// Package middleware holds the application's HTTP middleware.
+package middleware
+
+import (
+	"github.com/samehelhawary/golara-framework/auth"
+	"github.com/samehelhawary/golara-framework/bridge"
+	"github.com/samehelhawary/golara-framework/http"
+
+	"[[ .Module ]]/app/models"
+)
+
+// HandleBridgeRequests is the middleware of the application's pages:
+// it speaks the Golara Bridge protocol (bridge.Middleware) and shares
+// the props every page gets. Add the props your layouts need.
+func HandleBridgeRequests(next http.Handler) http.Handler {
+	return bridge.Middleware(func(c *http.Ctx) error {
+		bridge.Share(c, bridge.Props{
+			// The signed-in user, or null.
+			"auth": func(c *http.Ctx) any {
+				u, _ := auth.UserAs[*models.User](c)
+				return map[string]any{"user": u}
+			},
+			// The status message a redirect flashed, such as
+			// "profile-updated".
+			"status": func(c *http.Ctx) any {
+				if s := c.Session(); s != nil {
+					if v, ok := s.Get("status"); ok {
+						return v
+					}
+				}
+				return nil
+			},
+		})
+		return next(c)
+	})
+}

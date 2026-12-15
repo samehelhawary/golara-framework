@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/forms';
+
+/* Tailwind scans the pages and components for the classes they use. */
+@source '../js/**/*.jsx';
+@source '../views/**/*.katana.html';

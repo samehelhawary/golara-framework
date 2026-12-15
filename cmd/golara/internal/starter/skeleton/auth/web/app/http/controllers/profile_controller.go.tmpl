@@ -4,15 +4,16 @@ import (
 	"errors"
 
 	"github.com/samehelhawary/golara-framework/auth"
-	"github.com/samehelhawary/golara-framework/database/strata"
+[[ if .Bridge ]]	"github.com/samehelhawary/golara-framework/bridge"
+[[ end ]]	"github.com/samehelhawary/golara-framework/database/strata"
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/routing"
 	"github.com/samehelhawary/golara-framework/validation"
 
 	"[[ .Module ]]/app/http/requests"
 	"[[ .Module ]]/app/models"
-	"[[ .Module ]]/resources/views"
-)
+[[ if not .Bridge ]]	"[[ .Module ]]/resources/views"
+[[ end ]])
 
 // ProfileController lets users edit their profile and delete their
 // account.
@@ -33,8 +34,9 @@ func (ProfileController) Edit(c *http.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return http.RenderView(c, 200, views.ProfileEdit, views.ProfileEditData{Name: u.Name, Email: u.Email, Verified: u.HasVerifiedEmail()})
-}
+[[ if .Bridge ]]	return bridge.Render(c, "Profile/Edit", bridge.Props{"mustVerifyEmail": !u.HasVerifiedEmail()})
+[[ else ]]	return http.RenderView(c, 200, views.ProfileEdit, views.ProfileEditData{Name: u.Name, Email: u.Email, Verified: u.HasVerifiedEmail()})
+[[ end ]]}
 
 // Update updates the user's profile information; a new address must be
 // verified again.

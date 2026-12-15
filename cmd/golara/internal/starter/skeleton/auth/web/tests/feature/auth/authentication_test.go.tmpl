@@ -5,7 +5,7 @@ import "testing"
 func TestLoginScreenCanBeRendered(t *testing.T) {
 	app := newApp(t)
 
-	app.Get("/login").AssertOk()
+	app.Get("/login").AssertOk()[[ if .Bridge ]].AssertBridge("Auth/Login")[[ end ]]
 }
 
 func TestUsersCanAuthenticateUsingTheLoginScreen(t *testing.T) {

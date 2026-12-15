@@ -1,0 +1,20 @@
+// Package feature holds the application's feature tests: HTTP requests
+// against the booted application (the source framework's tests/Feature).
+package feature
+
+import (
+	"testing"
+
+	gtest "github.com/samehelhawary/golara-framework/testing"
+	"github.com/samehelhawary/golara-framework/vite"
+
+	"[[ .Module ]]/bootstrap"
+)
+
+// A basic feature test example.
+func TestTheApplicationReturnsASuccessfulResponse(t *testing.T) {
+	app := gtest.NewApp(t, bootstrap.App)
+	vite.Fake(t) // the root view's @vite tags need no built assets in tests
+
+	app.Get("/").AssertOk().AssertBridge("Welcome")
+}

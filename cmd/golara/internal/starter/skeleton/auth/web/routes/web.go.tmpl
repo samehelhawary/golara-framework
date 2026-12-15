@@ -3,25 +3,45 @@
 package routes
 
 import (
-[[- if eq .Stack "katana" ]]
+[[- if .Node ]]
 	"io/fs"
 	"path/filepath"
-
-	"github.com/samehelhawary/golara-framework/errors"
-[[- end ]]
-	"github.com/samehelhawary/golara-framework/http"
+[[ end ]]
+[[ if .Bridge ]]	"github.com/samehelhawary/golara-framework/bridge"
+[[ end ]][[ if .Node ]]	"github.com/samehelhawary/golara-framework/errors"
+[[ end ]]	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/routing"
-[[- if eq .Stack "katana" ]]
-	"github.com/samehelhawary/golara-framework/vite"
-[[- end ]]
-
+[[ if .Node ]]	"github.com/samehelhawary/golara-framework/vite"
+[[ end ]]
 	"[[ .Module ]]/app/http/controllers"
-	"[[ .Module ]]/resources/views"
-)
+[[ if .Bridge ]]	"[[ .Module ]]/app/http/middleware"
+[[ else ]]	"[[ .Module ]]/resources/views"
+[[ end ]])
 
 // Web registers the web routes: the source framework's routes/web.php.
 // They run with the "web" middleware group (sessions, cookies, CSRF).
 func Web(r *routing.Router) {
+[[- if .Bridge ]]
+	// A single-page application: its pages are the components in
+	// resources/js/Pages, which bridge.Render names.
+	r.Group(func(r *routing.Router) {
+		r.Get("/", func(c *http.Ctx) error {
+			return bridge.Render(c, "Welcome", nil)
+		}).As("home")
+
+		r.Get("/dashboard", func(c *http.Ctx) error {
+			return bridge.Render(c, "Dashboard", nil)
+		}).Middleware("auth", "verified").As("dashboard")
+
+		r.Group(func(r *routing.Router) {
+			r.Get("/profile", controllers.ProfileController{}.Edit).As("profile.edit")
+			r.Patch("/profile", controllers.ProfileController{}.Update).As("profile.update")
+			r.Delete("/profile", controllers.ProfileController{}.Destroy).As("profile.destroy")
+		}, routing.Middleware("auth"))
+
+		Auth(r)
+	}, routing.Middleware(middleware.HandleBridgeRequests))
+[[- else ]]
 	r.Get("/", func(c *http.Ctx) error {
 		return http.RenderView(c, 200, views.Welcome, views.WelcomeData{})
 	}).As("home")
@@ -37,7 +57,8 @@ func Web(r *routing.Router) {
 	}, routing.Middleware("auth"))
 
 	Auth(r)
-[[- if eq .Stack "katana" ]]
+[[- end ]]
+[[- if .Node ]]
 
 	// The frontend assets "npm run build" writes to public/build. In
 	// production a web server or CDN usually serves them instead.

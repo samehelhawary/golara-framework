@@ -5,7 +5,7 @@ import "testing"
 func TestRegistrationScreenCanBeRendered(t *testing.T) {
 	app := newApp(t)
 
-	app.Get("/register").AssertOk()
+	app.Get("/register").AssertOk()[[ if .Bridge ]].AssertBridge("Auth/Register")[[ end ]]
 }
 
 func TestNewUsersCanRegister(t *testing.T) {

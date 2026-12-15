@@ -35,9 +35,18 @@ func findUser(t *testing.T, app *gtest.App, id any) (*models.User, bool) {
 func TestProfilePageIsDisplayed(t *testing.T) {
 	app, user := newProfileApp(t)
 
-	app.ActingAs(user).Get("/profile").AssertOk()
+	app.ActingAs(user).Get("/profile").AssertOk()[[ if .Bridge ]].AssertBridge("Profile/Edit")[[ end ]]
 }
 
+[[ if .Bridge -]]
+func TestPagesShareTheSignedInUser(t *testing.T) {
+	app, user := newProfileApp(t)
+
+	app.ActingAs(user).Get("/dashboard").
+		AssertBridge("Dashboard", map[string]any{"auth.user.email": user.Email})
+}
+
+[[ end -]]
 func TestProfileInformationCanBeUpdated(t *testing.T) {
 	app, user := newProfileApp(t)
 

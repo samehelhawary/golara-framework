@@ -23,11 +23,18 @@ type Stack struct {
 	// API marks the stack of API-only applications: token
 	// authentication, no views. The other stacks need the web stack.
 	API bool
+	// Bridge marks a single-page application stack: its pages are
+	// frontend components that the controllers render with Golara
+	// Bridge instead of Katana views.
+	Bridge bool
 }
 
 // Stacks are the authentication stacks, the default first.
 var Stacks = []Stack{
-	{Name: "katana", Description: "Katana views with Tailwind and Alpine", Layers: []string{"web", "katana"}, Node: true, Dark: true},
+	{Name: "katana", Description: "Katana views with Tailwind and Alpine", Layers: []string{"web", "vite", "katana"}, Node: true, Dark: true},
+	{Name: "react", Description: "React with Golara Bridge", Layers: []string{"web", "vite", "bridge", "react"}, Node: true, Dark: true, Bridge: true},
+	{Name: "vue", Description: "Vue with Golara Bridge", Layers: []string{"web", "vite", "bridge", "vue"}, Node: true, Dark: true, Bridge: true},
+	{Name: "svelte", Description: "Svelte with Golara Bridge", Layers: []string{"web", "vite", "bridge", "svelte"}, Node: true, Dark: true, Bridge: true},
 	{Name: "api", Description: "JSON API with tokens, for an SPA or a mobile app", Layers: []string{"api"}, API: true},
 	{Name: "plain", Description: "Katana views with plain CSS, no Node needed", Layers: []string{"web", "plain"}},
 }
@@ -66,6 +73,7 @@ func stripDark(b []byte) []byte {
 // renderStack renders the layers of a stack, without the dark mode
 // classes unless d.Dark.
 func renderStack(s Stack, d data) (map[string][]byte, error) {
+	d.Stack, d.Node, d.Bridge = s.Name, s.Node, s.Bridge
 	files := map[string][]byte{}
 	for _, l := range s.Layers {
 		layer := map[string][]byte{}

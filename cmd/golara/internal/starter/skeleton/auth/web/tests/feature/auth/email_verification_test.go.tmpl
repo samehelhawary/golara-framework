@@ -16,7 +16,7 @@ func TestEmailVerificationScreenCanBeRendered(t *testing.T) {
 	app := newApp(t)
 	user := createUser(t, app, "unverified")
 
-	app.ActingAs(user).Get("/verify-email").AssertOk()
+	app.ActingAs(user).Get("/verify-email").AssertOk()[[ if .Bridge ]].AssertBridge("Auth/VerifyEmail")[[ end ]]
 }
 
 func TestEmailCanBeVerified(t *testing.T) {

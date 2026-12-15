@@ -2,23 +2,25 @@ package auth
 
 import (
 	gauth "github.com/samehelhawary/golara-framework/auth"
-	"github.com/samehelhawary/golara-framework/http"
+[[ if .Bridge ]]	"github.com/samehelhawary/golara-framework/bridge"
+[[ end ]]	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/routing"
 	"github.com/samehelhawary/golara-framework/validation"
 
 	"[[ .Module ]]/app/http/requests"
-	"[[ .Module ]]/resources/views"
-)
+[[ if not .Bridge ]]	"[[ .Module ]]/resources/views"
+[[ end ]])
 
 // AuthenticatedSessionController signs users in and out.
 type AuthenticatedSessionController struct{}
 
 // Create displays the login view.
 func (AuthenticatedSessionController) Create(c *http.Ctx) error {
-	return http.RenderView(c, 200, views.AuthLogin, views.AuthLoginData{
+[[ if .Bridge ]]	return bridge.Render(c, "Auth/Login", bridge.Props{"canResetPassword": true})
+[[ else ]]	return http.RenderView(c, 200, views.AuthLogin, views.AuthLoginData{
 		CanResetPassword: true,
 	})
-}
+[[ end ]]}
 
 // Store handles an incoming authentication request.
 func (AuthenticatedSessionController) Store(c *http.Ctx) error {

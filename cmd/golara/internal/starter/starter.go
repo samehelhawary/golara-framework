@@ -96,6 +96,8 @@ type data struct {
 	Auth      bool
 	Stack     string // the authentication stack, if any
 	Dark      bool
+	Node      bool // the stack has frontend assets that Vite builds
+	Bridge    bool // the stack's pages are Golara Bridge components
 	Web       bool // !API
 }
 

@@ -72,17 +72,14 @@ func (r *LoginRequest) throttleKey(c *http.Ctx) string {
 	return str.Transliterate(str.Lower(r.Email), "?", false) + "|" + c.IP()
 }
 
-// errWrongPassword is CurrentPassword's failure: the translated
-// "validation.current_password" line.
-var errWrongPassword = errors.New("validation.current_password")
-
 // CurrentPassword is the current_password rule: the value must be the
 // signed-in user's password (hash is their stored password hash).
 func CurrentPassword(c *http.Ctx, hash string) validation.RuleFn {
 	return func(v *validation.Value) error {
 		plain, _ := v.Value.(string)
 		if !foundation.FromContext(c).Hash().Check(plain, hash) {
-			return errWrongPassword
+			// The message of the validation.current_password line.
+			return errors.New(translation.T(c, "validation.current_password"))
 		}
 		return nil
 	}

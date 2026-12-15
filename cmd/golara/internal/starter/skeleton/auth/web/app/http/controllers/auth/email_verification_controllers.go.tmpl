@@ -2,11 +2,12 @@ package auth
 
 import (
 	gauth "github.com/samehelhawary/golara-framework/auth"
-	"github.com/samehelhawary/golara-framework/http"
+[[ if .Bridge ]]	"github.com/samehelhawary/golara-framework/bridge"
+[[ end ]]	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/routing"
-
+[[ if not .Bridge ]]
 	"[[ .Module ]]/resources/views"
-)
+[[ end ]])
 
 // EmailVerificationPromptController asks users to verify their email
 // address.
@@ -21,8 +22,9 @@ func (EmailVerificationPromptController) Show(c *http.Ctx) error {
 	if u.HasVerifiedEmail() {
 		return routing.Redirect(c).Intended(dashboard(c)).Send()
 	}
-	return http.RenderView(c, 200, views.AuthVerifyEmail, views.AuthVerifyEmailData{})
-}
+[[ if .Bridge ]]	return bridge.Render(c, "Auth/VerifyEmail", nil)
+[[ else ]]	return http.RenderView(c, 200, views.AuthVerifyEmail, views.AuthVerifyEmailData{})
+[[ end ]]}
 
 // VerifyEmailController verifies email addresses from the signed link.
 type VerifyEmailController struct{}

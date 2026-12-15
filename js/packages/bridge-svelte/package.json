@@ -1,6 +1,6 @@
 {
     "name": "@golara/bridge-svelte",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "Golara Bridge for Svelte 5: createBridgeApp, Link, the link action, useForm, the page store and Head.",
     "license": "MIT",
     "type": "module",

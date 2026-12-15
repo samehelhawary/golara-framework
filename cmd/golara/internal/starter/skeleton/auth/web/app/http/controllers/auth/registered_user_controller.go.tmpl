@@ -2,23 +2,25 @@ package auth
 
 import (
 	gauth "github.com/samehelhawary/golara-framework/auth"
-	"github.com/samehelhawary/golara-framework/database/strata"
+[[ if .Bridge ]]	"github.com/samehelhawary/golara-framework/bridge"
+[[ end ]]	"github.com/samehelhawary/golara-framework/database/strata"
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/routing"
 	"github.com/samehelhawary/golara-framework/validation"
 	"github.com/samehelhawary/golara-framework/validation/rule"
 
 	"[[ .Module ]]/app/models"
-	"[[ .Module ]]/resources/views"
-)
+[[ if not .Bridge ]]	"[[ .Module ]]/resources/views"
+[[ end ]])
 
 // RegisteredUserController registers new users.
 type RegisteredUserController struct{}
 
 // Create displays the registration view.
 func (RegisteredUserController) Create(c *http.Ctx) error {
-	return http.RenderView(c, 200, views.AuthRegister, views.AuthRegisterData{})
-}
+[[ if .Bridge ]]	return bridge.Render(c, "Auth/Register", nil)
+[[ else ]]	return http.RenderView(c, 200, views.AuthRegister, views.AuthRegisterData{})
+[[ end ]]}
 
 // Store handles an incoming registration request.
 func (RegisteredUserController) Store(c *http.Ctx) error {

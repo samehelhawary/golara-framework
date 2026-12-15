@@ -31,7 +31,14 @@ change the API.
   installs it.
 - `golara dock`: the development image has Node.js, `app` publishes
   `VITE_PORT` (5173), and `golara dock npm`, `npx` and `node` run in it.
-
+- The `react`, `vue` and `svelte` starter kit stacks: single-page
+  applications on Golara Bridge. The controllers render React, Vue or
+  Svelte pages with `bridge.Render`; the pages, layouts and components
+  are Tailwind CSS ports of the `katana` stack's, with `useForm` forms,
+  error bags for the password and delete-account forms, and a
+  `HandleBridgeRequests` middleware that shares `auth.user` and the
+  flashed `status`. The feature tests assert the pages with
+  `AssertBridge`.
 - The `bridge` package, Golara Bridge: single-page applications with
   React, Vue or Svelte on server-side routes and controllers.
   `bridge.Render(c, "Posts/Show", props)` sends a page, the component
@@ -58,6 +65,14 @@ change the API.
 - `golara new --auth` without a stack asks which one on a terminal, and
   uses `katana` without one; `--auth=plain` gives the views of earlier
   versions.
+
+### Fixed
+
+- Starter kit: a wrong current password on the profile page showed
+  `validation.current_password` instead of its translated message.
+- `@golara/bridge-svelte` 0.1.1: `Head` sets the document's title instead
+  of adding a second `<title>`, which the browser ignored when the root
+  view had one.
 
 ## v1.3.1 (2026-12-15)
 

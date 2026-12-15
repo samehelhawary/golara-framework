@@ -5,6 +5,7 @@ A starter kit gives a new or existing application registration, login, password 
 | Stack | Gives | Needs Node |
 |---|---|---|
 | `katana` (default) | Katana views and components styled with Tailwind CSS, with Alpine.js for the dropdown, the mobile menu and the delete-account dialog; built with Vite | yes |
+| `react`, `vue`, `svelte` | A single-page application on [Golara Bridge](../basics/bridge.md): the pages are React, Vue or Svelte components styled with Tailwind CSS, and the controllers render them with `bridge.Render` | yes |
 | `api` | An API-only application: JSON endpoints that issue [API tokens](api-tokens.md), for a single-page application or a mobile app | no |
 | `plain` | Katana views with a small plain stylesheet; nothing to build | no |
 
@@ -15,6 +16,7 @@ In a new application:
 ```sh
 golara new blog --auth            # asks which stack, then whether to keep dark mode
 golara new blog --auth=katana --dark
+golara new blog --auth=react      # or vue, svelte
 golara new blog --auth=plain
 golara new shop --auth=api        # an API-only application; also: --api --auth
 ```
@@ -24,6 +26,7 @@ In an existing web application:
 ```sh
 golara auth:install               # asks which stack, then whether to keep dark mode
 golara auth:install katana --dark
+golara auth:install vue --dark
 golara auth:install plain
 ```
 
@@ -31,11 +34,11 @@ A stack named on the command line skips the question, and `--dark` skips the sec
 
 An API-only application takes only the `api` stack, and the stacks with pages need an application with views, so `golara auth:install` in an API-only application installs `api` without asking, and refuses the others.
 
-`auth:install` writes the same files as `golara new --auth` with that stack, and it follows the rules in [Adding it to an existing application](authentication.md#adding-it-to-an-existing-application): files that already match are left alone, the starter's own `routes/web.go` is replaced, and any other file with different contents stops the command before it writes anything, unless you pass `--force`. It refuses an API-only application, which has no views.
+`auth:install` writes the same files as `golara new --auth` with that stack, and it follows the rules in [Adding it to an existing application](authentication.md#adding-it-to-an-existing-application): files that already match are left alone, the starter's own `routes/web.go` is replaced (and, for `react`, `vue` and `svelte`, its `tests/feature/example_test.go`, as the welcome page becomes a component), and any other file with different contents stops the command before it writes anything, unless you pass `--force`. It refuses an API-only application, which has no views.
 
 | Flag | Does |
 |---|---|
-| `--dark` | Keeps the `dark:` classes of the views, so the pages follow the system's dark mode. Without it they are removed when the files are written |
+| `--dark` | Keeps the `dark:` classes of the views or components, so the pages follow the system's dark mode. Without it they are removed when the files are written |
 | `--no-build` | Skips `npm install` and `npm run build` |
 | `--force` | (`auth:install`) Overwrites files that exist with other contents |
 
@@ -77,6 +80,43 @@ The [`golara dock`](../getting-started/dock.md) image has Node.js, and the `app`
 golara dock npm install
 golara dock npm run dev
 ```
+
+## The react, vue and svelte stacks
+
+These stacks make the application a single-page application on [Golara Bridge](../basics/bridge.md). The routes, controllers, middleware, validation and sessions stay on the server, as in the `katana` stack, and the controllers render components instead of views:
+
+<!-- go:prelude
+type AuthenticatedSessionController struct{}
+-->
+
+```go
+func (AuthenticatedSessionController) Create(c *http.Ctx) error {
+	return bridge.Render(c, "Auth/Login", bridge.Props{"canResetPassword": true})
+}
+```
+
+The browser loads the application once; from then on links and forms make Bridge visits, and the server answers with the next page as JSON. Validation errors, redirects and flashed messages work as they do with views.
+
+The stack adds these files:
+
+| File | Holds |
+|---|---|
+| `package.json` | Vite with the framework's plugin, Tailwind CSS, and the Bridge client: `@golara/bridge-react`, `@golara/bridge-vue` or `@golara/bridge-svelte` |
+| `vite.config.js`, `vite.golara.js` | The Vite configuration, with the `@` alias for `resources/js`, and the application's Vite plugin |
+| `resources/views/app.katana.html` | The root view: it loads the entry points and prints the page in `data-page` |
+| `resources/js/app.jsx` (React), `resources/js/app.js` (Vue, Svelte) | Starts the application with `createBridgeApp` |
+| `resources/js/Pages/*` | `Welcome`, `Dashboard`, `Auth/*` and `Profile/Edit` with its three forms in `Profile/Partials` |
+| `resources/js/Layouts/*` | `AuthenticatedLayout`, with the navigation, and `GuestLayout` |
+| `resources/js/Components/*` | `ApplicationLogo`, `Checkbox`, `InputLabel`, `TextInput`, `InputError`, `PrimaryButton`, `SecondaryButton`, `DangerButton`, `NavLink`, `ResponsiveNavLink`, `Dropdown`, `Modal` |
+| `app/http/middleware/handle_bridge_requests.go` | `HandleBridgeRequests`: the Bridge middleware, and the props every page gets |
+
+`routes/web.go` wraps the routes in `HandleBridgeRequests`, which shares two props with every page: `auth.user`, the signed-in user or `null`, and `status`, the message a redirect flashed, such as `profile-updated`. Add the props your layouts need there. A page reads them as props, or through `usePage()`.
+
+The forms use the client's `useForm`: it holds the fields, the errors of the last submission, and whether it is processing. The password and delete-account forms name their [error bags](../basics/bridge.md#validation-errors), `updatePassword` and `userDeletion`, so their errors stay on their own form.
+
+The feature tests check the components and their props with [`AssertBridge`](../testing/http.md#bridge-pages), such as `app.Get("/login").AssertOk().AssertBridge("Auth/Login")`.
+
+Building works as for the `katana` stack: `npm run dev` with hot reloading, or `npm run build`. A new page is a component in `resources/js/Pages` and a route whose handler calls `bridge.Render` with its name.
 
 ## The api stack
 

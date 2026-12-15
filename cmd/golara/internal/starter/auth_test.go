@@ -57,6 +57,10 @@ func TestInstallAuthMatchesNewWithAuth(t *testing.T) {
 					t.Fatal(err)
 				}
 				wantReplaced := []string{"routes/web.go"}
+				if s.Bridge {
+					// The welcome page becomes a Bridge page.
+					wantReplaced = append(wantReplaced, "tests/feature/example_test.go")
+				}
 				if s.API {
 					wantReplaced = []string{"app/providers/app_service_provider.go", "bootstrap/providers.go", "routes/api.go"}
 				}
@@ -86,7 +90,7 @@ func TestInstallAuthMatchesNewWithAuth(t *testing.T) {
 
 				hasDark := false
 				for name, b := range got {
-					if strings.HasSuffix(name, ".html") && strings.Contains(b, "dark:") {
+					if frontendFile(name) && strings.Contains(b, "dark:") {
 						hasDark = true
 					}
 				}
@@ -246,4 +250,15 @@ func TestAddEnv(t *testing.T) {
 	if got := string(addEnv([]byte(have), frontendEnv)); got != have {
 		t.Errorf("an existing FRONTEND_URL was changed: %q", got)
 	}
+}
+
+// frontendFile reports whether name is a view or a frontend component,
+// which carries the dark mode classes.
+func frontendFile(name string) bool {
+	for _, ext := range []string{".html", ".jsx", ".vue", ".svelte"} {
+		if strings.HasSuffix(name, ext) {
+			return true
+		}
+	}
+	return false
 }
