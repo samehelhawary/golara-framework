@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -12,9 +13,9 @@ import (
 )
 
 func newAuthInstallCmd() *cobra.Command {
-	var force bool
+	var force, dark, noBuild bool
 	cmd := &cobra.Command{
-		Use:   "auth:install",
+		Use:   "auth:install [stack]",
 		Short: "Add the authentication scaffolding of golara new --auth to the application",
 		Long: "auth:install adds what golara new --auth writes to an existing web application: " +
 			"registration, login, password reset, email verification, password confirmation and " +
@@ -23,16 +24,31 @@ func newAuthInstallCmd() *cobra.Command {
 			"Files that already have the right contents are left alone, and routes/web.go is " +
 			"replaced while it is still the starter's own; any other file that exists with other " +
 			"contents stops the command before it writes anything, unless --force overwrites it. " +
-			"Then the views are compiled.",
-		Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
+			"Then the views are compiled and, for a stack with frontend assets, npm install and " +
+			"npm run build run.\n\nStacks: " + stackList() + ".\n\nWithout a stack it asks which " +
+			"one to install, and whether to keep dark mode; on a terminal only.",
+		Args:      cobra.MaximumNArgs(1),
+		ValidArgs: starter.StackNames(),
+		RunE: func(cmd *cobra.Command, args []string) error {
 			wd, err := os.Getwd()
 			if err != nil {
 				return err
 			}
 			dir := moduleRoot(wd)
 			out := cmd.OutOrStdout()
-			r, err := starter.InstallAuth(starter.AuthOptions{Dir: dir, Force: force})
+			if st, err := os.Stat(filepath.Join(dir, "resources", "views")); err != nil || !st.IsDir() {
+				return starter.ErrAuthAPI
+			}
+			stack := ""
+			if len(args) == 1 {
+				stack = args[0]
+			}
+			in := cmd.InOrStdin()
+			c, err := chooseStack(in, out, isTerminal(in), stack, dark, cmd.Flags().Changed("dark"), "")
+			if err != nil {
+				return err
+			}
+			r, err := starter.InstallAuth(starter.AuthOptions{Dir: dir, Stack: c.Stack, Dark: c.Dark, Force: force})
 			if errors.Is(err, starter.ErrAuthConflict) {
 				fmt.Fprintln(out, "\n   ERROR  These files exist with other contents:")
 				for _, f := range r.Conflicts {
@@ -49,7 +65,7 @@ func newAuthInstallCmd() *cobra.Command {
 			for _, f := range r.Replaced {
 				replaced[f] = true
 			}
-			fmt.Fprintf(out, "\n   INFO  Authentication scaffolding installed in [%s].\n\n", dir)
+			fmt.Fprintf(out, "\n   INFO  Authentication scaffolding (%s) installed in [%s].\n\n", r.Stack.Name, dir)
 			for _, f := range r.Written {
 				verb := "created"
 				if replaced[f] {
@@ -59,6 +75,11 @@ func newAuthInstallCmd() *cobra.Command {
 			}
 			if n := len(r.Unchanged); n > 0 {
 				fmt.Fprintf(out, "  %d files were already up to date\n", n)
+			}
+			if r.Stack.Node && !noBuild {
+				if err := buildAssets(out, dir); err != nil {
+					return err
+				}
 			}
 			fmt.Fprintln(out)
 			if _, err := os.Stat(filepath.Join(dir, "compose.yaml")); err == nil {
@@ -72,5 +93,16 @@ func newAuthInstallCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "overwrite files that exist with other contents")
+	cmd.Flags().BoolVar(&dark, "dark", false, "keep the dark mode classes of the stack")
+	cmd.Flags().BoolVar(&noBuild, "no-build", false, "do not run npm install and npm run build")
 	return cmd
+}
+
+// stackList describes the stacks for help texts.
+func stackList() string {
+	parts := make([]string, len(starter.Stacks))
+	for i, s := range starter.Stacks {
+		parts[i] = s.Name + " (" + s.Description + ")"
+	}
+	return strings.Join(parts, ", ")
 }

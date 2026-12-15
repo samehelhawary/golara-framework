@@ -20,14 +20,14 @@ The server never asks the application anything: the shared secret is how it know
 
 <!-- tutorial-step -->
 ```sh
-golara new chat --auth --module=example.com/chat
+golara new chat --auth=plain --module=example.com/chat
 cd chat
 golara make:model Message -mf
 golara make:event MessageSent --broadcast
 golara make:controller ChatController
 ```
 
-`--auth` creates an application with registration and sign-in: the room is for signed-in users, and each member is shown by their name. The `make:` commands create the files that the next steps fill in: the message model with its migration and factory, the event that carries a message to the other browsers, and the controller.
+`--auth=plain` creates an application with registration and sign-in: the room is for signed-in users, and each member is shown by their name. The `make:` commands create the files that the next steps fill in: the message model with its migration and factory, the event that carries a message to the other browsers, and the controller.
 
 ## 2. Add the WebSocket server
 

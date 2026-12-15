@@ -42,7 +42,7 @@ Golara follows the source framework's design and names closely, so most of what 
 
 ## Porting checklist
 
-1. Create the application: `golara new myapp --auth`, and copy your `.env` values (the variable names are the same).
+1. Create the application: `golara new myapp --auth` (the `katana` stack has the starter kit's Tailwind pages; see [Starter kits](security/starter-kits.md)), and copy your `.env` values (the variable names are the same).
 2. Port the configuration you changed from the defaults into `config/` hooks (`r.Set("services.stripe.key", env.String("STRIPE_KEY", ""))`).
 3. Port the migrations: create each with `golara make:migration` and translate the blueprint calls (`$table->string('title')` becomes `t.String("title")`). The `migrations` table format is the same, so an existing database keeps its history.
 4. Port the models: one struct per model with `//golara:model`, `db` tags for columns, `fillable:""` and `hidden:""`, `rel:"..."` for relations; run `golara gen models`.

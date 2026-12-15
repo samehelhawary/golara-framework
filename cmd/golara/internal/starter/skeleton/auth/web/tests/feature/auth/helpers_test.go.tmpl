@@ -7,6 +7,7 @@ import (
 
 	"github.com/samehelhawary/golara-framework/notify"
 	gtest "github.com/samehelhawary/golara-framework/testing"
+	"github.com/samehelhawary/golara-framework/vite"
 
 	"[[ .Module ]]/app/models"
 	"[[ .Module ]]/bootstrap"
@@ -16,7 +17,9 @@ import (
 // newApp boots the application on a fresh in-memory database.
 func newApp(t *testing.T) *gtest.App {
 	t.Helper()
-	return gtest.NewApp(t, bootstrap.App, gtest.RefreshDatabase())
+	app := gtest.NewApp(t, bootstrap.App, gtest.RefreshDatabase())
+	vite.Fake(t) // the pages' @vite tags need no built assets in tests
+	return app
 }
 
 // createUser creates a user with the factory; states adjust it

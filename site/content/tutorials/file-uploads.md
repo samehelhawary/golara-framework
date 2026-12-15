@@ -8,11 +8,11 @@ You need Go 1.27 and the `golara` CLI ([Installation](../getting-started/install
 
 <!-- tutorial-step -->
 ```sh
-golara new locker --auth --module=example.com/locker
+golara new locker --auth=plain --module=example.com/locker
 cd locker
 ```
 
-`--auth` gives the application registration, login and a profile page (`/profile`), with the controllers, views and tests in your own module. Generate the files this tutorial fills in:
+`--auth=plain` gives the application registration, login and a profile page (`/profile`), with the controllers, views and tests in your own module. Generate the files this tutorial fills in:
 
 <!-- tutorial-step -->
 ```sh

@@ -66,6 +66,7 @@ deeper/scheduling.md
 deeper/tinker.md
 ## Security
 security/authentication.md
+security/starter-kits.md
 security/api-tokens.md
 security/passwords.md
 security/verification.md

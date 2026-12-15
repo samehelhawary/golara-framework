@@ -45,7 +45,7 @@ These are its design principles:
 
 ```sh
 go install github.com/samehelhawary/golara-framework/cmd/golara@latest
-golara new blog        # --auth adds login and registration (golara auth:install later), --api an API-only app
+golara new blog        # --auth[=katana|plain] adds login and registration (golara auth:install later), --api an API-only app
 cd blog
 go run ./cmd/app migrate
 golara serve --watch

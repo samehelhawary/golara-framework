@@ -8,11 +8,11 @@ You need Go 1.27 and the `golara` CLI ([Installation](getting-started/installati
 
 <!-- tutorial-step -->
 ```sh
-golara new blog --auth --module=example.com/blog
+golara new blog --auth=plain --module=example.com/blog
 cd blog
 ```
 
-`--auth` adds registration, login, password reset, email verification and a profile page, with their tests. The application uses SQLite by default (`database/database.sqlite`).
+`--auth=plain` adds registration, login, password reset, email verification and a profile page, with their tests, built with the plain-CSS views this tutorial edits (the other stacks are on [Starter kits](security/starter-kits.md)). The application uses SQLite by default (`database/database.sqlite`).
 
 <!-- tutorial-step -->
 ```sh

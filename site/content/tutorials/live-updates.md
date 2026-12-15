@@ -17,7 +17,7 @@ Server-sent events work on your machine with nothing else running, so they carry
 
 <!-- tutorial-step -->
 ```sh
-golara new tracker --auth --module=example.com/tracker
+golara new tracker --auth=plain --module=example.com/tracker
 cd tracker
 golara make:model Order -mf --policy
 golara make:event OrderStatusChanged --broadcast
@@ -25,7 +25,7 @@ golara make:controller OrderController
 golara make:middleware RequireShopKey
 ```
 
-`--auth` creates an application with registration and sign-in, which the order pages need: a customer signs in to follow their order. The `make:` commands create the files that the next steps fill in: the model with its migration, factory and policy, the event, the controller and a middleware.
+`--auth=plain` creates an application with registration and sign-in, which the order pages need: a customer signs in to follow their order. The `make:` commands create the files that the next steps fill in: the model with its migration, factory and policy, the event, the controller and a middleware.
 
 ## 2. The order
 

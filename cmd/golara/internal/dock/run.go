@@ -31,6 +31,8 @@ In the application container:
   test [args]          go test ./... (or the packages given, like ./tests/feature/...)
   go <args>            the go tool: go mod tidy, go get ...
   golara <args>        the golara tool: golara make:model Post -m
+  npm <args>           npm: npm run build, npm run dev (Vite on VITE_PORT)
+  npx <args>, node     npx and node
   shell, root-shell    a shell, as your user or as root
 
 In the service containers:
@@ -76,7 +78,7 @@ func Route(args []string, tty bool) Command {
 			cmd = append(cmd, "./...")
 		}
 		return execIn("app", "", append(cmd, rest...)...)
-	case "go", "golara":
+	case "go", "golara", "npm", "npx", "node":
 		return execIn("app", "", append([]string{name}, rest...)...)
 	case "shell", "bash":
 		return execIn("app", "", append([]string{"bash"}, rest...)...)

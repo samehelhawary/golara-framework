@@ -26,7 +26,7 @@ golara new blog --dock=mariadb,mailpit
 | File | What |
 |---|---|
 | `compose.yaml` | The `app` service and the services you chose, with their health checks and data volumes |
-| `docker/dev/Dockerfile` | The development image: Go, the golara tool at the version your `go.mod` requires, and the PostgreSQL, MySQL and Redis clients |
+| `docker/dev/Dockerfile` | The development image: Go, the golara tool at the version your `go.mod` requires, Node.js with npm, and the PostgreSQL, MySQL and Redis clients |
 | `.env` | Points the application at the services: `DB_HOST=pgsql`, `REDIS_HOST=redis`, `MAIL_HOST=mailpit` and so on |
 
 Both files are yours: commit them and change them as you need. `dock:install` refuses to overwrite them unless you pass `--force`. `--force` rewrites both files but does not take back the `.env` values of services you no longer list.
@@ -54,6 +54,7 @@ The application is served on <http://localhost:8000>. The `app` container runs `
 | `test [arguments]` | `go test ./...` with your arguments; name packages (`./tests/feature/...`) to test only those |
 | `go <arguments>` | The go tool: `go mod tidy`, `go get example.com/pkg` |
 | `golara <arguments>` | The golara tool: `golara make:model Post -m`, `golara gen models app/models` |
+| `npm <arguments>`, `npx`, `node` | Node.js, for the assets of the [`katana` starter kit](../security/starter-kits.md): `npm install`, `npm run build`, `npm run dev` (Vite on `VITE_PORT`, 5173 by default) |
 | `shell`, `root-shell` | A shell in the application container, as your user or as root |
 | `psql`, `mysql`, `mariadb` | A database shell on the application's database, in the database container |
 | `redis` | `redis-cli` in the Redis container |
@@ -96,6 +97,7 @@ Every port on your machine can be changed in `.env`, which Docker Compose reads 
 
 ```sh
 APP_PORT=8081
+VITE_PORT=5174
 FORWARD_DB_PORT=55432
 FORWARD_REDIS_PORT=56379
 ```

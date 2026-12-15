@@ -1,0 +1,59 @@
+package cli
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+)
+
+func TestChooseStack(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		input       string
+		interactive bool
+		stack       string
+		dark        bool
+		darkSet     bool
+		fallback    string
+		want        stackChoice
+		wantErr     string
+		asked       []string
+	}{
+		{name: "named", stack: "plain", want: stackChoice{Stack: "plain"}},
+		{name: "named dark", stack: "katana", dark: true, darkSet: true, want: stackChoice{Stack: "katana", Dark: true}},
+		{name: "named unknown", stack: "nope", wantErr: "katana"},
+		{name: "no terminal", wantErr: "name a stack"},
+		{name: "no terminal fallback", stack: askStack, fallback: "katana", want: stackChoice{Stack: "katana"}},
+		{name: "default answers", interactive: true, input: "\n\n", want: stackChoice{Stack: "katana"},
+			asked: []string{"Which stack", "[0] katana", "dark mode"}},
+		{name: "index and yes", interactive: true, input: "0\nyes\n", want: stackChoice{Stack: "katana", Dark: true}},
+		{name: "bare name, no dark question", interactive: true, input: "plain\n", want: stackChoice{Stack: "plain"}},
+		{name: "invalid then valid", interactive: true, input: "vue\n1\n", want: stackChoice{Stack: "plain"},
+			asked: []string{`"vue" is not one of the stacks`}},
+		{name: "--dark given", interactive: true, input: "katana\n", dark: true, darkSet: true,
+			want: stackChoice{Stack: "katana", Dark: true}},
+		{name: "--auth alone", interactive: true, stack: askStack, input: "plain\n", want: stackChoice{Stack: "plain"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out bytes.Buffer
+			got, err := chooseStack(strings.NewReader(tc.input), &out, tc.interactive, tc.stack, tc.dark, tc.darkSet, tc.fallback)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("err = %v, want %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil || got != tc.want {
+				t.Fatalf("got %+v, %v; want %+v\n%s", got, err, tc.want, out.String())
+			}
+			for _, a := range tc.asked {
+				if !strings.Contains(out.String(), a) {
+					t.Errorf("output has no %q:\n%s", a, out.String())
+				}
+			}
+			if !tc.interactive && out.Len() != 0 {
+				t.Errorf("asked without a terminal:\n%s", out.String())
+			}
+		})
+	}
+}

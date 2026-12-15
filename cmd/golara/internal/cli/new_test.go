@@ -108,7 +108,8 @@ func TestNewApplicationsPass(t *testing.T) {
 	}{
 		{"web", nil},
 		{"api", []string{"--api"}},
-		{"auth", []string{"--auth"}},
+		{"auth", []string{"--auth=plain"}},
+		{"katana", []string{"--auth=katana", "--no-build"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			start := time.Now()

@@ -12,13 +12,13 @@ Steps 1 to 12 change nothing. They read the generated code in the order a reques
 
 <!-- tutorial-step -->
 ```sh
-golara new members --auth --module=example.com/members
+golara new members --auth=plain --module=example.com/members
 cd members
 go run ./cmd/app migrate
 go test ./...
 ```
 
-`--auth` adds registration, login, logout, password reset, email verification, password confirmation and a profile page to the plain web application. Everything it adds is application code in your module: there is no hidden authentication package to configure, and you change behaviour by editing these files.
+`--auth=plain` adds registration, login, logout, password reset, email verification, password confirmation and a profile page to the plain web application. Everything it adds is application code in your module: there is no hidden authentication package to configure, and you change behaviour by editing these files.
 
 | Path | Contents |
 |---|---|

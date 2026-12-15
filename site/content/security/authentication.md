@@ -139,7 +139,7 @@ Register the handler in the `guest` group, so that a logged-in user is redirecte
 
 ## Starter
 
-`golara new <app> --auth` generates a working authentication flow as application code: controllers, routes, Katana views and feature tests that you own and can change. It needs the web stack, so it cannot be combined with `--api`.
+`golara new <app> --auth` generates a working authentication flow as application code: controllers, routes, Katana views and feature tests that you own and can change. It needs the web stack, so it cannot be combined with `--api`. The views come in stacks, Tailwind (`katana`, the default) or plain CSS (`plain`): see [Starter kits](starter-kits.md).
 
 | Feature | Routes (names) | Controller in `app/http/controllers/auth` |
 |---|---|---|
@@ -161,11 +161,11 @@ The `User` model, its factory, the users migration (with the `password_reset_tok
 An application made without `--auth` gets the same files with `golara auth:install`, run in the application:
 
 ```sh
-golara auth:install
+golara auth:install      # asks which stack; or: golara auth:install katana
 go test ./...            # or: golara dock test
 ```
 
-It writes the files `--auth` would have written, so the result is the same as `golara new --auth`, and then compiles the views. It needs the web stack: an API-only application has no views, and the command refuses it.
+It writes the files `--auth` would have written with that stack, so the result is the same as `golara new --auth=<stack>`, and then compiles the views and, for the `katana` stack, builds the assets. It needs the web stack: an API-only application has no views, and the command refuses it.
 
 - A file that already has the right contents is left alone, so running the command again changes nothing.
 - `routes/web.go` is replaced when it is still the starter's own file. If you have changed it, the command lists it as a conflict and writes **nothing**; add the dashboard and profile routes and the `Auth(r)` call from the table above yourself, or run `golara auth:install --force` to overwrite every conflicting file.

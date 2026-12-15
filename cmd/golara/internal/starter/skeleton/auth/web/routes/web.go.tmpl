@@ -3,8 +3,17 @@
 package routes
 
 import (
+[[- if eq .Stack "katana" ]]
+	"io/fs"
+	"path/filepath"
+
+	"github.com/samehelhawary/golara-framework/errors"
+[[- end ]]
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/routing"
+[[- if eq .Stack "katana" ]]
+	"github.com/samehelhawary/golara-framework/vite"
+[[- end ]]
 
 	"[[ .Module ]]/app/http/controllers"
 	"[[ .Module ]]/resources/views"
@@ -28,4 +37,16 @@ func Web(r *routing.Router) {
 	}, routing.Middleware("auth"))
 
 	Auth(r)
+[[- if eq .Stack "katana" ]]
+
+	// The frontend assets "npm run build" writes to public/build. In
+	// production a web server or CDN usually serves them instead.
+	r.WithoutMiddleware("web").Get("/build/{path}", func(c *http.Ctx) error {
+		p := c.Param("path")
+		if !fs.ValidPath(p) {
+			return errors.Abort(404)
+		}
+		return c.File(filepath.Join(vite.Default().Config().PublicPath, "build", filepath.FromSlash(p)))
+	}).Where("path", ".*")
+[[- end ]]
 }

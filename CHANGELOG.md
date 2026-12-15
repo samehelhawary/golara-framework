@@ -15,6 +15,22 @@ change the API.
   starter's own `routes/web.go` is replaced, and any other file that
   exists with other contents stops it before it writes anything, unless
   `--force` is given.
+- Starter kit stacks: `golara new --auth[=stack]` and
+  `golara auth:install [stack]` build the pages with `katana` (the new
+  default: Katana components styled with Tailwind CSS, Alpine.js and Vite,
+  with a dropdown navigation and a profile page with a delete-account
+  dialog) or `plain` (the plain-CSS views, no Node needed). Without a
+  stack, both ask which one on a terminal, then whether to keep dark mode;
+  `--dark` keeps the `dark:` classes, and `--no-build` skips
+  `npm install` and `npm run build`.
+- `golara dock`: the development image has Node.js, `app` publishes
+  `VITE_PORT` (5173), and `golara dock npm`, `npx` and `node` run in it.
+
+### Changed
+
+- `golara new --auth` without a stack asks which one on a terminal, and
+  uses `katana` without one; `--auth=plain` gives the views of earlier
+  versions.
 
 ## v1.3.1 (2026-12-15)
 

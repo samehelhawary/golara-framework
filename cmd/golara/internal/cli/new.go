@@ -17,8 +17,9 @@ import (
 // newOptions are the flags of golara new.
 type newOptions struct {
 	starter.Options
-	noTidy bool
-	dock   string
+	noTidy  bool
+	noBuild bool
+	dock    string
 }
 
 func newNewCmd() *cobra.Command {
@@ -30,12 +31,27 @@ func newNewCmd() *cobra.Command {
 			"application skeleton, with a welcome page, the User model, migrations for the users, " +
 			"sessions, cache and jobs tables, a factory, a seeder and example tests. --api makes an " +
 			"API-only application; --auth adds registration, login, password reset, email " +
-			"verification, password confirmation and profile pages with their tests. new then " +
-			"generates the model and view code and runs go mod tidy.",
+			"verification, password confirmation and profile pages with their tests, built with " +
+			"a stack (" + strings.Join(starter.StackNames(), ", ") + "): --auth alone asks which, " +
+			"or uses " + starter.DefaultStack + " without a terminal. new then generates the model " +
+			"and view code, runs go mod tidy and, for a stack with frontend assets, npm install " +
+			"and npm run build.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			o.Dir = args[0]
 			o.Version = currentInfo().Version
+			if o.AuthStack != "" {
+				if o.API {
+					return starter.ErrAPIAuth
+				}
+				in := cmd.InOrStdin()
+				c, err := chooseStack(in, cmd.OutOrStdout(), isTerminal(in), o.AuthStack, o.Dark,
+					cmd.Flags().Changed("dark"), starter.DefaultStack)
+				if err != nil {
+					return err
+				}
+				o.AuthStack, o.Dark = c.Stack, c.Dark
+			}
 			return runNew(cmd.OutOrStdout(), o)
 		},
 	}
@@ -43,7 +59,11 @@ func newNewCmd() *cobra.Command {
 	f.StringVar(&o.Module, "module", "", "the module path (default: the name in kebab case)")
 	f.StringVar(&o.Name, "app-name", "", "the application name, APP_NAME (default: the directory name)")
 	f.BoolVar(&o.API, "api", false, "create an API-only application (no views, sessions or CSRF)")
-	f.BoolVar(&o.Auth, "auth", false, "add the authentication scaffolding")
+	f.StringVar(&o.AuthStack, "auth", "", "add the authentication scaffolding built with a stack: "+
+		strings.Join(starter.StackNames(), ", ")+" (--auth alone asks)")
+	f.Lookup("auth").NoOptDefVal = askStack
+	f.BoolVar(&o.Dark, "dark", false, "keep the dark mode classes of the auth stack")
+	f.BoolVar(&o.noBuild, "no-build", false, "do not run npm install and npm run build for the auth stack")
 	f.StringVar(&o.Framework, "framework", "", "a local framework checkout to use instead of the published module (a go.mod replace)")
 	f.BoolVar(&o.Force, "force", false, "write into the directory even if it is not empty")
 	f.BoolVar(&o.noTidy, "no-tidy", false, "do not run go mod tidy")
@@ -77,6 +97,11 @@ func runNew(out io.Writer, o newOptions) error {
 		dockReport(out, r)
 		o.Dock = true
 	}
+	if isNodeStack(o.AuthStack) && !o.noBuild {
+		if err := buildAssets(out, dir); err != nil {
+			return err
+		}
+	}
 	starter.Summary(out, dir, o.Options)
 	return nil
 }
@@ -85,8 +110,8 @@ func kind(o starter.Options) string {
 	switch {
 	case o.API:
 		return "api"
-	case o.Auth:
-		return "web + auth"
+	case o.AuthStack != "":
+		return "web + auth (" + o.AuthStack + ")"
 	}
 	return "web"
 }

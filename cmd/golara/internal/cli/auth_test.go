@@ -23,10 +23,14 @@ func TestAuthInstall(t *testing.T) {
 	t.Chdir(filepath.Join(dir, "routes")) // the application is found above
 
 	out, err := runCLI(t, "auth:install")
+	if err == nil || !strings.Contains(err.Error(), "name a stack") {
+		t.Fatalf("no stack and no terminal: out=%q err=%v", out, err)
+	}
+	out, err = runCLI(t, "auth:install", "plain")
 	if err == nil || !strings.Contains(out, "routes/web.go") || !strings.Contains(out, "--force") {
 		t.Fatalf("a changed routes/web.go: out=%q err=%v", out, err)
 	}
-	out, err = runCLI(t, "auth:install", "--force")
+	out, err = runCLI(t, "auth:install", "plain", "--force")
 	if err != nil {
 		t.Fatalf("out=%q err=%v", out, err)
 	}
@@ -35,7 +39,7 @@ func TestAuthInstall(t *testing.T) {
 			t.Errorf("output has no %q:\n%s", want, out)
 		}
 	}
-	out, err = runCLI(t, "auth:install")
+	out, err = runCLI(t, "auth:install", "plain")
 	if err != nil || !strings.Contains(out, "already up to date") {
 		t.Errorf("second run: out=%q err=%v", out, err)
 	}

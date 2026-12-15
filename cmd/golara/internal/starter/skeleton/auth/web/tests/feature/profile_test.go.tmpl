@@ -5,6 +5,7 @@ import (
 
 	"github.com/samehelhawary/golara-framework/database/strata"
 	gtest "github.com/samehelhawary/golara-framework/testing"
+	"github.com/samehelhawary/golara-framework/vite"
 
 	"[[ .Module ]]/app/models"
 	"[[ .Module ]]/bootstrap"
@@ -14,6 +15,7 @@ import (
 func newProfileApp(t *testing.T) (*gtest.App, *models.User) {
 	t.Helper()
 	app := gtest.NewApp(t, bootstrap.App, gtest.RefreshDatabase())
+	vite.Fake(t) // the pages' @vite tags need no built assets in tests
 	u, err := factories.UserFactory.CreateOne(app.Context())
 	if err != nil {
 		t.Fatal(err)

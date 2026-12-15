@@ -12,6 +12,7 @@ func runCLI(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	var out bytes.Buffer
 	root := NewRootCmd(&out)
+	root.SetIn(strings.NewReader("")) // no terminal: nothing is asked
 	root.SetArgs(args)
 	err := root.Execute()
 	return out.String(), err

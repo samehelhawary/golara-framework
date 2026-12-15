@@ -1,0 +1,45 @@
+package views
+
+import (
+	gauth "github.com/samehelhawary/golara-framework/auth"
+	"github.com/samehelhawary/golara-framework/katana"
+
+	"[[ .Module ]]/app/models"
+)
+
+// currentUser returns the signed-in user, or nil for a guest.
+func currentUser(w *katana.Writer) *models.User {
+	c := ctxOf(w)
+	if c == nil {
+		return nil
+	}
+	u, err := gauth.User(c)
+	if err != nil {
+		return nil
+	}
+	m, _ := u.(*models.User)
+	return m
+}
+
+// userName is the signed-in user's name, for the navigation.
+func userName(w *katana.Writer) string {
+	if u := currentUser(w); u != nil {
+		return u.Name
+	}
+	return ""
+}
+
+// userEmail is the signed-in user's email address, for the navigation.
+func userEmail(w *katana.Writer) string {
+	if u := currentUser(w); u != nil {
+		return u.Email
+	}
+	return ""
+}
+
+// hasError reports whether field has a validation error in the error
+// bag, as @error does; the profile page opens its delete dialog with it.
+func hasError(w *katana.Writer, field, bag string) bool {
+	_, ok := katana.ErrorMessage(w, field, bag)
+	return ok
+}

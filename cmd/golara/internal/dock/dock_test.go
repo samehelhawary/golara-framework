@@ -266,6 +266,7 @@ func TestRoute(t *testing.T) {
 		{[]string{"test", "./tests/feature/...", "-v"}, true, cat(ex, []string{"app", "go", "test", "./tests/feature/...", "-v"}), "app"},
 		{[]string{"go", "mod", "tidy"}, true, cat(ex, []string{"app", "go", "mod", "tidy"}), "app"},
 		{[]string{"golara", "make:model", "Post"}, true, cat(ex, []string{"app", "golara", "make:model", "Post"}), "app"},
+		{[]string{"npm", "run", "build"}, true, cat(ex, []string{"app", "npm", "run", "build"}), "app"},
 		{[]string{"shell"}, true, cat(ex, []string{"app", "bash"}), "app"},
 		{[]string{"root-shell"}, true, cat(ex, []string{"-u", "root", "app", "bash"}), "app"},
 		{[]string{"redis", "keys", "*"}, true, cat(ex, []string{"redis", "redis-cli", "keys", "*"}), "redis"},

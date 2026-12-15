@@ -1,0 +1,5 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/forms';
+
+/* Tailwind scans the Katana views for the classes they use. */
+@source '../views/**/*.katana.html';

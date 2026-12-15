@@ -1,0 +1,79 @@
+# Starter kits
+
+A starter kit gives a new or existing application registration, login, password reset, email verification, password confirmation and a profile page. It writes them as application code in your module: controllers, routes, views and feature tests you own and change. The server side is the same in every stack, described in [Authentication](authentication.md#starter); the stack decides how the pages look and are built.
+
+| Stack | Views | Needs Node |
+|---|---|---|
+| `katana` (default) | Katana views and components styled with Tailwind CSS, with Alpine.js for the dropdown, the mobile menu and the delete-account dialog; built with Vite | yes |
+| `plain` | Katana views with a small plain stylesheet; nothing to build | no |
+
+## Installing
+
+In a new application:
+
+```sh
+golara new blog --auth            # asks which stack, then whether to keep dark mode
+golara new blog --auth=katana --dark
+golara new blog --auth=plain
+```
+
+In an existing web application:
+
+```sh
+golara auth:install               # asks which stack, then whether to keep dark mode
+golara auth:install katana --dark
+golara auth:install plain
+```
+
+A stack named on the command line skips the question, and `--dark` skips the second one. The questions are asked only on a terminal. Without one, `golara new --auth` uses `katana`, and `golara auth:install` stops and asks you to name a stack, so scripts and `golara dock golara auth:install …` always say what they install.
+
+`auth:install` writes the same files as `golara new --auth` with that stack, and it follows the rules in [Adding it to an existing application](authentication.md#adding-it-to-an-existing-application): files that already match are left alone, the starter's own `routes/web.go` is replaced, and any other file with different contents stops the command before it writes anything, unless you pass `--force`. It refuses an API-only application, which has no views.
+
+| Flag | Does |
+|---|---|
+| `--dark` | Keeps the `dark:` classes of the views, so the pages follow the system's dark mode. Without it they are removed when the files are written |
+| `--no-build` | Skips `npm install` and `npm run build` |
+| `--force` | (`auth:install`) Overwrites files that exist with other contents |
+
+## The katana stack
+
+The stack adds these files to the application:
+
+| File | Holds |
+|---|---|
+| `package.json` | Vite, Tailwind CSS with its Vite plugin and the forms plugin, and Alpine.js |
+| `vite.config.js`, `vite.golara.js` | The Vite configuration and the application's Vite plugin |
+| `resources/css/app.css`, `resources/js/app.js` | The two entry points |
+| `resources/views/components/*` | `application-logo`, `auth-session-status`, `input-label`, `text-input`, `input-error`, `primary-button`, `secondary-button`, `danger-button`, `nav-link`, `responsive-nav-link`, `dropdown`, `dropdown-link`, `modal` |
+| `resources/views/layouts/*` | `app` with `navigation`, and `guest` |
+| `resources/views/auth.go` | Helpers for the views: the signed-in user's name and email address, and `hasError` |
+
+The pages use the [components](../basics/views.md#components) like any Katana view: `<x-text-input>`, `<x-input-error field="email">`, `<x-primary-button>`. Change them, or add your own next to them.
+
+After writing the files, the command runs `npm install` and `npm run build` when `npm` is on your `PATH`; otherwise it prints the two commands. `/node_modules`, `/public/build` and `/public/hot` are added to `.gitignore`.
+
+### Building the assets
+
+```sh
+npm run dev      # Vite's dev server, with hot reloading
+npm run build    # the files for production, in public/build
+```
+
+The [`@vite`](../basics/assets.md) directive in the layouts links the entry points. While `npm run dev` runs, the Vite plugin writes the dev server's address to `public/hot` and the pages load the entry points from it, so changing a view or a stylesheet updates the browser at once. Otherwise the pages link the files `npm run build` wrote, through `public/build/manifest.json`.
+
+The dev server listens on `VITE_PORT` (5173 by default) and on the interface `VITE_HOST` names. `routes/web.go` serves `public/build` at `/build/…`, without the session middleware; in production a web server or CDN in front of the application can serve the directory instead.
+
+The feature tests do not need built assets: their helpers call `vite.Fake`, so the pages render without a manifest.
+
+### With golara dock
+
+The [`golara dock`](../getting-started/dock.md) image has Node.js, and the `app` container publishes `VITE_PORT`:
+
+```sh
+golara dock npm install
+golara dock npm run dev
+```
+
+## The plain stack
+
+The `plain` stack writes the views with one small stylesheet in `layouts/styles` and no JavaScript. Nothing is built, so it needs no Node. The tutorials use it, because they change those views step by step.

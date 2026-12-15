@@ -32,48 +32,96 @@ func tree(t *testing.T, dir string) map[string]string {
 }
 
 func TestInstallAuthMatchesNewWithAuth(t *testing.T) {
-	root := t.TempDir()
-	web := filepath.Join(root, "web", "blog")
-	auth := filepath.Join(root, "auth", "blog")
 	key := "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-	if _, err := New(Options{Dir: web, Key: key, Version: "v1.3.1"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := New(Options{Dir: auth, Key: key, Version: "v1.3.1", Auth: true}); err != nil {
-		t.Fatal(err)
-	}
-	r, err := InstallAuth(AuthOptions{Dir: web})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(r.Replaced) != 1 || r.Replaced[0] != "routes/web.go" || len(r.Conflicts) != 0 {
-		t.Errorf("replaced %v, conflicts %v", r.Replaced, r.Conflicts)
-	}
-	if len(r.Written) < 20 {
-		t.Errorf("wrote only %v", r.Written)
-	}
+	for _, s := range Stacks {
+		for _, dark := range []bool{false, true} {
+			if dark && !s.Dark {
+				continue
+			}
+			name := s.Name
+			if dark {
+				name += "-dark"
+			}
+			t.Run(name, func(t *testing.T) {
+				root := t.TempDir()
+				web := filepath.Join(root, "web", "blog")
+				auth := filepath.Join(root, "auth", "blog")
+				if _, err := New(Options{Dir: web, Key: key, Version: "v1.3.1"}); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := New(Options{Dir: auth, Key: key, Version: "v1.3.1", AuthStack: s.Name, Dark: dark}); err != nil {
+					t.Fatal(err)
+				}
+				r, err := InstallAuth(AuthOptions{Dir: web, Stack: s.Name, Dark: dark})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(r.Replaced) != 1 || r.Replaced[0] != "routes/web.go" || len(r.Conflicts) != 0 {
+					t.Errorf("replaced %v, conflicts %v", r.Replaced, r.Conflicts)
+				}
+				if r.Stack.Name != s.Name || len(r.Written) < 20 {
+					t.Errorf("stack %q, wrote only %v", r.Stack.Name, r.Written)
+				}
 
-	got, want := tree(t, web), tree(t, auth)
-	for name, w := range want {
-		if name == "README.md" { // it describes how the application was made
-			continue
-		}
-		if g, ok := got[name]; !ok {
-			t.Errorf("missing %s", name)
-		} else if g != w {
-			t.Errorf("%s differs from golara new --auth", name)
-		}
-	}
-	for name := range got {
-		if _, ok := want[name]; !ok {
-			t.Errorf("extra file %s", name)
-		}
-	}
+				got, want := tree(t, web), tree(t, auth)
+				for name, w := range want {
+					if name == "README.md" { // it describes how the application was made
+						continue
+					}
+					if g, ok := got[name]; !ok {
+						t.Errorf("missing %s", name)
+					} else if g != w {
+						t.Errorf("%s differs from golara new --auth=%s", name, s.Name)
+					}
+				}
+				for name := range got {
+					if _, ok := want[name]; !ok {
+						t.Errorf("extra file %s", name)
+					}
+				}
 
-	// A second run changes nothing.
-	r, err = InstallAuth(AuthOptions{Dir: web})
-	if err != nil || len(r.Written) != 0 || len(r.Unchanged) == 0 {
-		t.Errorf("second run: written %v, unchanged %d, err %v", r.Written, len(r.Unchanged), err)
+				hasDark := false
+				for name, b := range got {
+					if strings.HasSuffix(name, ".html") && strings.Contains(b, "dark:") {
+						hasDark = true
+					}
+				}
+				if hasDark != dark {
+					t.Errorf("dark: classes present = %v, want %v", hasDark, dark)
+				}
+				ignore := got[".gitignore"]
+				if strings.Contains(ignore, "/node_modules") != s.Node || strings.Count(ignore, "/node_modules") > 1 {
+					t.Errorf(".gitignore for %s:\n%s", s.Name, ignore)
+				}
+				if _, ok := got["package.json"]; ok != s.Node {
+					t.Errorf("package.json written = %v", ok)
+				}
+
+				// A second run changes nothing.
+				r, err = InstallAuth(AuthOptions{Dir: web, Stack: s.Name, Dark: dark})
+				if err != nil || len(r.Written) != 0 || len(r.Unchanged) == 0 {
+					t.Errorf("second run: written %v, unchanged %d, err %v", r.Written, len(r.Unchanged), err)
+				}
+			})
+		}
+	}
+}
+
+func TestStripDark(t *testing.T) {
+	in := `<a class="block dark:bg-gray-800 text-sm dark:hover:text-white">x</a>` + "\n" +
+		`<p class="dark:text-red-400">y</p>`
+	want := `<a class="block text-sm">x</a>` + "\n" + `<p class="">y</p>`
+	if got := string(stripDark([]byte(in))); got != want {
+		t.Errorf("stripDark:\n got %s\nwant %s", got, want)
+	}
+}
+
+func TestLookupStack(t *testing.T) {
+	if s, err := LookupStack(DefaultStack); err != nil || !s.Node {
+		t.Errorf("default stack: %+v, %v", s, err)
+	}
+	if _, err := LookupStack("nope"); err == nil || !strings.Contains(err.Error(), "katana") {
+		t.Errorf("unknown stack: err = %v", err)
 	}
 }
 

@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -55,10 +56,13 @@ type Options struct {
 	Module string
 	// API makes an API-only application: no views, sessions or CSRF.
 	API bool
-	// Auth adds the authentication scaffolding (login, registration,
-	// password reset, email verification, password confirmation and the
-	// profile pages). It needs the web stack.
-	Auth bool
+	// AuthStack adds the authentication scaffolding (login,
+	// registration, password reset, email verification, password
+	// confirmation and the profile pages) built with the named stack (see
+	// Stacks); empty adds none.
+	AuthStack string
+	// Dark keeps the dark mode classes of a stack that has them.
+	Dark bool
 	// Framework is a local checkout of the framework that go.mod
 	// replaces the module with; empty uses the published module.
 	Framework string
@@ -90,6 +94,8 @@ type data struct {
 	Key       string // APP_KEY
 	API       bool
 	Auth      bool
+	Stack     string // the authentication stack, if any
+	Dark      bool
 	Web       bool // !API
 }
 
@@ -99,8 +105,15 @@ type File = string
 // New writes the application and runs the generators. It returns the
 // files written, sorted.
 func New(o Options) ([]File, error) {
-	if o.API && o.Auth {
-		return nil, ErrAPIAuth
+	var stack Stack
+	if o.AuthStack != "" {
+		var err error
+		if stack, err = LookupStack(o.AuthStack); err != nil {
+			return nil, err
+		}
+		if o.API {
+			return nil, ErrAPIAuth
+		}
 	}
 	dir, err := filepath.Abs(o.Dir)
 	if err != nil {
@@ -125,7 +138,7 @@ func New(o Options) ([]File, error) {
 	}
 	d := data{
 		Name: o.Name, Module: o.Module, Framework: FrameworkModule, Key: o.Key,
-		API: o.API, Auth: o.Auth, Web: !o.API,
+		API: o.API, Auth: o.AuthStack != "", Stack: stack.Name, Dark: o.Dark && stack.Dark, Web: !o.API,
 	}
 	layers := []string{"common"}
 	if o.API {
@@ -133,13 +146,20 @@ func New(o Options) ([]File, error) {
 	} else {
 		layers = append(layers, "web")
 	}
-	if o.Auth {
-		layers = append(layers, "auth")
-	}
 	files := map[string][]byte{}
 	for _, layer := range layers {
 		if err := render(layer, d, files); err != nil {
 			return nil, err
+		}
+	}
+	if stack.Name != "" {
+		auth, err := renderStack(stack, d)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(files, auth)
+		if stack.Node {
+			files[".gitignore"] = addLines(files[".gitignore"], nodeIgnores)
 		}
 	}
 	files["go.mod"] = goMod(o)
@@ -295,7 +315,10 @@ func Summary(w io.Writer, dir string, o Options) {
 		fmt.Fprintln(w, "  golara dock up -d          (the first start builds the image)")
 		fmt.Fprintln(w, "  golara dock app migrate")
 		fmt.Fprintln(w, "  golara dock test")
-		if o.Auth {
+		if isNode(o.AuthStack) {
+			fmt.Fprintln(w, "  golara dock npm run dev    (Vite with hot reloading; or npm run build)")
+		}
+		if o.AuthStack != "" {
 			fmt.Fprintln(w, "\n  Register at http://localhost:8000/register.")
 		}
 		fmt.Fprintln(w)
@@ -304,8 +327,17 @@ func Summary(w io.Writer, dir string, o Options) {
 	fmt.Fprintln(w, "  go run ./cmd/app migrate")
 	fmt.Fprintln(w, "  golara serve ./cmd/app      (or: go run ./cmd/app serve)")
 	fmt.Fprintln(w, "  go test ./...")
-	if o.Auth {
+	if isNode(o.AuthStack) {
+		fmt.Fprintln(w, "  npm run dev                 (Vite with hot reloading; or npm run build)")
+	}
+	if o.AuthStack != "" {
 		fmt.Fprintln(w, "\n  Register at http://localhost:8000/register.")
 	}
 	fmt.Fprintln(w)
+}
+
+// isNode reports whether the stack named has frontend assets.
+func isNode(stack string) bool {
+	s, err := LookupStack(stack)
+	return err == nil && s.Node
 }

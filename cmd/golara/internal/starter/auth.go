@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -25,6 +26,10 @@ var ErrAuthConflict = errors.New("starter: files of the authentication scaffoldi
 type AuthOptions struct {
 	// Dir is the application: the directory holding go.mod.
 	Dir string
+	// Stack is the stack to install (see Stacks); DefaultStack when empty.
+	Stack string
+	// Dark keeps the dark mode classes of a stack that has them.
+	Dark bool
 	// Force overwrites files that exist with other contents.
 	Force bool
 }
@@ -32,6 +37,8 @@ type AuthOptions struct {
 // AuthResult is what InstallAuth did, with paths relative to the
 // application.
 type AuthResult struct {
+	// Stack is the stack installed.
+	Stack Stack
 	// Written are the files InstallAuth created or overwrote.
 	Written []File
 	// Replaced are the written files that existed: the starter's own
@@ -79,12 +86,23 @@ func InstallAuth(o AuthOptions) (AuthResult, error) {
 		return r, ErrAuthAPI
 	}
 
-	d := data{Module: string(m[1]), Framework: FrameworkModule, Web: true, Auth: true}
-	web, auth := map[string][]byte{}, map[string][]byte{}
-	if err := render("web", d, web); err != nil {
+	if o.Stack == "" {
+		o.Stack = DefaultStack
+	}
+	stack, err := LookupStack(o.Stack)
+	if err != nil {
 		return r, err
 	}
-	if err := render("auth", d, auth); err != nil {
+	r.Stack = stack
+	d := data{Module: string(m[1]), Framework: FrameworkModule, Web: true, Auth: true, Stack: stack.Name, Dark: o.Dark && stack.Dark}
+	auth, err := renderStack(stack, d)
+	if err != nil {
+		return r, err
+	}
+	// Files the starter wrote, which the stack may replace: the plain
+	// application's own, and those of every stack, light and dark.
+	pristine, err := starterFiles(d)
+	if err != nil {
 		return r, err
 	}
 
@@ -99,8 +117,9 @@ func InstallAuth(o AuthOptions) (AuthResult, error) {
 			return r, err
 		case sameText(have, auth[name]):
 			r.Unchanged = append(r.Unchanged, name)
-		case web[name] != nil && sameText(have, web[name]):
-			// The starter's own file, which the scaffolding extends.
+		case slices.ContainsFunc(pristine[name], func(p []byte) bool { return sameText(have, p) }):
+			// The starter's own file, which the scaffolding extends or
+			// another stack wrote.
 			write = append(write, name)
 			r.Replaced = append(r.Replaced, name)
 		default:
@@ -128,6 +147,19 @@ func InstallAuth(o AuthOptions) (AuthResult, error) {
 		}
 		r.Written = append(r.Written, name)
 	}
+	if stack.Node {
+		path := filepath.Join(dir, ".gitignore")
+		have, err := os.ReadFile(path)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return r, err
+		}
+		if want := addLines(have, nodeIgnores); !bytes.Equal(want, have) {
+			if err := os.WriteFile(path, want, 0o644); err != nil { //nolint:gosec // a project file
+				return r, err
+			}
+			r.Written = append(r.Written, ".gitignore")
+		}
+	}
 	if r.Generated, err = Generate(dir); err != nil {
 		return r, err
 	}
@@ -139,4 +171,31 @@ func InstallAuth(o AuthOptions) (AuthResult, error) {
 func sameText(a, b []byte) bool {
 	crlf := []byte("\r\n")
 	return bytes.Equal(bytes.ReplaceAll(a, crlf, []byte("\n")), bytes.ReplaceAll(b, crlf, []byte("\n")))
+}
+
+// starterFiles renders what the starter can have written, by path: the
+// web layer, and every stack with and without dark mode.
+func starterFiles(d data) (map[string][][]byte, error) {
+	out := map[string][][]byte{}
+	web := map[string][]byte{}
+	if err := render("web", d, web); err != nil {
+		return nil, err
+	}
+	for name, b := range web {
+		out[name] = append(out[name], b)
+	}
+	for _, s := range Stacks {
+		for _, dark := range []bool{false, true} {
+			sd := d
+			sd.Stack, sd.Dark = s.Name, dark
+			files, err := renderStack(s, sd)
+			if err != nil {
+				return nil, err
+			}
+			for name, b := range files {
+				out[name] = append(out[name], b)
+			}
+		}
+	}
+	return out, nil
 }
