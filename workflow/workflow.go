@@ -3,6 +3,7 @@ package workflow
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 )
@@ -99,6 +100,18 @@ func NameFor[W Workflow]() (string, error) {
 		return "", fmt.Errorf("%w: %T; call workflow.Register", ErrNotRegistered, w)
 	}
 	return d.name, nil
+}
+
+// Names returns the registered workflows' names, sorted.
+func Names() []string {
+	registry.RLock()
+	defer registry.RUnlock()
+	names := make([]string, 0, len(registry.byName))
+	for n := range registry.byName {
+		names = append(names, n)
+	}
+	slices.Sort(names)
+	return names
 }
 
 func lookup(name string) (*definition, bool) {

@@ -11,13 +11,25 @@ import (
 	"github.com/samehelhawary/golara-framework/bus"
 	"github.com/samehelhawary/golara-framework/database"
 	gerrors "github.com/samehelhawary/golara-framework/errors"
+	"github.com/samehelhawary/golara-framework/routing"
 	"github.com/samehelhawary/golara-framework/support/chrono"
 	"github.com/samehelhawary/golara-framework/support/str"
 )
 
-// Dispatcher queues the next advance of a run after delay, on the run's
-// queue connection and queue.
-type Dispatcher func(ctx context.Context, runID string, delay time.Duration, connection, queue string) error
+// Dispatch is an advance to queue.
+type Dispatch struct {
+	RunID string
+	// Wake is the wake time the advance is for, zero for an advance
+	// that is due now. An advance for a wake the run no longer has is
+	// dropped, so a run has one timer at a time.
+	Wake       time.Time
+	Delay      time.Duration
+	Connection string
+	Queue      string
+}
+
+// Dispatcher queues an advance of a run.
+type Dispatcher func(ctx context.Context, d Dispatch) error
 
 // Manager starts and advances runs with a Store. The package functions
 // use the default manager, which SetDefault replaces; the application
@@ -31,6 +43,7 @@ type Manager struct {
 	lease      time.Duration
 	budget     time.Duration
 	report     func(ctx context.Context, err error)
+	router     *routing.Router
 }
 
 // Option configures a Manager.
@@ -82,28 +95,32 @@ func (m *Manager) Store() Store { return m.store }
 // queue that delays jobs (database, Redis, SQS).
 var ErrQueueCannotDelay = errors.New("workflow: the queue connection runs jobs at once and cannot delay them; use a database, Redis or SQS connection")
 
-func busDispatch(ctx context.Context, runID string, delay time.Duration, connection, queue string) error {
+func busDispatch(ctx context.Context, a Dispatch) error {
 	d := bus.From(ctx)
 	if d == nil {
 		return bus.ErrNoDispatcher
 	}
-	if delay > 0 {
+	if a.Delay > 0 {
 		var name []string
-		if connection != "" {
-			name = []string{connection}
+		if a.Connection != "" {
+			name = []string{a.Connection}
 		}
 		if c, err := d.Queues().Connection(name...); err == nil && c.RunsAtOnce() {
-			return fmt.Errorf("%w (run %s, connection %s)", ErrQueueCannotDelay, runID, c.Name())
+			return fmt.Errorf("%w (run %s, connection %s)", ErrQueueCannotDelay, a.RunID, c.Name())
 		}
 	}
-	opts := []bus.Option{bus.Delay(delay), bus.BeforeCommit()}
-	if connection != "" {
-		opts = append(opts, bus.OnConnection(connection))
+	opts := []bus.Option{bus.Delay(a.Delay), bus.BeforeCommit()}
+	if a.Connection != "" {
+		opts = append(opts, bus.OnConnection(a.Connection))
 	}
-	if queue != "" {
-		opts = append(opts, bus.OnQueue(queue))
+	if a.Queue != "" {
+		opts = append(opts, bus.OnQueue(a.Queue))
 	}
-	return d.Dispatch(ctx, &Advance{RunID: runID}, opts...)
+	job := &Advance{RunID: a.RunID}
+	if !a.Wake.IsZero() {
+		job.Wake = a.Wake.UnixMilli()
+	}
+	return d.Dispatch(ctx, job, opts...)
 }
 
 func (m *Manager) now(ctx context.Context) time.Time {
@@ -229,6 +246,11 @@ func (m *Manager) StartNamed(ctx context.Context, name string, wf Workflow, key 
 	}
 	wo := optionsOf(wf)
 	now := m.now(ctx)
+	delay := so.delay
+	if !so.at.IsZero() {
+		delay = so.at.Sub(now)
+	}
+	delay = max(delay, 0)
 	rec := RunRecord{
 		ID:         str.UUID7().String(),
 		Name:       name,
@@ -239,6 +261,9 @@ func (m *Manager) StartNamed(ctx context.Context, name string, wf Workflow, key 
 		CreatedAt:  now,
 		UpdatedAt:  now,
 	}
+	if delay > 0 {
+		rec.WakeAt = now.Add(delay)
+	}
 	id, created, err := m.store.CreateRun(ctx, rec, key)
 	if err != nil {
 		return StartResult{}, err
@@ -246,18 +271,13 @@ func (m *Manager) StartNamed(ctx context.Context, name string, wf Workflow, key 
 	if !created {
 		return StartResult{ID: id, Outcome: StartedExisting}, nil
 	}
-	delay := so.delay
-	if !so.at.IsZero() {
-		delay = so.at.Sub(now)
-	}
-
 	// Queue the first advance now, or when the transaction in ctx
 	// commits; a failure then can only be reported.
 	var ran, deferred atomic.Bool
 	var dispatchErr error
 	database.AfterCommit(ctx, func(ctx context.Context) {
 		ran.Store(true)
-		err := m.dispatch(ctx, rec.ID, max(delay, 0), rec.Connection, rec.Queue)
+		err := m.dispatch(ctx, Dispatch{RunID: rec.ID, Wake: rec.WakeAt, Delay: delay, Connection: rec.Connection, Queue: rec.Queue})
 		if deferred.Load() && err != nil {
 			m.reportErr(ctx, fmt.Errorf("workflow: queueing run %s: %w", rec.ID, err))
 		}
@@ -285,23 +305,48 @@ func first(values ...string) string {
 // Advance runs the run with id: it replays Handle with the recorded
 // results and runs what comes next, until the run suspends, finishes or
 // spends the time budget, then queues the next advance if it has one.
-// The queued Advance job calls it. An advance that finds the run taken
-// by another, or finished, does nothing.
+// An advance that finds the run finished, or sleeping until later, does
+// nothing; one that finds it taken by another advance comes back when
+// that advance's lease ends.
 func (m *Manager) Advance(ctx context.Context, id string) error {
+	return m.advance(ctx, id, time.Time{})
+}
+
+// advance is Advance for the advance queued for wake (zero: due now).
+func (m *Manager) advance(ctx context.Context, id string, wake time.Time) error {
 	rec, ok, err := m.store.Run(ctx, id)
 	if err != nil || !ok || Finished(rec.Status) {
 		return err
 	}
 	now := m.now(ctx)
-	if rec.Status == StatusSleeping && rec.WakeAt.After(now) {
-		// Early, as a queue that rounds its delays to seconds may be:
-		// queue it again for the rest of the wait.
-		return m.dispatch(ctx, id, rec.WakeAt.Sub(now), rec.Connection, rec.Queue)
+	again := func(at time.Time) error {
+		return m.dispatch(ctx, Dispatch{RunID: id, Wake: wake, Delay: max(at.Sub(now), 0), Connection: rec.Connection, Queue: rec.Queue})
+	}
+	if rec.WakeAt.After(now) && rec.Status != StatusRunning {
+		switch {
+		case wake.Equal(rec.WakeAt):
+			// The run's timer, early, as a queue that rounds its delays
+			// to seconds may be: queue it again for the rest.
+			return again(rec.WakeAt)
+		case rec.Status != StatusWaiting:
+			// An old timer, or an advance the run does not need yet.
+			return nil
+		}
+		// A waiting run: a resume may have come.
 	}
 	owner := str.UUID().String()
 	claimed, err := m.store.Claim(ctx, id, owner, now, now.Add(m.lease))
-	if err != nil || !claimed {
+	if err != nil {
 		return err
+	}
+	if !claimed {
+		// Another advance holds the run; if its worker died, its lease
+		// runs out and this advance takes over then.
+		cur, ok, err := m.store.Run(ctx, id)
+		if err != nil || !ok || Finished(cur.Status) || cur.LeaseUntil.IsZero() {
+			return err
+		}
+		return again(cur.LeaseUntil.Add(time.Second))
 	}
 	release := func(u RunUpdate) error {
 		u.Now = m.now(ctx)
@@ -342,14 +387,7 @@ func (m *Manager) Advance(ctx context.Context, id string) error {
 	case run.fault != nil:
 		return release(RunUpdate{Status: StatusFailed, Error: run.fault.Error()})
 	case run.suspended:
-		if err := release(RunUpdate{Status: run.status, WakeAt: run.wake}); err != nil {
-			return err
-		}
-		delay := time.Duration(0)
-		if !run.wake.IsZero() {
-			delay = max(run.wake.Sub(m.now(ctx)), 0)
-		}
-		return m.dispatch(ctx, id, delay, rec.Connection, rec.Queue)
+		return m.suspended(ctx, run, release)
 	case herr == nil:
 		out := run.output
 		if !run.setOut {
@@ -358,6 +396,55 @@ func (m *Manager) Advance(ctx context.Context, id string) error {
 		return release(RunUpdate{Status: StatusCompleted, Output: out})
 	default:
 		return release(RunUpdate{Status: StatusFailed, Error: herr.Error()})
+	}
+}
+
+// suspended saves a suspended run and queues what wakes it: an advance
+// now, or a timer for its wake time unless the run has that timer
+// already.
+func (m *Manager) suspended(ctx context.Context, run *Run, release func(RunUpdate) error) error {
+	rec := run.rec
+	if err := release(RunUpdate{Status: run.status, WakeAt: run.wake}); err != nil {
+		return err
+	}
+	d := Dispatch{RunID: rec.ID, Connection: rec.Connection, Queue: rec.Queue}
+	switch {
+	case run.wake.IsZero() && run.status == StatusWaiting:
+		d.RunID = "" // no timeout: only a resume wakes it
+	case run.wake.IsZero():
+		// due now
+	case run.wake.Equal(rec.WakeAt) && rec.Status != StatusRunning:
+		d.RunID = "" // its timer is queued
+	default:
+		d.Wake, d.Delay = run.wake, max(run.wake.Sub(m.now(ctx)), 0)
+	}
+	if d.RunID != "" {
+		if err := m.dispatch(ctx, d); err != nil {
+			// Leave the run due now, so the queue's retry of this
+			// advance finds it, and queues the timer again.
+			m.reopen(ctx, rec.ID)
+			return err
+		}
+	}
+	if run.status == StatusWaiting {
+		// A resume that came while the run advanced found it running
+		// and did not wake it: look again.
+		if _, ok, err := m.store.Resume(ctx, rec.ID, run.waiting); err != nil || ok {
+			if err != nil {
+				return err
+			}
+			return m.dispatch(ctx, Dispatch{RunID: rec.ID, Connection: rec.Connection, Queue: rec.Queue})
+		}
+	}
+	return nil
+}
+
+// reopen makes a run due now.
+func (m *Manager) reopen(ctx context.Context, id string) {
+	owner := str.UUID().String()
+	now := m.now(ctx)
+	if ok, err := m.store.Claim(ctx, id, owner, now, now.Add(m.lease)); err == nil && ok {
+		_ = m.store.Release(ctx, id, owner, RunUpdate{Status: StatusRunning, Now: now})
 	}
 }
 

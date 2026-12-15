@@ -26,6 +26,16 @@ change the API.
   `WORKFLOW_QUEUE_CONNECTION`, `WORKFLOW_QUEUE`. A queue connection that
   runs jobs at once, such as sync, cannot hold a sleeping run:
   `ErrQueueCannotDelay`.
+- Workflow waits: `workflow.WaitFor[T](run, name, workflow.Within(d))`
+  and `run.Wait` suspend a run until `workflow.Resume(ctx, runID, name,
+  payload)` delivers a payload (a resume that comes first is kept for
+  the wait; the first resume wins) or the timeout gives `ErrTimedOut`.
+  `run.NewToken(name)` with `workflow.ResumeToken` and
+  `workflow.ResumeURL`, the URL of the route `workflow.resume`
+  (`POST /_workflow/resume/{token}`, a JSON body; registered for an
+  application with workflows; `WORKFLOW_ROUTES`, `WORKFLOW_PATH`). Queued advances carry their wake time, so a run has
+  one timer at a time and an advance that finds the run held by a dead
+  worker comes back when its lease ends.
 - `(*queue.Connection).RunsAtOnce`.
 - Server-side rendering of Bridge pages. With `BRIDGE_SSR_ENABLED=true`,
   the first visit of a page posts it to a Node server, and the root view

@@ -27,12 +27,16 @@ const (
 	KindStep  = "step"
 	KindSleep = "sleep"
 	KindNow   = "now"
+	KindWait  = "wait"
+	KindToken = "token"
 
 	StepRunning   = "running"   // started; a crash leaves it so, and it runs again
 	StepRetrying  = "retrying"  // a try failed; the next is at WakeAt
 	StepSleeping  = "sleeping"  // a sleep until WakeAt
 	StepCompleted = "completed" // done, with Result
 	StepFailed    = "failed"    // failed for good, with Error
+	StepWaiting   = "waiting"   // a wait for a resume, until WakeAt when it has a timeout
+	StepTimedOut  = "timed_out" // a wait that timed out
 )
 
 // RunRecord is a stored run.
@@ -45,7 +49,8 @@ type RunRecord struct {
 	Error      string
 	Connection string
 	Queue      string
-	WakeAt     time.Time // when a sleeping run is due
+	WakeAt     time.Time // when a sleeping run, or a waiting one's timeout, is due
+	LeaseUntil time.Time // when the lease of the advance holding the run ends
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	FinishedAt time.Time
@@ -95,4 +100,9 @@ type Store interface {
 	Steps(ctx context.Context, id string) ([]StepRecord, error)
 	// SaveStep inserts or replaces the durable call at s.Seq.
 	SaveStep(ctx context.Context, id string, s StepRecord) error
+	// AddResume keeps payload for the run's wait name, unless a resume
+	// is kept for it already: the first wins (added false).
+	AddResume(ctx context.Context, id, name string, payload json.RawMessage, now time.Time) (added bool, err error)
+	// Resume returns the payload kept for the run's wait name.
+	Resume(ctx context.Context, id, name string) (json.RawMessage, bool, error)
 }

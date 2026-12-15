@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"sync"
 	"time"
@@ -12,7 +13,7 @@ import (
 type Memory struct {
 	mu   sync.Mutex
 	runs map[string]*memRun
-	keys map[string]string // key → run ID
+	keys map[string]string // key ط·آ·ط¢آ£ط·آ¢ط¢آ¢ط·آ£ط¢آ¢ط£آ¢أ¢â‚¬ع‘ط¢آ¬ط·آ¢ط¢آ ط·آ£ط¢آ¢ط£آ¢أ¢â‚¬ع‘ط¢آ¬ط£آ¢أ¢â‚¬â€چط¢آ¢ run ID
 }
 
 type memRun struct {
@@ -21,6 +22,7 @@ type memRun struct {
 	owner      string
 	leaseUntil time.Time
 	steps      map[int]StepRecord
+	resumes    map[string]json.RawMessage
 }
 
 var _ Store = (*Memory)(nil)
@@ -40,7 +42,7 @@ func (s *Memory) CreateRun(_ context.Context, run RunRecord, key string) (string
 		}
 		s.keys[key] = run.ID
 	}
-	s.runs[run.ID] = &memRun{rec: copyRun(run), key: key, steps: map[int]StepRecord{}}
+	s.runs[run.ID] = &memRun{rec: copyRun(run), key: key, steps: map[int]StepRecord{}, resumes: map[string]json.RawMessage{}}
 	return run.ID, true, nil
 }
 
@@ -52,7 +54,11 @@ func (s *Memory) Run(_ context.Context, id string) (RunRecord, bool, error) {
 	if !ok {
 		return RunRecord{}, false, nil
 	}
-	return copyRun(r.rec), true, nil
+	rec := copyRun(r.rec)
+	if r.owner != "" {
+		rec.LeaseUntil = r.leaseUntil
+	}
+	return rec, true, nil
 }
 
 // Claim implements Store.
@@ -126,6 +132,33 @@ func (s *Memory) SaveStep(_ context.Context, id string, st StepRecord) error {
 		r.steps[st.Seq] = copyStep(st)
 	}
 	return nil
+}
+
+// AddResume implements Store.
+func (s *Memory) AddResume(_ context.Context, id, name string, payload json.RawMessage, _ time.Time) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.runs[id]
+	if !ok {
+		return false, nil
+	}
+	if _, dup := r.resumes[name]; dup {
+		return false, nil
+	}
+	r.resumes[name] = slices.Clone(payload)
+	return true, nil
+}
+
+// Resume implements Store.
+func (s *Memory) Resume(_ context.Context, id, name string) (json.RawMessage, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.runs[id]
+	if !ok {
+		return nil, false, nil
+	}
+	p, ok := r.resumes[name]
+	return slices.Clone(p), ok, nil
 }
 
 func copyRun(r RunRecord) RunRecord {

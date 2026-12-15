@@ -42,9 +42,10 @@ func NewDatabase(db DBResolver, opts DatabaseOptions) *Database {
 
 // The tables of the database store, after the prefix.
 const (
-	tableRuns  = "runs"
-	tableSteps = "steps"
-	tableKeys  = "keys"
+	tableRuns    = "runs"
+	tableSteps   = "steps"
+	tableKeys    = "keys"
+	tableResumes = "resumes"
 )
 
 // CreateTables creates the database store's tables with prefix
@@ -90,9 +91,18 @@ func CreateTables(ctx context.Context, s *schema.Builder, prefix string) error {
 	}); err != nil {
 		return err
 	}
-	return s.Create(ctx, prefix+tableKeys, func(t *schema.Blueprint) {
+	if err := s.Create(ctx, prefix+tableKeys, func(t *schema.Blueprint) {
 		t.String("once_key").Primary()
 		t.String("run_id", 36).Index()
+	}); err != nil {
+		return err
+	}
+	return s.Create(ctx, prefix+tableResumes, func(t *schema.Blueprint) {
+		t.String("run_id", 36)
+		t.String("wait_name")
+		t.LongText("payload")
+		t.BigInteger("created_at")
+		t.Primary([]string{"run_id", "wait_name"})
 	})
 }
 
@@ -101,7 +111,7 @@ func DropTables(ctx context.Context, s *schema.Builder, prefix string) error {
 	if prefix == "" {
 		prefix = "workflow_"
 	}
-	for _, t := range []string{tableKeys, tableSteps, tableRuns} {
+	for _, t := range []string{tableResumes, tableKeys, tableSteps, tableRuns} {
 		if err := s.DropIfExists(ctx, prefix+t); err != nil {
 			return err
 		}
@@ -182,6 +192,7 @@ func (s *Database) Run(ctx context.Context, id string) (RunRecord, bool, error) 
 		Connection: asString(r.Value("connection")),
 		Queue:      asString(r.Value("queue")),
 		WakeAt:     asTime(r.Value("wake_at")),
+		LeaseUntil: asTime(r.Value("lease_until")),
 		CreatedAt:  asTime(r.Value("created_at")),
 		UpdatedAt:  asTime(r.Value("updated_at")),
 		FinishedAt: asTime(r.Value("finished_at")),
@@ -294,6 +305,35 @@ func (s *Database) SaveStep(ctx context.Context, id string, st StepRecord) error
 		"wake_at": millis(st.WakeAt), "started_at": millis(st.StartedAt), "finished_at": millis(st.FinishedAt),
 	}}, []string{"run_id", "seq"}, []any{"name", "kind", "status", "tries", "result", "error", "wake_at", "started_at", "finished_at"})
 	return err
+}
+
+// AddResume implements Store.
+func (s *Database) AddResume(ctx context.Context, id, name string, payload json.RawMessage, now time.Time) (bool, error) {
+	c, err := s.conn()
+	if err != nil {
+		return false, err
+	}
+	n, err := s.table(c, tableResumes).InsertOrIgnore(ctx, map[string]any{
+		"run_id": id, "wait_name": name, "payload": string(payload), "created_at": now.UnixMilli(),
+	})
+	return n > 0, err
+}
+
+// Resume implements Store.
+func (s *Database) Resume(ctx context.Context, id, name string) (json.RawMessage, bool, error) {
+	c, err := s.conn()
+	if err != nil {
+		return nil, false, err
+	}
+	r, ok, err := s.table(c, tableResumes).Where("run_id", id).Where("wait_name", name).First(ctx, "payload")
+	if err != nil || !ok {
+		return nil, false, err
+	}
+	p := asRaw(r.Value("payload"))
+	if p == nil {
+		p = json.RawMessage("null")
+	}
+	return p, true, nil
 }
 
 func nullable(s string) any {

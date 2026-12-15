@@ -37,12 +37,18 @@ func defaultWorkflowConfig(e *env.Env) map[string]any {
 			"connection": e.String("WORKFLOW_QUEUE_CONNECTION", ""),
 			"queue":      e.String("WORKFLOW_QUEUE", ""),
 		},
+		// The route a resume URL (workflow.ResumeURL) posts to.
+		"routes": map[string]any{
+			"enabled": e.Bool("WORKFLOW_ROUTES", true),
+			"prefix":  e.String("WORKFLOW_PATH", "_workflow"),
+		},
 	}
 }
 
 // registerWorkflows builds the workflow manager from the configuration
 // and makes it the package default; errors it cannot return go to the
-// exception handler.
+// exception handler. An application with workflows gets the resume
+// route, outside the web group: its token is the credential.
 func (a *App) registerWorkflows() error {
 	var store workflow.Store
 	switch name := config.Get(a.config, "workflow.store", "database"); name {
@@ -59,7 +65,13 @@ func (a *App) registerWorkflows() error {
 	m := workflow.New(store,
 		workflow.WithQueue(config.Get(a.config, "workflow.queue.connection", ""), config.Get(a.config, "workflow.queue.queue", "")),
 		workflow.ReportErrorsUsing(a.handler.Report),
+		workflow.WithRouter(a.router),
 	)
+	// The route of resume URLs, for an application with workflows (they
+	// register in init functions, before the application is built).
+	if config.Get(a.config, "workflow.routes.enabled", true) && len(workflow.Names()) > 0 {
+		workflow.Routes(a.router, config.Get(a.config, "workflow.routes.prefix", "_workflow"))
+	}
 	a.workflows = m
 	container.Instance(a.container, m)
 	workflow.SetDefault(m)

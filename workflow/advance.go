@@ -10,10 +10,19 @@ import (
 // Advance is the queued job that advances a run.
 type Advance struct {
 	RunID string `json:"run_id"`
+	// Wake is the wake time (unix ms) of a timer, 0 for an advance due
+	// at once.
+	Wake int64 `json:"wake,omitempty"`
 }
 
 // Handle advances the run with the manager of ctx, or the default one.
-func (a *Advance) Handle(ctx context.Context) error { return managerFrom(ctx).Advance(ctx, a.RunID) }
+func (a *Advance) Handle(ctx context.Context) error {
+	var wake time.Time
+	if a.Wake != 0 {
+		wake = time.UnixMilli(a.Wake)
+	}
+	return managerFrom(ctx).advance(ctx, a.RunID, wake)
+}
 
 // DisplayName names the job in the queue's output.
 func (a *Advance) DisplayName() string { return "workflow run " + a.RunID }

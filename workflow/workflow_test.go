@@ -16,8 +16,9 @@ import (
 
 // queued is an advance waiting in the fake queue.
 type queued struct {
-	id string
-	at time.Time
+	id   string
+	at   time.Time
+	wake time.Time
 }
 
 // env is a manager on a memory store, a fake clock and a fake queue.
@@ -40,10 +41,10 @@ func newEnvWith(t *testing.T, store workflow.Store, opts ...workflow.Option) *en
 	e := &env{t: t, clock: chrono.NewFake(time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC))}
 	opts = append([]workflow.Option{
 		workflow.WithClock(e.clock),
-		workflow.WithDispatcher(func(_ context.Context, id string, delay time.Duration, _, _ string) error {
+		workflow.WithDispatcher(func(_ context.Context, d workflow.Dispatch) error {
 			e.mu.Lock()
 			defer e.mu.Unlock()
-			e.queue = append(e.queue, queued{id, e.clock.Now().Add(delay)})
+			e.queue = append(e.queue, queued{d.RunID, e.clock.Now().Add(d.Delay), d.Wake})
 			return nil
 		}),
 	}, opts...)
@@ -68,7 +69,11 @@ func (e *env) run() {
 		next := e.queue[0]
 		e.queue = e.queue[1:]
 		e.mu.Unlock()
-		if err := e.m.Advance(e.ctx, next.id); err != nil {
+		job := &workflow.Advance{RunID: next.id}
+		if !next.wake.IsZero() {
+			job.Wake = next.wake.UnixMilli()
+		}
+		if err := job.Handle(e.ctx); err != nil {
 			e.t.Fatalf("advance: %v", err)
 		}
 	}

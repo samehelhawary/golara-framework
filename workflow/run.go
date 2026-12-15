@@ -33,6 +33,7 @@ type Run struct {
 	suspended bool
 	status    string    // the run's status while suspended
 	wake      time.Time // when a suspended run is due; zero for now
+	waiting   string    // the wait a waiting run is suspended on
 	fault     error     // fails the run: nondeterminism, duplicate names
 	abort     error     // a store error: the advance gives up and is retried
 	lost      atomic.Bool
@@ -76,11 +77,13 @@ func (r *Run) next(kind, name string) (int, StepRecord, bool, error) {
 	r.seq++
 	seq := r.seq
 	if name != "" {
-		if _, dup := r.names[name]; dup {
-			r.fault = fmt.Errorf("%w: %q", ErrDuplicateStep, name)
+		// Steps, waits and tokens name themselves apart: a token and
+		// its wait may share a name.
+		if _, dup := r.names[kind+"\x00"+name]; dup {
+			r.fault = fmt.Errorf("%w: %s", ErrDuplicateStep, describe(kind, name))
 			return 0, StepRecord{}, false, r.fault
 		}
-		r.names[name] = seq
+		r.names[kind+"\x00"+name] = seq
 	}
 	rec, ok := r.steps[seq]
 	if ok && (rec.Kind != kind || rec.Name != name) {

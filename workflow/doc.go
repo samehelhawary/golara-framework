@@ -34,6 +34,12 @@
 // A run whose history stops matching its code fails with
 // ErrNondeterministic.
 //
+// A run can also wait for the outside world: WaitFor suspends it until
+// Resume (from a controller, a webhook handler or a job) delivers a
+// payload for the wait's name, or until its timeout (Within) passes.
+// NewToken makes a token for a caller who does not know the run, used
+// with ResumeToken or as the URL of ResumeURL, which Routes serves.
+//
 // Runs and their histories live in a Store: Database, with the tables
 // of CreateTables (make:workflow-tables writes their migration), or
 // Memory, for tests. The queue connection must delay jobs (database,

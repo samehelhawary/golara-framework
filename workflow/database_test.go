@@ -3,6 +3,7 @@ package workflow_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -62,6 +63,32 @@ func TestDatabaseStoreRuns(t *testing.T) {
 	e.travel(time.Minute)
 	if info := e.find(fid); info.Status != workflow.StatusCompleted || info.Steps[0].Tries != 3 || count("charge") != 3 {
 		t.Fatalf("flaky: %+v, %v", info.Steps, calls)
+	}
+}
+
+func TestDatabaseStoreWaits(t *testing.T) {
+	store, _ := sqliteStore(t)
+	e := newEnvWith(t, store)
+	id, _ := workflow.Start(e.ctx, Later{})
+	e.run()
+	if err := workflow.Resume(e.ctx, id, "go", 7); err != nil {
+		t.Fatal(err)
+	}
+	if err := workflow.Resume(e.ctx, id, "go", 8); err != nil {
+		t.Fatal(err)
+	}
+	e.travel(time.Hour)
+	if info := e.find(id); info.Status != workflow.StatusCompleted || string(info.Output) != "7" {
+		t.Fatalf("%+v %s", info.RunRecord, info.Output)
+	}
+	aid, _ := workflow.Start(e.ctx, Approval{Doc: "db"})
+	e.run()
+	if err := workflow.ResumeToken(e.ctx, lastToken, Decision{By: "db"}); err != nil {
+		t.Fatal(err)
+	}
+	e.run()
+	if info := e.find(aid); info.Status != workflow.StatusCompleted || !strings.Contains(string(info.Output), `"db"`) {
+		t.Fatalf("%+v %s", info.RunRecord, info.Output)
 	}
 }
 
