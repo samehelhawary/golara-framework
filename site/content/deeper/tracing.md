@@ -40,12 +40,14 @@ In development, [`golara dock:add jaeger`](../getting-started/dock.md) runs Jaeg
 | Each outgoing request of the [HTTP client](http-client.md) | The method: `GET` | The URL, the status. The request carries a `traceparent` header, so the service it calls continues the trace |
 | Each queued job | The job's name | The queue, the connection, the attempt. The job's payload carries the trace of the code that dispatched it, so the job's span belongs to the request's trace even on another machine, hours later. A job's error is recorded on its span |
 
-Every log record written with the request's or the job's context gets `trace_id` and `span_id` attributes, so you can go from a log line to its trace:
+Every record written through the [log channels](../basics/logging.md) with the request's or the job's context gets `trace_id` and `span_id` attributes, so you can go from a log line to its trace:
 
 ```go ignore
-slog.InfoContext(c, "order placed", "order", order.ID)
+log.Info(c, "order placed", "order", order.ID)
 // {"msg":"order placed","order":42,"trace_id":"4bf92f35...","span_id":"00f067aa..."}
 ```
+
+The functions of `log/slog` itself, such as `slog.InfoContext`, write to Go's default logger, not to the channels, and get no trace ids.
 
 ## Your own spans
 

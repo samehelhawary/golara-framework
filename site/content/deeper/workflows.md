@@ -316,7 +316,7 @@ A run fails when `Handle` returns an error. A workflow with a `Failed` method he
 
 ```go group=onboard
 func (w Onboard) Failed(ctx context.Context, info workflow.RunInfo, err error) error {
-	slog.ErrorContext(ctx, "onboarding failed", "run", info.ID, "user", w.UserID, "error", err)
+	log.Error(ctx, "onboarding failed", "run", info.ID, "user", w.UserID, "error", err)
 	return nil
 }
 ```

@@ -38,9 +38,9 @@ package workflows
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"time"
 
+	"github.com/samehelhawary/golara-framework/log"
 	"github.com/samehelhawary/golara-framework/workflow"
 )
 
@@ -84,7 +84,7 @@ func (w ExpenseApproval) Handle(run *workflow.Run) error {
 	}
 
 	if err := run.Do("ask the manager", func(ctx context.Context) error {
-		slog.InfoContext(ctx, "approval requested", "run", run.ID(), "employee", w.Employee, "amount", w.Amount)
+		log.Info(ctx, "approval requested", "run", run.ID(), "employee", w.Employee, "amount", w.Amount)
 		return nil
 	}); err != nil {
 		return err
@@ -93,7 +93,7 @@ func (w ExpenseApproval) Handle(run *workflow.Run) error {
 	decision, err := workflow.WaitFor[Decision](run, "manager decision", workflow.Within(72*time.Hour))
 	if errors.Is(err, workflow.ErrTimedOut) {
 		if err := run.Do("escalate", func(ctx context.Context) error {
-			slog.WarnContext(ctx, "no decision in three days, escalated", "run", run.ID())
+			log.Warning(ctx, "no decision in three days, escalated", "run", run.ID())
 			return nil
 		}); err != nil {
 			return err
@@ -120,7 +120,7 @@ func (w ExpenseApproval) pay(run *workflow.Run) error {
 		s, _ := workflow.CurrentStep(ctx)
 		// A real payment API gets s.Key as its idempotency key: the
 		// same on every try, so a retried payment is paid once.
-		slog.InfoContext(ctx, "expense paid", "run", run.ID(), "employee", w.Employee, "amount", w.Amount, "key", s.Key)
+		log.Info(ctx, "expense paid", "run", run.ID(), "employee", w.Employee, "amount", w.Amount, "key", s.Key)
 		return nil
 	}, workflow.Tries(5), workflow.Backoff(time.Minute, 10*time.Minute))
 }
@@ -289,7 +289,7 @@ go run ./cmd/app queue:work --stop-when-empty
    INFO  Processing jobs from the [default] queue.
 
   2026-12-15 10:04:31 workflow run 01a27c2e-5a0b-7c41-9d37-2f1e8b6a4c10  RUNNING
-2026/12/15 10:04:31 INFO approval requested run=01a27c2e-5a0b-7c41-9d37-2f1e8b6a4c10 employee=ana amount=24000
+time=2026-12-15T10:04:31.204+00:00 level=INFO msg="approval requested" run=01a27c2e-5a0b-7c41-9d37-2f1e8b6a4c10 employee=ana amount=24000
   2026-12-15 10:04:31 workflow run 01a27c2e-5a0b-7c41-9d37-2f1e8b6a4c10  12.84ms DONE
 ```
 
