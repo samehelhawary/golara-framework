@@ -398,7 +398,13 @@ func (w *Worker) runJob(ctx context.Context, conn *Connection, job *Job) error {
 // Process runs a reserved job, the source framework's Worker::process:
 // it fails a job out of attempts, retries a failing one with backoff and
 // returns the job's error.
-func (w *Worker) Process(ctx context.Context, connection string, job *Job) (err error) {
+func (w *Worker) Process(ctx context.Context, connection string, job *Job) error {
+	return w.m.wrapJob(ctx, connection, job, func(ctx context.Context) error {
+		return w.process(ctx, connection, job)
+	})
+}
+
+func (w *Worker) process(ctx context.Context, connection string, job *Job) (err error) {
 	if w.m.ctr != nil {
 		scope := w.m.ctr.NewScope()
 		defer func() {

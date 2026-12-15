@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -301,5 +302,37 @@ func TestKernelDebugRendering(t *testing.T) {
 	}
 	if w := do(app, "GET", "/boom?json=1"); !strings.Contains(w.Body.String(), `"exception"`) {
 		t.Errorf("debug JSON = %q", w.Body.String())
+	}
+}
+
+// WrapHandler middleware run outside the kernel, the first one outermost,
+// and see the responses the kernel renders for errors.
+func TestWrapHandler(t *testing.T) {
+	app, _ := httpApp(t, func(r *routing.Router) {
+		r.Get("/missing", func(*http.Ctx) error { return errors.HTTP(404, "No such thing") })
+	})
+	var trail []string
+	built := 0
+	for _, name := range []string{"outer", "inner"} {
+		app.WrapHandler(func(next stdhttp.Handler) stdhttp.Handler {
+			built++
+			return stdhttp.HandlerFunc(func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+				trail = append(trail, name)
+				rec := httptest.NewRecorder()
+				next.ServeHTTP(rec, r)
+				trail = append(trail, fmt.Sprintf("%s saw %d", name, rec.Code))
+				w.WriteHeader(rec.Code)
+			})
+		})
+	}
+	if w := do(app, "GET", "/missing"); w.Code != 404 {
+		t.Errorf("status %d", w.Code)
+	}
+	if got := strings.Join(trail, ", "); got != "outer, inner, inner saw 404, outer saw 404" {
+		t.Errorf("trail: %s", got)
+	}
+	do(app, "GET", "/missing")
+	if built != 2 {
+		t.Errorf("the middleware were built %d times, want once each", built)
 	}
 }

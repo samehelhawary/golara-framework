@@ -14,6 +14,7 @@ import (
 // modified, so handlers read it without a lock.
 type sharedContext struct {
 	attrs atomic.Pointer[[]slog.Attr]
+	funcs atomic.Pointer[[]func(context.Context) []slog.Attr]
 }
 
 func (s *sharedContext) load() []slog.Attr {
@@ -46,6 +47,11 @@ func (h *ctxHandler) Handle(ctx context.Context, r slog.Record) error {
 	}
 	if ctx != nil && ctxdata.Len(ctx) > 0 {
 		ctxdata.Each(ctx, func(k string, v any) { r.AddAttrs(slog.Any(k, v)) })
+	}
+	if fns := h.shared.funcs.Load(); fns != nil && ctx != nil {
+		for _, fn := range *fns {
+			r.AddAttrs(fn(ctx)...)
+		}
 	}
 	err := h.inner.Handle(ctx, r)
 	if event != nil {

@@ -63,13 +63,16 @@ var Services = []Service{
 		}
 	}, Note: "s3: an S3-compatible server (RustFS); the s3 disk needs the contrib/aws/s3 module, " +
 		"it creates the bucket \"local\"; its console is at http://localhost:9001/rustfs/console/ (golara / password)"},
+	{Name: "jaeger", Env: func(string) [][2]string {
+		return [][2]string{{"OTEL_EXPORTER_OTLP_ENDPOINT", "http://jaeger:4318"}}
+	}, Note: "jaeger: with the contrib/otel module, see the application's traces at http://localhost:16686"},
 	{Name: "meilisearch", Volume: "dock-meilisearch", Env: func(string) [][2]string {
 		return [][2]string{{"MEILISEARCH_HOST", "http://meilisearch:7700"}, {"MEILISEARCH_KEY", "masterKey"}}
 	}, Note: "meilisearch: Golara has no search package; use the Meilisearch Go client with MEILISEARCH_HOST and MEILISEARCH_KEY"},
 }
 
 // aliases are other names --with accepts.
-var aliases = map[string]string{"postgres": "pgsql", "postgresql": "pgsql", "minio": "s3", "mail": "mailpit"}
+var aliases = map[string]string{"postgres": "pgsql", "postgresql": "pgsql", "minio": "s3", "mail": "mailpit", "otel": "jaeger"}
 
 // DefaultServices are installed when none are named.
 var DefaultServices = []string{"pgsql", "redis", "mailpit"}

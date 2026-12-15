@@ -292,6 +292,8 @@ func (j PushToCRM) Middleware() []queue.Middleware {
 
 The locks and counters live in the application's default cache store, so every worker that shares the store shares them. `RateLimitedWithRedis(name)` and `ThrottlesExceptionsWithRedis(max, decay)` count in Redis instead; `Connection(name)` picks the Redis connection.
 
+Code that must run around every job, whatever its type, goes in `app.Queue().WrapJobs(fn)`. `fn` receives the context, the connection name, the job, and a `run` function to call with the context the job should run in. The job's events, its handler, and its failure or release handling all see that context. [Tracing](tracing.md) runs each job in a span this way, and `CreatePayloadUsing` adds the span's parent to the payload when the job is dispatched.
+
 ## After-commit dispatch
 
 A job dispatched inside a database transaction can be popped by a worker before the transaction commits. The worker then does not see the rows the job is about, or runs for a transaction that is later rolled back. An after-commit job is pushed only once the transaction in the context has committed, and dropped when it rolls back. Without a transaction it is pushed at once.

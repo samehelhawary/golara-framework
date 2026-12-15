@@ -5,6 +5,7 @@ import (
 	stderrors "errors"
 	"io"
 	"log/slog"
+	stdhttp "net/http"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -108,9 +109,14 @@ type App struct {
 	logger     *slog.Logger
 	logManager *log.Manager
 	router     *routing.Router
-	logCloser  io.Closer
-	handler    *errors.Handler
-	clock      chrono.Clock
+	// wrapMu guards wrappers and wrapped: the WrapHandler middleware and
+	// the handler built with them.
+	wrapMu    sync.Mutex
+	wrappers  []func(stdhttp.Handler) stdhttp.Handler
+	wrapped   stdhttp.Handler
+	logCloser io.Closer
+	handler   *errors.Handler
+	clock     chrono.Clock
 
 	providers  []Provider
 	registered map[string]bool

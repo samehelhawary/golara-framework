@@ -22,6 +22,20 @@ change the API.
   reads the docs of the framework version `go.mod` requires, from the
   module cache.
 - `(*vite.Vite).IsFake`.
+- `contrib/otel`: OpenTelemetry tracing. `otel.Provider{}` traces each
+  HTTP request (named after its route, continuing a caller's
+  `traceparent`), the database queries, outgoing HTTP requests and queued
+  jobs it causes (the trace travels to the worker in the job's payload),
+  and adds `trace_id` and `span_id` to log records. It is configured with
+  the standard `OTEL_*` variables, which may be in `.env`, and exports
+  over OTLP/HTTP.
+- `golara dock:add jaeger`: a Jaeger service to view the traces.
+- `(*foundation.App).WrapHandler`: net/http middleware around the HTTP
+  kernel, which sees every request and its final response.
+- `(*queue.Manager).WrapJobs`: code around each job attempt, which can
+  give the job a context of its own.
+- `(*log.Manager).ShareContextFunc`: attributes computed from each
+  record's context, on every channel.
 
 ### Fixed
 

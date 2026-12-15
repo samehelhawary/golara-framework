@@ -46,9 +46,36 @@ func (b *Builder) WithRouting(fns ...func(r *routing.Router)) *Builder {
 // their Boot method; it is compiled when the app finishes booting.
 func (a *App) Router() *routing.Router { return a.router }
 
-// Handler returns the application as a net/http Handler: the HTTP kernel.
-// It recovers panics, reports them and renders a 500 response.
-func (a *App) Handler() stdhttp.Handler { return (*kernel)(a) }
+// Handler returns the application as a net/http Handler: the HTTP kernel,
+// wrapped in the WrapHandler middleware. The kernel recovers panics,
+// reports them and renders a 500 response.
+func (a *App) Handler() stdhttp.Handler {
+	a.wrapMu.Lock()
+	defer a.wrapMu.Unlock()
+	if len(a.wrappers) == 0 {
+		return (*kernel)(a)
+	}
+	if a.wrapped == nil {
+		var h stdhttp.Handler = (*kernel)(a)
+		for i := len(a.wrappers) - 1; i >= 0; i-- {
+			h = a.wrappers[i](h)
+		}
+		a.wrapped = h
+	}
+	return a.wrapped
+}
+
+// WrapHandler wraps the HTTP kernel in net/http middleware, outside the
+// router and its global middleware: it sees every request, with the
+// response the kernel wrote for errors and panics too, as a tracing or
+// metrics middleware needs. The first one added is the outermost. Call it
+// from a provider, before the application serves.
+func (a *App) WrapHandler(mw func(stdhttp.Handler) stdhttp.Handler) {
+	a.wrapMu.Lock()
+	defer a.wrapMu.Unlock()
+	a.wrappers = append(a.wrappers, mw)
+	a.wrapped = nil
+}
 
 // kernel is the HTTP kernel. It is the App under another method set, so
 // Handler allocates nothing.

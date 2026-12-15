@@ -653,3 +653,39 @@ func BenchmarkLogInfoJSON(b *testing.B) {
 		l.InfoContext(ctx, "request handled", "status", 200, "path", "/users", "ok", true)
 	}
 }
+
+type traceKey struct{}
+
+// ShareContextFunc adds attributes from each record's context, on built
+// and fresh channels, and nothing when the context has none.
+func TestShareContextFunc(t *testing.T) {
+	m, out, _ := newTestManager(t, channels("out", map[string]any{
+		"out":  map[string]any{"driver": "stdout", "format": "json"},
+		"out2": map[string]any{"driver": "stdout", "format": "json"},
+	}))
+	resolved := m.Logger()
+	m.ShareContextFunc(func(ctx context.Context) []slog.Attr {
+		if id, ok := ctx.Value(traceKey{}).(string); ok {
+			return []slog.Attr{slog.String("trace_id", id)}
+		}
+		return nil
+	})
+	ctx := context.WithValue(bg, traceKey{}, "t-1")
+	resolved.InfoContext(ctx, "first")
+	fresh, _ := m.Channel("out2")
+	fresh.InfoContext(ctx, "second")
+	resolved.InfoContext(bg, "third")
+	resolved.Info("fourth")
+
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 4 {
+		t.Fatalf("%d lines", len(lines))
+	}
+	for i, line := range lines {
+		var rec map[string]any
+		_ = json.Unmarshal([]byte(line), &rec)
+		if want := i < 2; (rec["trace_id"] == "t-1") != want {
+			t.Errorf("record %d = %v", i, rec)
+		}
+	}
+}

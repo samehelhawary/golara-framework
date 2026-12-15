@@ -65,6 +65,7 @@ deeper/queues.md
 deeper/rate-limiting.md
 deeper/scheduling.md
 deeper/tinker.md
+deeper/tracing.md
 ## Security
 security/authentication.md
 security/starter-kits.md

@@ -54,6 +54,8 @@ func App() *foundation.Builder {
 
 The default global stack is: path encoding validation, trusted hosts (when enabled), trusted proxies (when set), CORS, the maintenance mode check, the request size limit, `TrimStrings` and `ConvertEmptyStringsToNull`.
 
+Errors that a middleware or a handler returns are rendered after the global middleware. To see every response, including the error pages and the 500 page of a panic, wrap the whole HTTP kernel in `net/http` middleware from a provider with `app.WrapHandler(mw)`. [Tracing](../deeper/tracing.md) and metrics middleware go there.
+
 ### Route middleware
 
 Assign middleware to a route or a group, as values or by alias:

@@ -217,6 +217,22 @@ func (m *Manager) ShareContext(attrs ...slog.Attr) {
 	m.shared.attrs.Store(&next)
 }
 
+// ShareContextFunc adds the attributes fn returns for each record's
+// context to the record, on every channel, including channels that are
+// already built: values that live in the context, such as the trace and
+// span ids of a tracing span. fn runs for every record logged with a
+// context, so it must be cheap; it returns nil to add nothing.
+func (m *Manager) ShareContextFunc(fn func(ctx context.Context) []slog.Attr) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var next []func(context.Context) []slog.Attr
+	if p := m.shared.funcs.Load(); p != nil {
+		next = append(next, *p...)
+	}
+	next = append(next, fn)
+	m.shared.funcs.Store(&next)
+}
+
 // SharedContext returns a copy of the shared attributes.
 func (m *Manager) SharedContext() []slog.Attr {
 	return slices.Clone(m.shared.load())

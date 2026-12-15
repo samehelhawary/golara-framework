@@ -78,6 +78,9 @@ type Manager struct {
 	now     func() time.Time
 	hooksMu sync.RWMutex
 	hooks   []PayloadHook
+	// wrappers are the WrapJobs functions, replaced (never modified) under
+	// hooksMu.
+	wrappers atomic.Pointer[[]JobWrapper]
 	// signals: the cache and encrypter (signals.go).
 	sig signalState
 	// jobHooks: chains and batches (hooks.go).
@@ -90,6 +93,12 @@ type Manager struct {
 // source framework's Queue::createPayloadUsing. It returns the fields to
 // set (they are kept after createdAt).
 type PayloadHook func(ctx context.Context, connection, queue string, p *Payload) ([]Field, error)
+
+// JobWrapper runs around each attempt of a job (WrapJobs): it calls run,
+// with ctx or a context derived from it, and returns run's error. The
+// job's events, its handler and its failure or release handling all run
+// inside, with the context passed to run.
+type JobWrapper func(ctx context.Context, connection string, job *Job, run func(ctx context.Context) error) error
 
 // Option configures a Manager.
 type Option func(*Manager)
@@ -212,6 +221,38 @@ func (m *Manager) CreatePayloadUsing(h PayloadHook) {
 	m.hooksMu.Lock()
 	m.hooks = append(m.hooks, h)
 	m.hooksMu.Unlock()
+}
+
+// WrapJobs adds fn around every job the manager's workers process and its
+// sync connections run, for code that needs the job to run in a context
+// of its own, such as a tracing span whose parent the payload carries.
+// The first one added is the outermost.
+func (m *Manager) WrapJobs(fn JobWrapper) {
+	m.hooksMu.Lock()
+	defer m.hooksMu.Unlock()
+	var next []JobWrapper
+	if p := m.wrappers.Load(); p != nil {
+		next = append(next, *p...)
+	}
+	next = append(next, fn)
+	m.wrappers.Store(&next)
+}
+
+// wrapJob runs run inside the WrapJobs functions.
+func (m *Manager) wrapJob(ctx context.Context, connection string, job *Job, run func(ctx context.Context) error) error {
+	p := m.wrappers.Load()
+	if p == nil {
+		return run(ctx)
+	}
+	ws := *p
+	var next func(i int) func(context.Context) error
+	next = func(i int) func(context.Context) error {
+		if i == len(ws) {
+			return run
+		}
+		return func(ctx context.Context) error { return ws[i](ctx, connection, job, next(i+1)) }
+	}
+	return next(0)(ctx)
 }
 
 // Failer returns the failed-job provider.

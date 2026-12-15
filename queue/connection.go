@@ -322,6 +322,10 @@ func (c *Connection) runNow(ctx context.Context, job Handler, t *jobType, queue 
 		return err
 	}
 	j := newJob(c, &syncRaw{body: raw}, c.QueueName(queue))
+	return c.m.wrapJob(ctx, c.name, j, func(ctx context.Context) error { return c.runSync(ctx, j) })
+}
+
+func (c *Connection) runSync(ctx context.Context, j *Job) (err error) {
 	emit(ctx, c.m, JobProcessing{Connection: c.name, Job: j})
 	start := time.Now()
 	defer func() {

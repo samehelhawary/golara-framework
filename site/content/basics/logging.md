@@ -116,4 +116,6 @@ For a request ID, use the built-in [`middleware.RequestID`](middleware.md#securi
 
 `ctxdata.AddHidden` adds a value that travels with the context but is never logged. To add attributes to one logger, use `slog`'s `With`: `app.Logger().With("user_id", 1)`.
 
+For values that live in the context in another form, `app.LogManager().ShareContextFunc(fn)` adds the attributes `fn` returns for each record's context, on every channel. [Tracing](../deeper/tracing.md) adds the trace and span ids this way. `fn` runs for every record, so keep it cheap.
+
 API reference: [`log`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/log).
