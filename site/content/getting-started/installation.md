@@ -31,7 +31,7 @@ Open <http://localhost:8000>. `golara new` accepts these flags:
 |---|---|
 | `--module=path` | The Go module path (default: the directory name) |
 | `--api` | An API-only application: no views, sessions or CSRF |
-| `--auth` | Add authentication scaffolding: registration, login, password reset and email verification, with views and tests |
+| `--auth` | Add authentication scaffolding: registration, login, password reset and email verification, with views and tests. `golara auth:install` adds it to an existing application ([Authentication](../security/authentication.md#adding-it-to-an-existing-application)) |
 | `--framework=path` | Use a local checkout of the framework (adds a `replace` directive), for working on Golara itself |
 
 The new application has an `.env` file with a fresh `APP_KEY` and uses SQLite (`database/database.sqlite`).

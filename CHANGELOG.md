@@ -4,6 +4,18 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Added
+
+- `golara auth:install` adds the authentication scaffolding of `golara new
+  --auth` (registration, login, password reset, email verification,
+  password confirmation and profile pages, with their tests) to an
+  existing web application. Files that already match are left alone, the
+  starter's own `routes/web.go` is replaced, and any other file that
+  exists with other contents stops it before it writes anything, unless
+  `--force` is given.
+
 ## v1.3.1 (2026-12-15)
 
 ### Fixed

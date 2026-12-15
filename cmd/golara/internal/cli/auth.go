@@ -1,0 +1,76 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/spf13/cobra"
+
+	"github.com/samehelhawary/golara-framework/cmd/golara/internal/starter"
+)
+
+func newAuthInstallCmd() *cobra.Command {
+	var force bool
+	cmd := &cobra.Command{
+		Use:   "auth:install",
+		Short: "Add the authentication scaffolding of golara new --auth to the application",
+		Long: "auth:install adds what golara new --auth writes to an existing web application: " +
+			"registration, login, password reset, email verification, password confirmation and " +
+			"profile pages, with their controllers, form requests, views, routes and tests. The " +
+			"User model, migrations and configuration of every application already support them. " +
+			"Files that already have the right contents are left alone, and routes/web.go is " +
+			"replaced while it is still the starter's own; any other file that exists with other " +
+			"contents stops the command before it writes anything, unless --force overwrites it. " +
+			"Then the views are compiled.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			wd, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			dir := moduleRoot(wd)
+			out := cmd.OutOrStdout()
+			r, err := starter.InstallAuth(starter.AuthOptions{Dir: dir, Force: force})
+			if errors.Is(err, starter.ErrAuthConflict) {
+				fmt.Fprintln(out, "\n   ERROR  These files exist with other contents:")
+				for _, f := range r.Conflicts {
+					fmt.Fprintf(out, "  %s\n", f)
+				}
+				fmt.Fprintln(out, "\n  Merge them by hand, or run golara auth:install --force to overwrite them.")
+				fmt.Fprintln(out)
+				return errors.New("auth:install: nothing was written")
+			}
+			if err != nil {
+				return err
+			}
+			replaced := map[string]bool{}
+			for _, f := range r.Replaced {
+				replaced[f] = true
+			}
+			fmt.Fprintf(out, "\n   INFO  Authentication scaffolding installed in [%s].\n\n", dir)
+			for _, f := range r.Written {
+				verb := "created"
+				if replaced[f] {
+					verb = "replaced"
+				}
+				fmt.Fprintf(out, "  %-8s %s\n", verb, f)
+			}
+			if n := len(r.Unchanged); n > 0 {
+				fmt.Fprintf(out, "  %d files were already up to date\n", n)
+			}
+			fmt.Fprintln(out)
+			if _, err := os.Stat(filepath.Join(dir, "compose.yaml")); err == nil {
+				fmt.Fprintln(out, "  golara dock test       run the new tests")
+			} else {
+				fmt.Fprintln(out, "  go test ./...          run the new tests")
+			}
+			fmt.Fprintln(out, "  Register at /register; in development, mail goes to MAIL_MAILER (log by default).")
+			fmt.Fprintln(out)
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&force, "force", false, "overwrite files that exist with other contents")
+	return cmd
+}

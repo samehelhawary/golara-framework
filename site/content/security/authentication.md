@@ -156,4 +156,19 @@ The login form request, `app/http/requests/login_request.go`, limits failed logi
 
 The `User` model, its factory, the users migration (with the `password_reset_tokens` and `sessions` tables) and the `auth` configuration are part of every new application, with or without `--auth`.
 
+### Adding it to an existing application
+
+An application made without `--auth` gets the same files with `golara auth:install`, run in the application:
+
+```sh
+golara auth:install
+go test ./...            # or: golara dock test
+```
+
+It writes the files `--auth` would have written, so the result is the same as `golara new --auth`, and then compiles the views. It needs the web stack: an API-only application has no views, and the command refuses it.
+
+- A file that already has the right contents is left alone, so running the command again changes nothing.
+- `routes/web.go` is replaced when it is still the starter's own file. If you have changed it, the command lists it as a conflict and writes **nothing**; add the dashboard and profile routes and the `Auth(r)` call from the table above yourself, or run `golara auth:install --force` to overwrite every conflicting file.
+- No migration is needed: the tables are already there.
+
 API reference: [`auth`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/auth), [`database/strata/authprovider`](https://pkg.go.dev/github.com/samehelhawary/golara-framework/database/strata/authprovider).
