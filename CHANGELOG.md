@@ -32,6 +32,21 @@ change the API.
 - `golara dock`: the development image has Node.js, `app` publishes
   `VITE_PORT` (5173), and `golara dock npm`, `npx` and `node` run in it.
 
+- The `bridge` package, Golara Bridge: single-page applications with
+  React, Vue or Svelte on server-side routes and controllers.
+  `bridge.Render(c, "Posts/Show", props)` sends a page, the component
+  and its props, as the root view on a first visit and as JSON to the
+  client's visits (`X-Bridge`). `bridge.Middleware` reloads clients with
+  old assets (409 with `X-Bridge-Location`) and turns a 302 after `PUT`,
+  `PATCH` or `DELETE` into a 303. Pages get an `errors` prop with the
+  flashed validation errors; props may be functions, computed only when
+  sent, and partial reloads ask for some props only (`bridge.Optional`,
+  `bridge.Always`). `bridge.Share`, `bridge.Location`.
+- `testing`: `AssertBridge`, `AssertBridgeMissing` and `BridgePage` for
+  Bridge pages.
+- `http.ResponseWriter.SetStatus` replaces the status from a
+  `BeforeWriteHeader` hook.
+
 ### Changed
 
 - `golara new --auth` without a stack asks which one on a terminal, and

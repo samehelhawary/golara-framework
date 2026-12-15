@@ -15,6 +15,7 @@ type ResponseWriter struct {
 	size    int64
 	written bool
 	before  []func() // BeforeWriteHeader hooks
+	hooking bool     // the BeforeWriteHeader hooks are running
 }
 
 func (w *ResponseWriter) reset(rw stdhttp.ResponseWriter) {
@@ -22,6 +23,7 @@ func (w *ResponseWriter) reset(rw stdhttp.ResponseWriter) {
 	w.status = 0
 	w.size = 0
 	w.written = false
+	w.hooking = false
 	clear(w.before)
 	w.before = w.before[:0]
 }
@@ -48,10 +50,21 @@ func (w *ResponseWriter) WriteHeader(status int) {
 	// the status first, so hooks can read it.
 	w.written = true
 	w.status = status
+	w.hooking = true
 	for i := 0; i < len(w.before); i++ {
 		w.before[i]()
 	}
-	w.w.WriteHeader(status)
+	w.hooking = false
+	w.w.WriteHeader(w.status)
+}
+
+// SetStatus replaces, from a BeforeWriteHeader hook, the status about to
+// be sent, such as a 302 that should be a 303. Outside a hook it does
+// nothing.
+func (w *ResponseWriter) SetStatus(status int) {
+	if w.hooking {
+		w.status = status
+	}
 }
 
 // Write writes body bytes, sending a 200 status first if none was sent.

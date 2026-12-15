@@ -102,7 +102,7 @@ func Snippets(p *Page) ([]Snippet, error) {
 // importTable maps the package names snippets use to import paths.
 var importTable = map[string]string{
 	// The framework.
-	"auth": "auth", "gate": "auth/gate", "passwords": "auth/passwords", "broadcast": "broadcast",
+	"auth": "auth", "gate": "auth/gate", "passwords": "auth/passwords", "bridge": "bridge", "broadcast": "broadcast",
 	"bus": "bus", "cache": "cache", "ratelimit": "cache/ratelimit", "concurrency": "concurrency",
 	"config": "config", "env": "config/env", "console": "console", "container": "container",
 	"crypt": "crypt", "ctxdata": "ctxdata", "database": "database", "migrate": "database/migrate",

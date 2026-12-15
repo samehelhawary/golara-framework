@@ -389,6 +389,15 @@ app.Get("/posts").
 	AssertViewHas("posts", func(v any) bool { return v != nil })
 ```
 
+### Bridge pages
+
+| Assertion | Passes when |
+|---|---|
+| `AssertBridge(component, props...)` | The response is a [Bridge](../basics/bridge.md) page of `component`, with the given props (dotted paths, compared as JSON) |
+| `AssertBridgeMissing(keys...)` | The Bridge page has none of the props |
+
+`BridgePage()` returns the page: the JSON of a Bridge visit, or the page the root view printed on a first visit.
+
 ## Reading and debugging a response
 
 | Method | Returns |

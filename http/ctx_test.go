@@ -286,6 +286,23 @@ func TestFinishRunsBeforeHeaderHooksForEmptyResponses(t *testing.T) {
 	}
 }
 
+func TestBeforeHeaderHookCanReplaceTheStatus(t *testing.T) {
+	rec := stdhttptest.NewRecorder()
+	c := acquireCtx(rec, stdhttptest.NewRequest("PUT", "/", nil))
+	defer releaseCtx(c)
+	c.W.SetStatus(500) // outside a hook: nothing
+	c.W.BeforeWriteHeader(func() {
+		if c.W.Status() == 302 {
+			c.W.SetStatus(303)
+		}
+	})
+	_ = c.Redirect(302, "/next")
+	c.W.SetStatus(500) // after the headers: nothing
+	if rec.Code != 303 || c.W.Status() != 303 {
+		t.Errorf("sent %d, recorded %d, want 303", rec.Code, c.W.Status())
+	}
+}
+
 func TestReleasedCtxIsACanceledContext(t *testing.T) {
 	c := acquireCtx(newRecorder(), stdhttptest.NewRequest("GET", "/", nil))
 	releaseCtx(c)
