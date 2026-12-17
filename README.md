@@ -1,10 +1,33 @@
 # Golara
 
+[![Go Reference](https://pkg.go.dev/badge/github.com/samehelhawary/golara-framework.svg)](https://pkg.go.dev/github.com/samehelhawary/golara-framework)
+[![CI](https://github.com/samehelhawary/golara-framework/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/samehelhawary/golara-framework/actions/workflows/ci.yml)
+[![Go Report Card](https://goreportcard.com/badge/github.com/samehelhawary/golara-framework)](https://goreportcard.com/report/github.com/samehelhawary/golara-framework)
+[![Release](https://img.shields.io/github/v/release/samehelhawary/golara-framework)](https://github.com/samehelhawary/golara-framework/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **A batteries-included Go web framework modelled on Laravel: generics instead of reflection, templates compiled to Go, one fast binary.**
 
 Golara gives you Laravel's conventions and productivity (routing, an ORM, templates, queues, mail, auth, starter kits) on a type-safe Go runtime. What Laravel does at run time with reflection, Golara does at build time with generics and generated code, so many mistakes become compile errors and the result is a single binary.
 
-> **Status: stable (v1.2).** Every planned part of the framework is implemented, tested and documented: the runtime, HTTP layer, database layer, the Strata ORM, Katana views, async processing, the infrastructure services, the testing package, the `golara` CLI and the starter app. The exported API stays compatible across 1.x releases; the one exception, the surface that only generated code calls, is described in the [CHANGELOG](CHANGELOG.md), with what changed and how to upgrade.
+```go
+func (PostController) Index(c *http.Ctx) error {
+	posts, err := strata.Query[*models.Post](c).Latest().Get(c) // typed, no reflection
+	if err != nil {
+		return err
+	}
+	return http.RenderView(c, 200, views.PostsIndex, views.PostsIndexData{Posts: posts}) // a template compiled to Go
+}
+```
+
+```sh
+go install github.com/samehelhawary/golara-framework/cmd/golara@latest
+golara new blog --auth=react && cd blog && golara serve --watch
+```
+
+**[Documentation](https://samehelhawary.github.io/golara-framework/)** · [Tutorial](site/content/tutorial.md) · [Coming from Laravel](site/content/migration-guide.md) · [Benchmarks](site/content/reference/benchmarks.md) · [Why Golara](site/content/why-golara.md)
+
+> **Status: stable (v1.6).** Every planned part of the framework is implemented, tested and documented. Golara follows [semantic versioning](#api-stability): the exported API stays compatible across 1.x releases.
 
 ## Features
 
@@ -22,6 +45,7 @@ Golara gives you Laravel's conventions and productivity (routing, an ORM, templa
   - queues with goroutine worker pools on the database, Redis, SQS and Beanstalkd drivers
   - failed-job stores
   - events, a job bus with chains and batches
+  - durable workflows on the queue workers: steps with retries, sleeps, waits for outside events, parallel steps, and tests on a fake clock
   - the scheduler and process/concurrency helpers
 - **Services:**
   - cache with locks: array, file, database, Redis, Memcached, DynamoDB
@@ -31,13 +55,15 @@ Golara gives you Laravel's conventions and productivity (routing, an ORM, templa
   - mail: SMTP, SES, Mailgun, Postmark, Resend, Cloudflare
   - notifications
   - broadcasting: Redis, Pusher, Ably
-  - auth with gates and policies
+  - auth with gates and policies, and social login with GitHub, Google, Microsoft or any OpenID Connect provider
+  - OpenTelemetry tracing of requests, queries, jobs and outgoing HTTP calls
   - feature flags per user or team: rollouts, A/B variants, kill switches
   - hashing and encryption that are compatible with PHP in both directions
   - translation and JSON Schema
 - **Starter kits and Bridge:**
   - `golara new --auth` and `golara auth:install` write registration, login, password reset, email verification and a profile page into your application, with Katana, React, Vue or Svelte pages, or as a JSON API with tokens
-  - Golara Bridge builds single-page applications with React, Vue or Svelte on server-side routes and controllers, with the `@golara/bridge` npm clients
+  - Golara Bridge builds single-page applications with React, Vue or Svelte on server-side routes and controllers, with the `@golara/bridge` npm clients, and renders their first visit on the server
+  - every new application has `AGENTS.md` and skills for coding agents, and `golara docs` serves the docs of the framework version it uses
 - **Testing:** the `testing` package (`gtest`), which boots a separate app for each test, sends HTTP requests in-process, and provides fluent response and JSON assertions and per-app time travel; plus fakes for events, mail, notifications, the HTTP client, processes, storage and sleep
 - **The `golara` CLI:** code generation (`gen models|views|events|policies|rules|schemas`), `serve --watch`, a Docker development environment (`golara dock`), the Katana converter, and app commands such as `migrate`, `queue:work`, `schedule:run`, `route:list`, `about` and `key:generate`
 
@@ -94,6 +120,14 @@ Drivers with heavy dependencies are separate modules under `contrib/`, for examp
 ```sh
 go get github.com/samehelhawary/golara-framework/contrib/aws
 ```
+
+## API stability
+
+Golara follows [semantic versioning](https://semver.org). Within 1.x, an exported identifier is not removed or changed in a way that breaks code that uses it; breaking changes wait for v2. New features come in minor releases, fixes in patch releases, and the [CHANGELOG](CHANGELOG.md) lists both.
+
+One exception: the surface that only generated code calls (the output of `golara gen`) may change in a minor release. The CHANGELOG then says what changed, and regenerating after the upgrade is enough.
+
+The `contrib/*` modules are versioned on their own, and each states the framework version it needs. Security fixes go to the latest minor release; see [SECURITY.md](SECURITY.md).
 
 ## Repository layout
 
