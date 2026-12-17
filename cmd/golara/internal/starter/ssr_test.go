@@ -40,6 +40,11 @@ func TestBridgeStacksRenderOnTheServer(t *testing.T) {
 			if !strings.Contains(got["resources/views/app.katana.html"], "{!! ssrBody !!}</div>") {
 				t.Errorf("the root view does not print the rendered page:\n%s", got["resources/views/app.katana.html"])
 			}
+			// React's plugin throws "can't detect preamble" under the dev
+			// server without it; the other stacks must not load it.
+			if refresh := strings.Contains(got["resources/views/app.katana.html"], "@viteReactRefresh\n@vite("); refresh != (s.Name == "react") {
+				t.Errorf("React Refresh preamble = %v:\n%s", refresh, got["resources/views/app.katana.html"])
+			}
 			if !strings.Contains(got[".gitignore"], "\n/bootstrap/ssr\n") {
 				t.Errorf(".gitignore:\n%s", got[".gitignore"])
 			}

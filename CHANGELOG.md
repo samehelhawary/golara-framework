@@ -4,6 +4,16 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Fixed
+
+- The React starter kit's root view loads the React Refresh preamble
+  (`@viteReactRefresh`): with `npm run dev` running, pages failed with
+  "@vitejs/plugin-react can't detect preamble" and rendered nothing.
+  Existing React applications: add `@viteReactRefresh` on the line
+  before `@vite(...)` in `resources/views/app.katana.html`.
+
 ## v1.6.0 (2026-12-16)
 
 ### Added

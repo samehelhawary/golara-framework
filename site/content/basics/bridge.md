@@ -29,6 +29,7 @@ The first visit gets HTML: the root view, a Katana view called `app` (set `Confi
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+@viteReactRefresh
 @vite(["resources/js/app.jsx"])
 </head>
 <body>
@@ -36,6 +37,8 @@ The first visit gets HTML: the root view, a Katana view called `app` (set `Confi
 </body>
 </html>
 ```
+
+`@viteReactRefresh` is for React only: while `npm run dev` runs, React's Vite plugin needs it before the scripts load, or pages fail with "can't detect preamble". Vue and Svelte leave it out.
 
 ### Shared props
 
@@ -323,6 +326,7 @@ The root view gets two more props when the page was rendered: `ssrHead`, the ele
 @else
 <title>{{ config("app.name") }}</title>
 @endif
+@viteReactRefresh
 @vite(["resources/js/app.jsx"])
 </head>
 <body>

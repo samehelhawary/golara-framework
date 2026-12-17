@@ -9,7 +9,8 @@
 @else
 <title>{{ config("app.name") }}</title>
 @endif
-@vite(["resources/css/app.css", "resources/js/app.[[ if eq .Stack "react" ]]jsx[[ else ]]js[[ end ]]"])
+[[ if eq .Stack "react" ]]@viteReactRefresh
+[[ end ]]@vite(["resources/css/app.css", "resources/js/app.[[ if eq .Stack "react" ]]jsx[[ else ]]js[[ end ]]"])
 </head>
 <body class="font-sans antialiased">
 <div id="app" data-page="{{ page }}">{!! ssrBody !!}</div>
