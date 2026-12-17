@@ -17,6 +17,7 @@ var socialFiles = []string{
 
 func TestInstallSocialMatchesNewWithSocial(t *testing.T) {
 	key := "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+	testKey := "base64:BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA="
 	for _, s := range Stacks {
 		if s.API {
 			continue
@@ -34,10 +35,10 @@ func TestInstallSocialMatchesNewWithSocial(t *testing.T) {
 				app := filepath.Join(root, "app", "blog")
 				want := filepath.Join(root, "want", "blog")
 				// An application with the stack, which gets social sign-in later.
-				if _, err := New(Options{Dir: app, Key: key, Version: "v1.3.1", AuthStack: s.Name, Dark: dark}); err != nil {
+				if _, err := New(Options{Dir: app, Key: key, TestKey: testKey, Version: "v1.3.1", AuthStack: s.Name, Dark: dark}); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := New(Options{Dir: want, Key: key, Version: "v1.3.1", AuthStack: s.Name, Dark: dark, Social: true}); err != nil {
+				if _, err := New(Options{Dir: want, Key: key, TestKey: testKey, Version: "v1.3.1", AuthStack: s.Name, Dark: dark, Social: true}); err != nil {
 					t.Fatal(err)
 				}
 				r, err := InstallAuth(AuthOptions{Dir: app, Stack: s.Name, Dark: dark, Social: true})

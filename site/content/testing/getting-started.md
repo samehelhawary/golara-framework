@@ -128,7 +128,7 @@ A failed assertion reports the failure with `t.Errorf` and carries on, so a chai
 - The application reads a fake clock, which ticks with real time until the test freezes or moves it.
 
 <!-- starter-layout -->
-A new application has a `.env.testing` that keeps tests away from real services: an in-memory SQLite database (`DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`), the `array` cache store and mailer, the `sync` queue, the `cookie` session driver, and `BCRYPT_ROUNDS=4` so hashing passwords is fast. Change a value for one test with `gtest.Config`, or for one run with a process environment variable:
+A new application has a `.env.testing` that keeps tests away from real services: an in-memory SQLite database (`DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`), the `array` cache store and mailer, the `sync` queue, the `cookie` session driver, and `BCRYPT_ROUNDS=4` so hashing passwords is fast. Its `APP_KEY` is a key of its own, not the private key in `.env`, because `.env.testing` is committed with the application. Change a value for one test with `gtest.Config`, or for one run with a process environment variable:
 
 ```bash
 DB_CONNECTION=pgsql DB_DATABASE=app_test go test ./...

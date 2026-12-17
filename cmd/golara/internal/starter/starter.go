@@ -74,6 +74,9 @@ type Options struct {
 	Force bool
 	// Key is the APP_KEY to write; a new random key when empty.
 	Key string
+	// TestKey is the APP_KEY of .env.testing; a new random key when
+	// empty. It is never Key: .env.testing is committed.
+	TestKey string
 	// Dock makes Summary show the commands of the Docker development
 	// environment (golara dock), which the caller installed.
 	Dock bool
@@ -105,6 +108,7 @@ type data struct {
 	Module    string // the module path
 	Framework string // the framework module path
 	Key       string // APP_KEY
+	TestKey   string // the APP_KEY of .env.testing, which is committed
 	API       bool
 	Auth      bool
 	Stack     string // the authentication stack, if any
@@ -157,8 +161,15 @@ func New(o Options) ([]File, error) {
 			return nil, err
 		}
 	}
+	// .env.testing is committed with the application, so it gets a key
+	// of its own: the key of .env must stay private.
+	if o.TestKey == "" || o.TestKey == o.Key {
+		if o.TestKey, err = NewKey(); err != nil {
+			return nil, err
+		}
+	}
 	d := data{
-		Name: o.Name, Module: o.Module, Framework: FrameworkModule, Key: o.Key,
+		Name: o.Name, Module: o.Module, Framework: FrameworkModule, Key: o.Key, TestKey: o.TestKey,
 		API: o.API, Auth: o.AuthStack != "", Stack: stack.Name, Dark: o.Dark && stack.Dark, Web: !o.API,
 		Social: o.Social,
 	}

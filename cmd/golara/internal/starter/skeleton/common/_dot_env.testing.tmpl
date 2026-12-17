@@ -1,9 +1,9 @@
 # The environment of "go test": the source framework's phpunit.xml <env>
 # values. It is used instead of .env when APP_ENV is testing, which the
-# testing package sets.
+# testing package sets. It is committed, so its key is for tests only.
 APP_NAME="[[ .Name ]]"
 APP_ENV=testing
-APP_KEY=[[ .Key ]]
+APP_KEY=[[ .TestKey ]]
 APP_DEBUG=true
 APP_URL=http://localhost
 APP_MAINTENANCE_DRIVER=file

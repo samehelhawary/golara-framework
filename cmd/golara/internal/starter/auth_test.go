@@ -34,6 +34,7 @@ func tree(t *testing.T, dir string) map[string]string {
 
 func TestInstallAuthMatchesNewWithAuth(t *testing.T) {
 	key := "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+	testKey := "base64:BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA="
 	for _, s := range Stacks {
 		for _, dark := range []bool{false, true} {
 			if dark && !s.Dark {
@@ -47,10 +48,10 @@ func TestInstallAuthMatchesNewWithAuth(t *testing.T) {
 				root := t.TempDir()
 				web := filepath.Join(root, "web", "blog")
 				auth := filepath.Join(root, "auth", "blog")
-				if _, err := New(Options{Dir: web, Key: key, Version: "v1.3.1", API: s.API}); err != nil {
+				if _, err := New(Options{Dir: web, Key: key, TestKey: testKey, Version: "v1.3.1", API: s.API}); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := New(Options{Dir: auth, Key: key, Version: "v1.3.1", AuthStack: s.Name, Dark: dark}); err != nil {
+				if _, err := New(Options{Dir: auth, Key: key, TestKey: testKey, Version: "v1.3.1", AuthStack: s.Name, Dark: dark}); err != nil {
 					t.Fatal(err)
 				}
 				r, err := InstallAuth(AuthOptions{Dir: web, Stack: s.Name, Dark: dark})

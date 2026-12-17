@@ -4,6 +4,18 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Security
+
+- `golara new` writes a key of its own into `.env.testing`. It used to
+  copy the application's private `APP_KEY` from `.env` into
+  `.env.testing`, which is committed, so publishing the repository
+  published the key. Existing applications: if `.env.testing` holds the
+  same `APP_KEY` as `.env`, give `.env` a new key (sessions and
+  encrypted values made with the old key stop working) and keep the
+  old one in `.env.testing` for tests only, or replace both.
+
 ## v1.6.1 (2026-12-17)
 
 ### Fixed

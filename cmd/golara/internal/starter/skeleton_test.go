@@ -2,6 +2,7 @@ package starter
 
 import (
 	"io/fs"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -61,4 +62,33 @@ func TestSkeletonDoesNotNameTheSourceFramework(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// .env.testing is committed with the application: its key must not be
+// the private key of .env.
+func TestTheTestEnvironmentHasItsOwnKey(t *testing.T) {
+	key := "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+	for _, testKey := range []string{"", key} {
+		dir := filepath.Join(t.TempDir(), "blog")
+		if _, err := New(Options{Dir: dir, Key: key, TestKey: testKey, Version: "v1.5.0"}); err != nil {
+			t.Fatal(err)
+		}
+		got := tree(t, dir)
+		testing := envValue(got[".env.testing"], "APP_KEY")
+		if envValue(got[".env"], "APP_KEY") != key {
+			t.Fatalf(".env has APP_KEY %q, want %q", envValue(got[".env"], "APP_KEY"), key)
+		}
+		if testing == key || !strings.HasPrefix(testing, "base64:") || len(testing) != len(key) {
+			t.Errorf("TestKey %q: .env.testing has APP_KEY %q, the key of .env or not a key", testKey, testing)
+		}
+	}
+}
+
+func envValue(env, name string) string {
+	for _, line := range strings.Split(env, "\n") {
+		if v, ok := strings.CutPrefix(line, name+"="); ok {
+			return v
+		}
+	}
+	return ""
 }
