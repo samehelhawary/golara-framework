@@ -32,18 +32,91 @@ table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
 th { background: var(--code); }
 blockquote { margin: 1rem 0; padding: .5rem 1rem; border-left: 4px solid var(--accent); background: #fdf6f3; }
-@media (max-width: 800px) { body { display: block; } nav { width: auto; height: auto; position: static; border-right: 0; border-bottom: 1px solid var(--line); } main { padding: 1.25rem; } }
+nav .top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: 1rem; }
+nav .top .brand { margin: 0; }
+nav .menu { display: none; font: inherit; background: none; border: 1px solid var(--line); border-radius: 4px; padding: .2rem .6rem; cursor: pointer; }
+nav input[type=search] { width: 100%; font: inherit; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 4px; }
+nav .results { margin-top: .5rem; }
+nav .results a { padding: .35rem .5rem; }
+nav .results small { display: block; color: var(--muted); }
+nav .results p { color: var(--muted); padding: 0 .5rem; }
+.features { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .75rem; margin: 1.25rem 0; }
+.features a { display: block; border: 1px solid var(--line); border-radius: 6px; padding: .75rem .9rem; color: var(--fg); text-decoration: none; }
+.features a:hover { border-color: var(--accent); }
+.features strong { display: block; color: var(--accent); margin-bottom: .2rem; }
+.features span { font-size: 14px; color: var(--muted); }
+@media (max-width: 800px) {
+  body { display: block; }
+  nav { width: auto; height: auto; position: static; border-right: 0; border-bottom: 1px solid var(--line); padding: .75rem 1rem; }
+  nav .menu { display: block; }
+  nav:not(.open) .links { display: none; }
+  main { padding: 1.25rem; }
+  main table { display: block; overflow-x: auto; }
+  main :not(pre) > code { overflow-wrap: anywhere; }
+}
 </style>
 </head>
 <body>
 <nav>
-<a class="brand" href="{{.Root}}index.html">Golara</a>
+<div class="top"><a class="brand" href="{{.Root}}index.html">Golara</a><button class="menu" type="button" aria-expanded="false">Menu</button></div>
+<input type="search" placeholder="Search the docs" aria-label="Search the docs">
+<div class="results" hidden></div>
+<div class="links">
 {{range .Nav}}{{if .Group}}<div class="group">{{.Group}}</div>
 {{end}}<h2>{{.Title}}</h2>
 {{range .Links}}<a href="{{.Href}}"{{if .Current}} class="current"{{end}}>{{.Title}}</a>
-{{end}}{{end}}</nav>
+{{end}}{{end}}</div>
+</nav>
 <main>
 {{.Body}}
 </main>
+<script>
+(function () {
+  var nav = document.querySelector("nav"), menu = nav.querySelector(".menu"), input = nav.querySelector("input"),
+      results = nav.querySelector(".results"), links = nav.querySelector(".links"), root = "{{.Root}}", index = null;
+  menu.addEventListener("click", function () {
+    menu.setAttribute("aria-expanded", nav.classList.toggle("open"));
+  });
+  function load() {
+    if (!index) index = fetch(root + "search-index.json").then(function (r) { return r.json(); });
+    return index;
+  }
+  function esc(s) { return s.replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); }
+  input.addEventListener("focus", load);
+  input.addEventListener("input", function () {
+    var q = input.value.trim().toLowerCase(), words = q.split(/\s+/);
+    if (!q) { results.hidden = true; links.hidden = false; return; }
+    load().then(function (entries) {
+      if (input.value.trim().toLowerCase() !== q) return;
+      var hits = [];
+      entries.forEach(function (e) {
+        var title = e.p.toLowerCase(), head = (e.h || "").toLowerCase(), text = e.x.toLowerCase(), score = 0;
+        for (var i = 0; i < words.length; i++) {
+          var w = words[i];
+          if (title.indexOf(w) >= 0) score += 10;
+          else if (head.indexOf(w) >= 0) score += 5;
+          else if (text.indexOf(w) >= 0) score += 1;
+          else return;
+        }
+        if (head && head.indexOf(q) >= 0) score += 8;
+        if (!e.h && title.indexOf(q) >= 0) score += 6;
+        hits.push({e: e, s: score});
+      });
+      hits.sort(function (a, b) { return b.s - a.s; });
+      results.innerHTML = hits.length ? hits.slice(0, 20).map(function (h) {
+        var e = h.e, href = root + e.u + (e.a ? "#" + e.a : "");
+        return '<a href="' + esc(href) + '">' + esc(e.h || e.p) + (e.h ? "<small>" + esc(e.p) + "</small>" : "") + "</a>";
+      }).join("") : "<p>No results.</p>";
+      results.hidden = false;
+      links.hidden = true;
+      nav.classList.add("open");
+    });
+  });
+  input.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") { var first = results.querySelector("a"); if (first) location.href = first.href; }
+    if (ev.key === "Escape") { input.value = ""; input.dispatchEvent(new Event("input")); }
+  });
+})();
+</script>
 </body>
 </html>

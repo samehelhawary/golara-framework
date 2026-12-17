@@ -3,7 +3,9 @@ package main
 import (
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -85,4 +87,42 @@ func TestGoSnippetsCompile(t *testing.T) {
 		t.Fatalf("%d snippets: go vet failed:\n%s", len(origin), prettyOrigin(out, origin))
 	}
 	t.Logf("%d snippets compile", len(origin))
+}
+
+func TestSearchEntries(t *testing.T) {
+	p := &Page{Path: "deeper/x.md", Title: "X", Src: []byte("# X\n\nIntro *text*.\n\n<!-- go:prelude\nhidden\n-->\n\n## Parallel steps\n\nUse `workflow.Go`:\n\n```go\nf := workflow.Go(run, \"a\", fn)\n```\n\n| A | B |\n|---|---|\n| one | two |\n")}
+	got := searchEntries(markdown(), p)
+	if len(got) != 2 {
+		t.Fatalf("got %d entries: %+v", len(got), got)
+	}
+	if got[0].Heading != "" || got[0].Text != "Intro text." || got[0].URL != "deeper/x.html" {
+		t.Errorf("intro: %+v", got[0])
+	}
+	sec := got[1]
+	if sec.Heading != "Parallel steps" || sec.Anchor != "parallel-steps" {
+		t.Errorf("section: %+v", sec)
+	}
+	for _, want := range []string{"Use workflow.Go:", `f := workflow.Go(run, "a", fn)`, "one", "two"} {
+		if !strings.Contains(sec.Text, want) {
+			t.Errorf("section text %q lacks %q", sec.Text, want)
+		}
+	}
+	if strings.Contains(sec.Text+got[0].Text, "hidden") {
+		t.Error("an HTML block was indexed")
+	}
+}
+
+// TestHTMLLinks checks the links of raw HTML in the pages, such as the
+// front page's feature grid, which Check does not see.
+func TestHTMLLinks(t *testing.T) {
+	s := loadSite(t)
+	re := regexp.MustCompile(`href="([^":#?]+\.html)`)
+	for _, p := range s.Pages {
+		for _, m := range re.FindAllSubmatch(p.Src, -1) {
+			target := path.Join(path.Dir(p.Path), strings.TrimSuffix(string(m[1]), ".html")+".md")
+			if s.Pages[target] == nil {
+				t.Errorf("%s: link to %s: no page %s", p.Path, m[1], target)
+			}
+		}
+	}
 }

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	_ "embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -220,7 +221,9 @@ func (s *Site) Build(out string) error {
 	if err != nil {
 		return err
 	}
+	var index []searchEntry
 	for _, p := range s.sorted() {
+		index = append(index, searchEntries(md, p)...)
 		var body bytes.Buffer
 		src := mdLinks.ReplaceAllFunc(p.Src, func(m []byte) []byte {
 			return bytes.Replace(m, []byte(".md"), []byte(".html"), 1)
@@ -253,7 +256,90 @@ func (s *Site) Build(out string) error {
 			return err
 		}
 	}
-	return nil
+	data, err := json.Marshal(index)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(out, "search-index.json"), data, 0o644) //nolint:gosec // a public file
+}
+
+// searchEntry is one section of a page in the search index: the text
+// from a heading to the next.
+type searchEntry struct {
+	Page    string `json:"p"` // the page's title
+	URL     string `json:"u"` // relative to the site root
+	Heading string `json:"h,omitempty"`
+	Anchor  string `json:"a,omitempty"`
+	Text    string `json:"x"`
+}
+
+// searchEntries splits a page into sections at its headings and returns
+// their plain text, code included and HTML blocks left out.
+func searchEntries(md goldmark.Markdown, p *Page) []searchEntry {
+	doc := md.Parser().Parse(text.NewReader(p.Src))
+	cur := searchEntry{Page: p.Title, URL: p.URL()}
+	var out []searchEntry
+	var buf strings.Builder
+	flush := func() {
+		cur.Text = strings.Join(strings.Fields(buf.String()), " ")
+		if cur.Text != "" || cur.Heading != "" {
+			out = append(out, cur)
+		}
+		buf.Reset()
+	}
+	for n := doc.FirstChild(); n != nil; n = n.NextSibling() {
+		if h, ok := n.(*ast.Heading); ok {
+			if h.Level == 1 {
+				continue
+			}
+			flush()
+			cur = searchEntry{Page: p.Title, URL: p.URL(), Heading: strings.TrimSpace(plainText(h, p.Src))}
+			if id, ok := h.AttributeString("id"); ok {
+				cur.Anchor = string(id.([]byte))
+			}
+			continue
+		}
+		if _, ok := n.(*ast.HTMLBlock); ok {
+			continue
+		}
+		buf.WriteString(plainText(n, p.Src))
+		buf.WriteByte(' ')
+	}
+	flush()
+	return out
+}
+
+// plainText returns the text of a node and its descendants.
+func plainText(n ast.Node, src []byte) string {
+	var b strings.Builder
+	_ = ast.Walk(n, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch n := n.(type) {
+		case *ast.Text:
+			b.Write(n.Segment.Value(src))
+			if n.SoftLineBreak() || n.HardLineBreak() {
+				b.WriteByte(' ')
+			}
+		case *ast.String:
+			b.Write(n.Value)
+		case *ast.FencedCodeBlock, *ast.CodeBlock:
+			lines := n.Lines()
+			for i := range lines.Len() {
+				seg := lines.At(i)
+				b.Write(seg.Value(src))
+			}
+			return ast.WalkSkipChildren, nil
+		case *ast.RawHTML, *ast.HTMLBlock:
+			return ast.WalkSkipChildren, nil
+		}
+		if n.Type() == ast.TypeBlock {
+			b.WriteByte(' ') // keeps the words of adjacent blocks apart
+		}
+		return ast.WalkContinue, nil
+	})
+	return b.String()
 }
 
 // mdLinks matches the destination of inline links to .md pages.

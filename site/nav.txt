@@ -2,6 +2,7 @@
 # pages relative to content/.
 ## Prologue
 index.md
+why-golara.md
 migration-guide.md
 
 = Tutorials
