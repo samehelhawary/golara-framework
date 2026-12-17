@@ -7,6 +7,8 @@
 
 **A batteries-included Go web framework modelled on Laravel: generics instead of reflection, templates compiled to Go, one fast binary.**
 
+![A new app with the React starter kit: create it, register, verify the email, then edit a page and watch it hot-reload](.github/assets/demo.gif)
+
 Golara gives you Laravel's conventions and productivity (routing, an ORM, templates, queues, mail, auth, starter kits) on a type-safe Go runtime. What Laravel does at run time with reflection, Golara does at build time with generics and generated code, so many mistakes become compile errors and the result is a single binary.
 
 ```go
