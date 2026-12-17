@@ -2,7 +2,6 @@
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/samehelhawary/golara-framework.svg)](https://pkg.go.dev/github.com/samehelhawary/golara-framework)
 [![CI](https://github.com/samehelhawary/golara-framework/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/samehelhawary/golara-framework/actions/workflows/ci.yml)
-[![Go Report Card](https://goreportcard.com/badge/github.com/samehelhawary/golara-framework)](https://goreportcard.com/report/github.com/samehelhawary/golara-framework)
 [![Release](https://img.shields.io/github/v/release/samehelhawary/golara-framework)](https://github.com/samehelhawary/golara-framework/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
