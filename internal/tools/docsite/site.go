@@ -26,6 +26,11 @@ import (
 //go:embed page.html.tmpl
 var pageTemplate string
 
+// favicon is the site icon, written next to the pages.
+//
+//go:embed favicon.svg
+var favicon []byte
+
 // Section is one group of the sidebar.
 type Section struct {
 	Title string
@@ -255,6 +260,9 @@ func (s *Site) Build(out string) error {
 		if err := os.WriteFile(dst, page.Bytes(), 0o644); err != nil { //nolint:gosec // a public web page
 			return err
 		}
+	}
+	if err := os.WriteFile(filepath.Join(out, "favicon.svg"), favicon, 0o644); err != nil { //nolint:gosec // a public file
+		return err
 	}
 	data, err := json.Marshal(index)
 	if err != nil {

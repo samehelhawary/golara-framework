@@ -45,6 +45,15 @@ func TestBuild(t *testing.T) {
 	if err != nil || !strings.Contains(string(b), "<nav>") {
 		t.Fatalf("index.html: %v", err)
 	}
+	if !strings.Contains(string(b), `<link rel="icon" href="favicon.svg"`) {
+		t.Error("index.html does not link the favicon")
+	}
+	if b, err := os.ReadFile(filepath.Join(out, "basics", "routing.html")); err != nil || !strings.Contains(string(b), `href="../favicon.svg"`) {
+		t.Errorf("a page in a directory does not link the favicon from the root: %v", err)
+	}
+	if b, err := os.ReadFile(filepath.Join(out, "favicon.svg")); err != nil || !strings.HasPrefix(string(b), "<svg") {
+		t.Errorf("favicon.svg: %v", err)
+	}
 }
 
 // TestGoSnippetsCompile writes every ```go block of the site into

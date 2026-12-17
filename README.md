@@ -1,4 +1,9 @@
-# Golara
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/golara-logo-dark.svg">
+    <img alt="Golara" src=".github/assets/golara-logo.svg" width="260">
+  </picture>
+</h1>
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/samehelhawary/golara-framework.svg)](https://pkg.go.dev/github.com/samehelhawary/golara-framework)
 [![CI](https://github.com/samehelhawary/golara-framework/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/samehelhawary/golara-framework/actions/workflows/ci.yml)
