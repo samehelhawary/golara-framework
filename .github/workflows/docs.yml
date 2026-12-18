@@ -37,7 +37,7 @@ jobs:
         run: go run ./internal/tools/docsite check
       - name: Build
         run: go run ./internal/tools/docsite build -o site/public
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: site/public
 
