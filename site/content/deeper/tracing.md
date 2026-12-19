@@ -71,7 +71,7 @@ The provider reads the standard variables; those in `.env` count too. The ones y
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4318` | The collector, over OTLP/HTTP |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `https://localhost:4318` | The collector, over OTLP/HTTP. A local one such as Jaeger usually needs `http://` |
 | `OTEL_EXPORTER_OTLP_HEADERS` | | Headers sent to the collector, such as an API key: `x-honeycomb-team=...` |
 | `OTEL_SERVICE_NAME` | `app.name` | The application's name in the traces |
 | `OTEL_RESOURCE_ATTRIBUTES` | | More attributes of the application, such as `service.version=1.4.2` |
@@ -98,6 +98,14 @@ The provider's other fields:
 The spans are sent in batches in the background and flushed when the application shuts down, so the last ones are not lost when a worker or a command ends.
 
 ## Testing
+
+Turn tracing off in `.env.testing`:
+
+```ini
+OTEL_SDK_DISABLED=true
+```
+
+Without it, each test that boots the application waits for a collector when it shuts down and fails with `context deadline exceeded`. Applications created with golara v1.7.2 or later have the line already; add it to older ones. It does not affect a provider with a `TracerProvider` of its own, as below.
 
 To check the spans in a test, give the provider an in-memory recorder:
 

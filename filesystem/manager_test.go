@@ -628,3 +628,18 @@ func TestFakeOwnDirectory(t *testing.T) {
 		t.Error("the first fake sees the second fake's file")
 	}
 }
+
+// The drivers of the contrib modules say how to add them.
+func TestUnregisteredDriverNamesItsModule(t *testing.T) {
+	for driver, want := range map[string][2]string{
+		"s3":   {"contrib/aws/s3 ", "s3.Register(app.Storage())"},
+		"ftp":  {"contrib/ftp ", "ftp.Register(app.Storage())"},
+		"sftp": {"contrib/sftp ", "sftp.Register(app.Storage())"},
+	} {
+		m := filesystem.NewManager(filesystem.Config{Disks: map[string]map[string]any{"d": {"driver": driver}}})
+		_, err := m.Disk("d")
+		if err == nil || !strings.Contains(err.Error(), want[0]) || !strings.Contains(err.Error(), want[1]) {
+			t.Errorf("%s: %v, want it to name %q and %q", driver, err, want[0], want[1])
+		}
+	}
+}

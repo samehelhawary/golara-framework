@@ -82,6 +82,12 @@ services:
     ports:
       - "${FORWARD_S3_PORT:-9000}:9000"
       - "${FORWARD_S3_CONSOLE_PORT:-9001}:9001"
+    # The name in AWS_ENDPOINT: temporary URLs are signed for it, and
+    # browsers on this machine resolve *.localhost to the ports above.
+    networks:
+      default:
+        aliases:
+          - s3.localhost
     environment:
       RUSTFS_ACCESS_KEY: ${AWS_ACCESS_KEY_ID:-golara}
       RUSTFS_SECRET_KEY: ${AWS_SECRET_ACCESS_KEY:-password}

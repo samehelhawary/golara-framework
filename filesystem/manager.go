@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -229,6 +230,11 @@ func (m *Manager) resolve(name string, cfg map[string]any) (*Adapter, error) {
 		return m.createScoped(cfg)
 	case "read-through":
 		return m.createReadThrough(name, cfg)
+	}
+	if pkg, ok := driverModules[driver]; ok {
+		return nil, fmt.Errorf("filesystem: driver [%s] is not registered: "+
+			"go get github.com/samehelhawary/golara-framework/contrib/%s and call %s.Register(app.Storage()) in a service provider's Boot",
+			driver, pkg, path.Base(pkg))
 	}
 	return nil, fmt.Errorf("filesystem: driver [%s] is not supported", driver)
 }
@@ -558,3 +564,7 @@ func Default() *Manager { return def.Load() }
 // Drive returns a disk of the default manager by name, or the default
 // disk: the source framework's Storage::disk.
 func Drive(name ...string) (*Adapter, error) { return Default().Disk(name...) }
+
+// driverModules are the drivers that live in modules of their own, under
+// contrib, and must be registered.
+var driverModules = map[string]string{"s3": "aws/s3", "ftp": "ftp", "sftp": "sftp"}

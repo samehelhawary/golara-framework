@@ -3,6 +3,7 @@ package dock
 import (
 	"errors"
 	"flag"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -90,6 +91,32 @@ func TestEveryServiceHasATemplate(t *testing.T) {
 		if s.Volume != "" && !strings.Contains(b, "- "+s.Volume+":") {
 			t.Errorf("%s: block does not mount %s", s.Name, s.Volume)
 		}
+	}
+}
+
+// A temporary URL is signed for the host of AWS_ENDPOINT, so it opens in
+// a browser only when that name works inside Docker and on the host.
+func TestS3EndpointWorksInTheBrowser(t *testing.T) {
+	s := mustLookup(t, "s3")
+	var endpoint string
+	for _, kv := range s.Env("shop") {
+		if kv[0] == "AWS_ENDPOINT" {
+			endpoint = kv[1]
+		}
+	}
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(u.Hostname(), ".localhost") {
+		t.Errorf("AWS_ENDPOINT %q: a browser on the host cannot resolve %q", endpoint, u.Hostname())
+	}
+	b := block(s)
+	if !strings.Contains(b, "        aliases:\n          - "+u.Hostname()+"\n") {
+		t.Errorf("no container is called %q inside Docker:\n%s", u.Hostname(), b)
+	}
+	if !strings.Contains(b, "${FORWARD_S3_PORT:-"+u.Port()+"}:"+u.Port()+"\"") {
+		t.Errorf("port %s differs between Docker and the host:\n%s", u.Port(), b)
 	}
 }
 

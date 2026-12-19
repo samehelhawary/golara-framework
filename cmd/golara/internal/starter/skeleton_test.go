@@ -84,6 +84,22 @@ func TestTheTestEnvironmentHasItsOwnKey(t *testing.T) {
 	}
 }
 
+// With contrib/otel added, a test that traces waits for a collector when
+// its application shuts down, and fails.
+func TestTheTestEnvironmentSendsNoTraces(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "blog")
+	if _, err := New(Options{Dir: dir, Version: "v1.5.0"}); err != nil {
+		t.Fatal(err)
+	}
+	got := tree(t, dir)
+	if v := envValue(got[".env.testing"], "OTEL_SDK_DISABLED"); v != "true" {
+		t.Errorf(".env.testing has OTEL_SDK_DISABLED=%q, want true", v)
+	}
+	if v := envValue(got[".env"], "OTEL_SDK_DISABLED"); v != "" {
+		t.Errorf(".env has OTEL_SDK_DISABLED=%q: tracing must work in development", v)
+	}
+}
+
 func envValue(env, name string) string {
 	for _, line := range strings.Split(env, "\n") {
 		if v, ok := strings.CutPrefix(line, name+"="); ok {

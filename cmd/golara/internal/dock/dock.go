@@ -46,6 +46,12 @@ func dbEnv(conn, port string) func(string) [][2]string {
 	}
 }
 
+// s3Endpoint is the S3 server's address for the application and for the
+// browser. A temporary URL is signed for its host, so both must use the
+// same one: compose gives the container this name inside Docker, and
+// browsers resolve every *.localhost name to this machine.
+const s3Endpoint = "http://s3.localhost:9000"
+
 // Services are the services Install knows, in the order they are written.
 var Services = []Service{
 	{Name: "pgsql", Database: true, Volume: "dock-pgsql", Env: dbEnv("pgsql", "5432")},
@@ -61,7 +67,7 @@ var Services = []Service{
 		return [][2]string{
 			{"AWS_ACCESS_KEY_ID", "golara"}, {"AWS_SECRET_ACCESS_KEY", "password"},
 			{"AWS_DEFAULT_REGION", "us-east-1"}, {"AWS_BUCKET", "local"},
-			{"AWS_ENDPOINT", "http://s3:9000"}, {"AWS_USE_PATH_STYLE_ENDPOINT", "true"},
+			{"AWS_ENDPOINT", s3Endpoint}, {"AWS_USE_PATH_STYLE_ENDPOINT", "true"},
 			{"AWS_URL", "http://localhost:9000/local"},
 		}
 	}, Note: "s3: an S3-compatible server (RustFS); the s3 disk needs the contrib/aws/s3 module, " +

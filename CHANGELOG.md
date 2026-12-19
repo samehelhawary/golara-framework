@@ -4,6 +4,28 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Changed
+
+- A disk whose driver is in a module of its own (`s3`, `ftp`, `sftp`)
+  and is not registered says which module to add and what to call,
+  instead of "driver [s3] is not supported".
+
+### Fixed
+
+- `golara dock`: temporary URLs of the `s3` disk open in the browser.
+  They pointed to `http://s3:9000`, a name that exists only inside
+  Docker; `AWS_ENDPOINT` is now `http://s3.localhost:9000`, which works
+  on both sides. Existing applications: in `compose.yaml` give the `s3`
+  service the network alias `s3.localhost`
+  (`networks: {default: {aliases: [s3.localhost]}}`), change
+  `AWS_ENDPOINT` in `.env`, and run `golara dock up -d`.
+- New applications turn tracing off in `.env.testing`. With the
+  `contrib/otel` provider added, every test waited ten seconds for a
+  collector and failed. Existing applications: add
+  `OTEL_SDK_DISABLED=true` to `.env.testing`.
+
 ## v1.7.1 (2026-12-19)
 
 ### Fixed

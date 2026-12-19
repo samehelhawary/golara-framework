@@ -21,3 +21,6 @@ QUEUE_FAILED_DRIVER=null
 # each test request is handled on its own: the cookie driver keeps the
 # session in the test client's cookie jar.
 SESSION_DRIVER=cookie
+# Tests send no traces when the application uses contrib/otel: each would
+# wait for a collector that is not there.
+OTEL_SDK_DISABLED=true
