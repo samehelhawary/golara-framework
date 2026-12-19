@@ -139,7 +139,12 @@ func batchesDB(t *testing.T, driver, url string) *database.Manager {
 		if err := os.WriteFile(file, nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		raw = map[string]any{"driver": "sqlite", "database": file, "busy_timeout": 5000, "journal_mode": "wal", "transaction_mode": "IMMEDIATE"}
+		// SQLite has one writer at a time. The tests check what concurrent
+		// writers leave behind, not how long one may wait for its turn, so
+		// a slow disk must not fail them: wait long, and do not wait for
+		// the disk on every commit.
+		raw = map[string]any{"driver": "sqlite", "database": file, "busy_timeout": 60000, "journal_mode": "wal",
+			"synchronous": "normal", "transaction_mode": "IMMEDIATE"}
 	}
 	cfg, err := database.ParseConnectionConfig(driver, raw)
 	if err != nil {
