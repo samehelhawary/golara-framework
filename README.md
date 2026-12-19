@@ -33,7 +33,7 @@ golara new blog --auth=react && cd blog && golara serve --watch
 
 **[Documentation](https://samehelhawary.github.io/golara-framework/)** · [Tutorial](site/content/tutorial.md) · [Coming from Laravel](site/content/migration-guide.md) · [Benchmarks](site/content/reference/benchmarks.md) · [Why Golara](site/content/why-golara.md)
 
-> **Status: stable (v1.6).** Every planned part of the framework is implemented, tested and documented. Golara follows [semantic versioning](#api-stability): the exported API stays compatible across 1.x releases.
+> **Status: stable (v1.7).** Every planned part of the framework is implemented, tested and documented. Golara follows [semantic versioning](#api-stability): the exported API stays compatible across 1.x releases.
 
 ## Features
 
