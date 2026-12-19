@@ -315,29 +315,44 @@ func TestSlowConsumerIsDisconnected(t *testing.T) {
 	t.Parallel()
 	app := testApp()
 	app.MaxMessageSize = 1 << 20
-	h := start(t, app, WithSendBuffer(2), WithWriteTimeout(time.Second))
+	h := start(t, app, WithSendBuffer(2))
 	slow := h.connect()
 	h.subscribe(slow, "feed")
 	fast := h.connect()
 	h.subscribe(fast, "feed")
 
 	data := jsonString(strings.Repeat("x", 64<<10))
-	go func() {
-		for {
-			_, err := fast.read(5 * time.Second)
-			if err != nil {
-				return
-			}
-		}
-	}()
-	// Publishing never blocks, however slow the client.
-	deadline := time.Now().Add(10 * time.Second)
-	for h.srv.byID[testID].stats().Connections == 2 && time.Now().Before(deadline) {
-		h.srv.apply(envelope{App: testID, Type: typeEvent, Channels: []string{"feed"}, Event: "tick", Data: data})
+	publish := func(event string) {
+		h.srv.apply(envelope{App: testID, Type: typeEvent, Channels: []string{"feed"}, Event: event, Data: data})
 	}
+	a := h.srv.byID[testID]
+	a.mu.RLock()
+	dropped := a.conns[slow.socketID].done
+	a.mu.RUnlock()
+
+	// Each event is published once the fast client has the one before, so
+	// its buffer never fills. The slow client reads nothing: its socket's
+	// buffers fill up, then its send buffer. Publishing never waits for it.
+	for deadline, open := time.Now().Add(20*time.Second), true; open; {
+		if time.Now().After(deadline) {
+			t.Fatal("the slow client was not disconnected")
+		}
+		publish("tick")
+		fast.expect("tick")
+		select {
+		case <-dropped:
+			open = false
+		default:
+		}
+	}
+	// The close frame follows the messages that were already sent, so the
+	// client gets it when it reads again.
 	if code := slow.closeCode(); code != CodeReconnect {
 		t.Errorf("close %d", code)
 	}
+	// The client that keeps up is still connected.
+	publish("last")
+	fast.expect("last")
 }
 
 func TestGracefulShutdown(t *testing.T) {
