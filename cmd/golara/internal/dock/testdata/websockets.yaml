@@ -1,0 +1,73 @@
+# The Docker development environment of My Shop, written by
+# "golara dock:install". "golara dock up -d" starts it and "golara dock"
+# lists the other commands. ${NAME} values come from .env.
+services:
+  app:
+    build:
+      context: ./docker/dev
+      args:
+        UID: ${DOCK_UID:-1000}
+        GID: ${DOCK_GID:-1000}
+        GOLARA_VERSION: v1.2.4
+    working_dir: /app
+    command: ["golara", "serve", "./cmd/app", "--watch", "--", "serve", "--host=0.0.0.0"]
+    ports:
+      - "${APP_PORT:-8000}:8000"
+      - "${VITE_PORT:-5173}:${VITE_PORT:-5173}"
+    environment:
+      GOFLAGS: -buildvcs=false
+      VITE_HOST: 0.0.0.0
+      VITE_PORT: ${VITE_PORT:-5173}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - .:/app
+      - go-mod:/go/pkg/mod
+      - go-build:/home/golara/.cache/go-build
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${FORWARD_REDIS_PORT:-6379}:6379"
+    volumes:
+      - dock-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  websockets:
+    build:
+      context: ./docker/dev
+      args:
+        UID: ${DOCK_UID:-1000}
+        GID: ${DOCK_GID:-1000}
+        GOLARA_VERSION: v1.2.4
+    working_dir: /app
+    # Runs the application's ws:start command. It fails, and is tried
+    # again, until the application registers the command.
+    command: ["sh", "-c", "go build -o /tmp/app ./cmd/app && exec /tmp/app ws:start --host=0.0.0.0 --port=8080"]
+    restart: on-failure
+    ports:
+      - "${FORWARD_WS_PORT:-8080}:8080"
+    environment:
+      GOFLAGS: -buildvcs=false
+    volumes:
+      - .:/app
+      - go-mod:/go/pkg/mod
+      - go-build:/home/golara/.cache/go-build
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://127.0.0.1:8080/up"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+
+volumes:
+  go-mod:
+  go-build:
+  dock-redis:

@@ -4,6 +4,15 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Added
+
+- `golara dock`: a `websockets` service (`golara dock:add websockets`)
+  runs the application's `ws:start` command, the `contrib/wsserver`
+  WebSocket server, in a container of its own, publishes it on
+  `FORWARD_WS_PORT` (8080) and sets the `PUSHER_*` values in `.env`.
+
 ## v1.6.2 (2026-12-17)
 
 ### Security

@@ -2,7 +2,7 @@
 // Golara application, the equivalent of the source framework's Docker
 // development environment: a compose.yaml with the application and the
 // services it uses (a database, Redis, a mail catcher, S3 storage, a
-// search server) and a development image with Go and the golara tool.
+// search server, a WebSocket server) and a development image with Go and the golara tool.
 //
 // Install writes the files and points .env at the services; Add adds
 // services to a compose.yaml written by Install; Route turns the
@@ -73,13 +73,24 @@ var Services = []Service{
 		return [][2]string{{"BRIDGE_SSR_ENABLED", "true"}, {"BRIDGE_SSR_URL", "http://ssr:13714"}}
 	}, Note: "ssr: renders the Bridge pages on the server from bootstrap/ssr/ssr.js; run \"golara dock npm run build\", " +
 		"then \"golara dock restart ssr\" after each build"},
+	{Name: "websockets", Optional: true, Env: func(string) [][2]string {
+		return [][2]string{
+			{"BROADCAST_CONNECTION", "pusher"},
+			{"PUSHER_APP_ID", "1"}, {"PUSHER_APP_KEY", "golara"}, {"PUSHER_APP_SECRET", "password"},
+			{"PUSHER_HOST", "websockets"}, {"PUSHER_PORT", "8080"}, {"PUSHER_SCHEME", "http"},
+			{"VITE_PUSHER_APP_KEY", "golara"}, {"VITE_PUSHER_HOST", "localhost"}, {"VITE_PUSHER_PORT", "8080"},
+		}
+	}, Note: "websockets: runs the application's ws:start command; add the contrib/wsserver and contrib/pusher modules and " +
+		"register both in bootstrap/app.go (see \"golara docs deeper/websockets\"), then run \"golara dock up -d\" and " +
+		"\"golara dock restart app\"; browsers connect to localhost:8080"},
 	{Name: "meilisearch", Volume: "dock-meilisearch", Env: func(string) [][2]string {
 		return [][2]string{{"MEILISEARCH_HOST", "http://meilisearch:7700"}, {"MEILISEARCH_KEY", "masterKey"}}
 	}, Note: "meilisearch: Golara has no search package; use the Meilisearch Go client with MEILISEARCH_HOST and MEILISEARCH_KEY"},
 }
 
 // aliases are other names --with accepts.
-var aliases = map[string]string{"postgres": "pgsql", "postgresql": "pgsql", "minio": "s3", "mail": "mailpit", "otel": "jaeger", "bridge-ssr": "ssr"}
+var aliases = map[string]string{"postgres": "pgsql", "postgresql": "pgsql", "minio": "s3", "mail": "mailpit", "otel": "jaeger", "bridge-ssr": "ssr",
+	"ws": "websockets", "websocket": "websockets", "wsserver": "websockets"}
 
 // DefaultServices are installed when none are named.
 var DefaultServices = []string{"pgsql", "redis", "mailpit"}

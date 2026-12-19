@@ -1,6 +1,6 @@
 # Docker development environment
 
-`golara dock` runs an application and the services it uses in Docker: a container with Go and the golara tool that serves the application and rebuilds it on every change, plus a database, Redis, a mail catcher, S3 storage or a search server as you choose. It is the equivalent of Laravel's Docker development environment. You need Docker with Compose v2; you do not need Go, PostgreSQL or Redis on your machine to work on the application (installing the golara tool itself still takes Go).
+`golara dock` runs an application and the services it uses in Docker: a container with Go and the golara tool that serves the application and rebuilds it on every change, plus a database, Redis, a mail catcher, S3 storage, a search server or a WebSocket server as you choose. It is the equivalent of Laravel's Docker development environment. You need Docker with Compose v2; you do not need Go, PostgreSQL or Redis on your machine to work on the application (installing the golara tool itself still takes Go).
 
 The environment is for development. To run an application in production, build an image of its binary as [Deploying with Docker](../tutorials/deploying.md) shows.
 
@@ -76,6 +76,7 @@ The tests use `.env.testing` (SQLite in memory) as they do outside Docker, so `g
 | `s3` | RustFS, S3-compatible storage | `rustfs/rustfs:1.0.7` | `AWS_ACCESS_KEY_ID=golara`, `AWS_SECRET_ACCESS_KEY=password`, `AWS_BUCKET=local`, `AWS_ENDPOINT=http://s3:9000`, `AWS_USE_PATH_STYLE_ENDPOINT=true` | `FORWARD_S3_PORT` (9000), `FORWARD_S3_CONSOLE_PORT` (9001) |
 | `jaeger` | Jaeger, to view traces | `jaegertracing/jaeger:2.23.0` | `OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318` | `FORWARD_JAEGER_PORT` (16686), `FORWARD_JAEGER_OTLP_PORT` (4318) |
 | `ssr` | The [Bridge server-side rendering](../basics/bridge.md#server-side-rendering) server | `node:24-bookworm-slim` | `BRIDGE_SSR_ENABLED=true`, `BRIDGE_SSR_URL=http://ssr:13714` | None |
+| `websockets` | The application's [WebSocket server](../deeper/websockets.md), `ws:start` | The development image | `BROADCAST_CONNECTION=pusher`, `PUSHER_APP_ID=1`, `PUSHER_APP_KEY=golara`, `PUSHER_APP_SECRET=password`, `PUSHER_HOST=websockets`, `PUSHER_PORT=8080`, `PUSHER_SCHEME=http`, `VITE_PUSHER_APP_KEY=golara`, `VITE_PUSHER_HOST=localhost`, `VITE_PUSHER_PORT=8080` | `FORWARD_WS_PORT` (8080) |
 | `meilisearch` | Meilisearch | `getmeili/meilisearch:v1` | `MEILISEARCH_HOST=http://meilisearch:7700`, `MEILISEARCH_KEY=masterKey` | `FORWARD_MEILISEARCH_PORT` (7700) |
 
 An application has one database service. `DB_DATABASE` is the application's directory name in snake case. The database containers create the database and the user from the `.env` values the first time they start, so change those values before the first `up`, or remove the data volume with `down -v` afterwards.
@@ -84,6 +85,16 @@ An application has one database service. `DB_DATABASE` is the application's dire
 - **Jaeger** receives the traces of an application that uses [contrib/otel](../deeper/tracing.md); see them at <http://localhost:16686>. `otel` is accepted as another name for this service.
 - **S3**: the `s3` disk needs the [contrib/aws/s3](../deeper/filesystem.md) module in the application. `FILESYSTEM_DISK` is left as it is, so choose the disk yourself. The service creates the `AWS_BUCKET` bucket (`local`) when it starts; browse it in the console at <http://localhost:9001/rustfs/console/> (user `golara`, password `password`). `minio` is accepted as another name for this service: MinIO's images are no longer published for anonymous use.
 - **SSR** runs `bootstrap/ssr/ssr.js`, which `npm run build` writes in a React, Vue or Svelte application: run `golara dock npm run build` first, and `golara dock restart ssr` after each build. The application does not wait for it, and renders pages in the browser while it is down. `bridge-ssr` is accepted as another name for this service.
+- **WebSockets** runs `ws:start` from your application in a container of its own. Add the two modules, register the command and the `pusher` driver as the [WebSocket server quick start](../deeper/websockets.md#quick-start) shows, then start it:
+
+  ```sh
+  golara dock go get github.com/samehelhawary/golara-framework/contrib/wsserver
+  golara dock go get github.com/samehelhawary/golara-framework/contrib/pusher
+  golara dock up -d
+  golara dock restart app      # reads the new .env values
+  ```
+
+  Until the command is registered the container fails and is started again, and the application runs without it. The application publishes to `websockets:8080` inside Docker; the browser cannot resolve that name and connects to `VITE_PUSHER_HOST` and `VITE_PUSHER_PORT`. If you change `FORWARD_WS_PORT`, change `VITE_PUSHER_PORT` too. The server does not restart when you change code; after changing its settings, run `golara dock restart websockets`. `ws` is accepted as another name for this service. Installing it replaces `PUSHER_*` values already in `.env`.
 - **Meilisearch**: Golara has no search package. The service runs the server and sets `MEILISEARCH_HOST` and `MEILISEARCH_KEY` for the Meilisearch Go client.
 
 ## Adding a service later

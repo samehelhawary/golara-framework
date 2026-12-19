@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"text/template"
 )
@@ -27,6 +28,10 @@ func baseCompose(name, version string) (string, error) {
 	err = t.Execute(&b, struct{ Name, Version string }{name, version})
 	return b.String(), err
 }
+
+// appBuild is the line of a service template that stands for the build
+// section of app: the service runs the application in the same image.
+const appBuild = "    [[ app build ]]"
 
 // hasService reports whether the compose text defines service name.
 func hasService(text, name string) bool {
@@ -69,11 +74,19 @@ func addService(text string, s Service) (string, error) {
 		return "", ErrLayout
 	}
 
+	blk := strings.Split(strings.TrimRight(block(s), "\n"), "\n")
+	if i := slices.Index(blk, appBuild); i >= 0 {
+		bStart, bEnd := child(lines, aStart+1, aEnd, "    build:", 4)
+		if bStart < 0 {
+			return "", ErrLayout
+		}
+		blk = slices.Replace(blk, i, i+1, lines[bStart:bEnd]...)
+	}
+
 	// Edit from the bottom up, so earlier indexes stay valid.
 	if s.Volume != "" {
 		lines = insert(lines, vEnd, "  "+s.Volume+":")
 	}
-	blk := strings.Split(strings.TrimRight(block(s), "\n"), "\n")
 	// The new block goes after the last service, before the blank lines
 	// that end the section.
 	at := sEnd

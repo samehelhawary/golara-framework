@@ -50,6 +50,7 @@ var goldenCases = map[string][]string{
 	"mysql":        {"mysql"},
 	"mariadb_rest": {"meilisearch", "s3", "mariadb", "redis", "mailpit"},
 	"ssr":          {"pgsql", "ssr"},
+	"websockets":   {"redis", "websockets"},
 }
 
 func TestInstallGolden(t *testing.T) {
@@ -99,6 +100,51 @@ func TestOptionalServicesAreNotWaitedFor(t *testing.T) {
 	}
 	if !strings.Contains(text, "      pgsql:\n        condition: service_healthy") || strings.Contains(text, "      ssr:\n") {
 		t.Errorf("app must wait for pgsql only:\n%s", text)
+	}
+}
+
+// The websockets service runs the application, so it is built as app is,
+// also when the user changed how.
+func TestWebsocketsBuildsAsApp(t *testing.T) {
+	dir := app(t, "", "BROADCAST_CONNECTION=log\n")
+	if _, err := Install(Options{Dir: dir}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, ComposeFile)
+	edit := func(old, repl string) {
+		t.Helper()
+		s := read(t, dir, ComposeFile)
+		if !strings.Contains(s, old) {
+			t.Fatalf("no %q in:\n%s", old, s)
+		}
+		if err := os.WriteFile(path, []byte(strings.Replace(s, old, repl, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	edit("        GOLARA_VERSION: v1.2.4\n", "        GOLARA_VERSION: v1.2.4\n        EXTRA: mine\n")
+	if _, err := Add(dir, []string{"ws"}); err != nil {
+		t.Fatal(err)
+	}
+	c := read(t, dir, ComposeFile)
+	if strings.Count(c, "        EXTRA: mine\n") != 2 || strings.Contains(c, "[[") {
+		t.Errorf("websockets is not built as app is:\n%s", c)
+	}
+	if strings.Contains(c, "depends_on:") {
+		t.Errorf("app must not wait for websockets:\n%s", c)
+	}
+	if env := read(t, dir, ".env"); !strings.Contains(env, "BROADCAST_CONNECTION=pusher\n") || !strings.Contains(env, "PUSHER_HOST=websockets\n") {
+		t.Errorf(".env:\n%s", env)
+	}
+
+	// Without a build section there is nothing to copy.
+	dir = app(t, "", "")
+	if _, err := Install(Options{Dir: dir}); err != nil {
+		t.Fatal(err)
+	}
+	path = filepath.Join(dir, ComposeFile)
+	edit("    build:\n", "    image: mine\n    x-build:\n")
+	if _, err := Add(dir, []string{"websockets"}); !errors.Is(err, ErrLayout) {
+		t.Errorf("no build section: err = %v, want ErrLayout", err)
 	}
 }
 

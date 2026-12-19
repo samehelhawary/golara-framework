@@ -51,6 +51,8 @@ Start it:
 go run ./cmd/app ws:start
 ```
 
+With [`golara dock`](../getting-started/dock.md#services), `golara dock:add websockets` runs it in a container and sets these values in `.env`.
+
 It listens on `0.0.0.0:8080` until it receives Ctrl+C or SIGTERM. `--host` and `--port` change the address, and `--debug` logs every frame sent and received. `GET /up` answers 200 for health checks.
 
 ## Configuration

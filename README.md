@@ -89,7 +89,7 @@ go run ./cmd/app migrate
 golara serve --watch
 ```
 
-Or work in Docker, with no local database or Go toolchain needed beyond the `golara` tool. `golara dock` runs the application with PostgreSQL, MySQL or MariaDB, Redis, Mailpit, S3-compatible storage and Meilisearch, and rebuilds the application on every change:
+Or work in Docker, with no local database or Go toolchain needed beyond the `golara` tool. `golara dock` runs the application with PostgreSQL, MySQL or MariaDB, Redis, Mailpit, S3-compatible storage, Meilisearch and a WebSocket server, and rebuilds the application on every change:
 
 ```sh
 golara new blog --dock     # or, in an existing application: golara dock:install --with=pgsql,redis,mailpit
