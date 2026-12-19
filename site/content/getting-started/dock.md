@@ -41,7 +41,7 @@ golara dock stop           # stop the containers
 golara dock down           # remove them; down -v also removes the data volumes
 ```
 
-The application is served on <http://localhost:8000>. The `app` container runs `golara serve ./cmd/app --watch -- serve --host=0.0.0.0` over your source, which is mounted at `/app`: change a Go file, a template or `go.mod` and the application is rebuilt and restarted within seconds ([Serving](serving.md)). The Go module and build caches live in volumes, so rebuilds stay fast after `down` and `up`.
+The application is served on <http://localhost:8000>. The `app` container runs `golara serve ./cmd/app --watch -- serve --host=0.0.0.0` over your source, which is mounted at `/app`: change a Go file, a template or `go.mod` and the application is rebuilt and restarted within seconds ([Serving](serving.md)). It also restarts when `.env` changes. `golara dock` settings that Docker Compose reads from `.env`, such as [ports](#ports), need `golara dock up -d`. The Go module and build caches live in volumes, so rebuilds stay fast after `down` and `up`.
 
 ## Commands
 
@@ -91,7 +91,6 @@ An application has one database service. `DB_DATABASE` is the application's dire
   golara dock go get github.com/samehelhawary/golara-framework/contrib/wsserver
   golara dock go get github.com/samehelhawary/golara-framework/contrib/pusher
   golara dock up -d
-  golara dock restart app      # reads the new .env values
   ```
 
   Until the command is registered the container fails and is started again, and the application runs without it. The application publishes to `websockets:8080` inside Docker; the browser cannot resolve that name and connects to `VITE_PUSHER_HOST` and `VITE_PUSHER_PORT`. If you change `FORWARD_WS_PORT`, change `VITE_PUSHER_PORT` too. The server does not restart when you change code; after changing its settings, run `golara dock restart websockets`. `ws` is accepted as another name for this service. Installing it replaces `PUSHER_*` values already in `.env`.
@@ -105,6 +104,20 @@ golara dock up -d
 ```
 
 `dock:add` adds the service, its volume and a `depends_on` entry for `app` to `compose.yaml`, and sets its `.env` values. It edits the layout `dock:install` writes; if you changed `compose.yaml` so much that it cannot find the `services:` and `volumes:` sections, it says so and you add the service by hand.
+
+## Changing the database
+
+An application has one database service, so `dock:add mysql` refuses when there is a `pgsql`. Write the environment again with the services you want:
+
+```sh
+golara dock:install --with=mysql,redis,mailpit --force
+golara dock up -d --remove-orphans   # starts MySQL, removes the PostgreSQL container
+golara dock app migrate
+```
+
+- `--force` replaces your own changes to `compose.yaml` and `docker/dev/Dockerfile`; commit them first. List every service you want to keep.
+- The new database is empty: nothing is copied. The old one stays in its volume, and is there again when you switch back.
+- `golara dock down -v` removes the volumes of the services in `compose.yaml`, so it leaves the old database's. `docker volume ls` shows it, as `<directory>_dock-pgsql`.
 
 ## Ports
 

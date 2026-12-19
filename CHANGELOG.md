@@ -4,6 +4,20 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.1 (unreleased)
+
+### Fixed
+
+- `golara serve --watch` restarts the application when `.env` changes.
+  In `golara dock`, adding a service or changing the database wrote new
+  settings that the running application did not read: after a change
+  from PostgreSQL to MySQL it kept using PostgreSQL, without an error.
+  Existing applications: the fix is in the golara tool inside the dock
+  image. Require v1.7.1 in `go.mod`, set `GOLARA_VERSION: v1.7.1` in
+  `compose.yaml`, and run `golara dock up -d --build`.
+- `golara serve --watch` no longer misses a file saved while a build is
+  running: it builds again when the build ends.
+
 ## v1.7.0 (2026-12-19)
 
 ### Added

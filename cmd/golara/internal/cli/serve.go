@@ -41,7 +41,8 @@ func newServeCmd() *cobra.Command {
 			"(the current directory by default) and runs it with the arguments after --. " +
 			"With --watch it polls the project for changed Go files, templates and go.mod, " +
 			"then regenerates the views, rebuilds and restarts the application; a failed " +
-			"build leaves the running one in place.",
+			"build leaves the running one in place. A changed .env restarts it without " +
+			"a build.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if at := cmd.ArgsLenAtDash(); at >= 0 {
 				cfg.args = args[at:]
@@ -59,7 +60,7 @@ func newServeCmd() *cobra.Command {
 			return serve(ctx, cfg)
 		},
 	}
-	cmd.Flags().BoolVar(&cfg.watch, "watch", false, "rebuild and restart when Go files, templates or go.mod change")
+	cmd.Flags().BoolVar(&cfg.watch, "watch", false, "rebuild and restart when Go files, templates, go.mod or .env change")
 	cmd.Flags().StringVar(&cfg.views, "views", cfg.views, "the Katana views directory (skipped when missing)")
 	cmd.Flags().StringVar(&cfg.root, "root", cfg.root, "the directory watched for changes")
 	cmd.Flags().BoolVar(&cfg.lines, "lines", true, "add /*line*/ directives to the generated views")
@@ -97,6 +98,10 @@ func serve(ctx context.Context, cfg serveConfig) error {
 		}
 		return true
 	}
+	// Snapshots are taken before building, so a file saved during a build
+	// is seen as a change after it. The files a build generates are not in
+	// them.
+	last := snapshot(cfg.root, cfg.views)
 	if !build() {
 		if !cfg.watch {
 			return errors.New("serve: build failed")
@@ -116,7 +121,6 @@ func serve(ctx context.Context, cfg serveConfig) error {
 		}
 	}
 	fmt.Fprintf(out, "golara serve: watching %s\n", cfg.root)
-	last := snapshot(cfg.root, cfg.views)
 	tick := time.NewTicker(cfg.interval)
 	defer tick.Stop()
 	for {
@@ -129,12 +133,20 @@ func serve(ctx context.Context, cfg serveConfig) error {
 		if sameSnapshot(last, now) {
 			continue
 		}
-		if !build() {
-			last = snapshot(cfg.root, cfg.views)
+		// The application reads .env when it starts, so new settings need a
+		// restart but no build. Without an application to restart (the
+		// first build failed), build.
+		envOnly := sameSnapshot(withoutEnv(last), withoutEnv(now))
+		last = now
+		if app != nil && envOnly {
+			fmt.Fprintln(out, "golara serve: .env changed, restarting")
+			app.stop()
+			app = startApp(bin, cfg.args, out)
 			continue
 		}
-		// Generating views changed files: take the snapshot after.
-		last = snapshot(cfg.root, cfg.views)
+		if !build() {
+			continue
+		}
 		fmt.Fprintln(out, "golara serve: restarting")
 		app.stop()
 		app = startApp(bin, cfg.args, out)
@@ -209,8 +221,9 @@ type fileStamp struct {
 	size int64
 }
 
-// snapshot records the Go files, templates and module files under root,
-// skipping hidden directories, vendor, node_modules and generated views.
+// snapshot records the Go files, templates and module files under the
+// roots, skipping hidden directories, vendor, node_modules and generated
+// views, and the environment files in the roots themselves.
 func snapshot(roots ...string) map[string]fileStamp {
 	out := map[string]fileStamp{}
 	for _, root := range roots {
@@ -225,7 +238,8 @@ func snapshot(roots ...string) map[string]fileStamp {
 				}
 				return nil
 			}
-			watched := strings.HasSuffix(name, compiler.Suffix) || name == "go.mod" || name == "go.sum" ||
+			watched := isEnvFile(name) && filepath.Dir(path) == filepath.Clean(root) ||
+				strings.HasSuffix(name, compiler.Suffix) || name == "go.mod" || name == "go.sum" ||
 				strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, ".katana.go")
 			if !watched {
 				return nil
@@ -235,6 +249,23 @@ func snapshot(roots ...string) map[string]fileStamp {
 			}
 			return nil
 		})
+	}
+	return out
+}
+
+// isEnvFile reports whether name is a file the application may read its
+// settings from: .env, or .env.<APP_ENV>.
+func isEnvFile(name string) bool {
+	return name == ".env" || strings.HasPrefix(name, ".env.") && name != ".env.example"
+}
+
+// withoutEnv returns the snapshot without the environment files.
+func withoutEnv(s map[string]fileStamp) map[string]fileStamp {
+	out := make(map[string]fileStamp, len(s))
+	for path, stamp := range s {
+		if !isEnvFile(filepath.Base(path)) {
+			out[path] = stamp
+		}
 	}
 	return out
 }

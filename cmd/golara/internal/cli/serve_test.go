@@ -50,20 +50,37 @@ import (
 )
 
 func main() {
-	fmt.Println("running %s", os.Args[1:])
+	env, _ := os.ReadFile(".env")
+	fmt.Println("running %s", os.Args[1:], string(env))
 	time.Sleep(time.Hour)
 }
 `
 
-func writeMain(t *testing.T, dir, version string) {
+// replaceFile writes a file in one step, so that the watcher never sees
+// it half written.
+func replaceFile(t *testing.T, name, content string) {
+	t.Helper()
+	if err := os.WriteFile("replace.tmp", []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// On Windows the rename fails while the go command reads the file.
+	var err error
+	for range 100 {
+		if err = os.Rename("replace.tmp", name); err == nil {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal(err)
+}
+
+func writeMain(t *testing.T, version string) {
 	t.Helper()
 	src := strings.Replace(serveMain, "%s", version, 1)
 	// A distinct size, so the change is seen even within the file
 	// system's time resolution.
 	src += strings.Repeat("\n", len(version))
-	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(src), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	replaceFile(t, "main.go", src)
 }
 
 // serve --watch builds and runs the application, restarts it when a Go
@@ -81,7 +98,7 @@ func TestServeWatch(t *testing.T) {
 	if err := os.WriteFile("go.mod", []byte("module app\n\ngo 1.27\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	writeMain(t, dir, "v1")
+	writeMain(t, "v1")
 	if err := os.MkdirAll(filepath.Join("resources", "views"), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -99,16 +116,27 @@ func TestServeWatch(t *testing.T) {
 	if _, err := os.Stat(filepath.Join("resources", "views", "zz_home.katana.go")); err != nil {
 		t.Errorf("views not generated: %v", err)
 	}
-	writeMain(t, dir, "v2")
+	writeMain(t, "v2")
 	waitFor(t, out, "running v2")
-	if err := os.WriteFile("main.go", []byte("package main\nfunc main() { undefined() }\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, out, "build failed")
-	writeMain(t, dir, "v3!")
+	replaceFile(t, "main.go", "package main\nfunc main() { undefined() }\n")
+	waitFor(t, out, "undefined: undefined") // saved again while the build is still ending
+	writeMain(t, "v3!")
 	waitFor(t, out, "running v3!")
 	if n := strings.Count(out.String(), "restarting"); n != 2 {
 		t.Errorf("%d restarts:\n%s", n, out.String())
+	}
+
+	// A new or changed .env restarts the application without a build: it
+	// does so while the source does not compile, and the broken source is
+	// still reported when it changes.
+	replaceFile(t, ".env", "DB_HOST=pgsql")
+	waitFor(t, out, "running v3! [--port 1] DB_HOST=pgsql")
+	replaceFile(t, "main.go", "package main\nfunc main() { broken() }\n")
+	waitFor(t, out, "undefined: broken")
+	replaceFile(t, ".env", "DB_HOST=mysql8")
+	waitFor(t, out, "running v3! [--port 1] DB_HOST=mysql8")
+	if n := strings.Count(out.String(), ".env changed, restarting"); n != 2 {
+		t.Errorf("%d restarts for .env:\n%s", n, out.String())
 	}
 	cancel()
 	if err := <-done; err != nil {
@@ -155,6 +183,32 @@ func TestServeOnce(t *testing.T) {
 	}
 	if err := serve(context.Background(), serveConfig{pkg: ".", root: ".", views: "views", out: out}); err == nil || !strings.Contains(out.String(), "views:") {
 		t.Errorf("err = %v, out = %s", err, out.String())
+	}
+}
+
+// The snapshot has the environment files of the project's root only, and
+// not the example, which no application reads.
+func TestSnapshotEnvFiles(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{".env", ".env.staging", ".env.example", ".environment", "sub/.env", "main.go"} {
+		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := snapshot(dir)
+	for _, name := range []string{".env", ".env.staging", "main.go"} {
+		if _, ok := s[filepath.Join(dir, name)]; !ok {
+			t.Errorf("%s is not watched", name)
+		}
+	}
+	if len(s) != 3 {
+		t.Errorf("snapshot = %v", s)
+	}
+	if got := withoutEnv(s); len(got) != 1 {
+		t.Errorf("without env = %v", got)
 	}
 }
 

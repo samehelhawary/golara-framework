@@ -81,8 +81,8 @@ var Services = []Service{
 			{"VITE_PUSHER_APP_KEY", "golara"}, {"VITE_PUSHER_HOST", "localhost"}, {"VITE_PUSHER_PORT", "8080"},
 		}
 	}, Note: "websockets: runs the application's ws:start command; add the contrib/wsserver and contrib/pusher modules and " +
-		"register both in bootstrap/app.go (see \"golara docs deeper/websockets\"), then run \"golara dock up -d\" and " +
-		"\"golara dock restart app\"; browsers connect to localhost:8080"},
+		"register both in bootstrap/app.go (see \"golara docs deeper/websockets\"), then run " +
+		"\"golara dock up -d\"; browsers connect to localhost:8080"},
 	{Name: "meilisearch", Volume: "dock-meilisearch", Env: func(string) [][2]string {
 		return [][2]string{{"MEILISEARCH_HOST", "http://meilisearch:7700"}, {"MEILISEARCH_KEY", "masterKey"}}
 	}, Note: "meilisearch: Golara has no search package; use the Meilisearch Go client with MEILISEARCH_HOST and MEILISEARCH_KEY"},
