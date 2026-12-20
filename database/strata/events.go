@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 
 	"github.com/samehelhawary/golara-framework/events"
+	"github.com/samehelhawary/golara-framework/internal/reflectx"
 )
 
 // Event is a model lifecycle event, the source framework's model events.
@@ -158,6 +159,10 @@ type registry[T any] struct {
 	// broadcasts is true when T implements BroadcastsEvents.
 	broadcasts bool
 	scopes     atomic.Pointer[[]globalScope[T]]
+	// owners holds, beside each listener, the observer type that added
+	// it (nil for strata.On), so Observe can replace an observer.
+	// Guarded by mu.
+	owners [numEvents][]any
 	// names are the dispatcher names of the events, the source
 	// framework's "eloquent.created: App\Models\User".
 	names [numEvents]string
@@ -254,6 +259,32 @@ func (r *registry[T]) listen(e Event, fn Listener[T]) {
 		next = *cur
 	}
 	next[e] = append(next[e][:len(next[e]):len(next[e])], fn)
+	r.owners[e] = append(r.owners[e], nil)
+	r.listeners.Store(&next)
+}
+
+// observe replaces the listeners that an observer of the same type added
+// before with fns, keeping their place after the other listeners.
+func (r *registry[T]) observe(owner any, fns [numEvents]Listener[T]) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var next [numEvents][]Listener[T]
+	if cur := r.listeners.Load(); cur != nil {
+		next = *cur
+	}
+	for e := range numEvents {
+		var ls []Listener[T]
+		var os []any
+		for i, fn := range next[e] {
+			if r.owners[e][i] != owner {
+				ls, os = append(ls, fn), append(os, r.owners[e][i])
+			}
+		}
+		if fns[e] != nil {
+			ls, os = append(ls, fns[e]), append(os, owner)
+		}
+		next[e], r.owners[e] = ls, os
+	}
 	r.listeners.Store(&next)
 }
 
@@ -333,11 +364,17 @@ func On[T any](e Event, fn Listener[T]) {
 // skipped without an error: one observer may serve several model types,
 // each with its own methods. When a handler never runs, check its
 // signature first.
+//
+// An observer type is registered once per model type: observing the same
+// type again replaces the earlier registration. Each test application
+// boots the providers again, so an observer registered in a provider's
+// Boot method still runs once per event.
 func Observe[T any](observer any) error {
+	var fns [numEvents]Listener[T]
 	n := 0
 	for e := range numEvents {
 		if fn := observerMethod[T](observer, e); fn != nil {
-			On(e, fn)
+			fns[e] = fn
 			n++
 		}
 	}
@@ -345,6 +382,7 @@ func Observe[T any](observer any) error {
 		var zero T
 		return fmt.Errorf("strata: observer %T has no event methods for %T", observer, zero)
 	}
+	registryOf[T]().observe(reflectx.TypeKey(observer), fns)
 	return nil
 }
 
@@ -460,6 +498,7 @@ func FlushEventListeners[T any]() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.listeners.Store(nil)
+	r.owners = [numEvents][]any{}
 }
 
 // --- quiet operations ------------------------------------------------------------

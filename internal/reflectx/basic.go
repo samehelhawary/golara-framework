@@ -96,3 +96,7 @@ var basicTypes = map[reflect.Kind]reflect.Type{
 	reflect.Uint32: reflect.TypeFor[uint32](), reflect.Uint64: reflect.TypeFor[uint64](),
 	reflect.Float32: reflect.TypeFor[float32](), reflect.Float64: reflect.TypeFor[float64](),
 }
+
+// TypeKey returns a comparable key for the dynamic type of v, such as the
+// type of an observer, for registries built at boot.
+func TypeKey(v any) any { return reflect.TypeOf(v) }

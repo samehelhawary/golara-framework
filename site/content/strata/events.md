@@ -103,6 +103,8 @@ func (AppServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
 
 The model type comes from the function's parameter. For each event the model's own hook method runs first, then the listeners in the order they were registered. The first error stops the rest.
 
+Each call adds a listener, also when the same code runs again. A test boots the application, and its providers, once per `gtest.NewApp`, so a listener added with `strata.On` in `Boot` runs once more for every test application of the process. For handlers registered at boot, prefer an [observer](#observers), which is registered once.
+
 ## Observers
 
 An observer groups the handlers of one model in a type. Each method is named after an event and takes the context and the model:
@@ -133,7 +135,7 @@ func registerObservers() {
 }
 ```
 
-`strata.Observe[*Post](observer)` registers every event method the observer has, as `strata.On` would. It returns an error when the observer has none for that model type, which catches an observer registered for the wrong model type. A method named after an event but with another signature (no `error` result, no context, another model type) is not an event method: it is skipped without an error, because one observer may serve several model types, each with its own methods. When a handler does not run, check that its signature is exactly `func(ctx context.Context, p *Post) error`. `strata.MustObserve` is `Observe` that panics on an error, for boot code. An observer is an ordinary value, so it can hold the services it needs in fields.
+`strata.Observe[*Post](observer)` registers every event method the observer has, as `strata.On` would. An observer type is registered once per model type: observing the same type again replaces the earlier registration. That matters in tests, where every `gtest.NewApp` boots the providers again. It returns an error when the observer has none for that model type, which catches an observer registered for the wrong model type. A method named after an event but with another signature (no `error` result, no context, another model type) is not an event method: it is skipped without an error, because one observer may serve several model types, each with its own methods. When a handler does not run, check that its signature is exactly `func(ctx context.Context, p *Post) error`. `strata.MustObserve` is `Observe` that panics on an error, for boot code. An observer is an ordinary value, so it can hold the services it needs in fields.
 
 ### Generating an observer
 

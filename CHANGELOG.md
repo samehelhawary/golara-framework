@@ -4,6 +4,22 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.9 (2026-12-21)
+
+### Fixed
+
+- An observer registered in a provider's `Boot` method ran once more for
+  every test application of the process: each `gtest.NewApp` boots the
+  providers again, and `strata.Observe` added the observer's listeners
+  each time. An observer type is now registered once per model type, and
+  observing the same type again replaces the earlier registration.
+
+### Documentation
+
+- The model events guide says that `strata.On` adds a listener on every
+  call, also in the `Boot` of each test application, and recommends an
+  observer for handlers registered at boot.
+
 ## v1.7.8 (2026-12-20)
 
 ### Fixed
