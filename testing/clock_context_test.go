@@ -25,8 +25,8 @@ func TestRequestsAndContextReadTheAppClock(t *stdtesting.T) {
 			})
 	})
 	start := time.Date(2030, 1, 2, 23, 30, 0, 0, time.UTC)
+	app.FreezeTime() // first, so no time passes after travelling
 	app.TravelTo(start)
-	app.FreezeTime()
 
 	app.Get("/now").AssertOk().AssertContent("2030-01-03T08:30:00+09:00")
 	if got.Location().String() != "Asia/Tokyo" || !got.Equal(start) {
