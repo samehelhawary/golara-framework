@@ -9,11 +9,14 @@ import (
 	"regexp"
 	"strings"
 	"sync/atomic"
+	"time"
 	"unsafe"
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/jackc/pgx/v5/pgconn"
 	"modernc.org/sqlite"
+
+	"github.com/samehelhawary/golara-framework/internal/reflectx"
 )
 
 var (
@@ -130,6 +133,14 @@ func substituteBindings(query string, bindings []any) string {
 	}
 }
 
+// bindingDateFormat is the layout of time bindings in messages: the
+// DateFormat of the query grammars, so a time reads as the database sees
+// it rather than with Go's monotonic clock reading.
+const bindingDateFormat = "2006-01-02 15:04:05"
+
+// bindingString formats a binding for a message: nil and nil pointers as
+// null, times in bindingDateFormat, a driver.Valuer as its Value and any
+// other pointer as the value it points to.
 func bindingString(v any) string {
 	switch x := v.(type) {
 	case nil:
@@ -138,6 +149,8 @@ func bindingString(v any) string {
 		return string(x)
 	case string:
 		return x
+	case time.Time:
+		return x.Format(bindingDateFormat)
 	case Expression:
 		return x.SQL
 	case driver.Valuer:
@@ -151,6 +164,9 @@ func bindingString(v any) string {
 			return "?"
 		}
 		return bindingString(dv)
+	}
+	if elem, ok := reflectx.Deref(v); ok {
+		return bindingString(elem)
 	}
 	return fmt.Sprint(v)
 }
