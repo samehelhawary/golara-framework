@@ -32,14 +32,16 @@ type Options struct {
 
 // Result is what Install or Add did.
 type Result struct {
-	Files    []string  // files written, relative to Dir
-	Services []Service // services added
-	Env      []string  // .env keys changed
-	Warnings []string
+	Files      []string  // files written, relative to Dir
+	Services   []Service // services added
+	Env        []string  // .env keys changed
+	EnvExample []string  // .env.example keys changed
+	Warnings   []string
 }
 
 // Install writes compose.yaml and docker/dev/Dockerfile into the
-// application and points its .env at the services.
+// application and points its .env, and .env.example if it has one, at
+// the services.
 func Install(o Options) (Result, error) {
 	var r Result
 	services, err := resolve(o.Services)
@@ -80,12 +82,12 @@ func Install(o Options) (Result, error) {
 	}
 	r.Files = []string{ComposeFile, DockerfileFile}
 	r.Services = services
-	r.Env, err = setServiceEnv(dir, services)
+	err = r.setEnv(dir, services)
 	return r, err
 }
 
-// Add adds services to the compose.yaml Install wrote and points .env at
-// them. Services already in the file are skipped.
+// Add adds services to the compose.yaml Install wrote and points .env, and
+// .env.example if there is one, at them. Services already in the file are skipped.
 func Add(dir string, names []string) (Result, error) {
 	var r Result
 	asked, err := resolve(names)
@@ -130,20 +132,35 @@ func Add(dir string, names []string) (Result, error) {
 	}
 	r.Files = []string{ComposeFile}
 	r.Services = add
-	r.Env, err = setServiceEnv(dir, add)
+	err = r.setEnv(dir, add)
 	return r, err
 }
 
-func setServiceEnv(dir string, services []Service) ([]string, error) {
+// setEnv points the application at the services. A clone of its
+// repository has no .env and starts from .env.example, so that gets the
+// same values: they are the development defaults, not secrets.
+func (r *Result) setEnv(dir string, services []Service) error {
 	db := databaseName(filepath.Base(dir))
 	var values [][2]string
 	for _, s := range services {
 		values = append(values, s.Env(db)...)
 	}
 	if len(values) == 0 {
-		return nil, nil
+		return nil
 	}
-	return SetEnv(filepath.Join(dir, ".env"), values)
+	var err error
+	if r.Env, err = SetEnv(filepath.Join(dir, ".env"), values); err != nil {
+		return err
+	}
+	example := filepath.Join(dir, ".env.example")
+	if _, err := os.Stat(example); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	r.EnvExample, err = SetEnv(example, values)
+	return err
 }
 
 func write(dir, name string, b []byte) error {

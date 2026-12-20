@@ -4,6 +4,32 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Added
+
+- The Bridge guide shows how to have Bridge and Katana pages in one
+  application, and how to load a Katana page in full when a Bridge visit
+  is redirected to it, such as the login page after the session expired.
+- `go run ./internal/tools/dev release-check` and a workflow check that
+  the `contrib` modules are released with the framework.
+
+### Fixed
+
+- `golara new --social` and `golara new --auth=api` (and
+  `golara auth:install` with them) failed with "unknown revision": they
+  require `contrib/social` and `contrib/apitokens` at the framework's
+  version, and those modules were not released with the last versions.
+  From this version on they are released together again. With an older
+  version, require `contrib/social v1.5.0` or `contrib/apitokens v1.4.0`
+  in `go.mod`.
+- `golara dock:install` and `dock:add` also set the services' values in
+  `.env.example`. A clone of the repository, which has no `.env`, got
+  the SQLite settings and showed an error page. Existing applications:
+  copy the values from `.env` to `.env.example`, without your secrets.
+- New Katana applications ignore `bootstrap/ssr` in git, the bundle that
+  server-side rendering writes.
+
 ## v1.7.3 (2026-12-20)
 
 ### Added

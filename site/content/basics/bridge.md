@@ -105,6 +105,38 @@ It handles the protocol for the routes it wraps:
 - **Redirects.** A 302 after a `PUT`, `PATCH` or `DELETE` becomes a 303, so the browser follows it with a `GET`.
 - **Caching.** Responses carry `Vary: X-Bridge`, because the same URL answers with HTML or JSON.
 
+## Bridge pages next to Katana pages
+
+One application can have both, such as Katana pages for customers and a React area for managers. Give the area its own entry points and root view, so neither side loads the other's scripts and styles:
+
+- Add the area's CSS and JavaScript files to `input` in `vite.config.js`, next to the Katana ones, and the framework's plugin, such as `react()`.
+- Name them in the `@vite` directive of the root view, `resources/views/app.katana.html`. The Katana layout keeps its own.
+- Put the area's routes in a group with the Bridge middleware, so the Katana pages don't run it.
+
+To go from a Bridge page to a Katana page, use a plain `<a href>`: a `Link` expects a Bridge page.
+
+A Bridge visit can still end at a Katana page by a redirect. The usual case is a session that has expired: the `auth` middleware redirects to a Katana login page, and the client shows it in a dialog, because it is not a Bridge page. Answer such a visit with a full page load:
+
+```go
+// LeaveBridge loads the Katana pages in full when a Bridge visit
+// arrives at one. The Bridge pages are under /manager.
+func LeaveBridge(next http.Handler) http.Handler {
+	return func(c *http.Ctx) error {
+		path := c.Path() // without the leading slash
+		if c.Method() != "GET" || !bridge.IsBridge(c) || path == "manager" || strings.HasPrefix(path, "manager/") {
+			return next(c)
+		}
+		// Keep the flashed messages for the request that follows.
+		if s := c.Session(); s != nil {
+			s.Reflash()
+		}
+		return bridge.Location(c, c.FullURL())
+	}
+}
+```
+
+Add it to the `web` group with `m.WebAppend(LeaveBridge)`, so it also sees the redirects.
+
 ## Configuration
 
 ```go

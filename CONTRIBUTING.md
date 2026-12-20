@@ -30,6 +30,7 @@ Thank you for helping. This guide covers setup, the conventions every change mus
 | `go run ./internal/tools/dev compose-check` | Validate `docker-compose.yml` |
 | `go run ./internal/tools/dev work` | Write `go.work` at the root (ignored by git), so your editor and plain `go` commands build `contrib/*` against this checkout |
 | `go run ./internal/tools/dev contrib-version -version vX.Y.Z [-tag]` | Make every `contrib/*` module require framework vX.Y.Z; with `-tag`, tag them (see [Releasing](#releasing)) |
+| `go run ./internal/tools/dev release-check -version vX.Y.Z` | Fail unless the framework and every `contrib/*` module are tagged vX.Y.Z on `origin` |
 
 `-race` needs cgo and a C compiler. On Windows without one, `ci` runs tests without `-race`, and Linux CI always runs with it.
 
@@ -91,6 +92,8 @@ Every PR must:
    1. `go run ./internal/tools/dev contrib-version -version vX.Y.Z` makes each require framework vX.Y.Z, then tidies and builds it outside the workspace, as applications get it.
    2. Commit the `go.mod` and `go.sum` files and get the commit onto `main` (a pull request merged by rebase gets a new hash there).
    3. On `main` at that commit, `go run ./internal/tools/dev contrib-version -version vX.Y.Z -tag` creates the `contrib/<name>/vX.Y.Z` tags; push them with the command it prints.
-5. Check the published module from a clean directory: `GOBIN=$PWD/bin go install github.com/samehelhawary/golara-framework/cmd/golara@vX.Y.Z`, then `golara new app --auth`, `go test ./...`, `go run ./cmd/app migrate`, and `go run ./cmd/app about`, which must show vX.Y.Z.
+   4. `go run ./internal/tools/dev release-check -version vX.Y.Z` must pass. `golara new --social` and `--auth=api` require contrib modules at the framework's version, so they fail until these tags exist.
+5. Check the published module from a clean directory: `GOBIN=$PWD/bin go install github.com/samehelhawary/golara-framework/cmd/golara@vX.Y.Z`, then `golara new app --auth`, `golara new app2 --auth=katana --social`, `golara new app3 --auth=api`, and in each `go test ./...`, `go run ./cmd/app migrate`, and `go run ./cmd/app about`, which must show vX.Y.Z.
+6. Publish the GitHub release. The **Release check** workflow then repeats the check of step 4.
 
 By contributing, you agree that your contributions are licensed under the [MIT license](LICENSE).

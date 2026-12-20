@@ -57,6 +57,7 @@ func init() {
 		"loadtest":        {"end-to-end throughput, golara vs raw net/http [-cores 1] [-rounds 3] [-d 5s] [-min 0.90]", loadtest},
 		"work":            {"write go.work at the root, so editors build contrib/* against this checkout", work},
 		"contrib-version": {"make contrib/* require a released framework -version vX.Y.Z; with -tag, tag them on HEAD", contribVersion},
+		"release-check":   {"fail unless the framework and every contrib/* are tagged -version vX.Y.Z on the git remote", releaseCheck},
 	}
 }
 

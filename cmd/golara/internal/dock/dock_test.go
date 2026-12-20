@@ -250,6 +250,44 @@ func TestInstallSetsEnv(t *testing.T) {
 	}
 }
 
+// A clone of the repository starts from .env.example, so it must name
+// the services too, and nothing of the developer's own .env.
+func TestInstallAndAddSetEnvExample(t *testing.T) {
+	dir := app(t, "", "APP_KEY=secret\nDB_CONNECTION=sqlite\nDB_PASSWORD=mine\n")
+	example := filepath.Join(dir, ".env.example")
+	if err := os.WriteFile(example, []byte("APP_KEY=\nDB_CONNECTION=sqlite\n# DB_HOST=127.0.0.1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Install(Options{Dir: dir, Services: []string{"pgsql"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "APP_KEY=\nDB_CONNECTION=pgsql\nDB_HOST=pgsql\nDB_PORT=5432\nDB_DATABASE=my_shop\nDB_USERNAME=golara\nDB_PASSWORD=password\n"
+	if got := read(t, dir, ".env.example"); got != want {
+		t.Errorf(".env.example:\n%s\nwant:\n%s", got, want)
+	}
+	if !slices.Contains(r.EnvExample, "DB_HOST") {
+		t.Errorf("EnvExample = %v", r.EnvExample)
+	}
+	if r, err = Add(dir, []string{"redis"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, dir, ".env.example"); got != want+"REDIS_HOST=redis\n" || !slices.Equal(r.EnvExample, []string{"REDIS_HOST"}) {
+		t.Errorf("after dock:add, EnvExample = %v, .env.example:\n%s", r.EnvExample, got)
+	}
+}
+
+func TestInstallCreatesNoEnvExample(t *testing.T) {
+	dir := app(t, "", "APP_NAME=shop\n")
+	r, err := Install(Options{Dir: dir, Services: DefaultServices})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".env.example")); !os.IsNotExist(err) || r.EnvExample != nil {
+		t.Errorf("stat .env.example: %v, EnvExample = %v", err, r.EnvExample)
+	}
+}
+
 func TestSetEnv(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".env")
 	src := "A=1\r\n#B=2\r\n# B=3\r\nexport C=x\r\n\r\nD=\"keep me\"\r\n"

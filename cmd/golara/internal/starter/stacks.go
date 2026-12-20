@@ -103,12 +103,11 @@ func renderStack(s Stack, d data) (map[string][]byte, error) {
 	return files, nil
 }
 
-// nodeIgnores are the .gitignore lines of a stack with frontend assets.
-var nodeIgnores = []string{"/node_modules", "/public/build", "/public/hot"}
-
-// bridgeIgnores are the .gitignore lines of a Golara Bridge stack: the
-// server-side rendering bundle npm run build writes.
-var bridgeIgnores = []string{"/bootstrap/ssr"}
+// nodeIgnores are the .gitignore lines of a stack with frontend assets:
+// the packages, what npm run build and npm run dev write, and the
+// server-side rendering bundle, which a Katana application writes too
+// once it has Golara Bridge pages.
+var nodeIgnores = []string{"/node_modules", "/public/build", "/public/hot", "/bootstrap/ssr"}
 
 // bridgeEnv are the .env lines of a Golara Bridge stack: the
 // application name the pages' titles end with, and server-side

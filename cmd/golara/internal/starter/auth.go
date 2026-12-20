@@ -210,9 +210,6 @@ func InstallAuth(o AuthOptions) (AuthResult, error) {
 		}
 	}
 	if stack.Bridge {
-		if err := r.edit(dir, ".gitignore", func(b []byte) []byte { return addLines(b, bridgeIgnores) }); err != nil {
-			return r, err
-		}
 		for _, name := range []string{".env", ".env.example"} {
 			if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 				continue // a deployed .env may live elsewhere

@@ -23,7 +23,7 @@ func TestBridgeStacksRenderOnTheServer(t *testing.T) {
 				entry = "resources/js/ssr.jsx"
 			}
 			_, hasEntry := got[entry]
-			ssr := hasEntry || strings.Contains(got[".env"], "BRIDGE_SSR") || strings.Contains(got[".gitignore"], "/bootstrap/ssr")
+			ssr := hasEntry || strings.Contains(got[".env"], "BRIDGE_SSR")
 			if !s.Bridge {
 				if ssr {
 					t.Error("a stack without Bridge pages mentions server-side rendering")
@@ -54,6 +54,18 @@ func TestBridgeStacksRenderOnTheServer(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A Katana application can get Bridge pages later; their server-side
+// bundle must not end up in its repository.
+func TestKatanaStackIgnoresTheSSRBundle(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "blog")
+	if _, err := New(Options{Dir: dir, Version: "v1.5.0", AuthStack: "katana"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := tree(t, dir)[".gitignore"]; !strings.Contains(got, "\n/bootstrap/ssr\n") {
+		t.Errorf(".gitignore:\n%s", got)
 	}
 }
 

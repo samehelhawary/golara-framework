@@ -21,15 +21,18 @@ golara new blog --dock                   # PostgreSQL, Redis and Mailpit
 golara new blog --dock=mariadb,mailpit
 ```
 
-`dock:install` writes two files and edits a third:
+`dock:install` writes two files and edits two more:
 
 | File | What |
 |---|---|
 | `compose.yaml` | The `app` service and the services you chose, with their health checks and data volumes |
 | `docker/dev/Dockerfile` | The development image: Go, the golara tool at the version your `go.mod` requires, Node.js with npm, and the PostgreSQL, MySQL and Redis clients |
 | `.env` | Points the application at the services: `DB_HOST=pgsql`, `REDIS_HOST=redis`, `MAIL_HOST=mailpit` and so on |
+| `.env.example` | Gets the same values, if the file exists, so a clone of the repository works with them |
 
-Both files are yours: commit them and change them as you need. `dock:install` refuses to overwrite them unless you pass `--force`. `--force` rewrites both files but does not take back the `.env` values of services you no longer list.
+`compose.yaml` and the Dockerfile are yours: commit them and change them as you need. `dock:install` refuses to overwrite them unless you pass `--force`. `--force` rewrites both files but does not take back the values in `.env` and `.env.example` of services you no longer list.
+
+The values are development defaults, such as the password `password`, and not secrets. Someone who clones the repository copies `.env.example` to `.env`, then runs `golara dock up -d`, `golara dock app key:generate` and `golara dock app migrate`. An application with a frontend build also needs `golara dock npm ci` and `golara dock npm run build`.
 
 ## Starting and stopping
 
@@ -103,7 +106,7 @@ golara dock:add redis mailpit
 golara dock up -d
 ```
 
-`dock:add` adds the service, its volume and a `depends_on` entry for `app` to `compose.yaml`, and sets its `.env` values. It edits the layout `dock:install` writes; if you changed `compose.yaml` so much that it cannot find the `services:` and `volumes:` sections, it says so and you add the service by hand.
+`dock:add` adds the service, its volume and a `depends_on` entry for `app` to `compose.yaml`, and sets its values in `.env` and `.env.example`. It edits the layout `dock:install` writes; if you changed `compose.yaml` so much that it cannot find the `services:` and `volumes:` sections, it says so and you add the service by hand.
 
 ## A queue worker and the scheduler
 

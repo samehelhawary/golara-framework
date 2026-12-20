@@ -195,7 +195,6 @@ func New(o Options) ([]File, error) {
 			files[".gitignore"] = addLines(files[".gitignore"], nodeIgnores)
 		}
 		if stack.Bridge {
-			files[".gitignore"] = addLines(files[".gitignore"], bridgeIgnores)
 			for _, name := range []string{".env", ".env.example"} {
 				files[name] = addEnvLines(files[name], bridgeEnv)
 			}

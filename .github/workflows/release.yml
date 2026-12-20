@@ -1,0 +1,33 @@
+name: Release check
+
+# New applications require some contrib modules at the framework's own
+# version, so a release is complete only when those are tagged too.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The released version, such as v1.2.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  contrib:
+    name: Contrib modules are released
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.version }}
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: Every contrib module has the version's tag
+        env:
+          VERSION: ${{ github.event.release.tag_name || inputs.version }}
+        run: go run ./internal/tools/dev release-check -version "$VERSION"

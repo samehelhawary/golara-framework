@@ -33,7 +33,7 @@ func newDockCmds() []*cobra.Command {
 		Long: "dock:install writes compose.yaml and docker/dev/Dockerfile into the application: a " +
 			"container with Go and the golara tool that serves the application with golara serve " +
 			"--watch, and the services named by --with (" + strings.Join(dock.Names(), ", ") + "). " +
-			"It points .env at the services. Then run golara dock up -d.",
+			"It points .env and .env.example at the services. Then run golara dock up -d.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			wd, err := os.Getwd()
@@ -59,7 +59,7 @@ func newDockCmds() []*cobra.Command {
 		Use:   "dock:add <service>...",
 		Short: "Add services to the Docker development environment",
 		Long: "dock:add adds services (" + strings.Join(dock.Names(), ", ") + ") to the compose.yaml " +
-			"dock:install wrote and points .env at them. Run golara dock up -d again to start them.",
+			"dock:install wrote and points .env and .env.example at them. Run golara dock up -d again to start them.",
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			wd, err := os.Getwd()
@@ -106,6 +106,9 @@ func dockReport(out io.Writer, r dock.Result) {
 	}
 	if len(r.Env) > 0 {
 		fmt.Fprintf(out, "  .env: set %s\n", strings.Join(r.Env, ", "))
+	}
+	if len(r.EnvExample) > 0 {
+		fmt.Fprintln(out, "  .env.example: set the same values, for a clone of the repository")
 	}
 	for _, s := range r.Services {
 		if s.Note != "" {
