@@ -162,6 +162,113 @@ func init() {
 // MarshalJSON encodes Profile as the source framework's toJson.
 func (m Profile) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
 
+// Column names of Task.
+const (
+	TaskColID        = "id"
+	TaskColCreatedAt = "created_at"
+	TaskColUpdatedAt = "updated_at"
+	TaskColStage     = "stage"
+	TaskColRank      = "rank"
+	TaskColWas       = "was"
+)
+
+// TaskCols holds the column names of Task.
+var TaskCols = struct {
+	ID        string
+	CreatedAt string
+	UpdatedAt string
+	Stage     string
+	Rank      string
+	Was       string
+}{
+	ID:        TaskColID,
+	CreatedAt: TaskColCreatedAt,
+	UpdatedAt: TaskColUpdatedAt,
+	Stage:     TaskColStage,
+	Rank:      TaskColRank,
+	Was:       TaskColWas,
+}
+
+func init() {
+	strata.Register(&strata.Meta[*Task]{
+		Name:         "Task",
+		Table:        "tasks",
+		PrimaryKey:   "id",
+		KeyType:      strata.KeyInt,
+		Incrementing: true,
+		Timestamps:   true,
+		CreatedAt:    "created_at",
+		UpdatedAt:    "updated_at",
+		Columns:      []string{TaskColID, TaskColCreatedAt, TaskColUpdatedAt, TaskColStage, TaskColRank, TaskColWas},
+		Track:        true,
+		Fillable:     []string{TaskColStage, TaskColRank, TaskColWas},
+		Guarded:      []string{"*"},
+		Ptr: func(m *Task, i int) any {
+			switch i {
+			case 0:
+				return (*strataNullInt64)(&m.IDModel.ID)
+			case 1:
+				return (*strataNullTime)(&m.IDModel.CreatedAt)
+			case 2:
+				return (*strataNullTime)(&m.IDModel.UpdatedAt)
+			case 3:
+				return &m.Stage
+			case 4:
+				return &m.Rank
+			case 5:
+				return &m.Was
+			}
+			return nil
+		},
+		Value: func(m *Task, i int) any {
+			switch i {
+			case 0:
+				return m.IDModel.ID
+			case 1:
+				return m.IDModel.CreatedAt
+			case 2:
+				return m.IDModel.UpdatedAt
+			case 3:
+				return m.Stage
+			case 4:
+				return m.Rank
+			case 5:
+				return m.Was
+			}
+			return nil
+		},
+		Assign: func(m *Task, i int, v any) (bool, error) {
+			switch i {
+			case 5:
+				return genapi.AssignPointer(&m.Was, v)
+			}
+			return false, nil
+		},
+		AppendJSON: func(b []byte, m *Task, i int, layout string) ([]byte, error) {
+			switch i {
+			case 0:
+				return strconv.AppendInt(b, m.IDModel.ID, 10), nil
+			case 1:
+				return genapi.AppendJSONTime(b, m.IDModel.CreatedAt, layout), nil
+			case 2:
+				return genapi.AppendJSONTime(b, m.IDModel.UpdatedAt, layout), nil
+			case 3:
+				return genapi.AppendJSONValue(b, &m.Stage, layout)
+			case 4:
+				return genapi.AppendJSONValue(b, &m.Rank, layout)
+			}
+			return genapi.AppendJSONValue(b, m.Was, layout)
+		},
+		Model: func(m *Task) *strata.Model { return &m.Model },
+		New:   func() *Task { return new(Task) },
+		NewN:  func(n int) *Task { return &make([]Task, n)[0] },
+		Copy:  func(dst, src *Task) { *dst = *src },
+	})
+}
+
+// MarshalJSON encodes Task as the source framework's toJson.
+func (m Task) MarshalJSON() ([]byte, error) { return strata.MarshalJSON(&m) }
+
 // Column names of Article.
 const (
 	ArticleColID        = "id"

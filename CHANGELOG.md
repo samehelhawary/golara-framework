@@ -4,6 +4,20 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.8 (2026-12-20)
+
+### Fixed
+
+- Strata could not assign a value to a model field whose type is a named
+  type of another package, such as an enum that `golara make:enum` writes
+  in `app/enums` (`Status enums.Status`). Loading rows worked, but
+  `strata.Fill`, `FirstOrCreate` attributes and the defaults that
+  `strata.UseDatabaseDefaults` reads back after an insert failed with
+  `cannot assign string to *enums.Status`. Such fields, and pointers to
+  them, are now assigned by their kind: string, integer, float or bool.
+  A value of a named type, such as `enums.StatusOpen`, now also fills a
+  plain `string` or integer field.
+
 ## v1.7.7 (2026-12-20)
 
 ### Fixed

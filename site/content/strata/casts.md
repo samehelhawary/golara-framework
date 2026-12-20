@@ -92,6 +92,8 @@ func publish(ctx context.Context, a *Article) error {
 }
 ```
 
+The enum type can live in another package, such as `app/enums`, where `golara make:enum` writes it once that folder exists. Strata assigns such fields, and pointers to them for nullable columns, by their kind: `strata.Fill(a, map[string]any{"status": "draft"})` works whether `Status` is declared next to the model or imported.
+
 ## Custom casts
 
 Any type that implements `sql.Scanner` and `driver.Valuer` is a custom cast. `Scan` reads the column, and also receives the values `strata.Fill` assigns. `Value` returns what is written. Add `MarshalJSON` to control how the field serializes.

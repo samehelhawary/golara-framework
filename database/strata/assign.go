@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"strconv"
 	"time"
+
+	"github.com/samehelhawary/golara-framework/internal/reflectx"
 )
 
 // errUnassignable is returned by assign for a destination it has no
@@ -155,6 +157,9 @@ func asString(v any) (string, error) {
 	case fmt.Stringer:
 		return x.String(), nil
 	}
+	if u, ok := underlying(v); ok {
+		return asString(u)
+	}
 	return "", fmt.Errorf("strata: cannot convert %T to string", v)
 }
 
@@ -196,6 +201,9 @@ func asInt(v any) (int64, error) {
 	case string:
 		return strconv.ParseInt(x, 10, 64)
 	}
+	if u, ok := underlying(v); ok {
+		return asInt(u)
+	}
 	return 0, fmt.Errorf("strata: cannot convert %T to an integer", v)
 }
 
@@ -211,6 +219,9 @@ func asFloat(v any) (float64, error) {
 		return strconv.ParseFloat(string(x), 64)
 	case string:
 		return strconv.ParseFloat(x, 64)
+	}
+	if u, ok := underlying(v); ok {
+		return asFloat(u)
 	}
 	n, err := asInt(v)
 	return float64(n), err
@@ -263,3 +274,15 @@ func parseTime(s string) (time.Time, error) {
 	}
 	return time.Time{}, fmt.Errorf("strata: cannot parse %q as a time", s)
 }
+
+// assignKind assigns v to a named type over a basic kind, or a pointer to
+// one, such as an enum of another package, which the generator cannot see
+// into; it reports false for any other destination.
+func assignKind(dest, v any) (bool, error) {
+	return reflectx.SetBasic(dest, v, reflectx.Converters{String: asString, Int: asInt, Float: asFloat, Bool: asBool})
+}
+
+// underlying returns the basic value of a value of a named type over a
+// basic kind: enums.Stage("new") is "new". The converters fall back to it
+// only after their own cases.
+func underlying(v any) (any, bool) { return reflectx.Underlying(v) }

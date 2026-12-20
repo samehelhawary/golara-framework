@@ -99,17 +99,25 @@ func (meta *Meta[T]) set(m T, i int, v any) error {
 }
 
 // assign stores v in column i of m: through strata's own conversions,
-// then, for a value they cannot convert, through the generated Assign.
+// then, for a value they cannot convert, through the generated Assign,
+// then by the kind of the field, for named types over the basic types
+// that the generator cannot see into (an enum of another package).
 func (meta *Meta[T]) assign(m T, i int, v any) error {
-	err := assign(meta.Ptr(m, i), v)
+	dest := meta.Ptr(m, i)
+	err := assign(dest, v)
 	if err == nil || !errors.Is(err, errUnassignable) {
 		return err
 	}
+	if meta.Assign != nil {
+		if ok, aerr := meta.Assign(m, i, v); ok {
+			return aerr
+		}
+	}
+	if ok, kerr := assignKind(dest, v); ok {
+		return kerr
+	}
 	if meta.Assign == nil {
 		return fmt.Errorf("%w (a nullable custom cast needs the Assign that \"golara gen models\" writes: run it again)", err)
-	}
-	if ok, aerr := meta.Assign(m, i, v); ok {
-		return aerr
 	}
 	return err
 }
