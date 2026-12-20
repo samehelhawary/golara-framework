@@ -10,7 +10,10 @@
 // The dev server listens on VITE_PORT (5173 by default) and fails if the
 // port is taken, so the address in public/hot is always right. VITE_HOST
 // sets the interface it listens on: "golara dock" sets 0.0.0.0, so the
-// browser on the host reaches it through the published port.
+// browser on the host reaches it through the published port. With
+// VITE_HOST the dev server also looks for changed files itself: Docker
+// does not report changes in a folder shared from Windows. A
+// server.watch in vite.config.js replaces this.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -42,6 +45,11 @@ export default function golara({ input, ssr, publicDirectory = 'public', buildDi
                 port,
                 strictPort: true,
                 origin: config.server?.origin ?? origin,
+                watch: config.server?.watch ?? (process.env.VITE_HOST ? {
+                    usePolling: true,
+                    interval: 300,
+                    ignored: ['**/storage/**', '**/*.go'],
+                } : undefined),
             },
         }),
         configureServer(server) {

@@ -69,7 +69,7 @@ npm run build    # the files for production, in public/build
 
 The [`@vite`](../basics/assets.md) directive in the layouts links the entry points. While `npm run dev` runs, the Vite plugin writes the dev server's address to `public/hot` and the pages load the entry points from it, so changing a view or a stylesheet updates the browser at once. Otherwise the pages link the files `npm run build` wrote, through `public/build/manifest.json`.
 
-The dev server listens on `VITE_PORT` (5173 by default) and on the interface `VITE_HOST` names. `routes/web.go` serves `public/build` at `/build/…`, without the session middleware; in production a web server or CDN in front of the application can serve the directory instead.
+The dev server listens on `VITE_PORT` (5173 by default) and on the interface `VITE_HOST` names. `golara dock` sets `VITE_HOST`, and the plugin then looks for changed files every 300 ms, because Docker does not report changes in a folder shared from Windows; set `server.watch` in `vite.config.js` to change that. `routes/web.go` serves `public/build` at `/build/…`, without the session middleware; in production a web server or CDN in front of the application can serve the directory instead.
 
 The feature tests do not need built assets: their helpers call `vite.Fake`, so the pages render without a manifest.
 

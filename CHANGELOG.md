@@ -4,6 +4,16 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Fixed
+
+- `golara dock npm run dev` did not update the browser on Windows after a
+  CSS or JavaScript change: Docker does not report changes in a folder
+  shared from Windows. In `golara dock` the dev server now looks for
+  changed files itself. Existing applications: copy the `watch` setting
+  into `vite.golara.js` from a new application.
+
 ## v1.7.5 (2026-12-20)
 
 ### Fixed
