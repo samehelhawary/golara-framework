@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/bradfitz/gomemcache v0.0.0-20260422231931-4d751bb6e37c
-	github.com/samehelhawary/golara-framework v1.7.6
+	github.com/samehelhawary/golara-framework v1.7.7
 )
 
 require (
