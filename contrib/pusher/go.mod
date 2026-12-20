@@ -3,7 +3,7 @@ module github.com/samehelhawary/golara-framework/contrib/pusher
 go 1.27
 
 require (
-	github.com/samehelhawary/golara-framework v1.4.0
+	github.com/samehelhawary/golara-framework v1.7.4
 	golang.org/x/crypto v0.61.0
 )
 
