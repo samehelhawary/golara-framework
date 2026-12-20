@@ -61,6 +61,15 @@ func ClockFrom(ctx context.Context) Clock {
 	return Default()
 }
 
+// HasClock reports whether ctx carries a clock set with [WithClock].
+func HasClock(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	_, ok := ctx.Value(clockKey{}).(Clock)
+	return ok
+}
+
 // Now returns the current time from the clock in ctx, or the default clock.
 func Now(ctx context.Context) time.Time { return ClockFrom(ctx).Now() }
 

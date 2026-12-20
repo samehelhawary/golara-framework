@@ -1,6 +1,6 @@
 # Time
 
-The test application reads a fake clock. Code that asks for the time with `chrono.Now(ctx)` (Strata timestamps, the cache, sessions, the scheduler) sees the test's time.
+The test application reads a fake clock. Code that asks for the time with `chrono.Now(ctx)` (Strata timestamps, the cache, sessions, the scheduler) sees the test's time, in `app.timezone`: requests the test client makes and `app.Context()` carry the application's clock.
 
 ```go
 func TestExpiry(t *testing.T) {

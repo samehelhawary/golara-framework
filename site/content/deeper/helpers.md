@@ -277,7 +277,7 @@ Others: `Lookup` (value and whether the key exists), `Value`, `Clamp`, `UUID`, `
 
 ### The clock
 
-Ask for the current time with `chrono.Now(ctx)` instead of `time.Now()`. The clock comes from the context, or else from the process default, which is the system clock. The framework reads the time this way everywhere (Strata timestamps, cache and session expiry, the scheduler, signed URLs), so a test that moves the clock moves all of them.
+Ask for the current time with `chrono.Now(ctx)` instead of `time.Now()`. The clock comes from the context, or else from the process default, which is the system clock. The context of every request, and of a test application (`app.Context()` and the requests its client makes), carries the application's clock, so `chrono.Now(c)` in a controller returns the time in `app.timezone`, not in the machine's zone. The framework reads the time this way everywhere (Strata timestamps, cache and session expiry, the scheduler, signed URLs), so a test that moves the clock moves all of them.
 
 ```go
 func isExpired(ctx context.Context, expiresAt time.Time) bool {

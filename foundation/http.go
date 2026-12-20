@@ -23,6 +23,7 @@ import (
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/internal/httpkit"
 	"github.com/samehelhawary/golara-framework/routing"
+	"github.com/samehelhawary/golara-framework/support/chrono"
 )
 
 // httpKit is package http's request plumbing (internal/httpkit).
@@ -83,9 +84,18 @@ type kernel App
 
 func (k *kernel) ServeHTTP(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 	a := (*App)(k)
+	ctx := r.Context()
 	if a.stickyDB {
 		// Reads after a write in this request go to the write pool.
-		r = r.WithContext(database.WithStickyScope(r.Context()))
+		ctx = database.WithStickyScope(ctx)
+	}
+	if a.clock != nil && !chrono.HasClock(ctx) {
+		// chrono.Now(c) in a handler reads the application clock, in
+		// config app.timezone, unless an outer handler set a clock.
+		ctx = chrono.WithClock(ctx, a.clock)
+	}
+	if ctx != r.Context() {
+		r = r.WithContext(ctx)
 	}
 	c := httpKit.Acquire(w, r)
 	defer func() {
