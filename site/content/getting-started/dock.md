@@ -115,16 +115,18 @@ services:
     extends: app
     command: ["golara", "serve", "./cmd/app", "--watch", "--", "queue:work"]
     ports: !reset []
+    stop_grace_period: 10s
 
   scheduler:
     extends: app
     command: ["golara", "serve", "./cmd/app", "--watch", "--", "schedule:work"]
     ports: !reset []
+    stop_grace_period: 10s
 ```
 
 Put them beside `app`, under the `services:` that is there, then run `golara dock up -d`. `golara dock logs -f worker` follows the jobs. Both restart when you change the code, like the application, and `dock:add` leaves them in place.
 
-`golara dock stop` and `restart` let a running job finish, for up to five seconds. A job that takes longer is cut off and attempted again after the queue's `retry_after`, if it has [tries](../deeper/queues.md#retries-backoff-and-timeouts) left.
+`golara dock stop` and `restart` let a running job finish, for up to five seconds. `stop_grace_period` makes Docker wait that long: without it some installations end the container sooner. A job that takes longer is cut off and attempted again after the queue's `retry_after`, if it has [tries](../deeper/queues.md#retries-backoff-and-timeouts) left.
 
 ## Changing the database
 
