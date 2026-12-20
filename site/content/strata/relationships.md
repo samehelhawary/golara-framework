@@ -88,6 +88,8 @@ func reading(ctx context.Context, user *User) error {
 }
 ```
 
+A `belongsTo` relation whose foreign key is null runs no query: `First` and `Get` return nothing, and eager loading binds only the keys that are not null.
+
 ## Eager loading
 
 Loading the relation of every model separately runs one query per model. `With` loads a relation for all of them in one query:

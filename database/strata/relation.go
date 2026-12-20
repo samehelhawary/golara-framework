@@ -491,14 +491,35 @@ func (r *Relation[P, R]) Query(ctx context.Context, p P) *Q[R] {
 }
 
 // Get runs the relation's query for p and returns the related models.
+// A BelongsTo relation whose foreign key on p is NULL has none and runs
+// no query, as the source framework's getResults.
 func (r *Relation[P, R]) Get(ctx context.Context, p P) ([]R, error) {
+	if relNullForeignKey(r, p) {
+		return []R{}, nil
+	}
 	return r.Query(ctx, p).Get(ctx)
 }
 
 // First runs the relation's query for p and returns the first related
-// model; ok is false when there is none.
+// model; ok is false when there is none. A BelongsTo relation whose
+// foreign key on p is NULL has none and runs no query.
 func (r *Relation[P, R]) First(ctx context.Context, p P) (R, bool, error) {
+	if relNullForeignKey(r, p) {
+		return *new(R), false, nil
+	}
 	return r.Query(ctx, p).First(ctx)
+}
+
+// nullForeignKey reports whether r is a BelongsTo relation and p's
+// foreign key is NULL (or the zero key the NULL-tolerant scanning
+// stores for it), so no related model can match: the source framework's
+// BelongsTo::getResults returns without a query then.
+func relNullForeignKey[P, R any](r *Relation[P, R], p P) bool {
+	if r.Resolve() != nil || r.Kind != BelongsTo {
+		return false
+	}
+	_, _, ok := matchKey(r.pm.Value(p, r.pCol))
+	return !ok
 }
 
 // --- loaded state ------------------------------------------------------------
