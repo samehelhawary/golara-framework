@@ -144,7 +144,7 @@ func (c *schemaDumpCommand) Handle(ctx context.Context, io *console.IO) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	if err := state.Dump(ctx, conn, path); err != nil {
+	if err := replaceFile(path, func(tmp string) error { return state.Dump(ctx, conn, tmp) }); err != nil {
 		return err
 	}
 	info := "Database schema dumped"
@@ -155,6 +155,22 @@ func (c *schemaDumpCommand) Handle(ctx context.Context, io *console.IO) error {
 		info += " and pruned"
 	}
 	io.Components().Info(info + " successfully.")
+	return nil
+}
+
+// replaceFile lets write fill a new file beside path, and moves it to path
+// only when write succeeds: a failed dump leaves no empty or half-written
+// schema file for "migrate" to load, and an older dump stays as it was.
+func replaceFile(path string, write func(tmp string) error) error {
+	tmp := path + ".partial"
+	if err := write(tmp); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
 	return nil
 }
 

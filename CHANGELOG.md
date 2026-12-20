@@ -4,6 +4,27 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.7 (unreleased)
+
+### Fixed
+
+- `golara dock app schema:dump` failed with PostgreSQL: the image had
+  Debian's `pg_dump` 15, which refuses the version 17 server of the
+  `pgsql` service. The image now installs the PostgreSQL 17 client from
+  the PostgreSQL project. Existing applications: copy the first `RUN`
+  step into `docker/dev/Dockerfile` from a new application (or run
+  `golara dock:install --force` if you did not change these files), then
+  `golara dock up -d --build`.
+- A failed `schema:dump` left an empty or half-written schema file, which
+  `migrate` would load into a new database. The dump is now written to a
+  side file and moves into place only when it succeeds, so an older dump
+  stays as it was.
+
+### Documentation
+
+- The URLs guide said that Katana templates have no `route()` helper.
+  They have it, with `url()` and `asset()`.
+
 ## v1.7.6 (2026-12-20)
 
 ### Fixed

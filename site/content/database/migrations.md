@@ -394,7 +394,7 @@ go run ./cmd/app schema:dump --prune
 
 The dump is loaded only when the database has run no migration at all. It includes the rows of the `migrations` table, so the squashed migrations count as run. Commit the file. After `--prune`, also remove the import of the migrations package if the directory is gone.
 
-Dumping and loading use the database's own tools, which must be installed where the command runs: `pg_dump` and `psql` (or `pg_restore` for a non-SQL dump), `mysqldump` and `mysql`. SQLite uses the `sqlite3` shell when it is installed and reads the schema through the connection otherwise. SQL Server has no dump support. `foundation.ProhibitSchemaDump()` disables the command.
+Dumping and loading use the database's own tools, which must be installed where the command runs: `pg_dump` and `psql` (or `pg_restore` for a non-SQL dump), `mysqldump` and `mysql`. `pg_dump` refuses a server of a newer major version than itself, so the client must be at least as new as the server; the image of [`golara dock`](../getting-started/dock.md) has the client of its `pgsql` service. SQLite uses the `sqlite3` shell when it is installed and reads the schema through the connection otherwise. SQL Server has no dump support. `foundation.ProhibitSchemaDump()` disables the command.
 
 ## Running in production
 

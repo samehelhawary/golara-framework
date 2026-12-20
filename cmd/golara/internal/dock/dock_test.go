@@ -447,3 +447,24 @@ func TestComposeConfig(t *testing.T) {
 		})
 	}
 }
+
+// pg_dump refuses a server newer than itself, so "golara schema:dump" in
+// the container needs the client of the pgsql service's major version.
+func TestThePostgresClientMatchesThePgsqlService(t *testing.T) {
+	df, err := templates.ReadFile("templates/Dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, err := templates.ReadFile("templates/services/pgsql.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, after, ok := strings.Cut(string(svc), "image: postgres:")
+	if !ok {
+		t.Fatalf("no postgres image in:\n%s", svc)
+	}
+	major, _, _ := strings.Cut(after, "-")
+	if want := "postgresql-client-" + major + " "; !strings.Contains(string(df), want) {
+		t.Errorf("the Dockerfile does not install %q for postgres:%s", want, major)
+	}
+}

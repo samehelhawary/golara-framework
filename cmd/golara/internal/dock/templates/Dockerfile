@@ -8,8 +8,16 @@ ARG UID=1000
 ARG GID=1000
 ARG GOLARA_VERSION=latest
 
+# The PostgreSQL client comes from the PostgreSQL project, in the version
+# of the pgsql service: the one of Debian is older, and its pg_dump
+# refuses a newer server, which "golara schema:dump" needs.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends postgresql-client default-mysql-client redis-tools \
+ && apt-get install -y --no-install-recommends ca-certificates curl \
+ && install -d /usr/share/postgresql-common/pgdg \
+ && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+ && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends postgresql-client-17 default-mysql-client redis-tools \
  && rm -rf /var/lib/apt/lists/*
 
 # Node.js and npm, for the assets of the auth stacks ("golara dock npm").

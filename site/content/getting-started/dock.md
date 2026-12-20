@@ -26,7 +26,7 @@ golara new blog --dock=mariadb,mailpit
 | File | What |
 |---|---|
 | `compose.yaml` | The `app` service and the services you chose, with their health checks and data volumes |
-| `docker/dev/Dockerfile` | The development image: Go, the golara tool at the version your `go.mod` requires, Node.js with npm, and the PostgreSQL, MySQL and Redis clients |
+| `docker/dev/Dockerfile` | The development image: Go, the golara tool at the version your `go.mod` requires, Node.js with npm, and the PostgreSQL (the version of the `pgsql` service), MySQL and Redis clients |
 | `.env` | Points the application at the services: `DB_HOST=pgsql`, `REDIS_HOST=redis`, `MAIL_HOST=mailpit` and so on |
 | `.env.example` | Gets the same values, if the file exists, so a clone of the repository works with them |
 

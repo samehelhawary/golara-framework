@@ -64,4 +64,4 @@ Signatures use `APP_KEY`, so changing the key invalidates every signed URL. Emai
 
 ## In templates
 
-Katana templates have no `route()` helper. Generate URLs in the handler and pass them as props, or build the path in the template from the model: `href="/posts/{{ post.ID }}"`.
+Katana templates have the same helpers: `{{ route("posts.show", post.ID) }}`, `{{ url("about") }}` and `{{ asset("css/app.css") }}`. An unknown route name fails the render, so a typo shows up on the first visit and in the tests. See [Views](views.md#helpers).

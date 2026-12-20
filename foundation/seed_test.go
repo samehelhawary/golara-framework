@@ -297,6 +297,41 @@ func TestSchemaDumpErrors(t *testing.T) {
 	}
 }
 
+func TestAFailedDumpLeavesTheOldFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pgsql-schema.sql")
+	if err := os.WriteFile(path, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	failed := errors.New("pg_dump: error: aborting because of server version mismatch")
+	err := replaceFile(path, func(tmp string) error {
+		_ = os.WriteFile(tmp, []byte("half"), 0o644)
+		return failed
+	})
+	if !errors.Is(err, failed) {
+		t.Fatalf("err = %v", err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "old" {
+		t.Errorf("the old dump became %q", got)
+	}
+	if _, err := os.Stat(path + ".partial"); !os.IsNotExist(err) {
+		t.Errorf("the partial file is left: %v", err)
+	}
+
+	if err := replaceFile(path, func(tmp string) error { return os.WriteFile(tmp, []byte("new"), 0o644) }); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "new" {
+		t.Errorf("the dump is %q, want new", got)
+	}
+
+	// No file at all when there was none and the dump fails.
+	fresh := filepath.Join(t.TempDir(), "sqlite-schema.sql")
+	_ = replaceFile(fresh, func(tmp string) error { _ = os.WriteFile(tmp, nil, 0o644); return failed })
+	if _, err := os.Stat(fresh); !os.IsNotExist(err) {
+		t.Errorf("a failed dump left %s: %v", fresh, err)
+	}
+}
+
 func TestMigrationTableConfig(t *testing.T) {
 	r := config.New(map[string]any{})
 	if migrationTable(r) != "migrations" {
