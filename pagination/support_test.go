@@ -184,10 +184,14 @@ func TestViews(t *testing.T) {
 	p := NewLengthAware(context.Background(), items(1), 20, 1, 10, Options{Path: "/u"})
 	html := string(p.Links())
 	for _, want := range []string{`href="/u?page=9" rel="prev"`, `aria-current="page"`, `>10</span>`, `href="/u?page=11" rel="next"`,
-		`&laquo; Previous`, `aria-label="Go to page 12"`, `...`, `<span class="font-medium">10</span>`} {
+		`&laquo; Previous`, `aria-label="Go to page 12"`, `...`, `<span class="font-medium">10</span>`,
+		`aria-label="« Previous"`, `aria-label="Next »"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("tailwind lacks %q", want)
 		}
+	}
+	if strings.Contains(html, "&amp;laquo;") || strings.Contains(html, "&amp;raquo;") {
+		t.Error("an aria-label escapes the entity again, so a screen reader reads its name")
 	}
 	empty := NewLengthAware(context.Background(), items(0), 0, 1, 1)
 	eq(t, "no pages", string(empty.Links()), "")

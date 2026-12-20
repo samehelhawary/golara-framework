@@ -336,6 +336,11 @@ func (b *Builder) addCursorConditions(top *Builder, cursor *pagination.Cursor, o
 		if err != nil && firstErr == nil {
 			firstErr = err
 		}
+		// A time goes back to the database as a time, so the driver writes
+		// it exactly as it wrote the stored value.
+		if t, ok := pagination.CursorTime(v); ok {
+			return t
+		}
 		return v
 	}
 	names := make([]string, len(orders))

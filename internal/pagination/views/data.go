@@ -7,6 +7,7 @@ package views
 
 import (
 	"context"
+	"html"
 	"sync/atomic"
 
 	"github.com/samehelhawary/golara-framework/katana"
@@ -70,6 +71,13 @@ func lang(w *katana.Writer, key string) { w.Raw(translate(w.Context(), key, nil)
 // trans returns the translation of key, for {{ }} and {!! !!}: the source
 // views' __().
 func trans(w *katana.Writer, key string) string { return translate(w.Context(), key, nil) }
+
+// label returns the translation of key as plain text, for an attribute
+// such as aria-label: the lines hold HTML entities (&laquo;), which {{ }}
+// would escape again, so a screen reader would read "&laquo;" aloud.
+func label(w *katana.Writer, key string) string {
+	return html.UnescapeString(translate(w.Context(), key, nil))
+}
 
 // goToPage returns the "Go to page :page" label of a page.
 func goToPage(w *katana.Writer, page int) string {

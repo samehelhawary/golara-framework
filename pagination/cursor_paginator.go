@@ -129,12 +129,37 @@ func (p *CursorPaginator[T]) read(item T, name string) any {
 	panic(fmt.Sprintf("pagination: only maps, records and values with a CursorParameter method are supported when cursor paginating items (got %T); set Options.CursorParameter", item))
 }
 
+// CursorTimeLayout is how a cursor writes a time: with its fraction of a
+// second and its zone, so the next page starts exactly after the item.
+// Without them, a cursor on a time column repeats or skips items whose
+// times have fractions, and on SQLite, which stores times as text with a
+// zone, every page repeated its last item. A query reading a cursor value
+// in this layout binds it as a time again (see query.Builder.CursorPaginate).
+const CursorTimeLayout = "2006-01-02 15:04:05.999999999-07:00"
+
+// CursorTime returns the time a cursor value holds, when it is a string
+// in CursorTimeLayout.
+func CursorTime(v any) (time.Time, bool) {
+	s, ok := v.(string)
+	if !ok || len(s) < len("2006-01-02 15:04:05-07:00") {
+		return time.Time{}, false
+	}
+	t, err := time.Parse(CursorTimeLayout, s)
+	return t, err == nil
+}
+
 // primitive turns time values and strings-like values into strings, the
-// source framework's ensureParameterIsPrimitive.
+// source framework's ensureParameterIsPrimitive; a time keeps its fraction
+// and zone (CursorTimeLayout).
 func primitive(v any) any {
 	switch x := v.(type) {
 	case time.Time:
-		return x.Format(time.DateTime)
+		return x.Format(CursorTimeLayout)
+	case *time.Time:
+		if x == nil {
+			return nil
+		}
+		return x.Format(CursorTimeLayout)
 	case []byte:
 		return string(x)
 	case fmt.Stringer:

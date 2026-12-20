@@ -277,7 +277,7 @@ func createProducts(ctx context.Context, s *schema.Builder) error {
 | `UseCurrent()` | default to the current date or time |
 | `UseCurrentOnUpdate()` | set to the current time on update (MySQL) |
 | `Unsigned()` | make an integer unsigned (MySQL) |
-| `AutoIncrement()` | auto-increment an integer; `From(n)` (or `StartingValue(n)`) sets the first value |
+| `AutoIncrement()` | auto-increment an integer; `From(n)` (or `StartingValue(n)`) sets the first value on MySQL, MariaDB and PostgreSQL; SQLite ignores it and starts at 1, as Laravel does, so tests on SQLite should not depend on the numbers |
 | `Comment(text)` | the column comment |
 | `Charset(name)`, `Collation(name)` | character set (MySQL) and collation |
 | `After(column)`, `First()` | the column's position (MySQL). `t.After(column, fn)` places every column `fn` adds. |

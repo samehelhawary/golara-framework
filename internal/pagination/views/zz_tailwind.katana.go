@@ -169,14 +169,14 @@ func Tailwind(w *katana.Writer, d Links) error {
 		/*line tailwind.katana.html:43:47*/ w.Raw("\n                </p>\n            </div>\n\n            <div>\n                <span class=\"inline-flex rtl:flex-row-reverse shadow-sm rounded-md\">\n\n                    \n                    ")
 		/*line tailwind.katana.html:51:20*/ if /*line tailwind.katana.html:51:25*/ onFirstPage {
 			/*line tailwind.katana.html:52*/ w.Raw("                        <span aria-disabled=\"true\" aria-label=\"")
-			/*line tailwind.katana.html:52:63*/ katana.Escape(w /*line tailwind.katana.html:52:65*/, trans(w, "pagination.previous"))
+			/*line tailwind.katana.html:52:63*/ katana.Escape(w /*line tailwind.katana.html:52:65*/, label(w, "pagination.previous"))
 			/*line tailwind.katana.html:52:100*/ w.Raw("\">\n                            <span class=\"inline-flex items-center px-2 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 cursor-not-allowed rounded-l-md leading-5 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-400\" aria-hidden=\"true\">\n                                <svg class=\"w-5 h-5\" fill=\"currentColor\" viewBox=\"0 0 20 20\">\n                                    <path fill-rule=\"evenodd\" d=\"M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z\" clip-rule=\"evenodd\" />\n                                </svg>\n                            </span>\n                        </span>\n                    ")
 			/*line tailwind.katana.html:59:21*/
 		} else {
 			/*line tailwind.katana.html:60*/ w.Raw("                        <a href=\"")
 			/*line tailwind.katana.html:60:33*/ katana.Escape(w /*line tailwind.katana.html:60:35*/, previousPageURL)
 			/*line tailwind.katana.html:60:54*/ w.Raw("\" rel=\"prev\" class=\"inline-flex items-center px-2 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-l-md leading-5 hover:text-gray-400 focus:outline-none focus:ring ring-gray-300 focus:border-blue-300 active:bg-gray-100 active:text-gray-500 transition ease-in-out duration-150 dark:bg-gray-800 dark:border-gray-600 dark:active:bg-gray-700 dark:focus:border-blue-800 dark:text-gray-300 dark:hover:bg-gray-900 dark:hover:text-gray-300\" aria-label=\"")
-			/*line tailwind.katana.html:60:529*/ katana.Escape(w /*line tailwind.katana.html:60:531*/, trans(w, "pagination.previous"))
+			/*line tailwind.katana.html:60:529*/ katana.Escape(w /*line tailwind.katana.html:60:531*/, label(w, "pagination.previous"))
 			/*line tailwind.katana.html:60:566*/ w.Raw("\">\n                            <svg class=\"w-5 h-5\" fill=\"currentColor\" viewBox=\"0 0 20 20\">\n                                <path fill-rule=\"evenodd\" d=\"M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z\" clip-rule=\"evenodd\" />\n                            </svg>\n                        </a>\n                    ")
 		}
 		/*line tailwind.katana.html:66*/ w.Raw("\n                    \n                    ")
@@ -215,12 +215,12 @@ func Tailwind(w *katana.Writer, d Links) error {
 			/*line tailwind.katana.html:94*/ w.Raw("                        <a href=\"")
 			/*line tailwind.katana.html:94:33*/ katana.Escape(w /*line tailwind.katana.html:94:35*/, nextPageURL)
 			/*line tailwind.katana.html:94:50*/ w.Raw("\" rel=\"next\" class=\"inline-flex items-center px-2 py-2 -ml-px text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-r-md leading-5 hover:text-gray-400 focus:outline-none focus:ring ring-gray-300 focus:border-blue-300 active:bg-gray-100 active:text-gray-500 transition ease-in-out duration-150 dark:bg-gray-800 dark:border-gray-600 dark:active:bg-gray-700 dark:focus:border-blue-800 dark:text-gray-300 dark:hover:bg-gray-900 dark:hover:text-gray-300\" aria-label=\"")
-			/*line tailwind.katana.html:94:532*/ katana.Escape(w /*line tailwind.katana.html:94:534*/, trans(w, "pagination.next"))
+			/*line tailwind.katana.html:94:532*/ katana.Escape(w /*line tailwind.katana.html:94:534*/, label(w, "pagination.next"))
 			/*line tailwind.katana.html:94:565*/ w.Raw("\">\n                            <svg class=\"w-5 h-5\" fill=\"currentColor\" viewBox=\"0 0 20 20\">\n                                <path fill-rule=\"evenodd\" d=\"M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z\" clip-rule=\"evenodd\" />\n                            </svg>\n                        </a>\n                    ")
 			/*line tailwind.katana.html:99:21*/
 		} else {
 			/*line tailwind.katana.html:100*/ w.Raw("                        <span aria-disabled=\"true\" aria-label=\"")
-			/*line tailwind.katana.html:100:63*/ katana.Escape(w /*line tailwind.katana.html:100:65*/, trans(w, "pagination.next"))
+			/*line tailwind.katana.html:100:63*/ katana.Escape(w /*line tailwind.katana.html:100:65*/, label(w, "pagination.next"))
 			/*line tailwind.katana.html:100:96*/ w.Raw("\">\n                            <span class=\"inline-flex items-center px-2 py-2 -ml-px text-sm font-medium text-gray-500 bg-white border border-gray-300 cursor-not-allowed rounded-r-md leading-5 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-400\" aria-hidden=\"true\">\n                                <svg class=\"w-5 h-5\" fill=\"currentColor\" viewBox=\"0 0 20 20\">\n                                    <path fill-rule=\"evenodd\" d=\"M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z\" clip-rule=\"evenodd\" />\n                                </svg>\n                            </span>\n                        </span>\n                    ")
 		}
 		/*line tailwind.katana.html:108*/ w.Raw("                </span>\n            </div>\n        </div>\n    </nav>\n")

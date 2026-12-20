@@ -168,7 +168,7 @@ func TestCursorPaginatorParameters(t *testing.T) {
 		},
 	})
 	c := p.NextCursor()
-	if v, _ := c.Parameter("users.created_at"); v != "2024-01-02 03:04:05" {
+	if v, _ := c.Parameter("users.created_at"); v != "2024-01-02 03:04:05+00:00" {
 		t.Errorf("parameter = %#v", v)
 	}
 	eq(t, "params", len(c.Params()), 1)
