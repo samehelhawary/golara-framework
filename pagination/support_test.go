@@ -185,7 +185,7 @@ func TestViews(t *testing.T) {
 	html := string(p.Links())
 	for _, want := range []string{`href="/u?page=9" rel="prev"`, `aria-current="page"`, `>10</span>`, `href="/u?page=11" rel="next"`,
 		`&laquo; Previous`, `aria-label="Go to page 12"`, `...`, `<span class="font-medium">10</span>`,
-		`aria-label="« Previous"`, `aria-label="Next »"`} {
+		"aria-label=\"\u00ab Previous\"", "aria-label=\"Next \u00bb\""} {
 		if !strings.Contains(html, want) {
 			t.Errorf("tailwind lacks %q", want)
 		}
