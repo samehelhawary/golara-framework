@@ -379,3 +379,41 @@ func TestRouteKeys(t *testing.T) {
 		t.Error("unregistered model bound")
 	}
 }
+
+// Source: ImplicitRouteBinding throws ModelNotFoundException, so a JSON
+// request reads the model's message; an HTML request gets the 404 page.
+func TestMissingModelResponse(t *testing.T) {
+	setup(t)
+	r := router(t)
+	r.SetErrorHandler(func(c *http.Ctx, err error) { http.RenderError(c, nil, err, http.RenderOptions{}) })
+	mw := routing.MiddlewareBindings
+	r.Get("users/{user}", show).Middleware(mw)
+	r.Get("posts/{post}", show).Middleware(mw)
+	r.Get("trashed/{post}", show).Middleware(mw).WithTrashed()
+	r.Get("blog/{post:slug}", show).Middleware(mw)
+	r.Get("categories/{category}", show).Middleware(mw)
+
+	for _, tc := range []struct{ path, want string }{
+		{"/users/7", `{"message":"No query results for model [User] 7"}`},
+		{"/posts/3", `{"message":"No query results for model [Post] 3"}`},
+		{"/trashed/9", `{"message":"No query results for model [Post] 9"}`},
+		{"/blog/missing", `{"message":"No query results for model [Post] missing"}`},
+		{"/categories/cars", `{"message":"Case [cars] not found on Backed Enum [routebind.category]."}`},
+	} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", tc.path, nil)
+		req.Header.Set("Accept", "application/json")
+		r.ServeHTTP(w, req)
+		if got := strings.TrimSpace(w.Body.String()); w.Code != 404 || got != tc.want {
+			t.Errorf("%s JSON: %d %s, want 404 %s", tc.path, w.Code, got, tc.want)
+		}
+
+		w = httptest.NewRecorder()
+		req = httptest.NewRequest("GET", tc.path, nil)
+		req.Header.Set("Accept", "text/html")
+		r.ServeHTTP(w, req)
+		if body := w.Body.String(); w.Code != 404 || !strings.Contains(body, "Not Found") || strings.Contains(body, "No query results") {
+			t.Errorf("%s HTML: %d %q", tc.path, w.Code, body)
+		}
+	}
+}

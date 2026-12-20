@@ -25,6 +25,10 @@ func (e *EnumNotFoundError) Is(target error) bool { return target == routing.Err
 // StatusCode is 404.
 func (e *EnumNotFoundError) StatusCode() int { return 404 }
 
+// ShouldntReport keeps the error out of the logs (errors.ShouldntReport),
+// as the source framework answers it with a 404 it never reports.
+func (e *EnumNotFoundError) ShouldntReport() {}
+
 // Enum binds param to the case of an enum type whose text is the
 // parameter value (the source's backed enum route binding):
 //

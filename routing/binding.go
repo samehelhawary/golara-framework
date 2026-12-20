@@ -148,12 +148,24 @@ func bindRoute(c *http.Ctx, r *Router, rt *Route) (done bool, err error) {
 			if rt.missing != nil {
 				return true, rt.missing(c, err)
 			}
-			return true, errors.HTTP(stdhttp.StatusNotFound).Wrap(err)
+			return true, notFoundError(err)
 		}
 		c.Set(boundKey{name}, v)
 		parent = v
 	}
 	return false, nil
+}
+
+// notFoundError is the error a missing binding ends the request with. An
+// error that already answers 404 (a model's not-found error, as FindOrFail
+// returns) is kept, so the response carries its message, as the source
+// framework renders ModelNotFoundException; any other is wrapped in a 404
+// HTTP error.
+func notFoundError(err error) error {
+	if sc, ok := errors.AsType[errors.StatusCoder](err); ok && sc.StatusCode() == stdhttp.StatusNotFound {
+		return err
+	}
+	return errors.HTTP(stdhttp.StatusNotFound).Wrap(err)
 }
 
 func isNotFound(err error) bool {
