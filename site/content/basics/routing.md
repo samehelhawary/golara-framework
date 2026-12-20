@@ -147,7 +147,7 @@ Other group options: `routing.Domain("{account}.example.com")` (sub-domain routi
 
 ## Route model binding
 
-Bind a parameter to a Strata model once, and every route with the parameter receives the model. A missing model answers 404:
+Bind a parameter to a Strata model once, and every route with the parameter receives the model. A missing model answers 404 with the same error `FindOrFail` returns: a JSON request gets `{"message": "No query results for model [Post] 7"}`, and a browser gets the normal 404 page:
 
 ```go group=binding
 type Post struct {
