@@ -4,6 +4,44 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.10 (2026-12-21)
+
+### Fixed
+
+- Cursor pagination on a time column repeated items: a cursor wrote the
+  time without its fraction of a second and its zone, so on SQLite, which
+  stores times as text with a zone, every page began with the last item
+  of the page before; elsewhere, items whose times had fractions were
+  repeated or skipped, and a time behind a pointer made the pages never
+  end. A cursor now writes a time in `pagination.CursorTimeLayout`, and
+  the query binds it as a time again. Older cursors keep working.
+- Route model binding: a missing model now answers 404 with the model's
+  not-found error, as `FindOrFail` does, so JSON requests get
+  `{"message": "No query results for model [Post] 7"}` instead of
+  `{"message": "Not Found"}`, also for soft-deleted models and
+  `{post:slug}` bindings; an enum binding miss gets its
+  `Case [...] not found` message. The HTML 404 page is unchanged.
+- `chrono.Now(c)` in a controller, in the test application's `Context()`
+  and in requests made by the test client now uses the application clock
+  in `app.timezone` instead of the machine's local time zone, so day
+  boundaries no longer depend on the host's zone. A test's frozen or moved
+  time still applies. New `chrono.HasClock` reports whether a context
+  carries a clock.
+- Strata: `Relation.First` and `Relation.Get` on a belongsTo relation
+  whose foreign key is null return nothing without running a query, as
+  eager loading already did.
+- The SQL in a query error (and in `QueryExecuted.RawSQL`) shows a
+  `time.Time` binding as the database sees it (`2026-12-20 21:03:11`), not
+  with Go's monotonic clock reading, and a pointer binding as the value it
+  points to (a nil pointer as `null`), not as a memory address.
+- The Tailwind page links wrote the Previous and Next labels into
+  `aria-label` with their entity escaped again, so a screen reader read
+  "&laquo;" aloud.
+
+### Documentation
+
+- The migrations guide says that SQLite ignores `From(n)` and starts at 1.
+
 ## v1.7.9 (2026-12-21)
 
 ### Fixed
