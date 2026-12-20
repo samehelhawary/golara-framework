@@ -7,6 +7,7 @@ import (
 	stderrors "errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -343,6 +344,21 @@ func TestKeyGenerate(t *testing.T) {
 		wantContains(t, out, "Application key set successfully.")
 		data, _ := os.ReadFile(filepath.Join(base, ".env"))
 		if !strings.Contains(string(data), "APP_KEY=base64:") || !strings.Contains(string(data), "APP_DEBUG=true") {
+			t.Errorf(".env = %q", data)
+		}
+	})
+
+	// Git on Windows can check .env.example out with CRLF line endings.
+	t.Run("keeps CRLF line endings", func(t *testing.T) {
+		base := t.TempDir()
+		writeFile(t, filepath.Join(base, ".env"), "APP_NAME=Demo\r\nAPP_KEY=\r\nAPP_DEBUG=true\r\n")
+		a := mustCreate(t, Configure(UseBasePath(base)).WithEnvLookup(noEnv))
+		out, code := call(t, a, "key:generate")
+		if code != 0 {
+			t.Fatalf("code %d: %s", code, out)
+		}
+		data, _ := os.ReadFile(filepath.Join(base, ".env"))
+		if !regexp.MustCompile(`^APP_NAME=Demo\r\nAPP_KEY=base64:[A-Za-z0-9+/=]{44}\r\nAPP_DEBUG=true\r\n$`).Match(data) {
 			t.Errorf(".env = %q", data)
 		}
 	})

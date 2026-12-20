@@ -4,7 +4,7 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
-## Unreleased
+## v1.7.4 (2026-12-20)
 
 ### Added
 
@@ -27,6 +27,9 @@ change the API.
   `.env.example`. A clone of the repository, which has no `.env`, got
   the SQLite settings and showed an error page. Existing applications:
   copy the values from `.env` to `.env.example`, without your secrets.
+- `key:generate` works with a `.env` that has Windows line endings. It
+  said "No APP_KEY variable was found", for example after copying the
+  `.env.example` of a repository cloned on Windows.
 - New Katana applications ignore `bootstrap/ssr` in git, the bundle that
   server-side rendering writes.
 

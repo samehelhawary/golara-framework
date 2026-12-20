@@ -65,14 +65,14 @@ func (c *keyGenerateCommand) Handle(_ context.Context, io *console.IO) error {
 	if err != nil && !stderrors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	pattern := regexp.MustCompile(`(?m)^APP_KEY=` + regexp.QuoteMeta(current) + `$`)
+	pattern := regexp.MustCompile(`(?m)^APP_KEY=` + regexp.QuoteMeta(current) + `(\r?)$`)
 	if !pattern.Match(input) {
 		if _, fromProcess := os.LookupEnv("APP_KEY"); fromProcess && current != "" {
 			return console.Fail("Unable to set application key. APP_KEY is already present in the environment.")
 		}
 		return console.Fail("Unable to set application key. No APP_KEY variable was found in the .env file.")
 	}
-	replaced := pattern.ReplaceAllLiteral(input, []byte("APP_KEY="+key))
+	replaced := pattern.ReplaceAll(input, []byte("APP_KEY="+key+"$1")) // a key has no $
 	if err := os.WriteFile(path, replaced, 0o644); err != nil {
 		return err
 	}
