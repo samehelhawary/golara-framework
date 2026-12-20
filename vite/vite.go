@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/samehelhawary/golara-framework/support"
 	"github.com/samehelhawary/golara-framework/support/str"
@@ -72,6 +73,8 @@ type Config struct {
 	// NoHotFile skips looking for the hot file, so tags always come from
 	// the build manifest. Set it in production: the check is a file
 	// system stat on every render (about 1µs on Linux, 25µs on Windows).
+	// It also keeps a manifest in memory after the first read; without
+	// it, a manifest that a new build replaced is read again.
 	NoHotFile bool
 	// ManifestFilename is the build manifest's name; "" means
 	// "manifest.json".
@@ -107,8 +110,8 @@ type Config struct {
 type Vite struct {
 	cfg       Config
 	fake      bool
-	manifests sync.Map // path → *Manifest
-	fonts     sync.Map // path → fontsManifest (build mode only)
+	manifests sync.Map // path → cached[*Manifest]
+	fonts     sync.Map // path → cached[*fontsManifest] (build mode only)
 }
 
 // New returns a Vite for cfg, with its defaults filled in.
@@ -217,8 +220,48 @@ func (v *Vite) buildDir(dir []string) string {
 	return v.cfg.BuildDirectory
 }
 
+// cached is a parsed manifest and the state of its file when it was read.
+type cached[M any] struct {
+	manifest M
+	modTime  time.Time
+	size     int64
+}
+
+// load returns the manifest at path from cache, or parses it with parse
+// and caches it. Unless keep is set, it parses a file that has changed
+// since it was cached again: "npm run build" gives the assets new names
+// and deletes the old ones while the application runs.
+func load[M any](cache *sync.Map, path string, keep bool, parse func() (M, error)) (M, error) {
+	old, ok := cache.Load(path)
+	if ok && keep {
+		return old.(cached[M]).manifest, nil
+	}
+	// The state is taken before the file is read: a build that replaces
+	// it in between makes the next call read it again.
+	var now cached[M]
+	if info, err := os.Stat(path); err == nil {
+		now.modTime, now.size = info.ModTime(), info.Size()
+		if ok {
+			if c := old.(cached[M]); c.size == now.size && c.modTime.Equal(now.modTime) {
+				return c.manifest, nil
+			}
+		}
+	}
+	m, err := parse()
+	if err != nil {
+		// A build is replacing the file. Forget the old manifest: the
+		// new file can have the same size and, where file times are
+		// coarse, the same time.
+		cache.Delete(path)
+		return m, err
+	}
+	now.manifest = m
+	cache.Store(path, now)
+	return m, nil
+}
+
 // Flush forgets the cached manifests, so the next render reads them
-// again (after a rebuild, in tests).
+// again. Only a Vite with NoHotFile needs it after a build.
 func (v *Vite) Flush() {
 	v.manifests.Clear()
 	v.fonts.Clear()

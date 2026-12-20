@@ -142,17 +142,30 @@ func contains(list []string, s string) bool {
 }
 
 // fontsManifest reads the fonts manifest: nil when there is none. Build
-// manifests are cached; the dev one is read on every call.
+// manifests are cached like those of Manifest; the dev one is read on
+// every call.
 func (v *Vite) fontsManifest(hot bool) (*fontsManifest, error) {
-	var path string
 	if hot {
-		path = filepath.Join(filepath.Dir(v.cfg.HotFile), "fonts-manifest.dev.json")
-	} else {
-		path = v.publicPath(v.cfg.BuildDirectory + "/" + v.cfg.FontsManifestFilename)
-		if m, ok := v.fonts.Load(path); ok {
-			return m.(*fontsManifest), nil
-		}
+		return readFontsManifest(filepath.Join(filepath.Dir(v.cfg.HotFile), "fonts-manifest.dev.json"))
 	}
+	path := v.publicPath(v.cfg.BuildDirectory + "/" + v.cfg.FontsManifestFilename)
+	m, err := load(&v.fonts, path, v.cfg.NoHotFile, func() (*fontsManifest, error) {
+		m, err := readFontsManifest(path)
+		if m == nil && err == nil {
+			err = errNoFonts
+		}
+		return m, err
+	})
+	if err == errNoFonts { //nolint:errorlint // the sentinel above, never wrapped
+		return nil, nil // not cached: a later build can add it
+	}
+	return m, err
+}
+
+// errNoFonts keeps a missing fonts manifest out of the cache.
+var errNoFonts = errorf("no fonts manifest")
+
+func readFontsManifest(path string) (*fontsManifest, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil //nolint:nilerr // no manifest renders nothing, as in the source framework
@@ -160,10 +173,6 @@ func (v *Vite) fontsManifest(hot bool) (*fontsManifest, error) {
 	m, err := parseFontsManifest(data)
 	if err != nil {
 		return nil, errorf("The font manifest at [%s] is not valid JSON.", path)
-	}
-	if !hot {
-		actual, _ := v.fonts.LoadOrStore(path, m)
-		m = actual.(*fontsManifest)
 	}
 	return m, nil
 }

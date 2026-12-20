@@ -142,24 +142,23 @@ func (v *Vite) manifestPath(buildDir string) string {
 }
 
 // Manifest returns the parsed build manifest of buildDirectory (the
-// configured one when omitted), cached after the first read. The
-// manifest is shared by every caller and every render: read it, do not
-// change its chunks.
+// configured one when omitted). It is cached, and read again when a new
+// build replaced it, unless Config.NoHotFile is set. The manifest is
+// shared by every caller and every render: read it, do not change its
+// chunks.
 func (v *Vite) Manifest(buildDirectory ...string) (*Manifest, error) {
 	path := v.manifestPath(v.buildDir(buildDirectory))
-	if m, ok := v.manifests.Load(path); ok {
-		return m.(*Manifest), nil
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, &Error{Message: "Vite manifest not found at: " + path, notFound: true}
-	}
-	m, err := ParseManifest(data)
-	if err != nil {
-		return nil, errorf("The Vite manifest at [%s] is not valid JSON: %v", path, err)
-	}
-	actual, _ := v.manifests.LoadOrStore(path, m)
-	return actual.(*Manifest), nil
+	return load(&v.manifests, path, v.cfg.NoHotFile, func() (*Manifest, error) {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, &Error{Message: "Vite manifest not found at: " + path, notFound: true}
+		}
+		m, err := ParseManifest(data)
+		if err != nil {
+			return nil, errorf("The Vite manifest at [%s] is not valid JSON: %v", path, err)
+		}
+		return m, nil
+	})
 }
 
 func chunk(m *Manifest, file string) (Chunk, error) {

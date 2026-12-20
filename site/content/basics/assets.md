@@ -53,7 +53,7 @@ Every field has a default, so set only what differs:
 | `BuildDirectory` | `build` | The build directory under `PublicPath` |
 | `ManifestFilename` | `manifest.json` | The build manifest, in the build directory |
 | `HotFile` | `PublicPath/hot` | The file the dev server writes its URL to |
-| `NoHotFile` | `false` | Never look for the hot file |
+| `NoHotFile` | `false` | Never look for the hot file, and [keep the manifest](#the-manifest) after the first read |
 | `AssetURL` | | The base URL of built assets, such as a CDN; empty serves them from the site root |
 | `AssetPath` | | A function from a path under the public directory to its URL, used instead of `AssetURL` |
 | `EntryPoints` | | The entries printed by a bare `@vite` |
@@ -72,7 +72,9 @@ That check is a file system call per render. In production set `NoHotFile`, as i
 
 ## The manifest
 
-`npm run build` writes the built files and `manifest.json` into the build directory. The manifest maps each entry point to its versioned file, its CSS and the chunks it imports. It is parsed on first use and cached; `v.Flush()` forgets it after a rebuild.
+`npm run build` writes the built files and `manifest.json` into the build directory. The manifest maps each entry point to its versioned file, its CSS and the chunks it imports. It is parsed on first use and cached.
+
+A new build gives the files new names and deletes the old ones. In development the next page uses the new files: the manifest is read again when it has changed. With `NoHotFile`, as in production, it stays in memory, so restart the application after a build, as a deployment does, or call `v.Flush()`.
 
 An entry that is not in the manifest fails the render, and a missing manifest gives an error that matches `vite.ErrManifestNotFound`:
 

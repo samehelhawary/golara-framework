@@ -4,6 +4,15 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Fixed
+
+- Pages lost their styles after `npm run build` until the application was
+  restarted: they linked to the previous build's files, which the build
+  deletes. In development the build manifest and the fonts manifest are
+  now read again when they change. Production still reads them once.
+
 ## v1.7.4 (2026-12-20)
 
 ### Added
