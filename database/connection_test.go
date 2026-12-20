@@ -459,6 +459,32 @@ func TestQueryErrorRedactsBindings(t *testing.T) {
 	}
 }
 
+type bindingStage string
+
+// A query error's message shows a time binding as the database sees it,
+// without Go's monotonic clock reading, and a pointer binding as the value
+// it points to, a nil pointer as null.
+func TestQueryErrorFormatsTimeAndPointerBindings(t *testing.T) {
+	c := memoryConn(t)
+	at := time.Date(2026, 12, 20, 21, 3, 11, 123000000, time.UTC)
+	now := time.Now() // carries a monotonic clock reading
+	name, votes, stage := "ann", 3, bindingStage("new")
+	var missing *string
+	_, err := c.Select(context.Background(), "select * from missing where a = ? and b = ? and c = ? and d = ? and e = ? and f = ? and g = ?",
+		at, &name, &votes, &stage, missing, &at, now)
+	var qe *QueryError
+	if !errors.As(err, &qe) {
+		t.Fatalf("err = %#v", err)
+	}
+	want := "SQL: select * from missing where a = 2026-12-20 21:03:11 and b = ann and c = 3 and d = new and e = null and f = 2026-12-20 21:03:11 and g = " + now.Format("2006-01-02 15:04:05") + ")"
+	if !strings.HasSuffix(err.Error(), want) {
+		t.Fatalf("message = %s\nwant suffix %s", err, want)
+	}
+	if strings.Contains(err.Error(), "m=+") || strings.Contains(err.Error(), "0x") {
+		t.Fatalf("message = %s", err)
+	}
+}
+
 // A misspelled double-quoted column is an error, not a string literal
 // compared as text, unless the connection asks for SQLite's old reading.
 func TestSQLiteDoubleQuotedNames(t *testing.T) {

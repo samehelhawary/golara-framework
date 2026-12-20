@@ -100,3 +100,17 @@ var basicTypes = map[reflect.Kind]reflect.Type{
 // TypeKey returns a comparable key for the dynamic type of v, such as the
 // type of an observer, for registries built at boot.
 func TypeKey(v any) any { return reflect.TypeOf(v) }
+
+// Deref returns the value a pointer points to, or nil for a nil pointer,
+// and reports whether v is a pointer. It backs the display of pointer
+// bindings in query messages.
+func Deref(v any) (any, bool) {
+	rv := reflect.ValueOf(v)
+	if rv.Kind() != reflect.Pointer {
+		return nil, false
+	}
+	if rv.IsNil() {
+		return nil, true
+	}
+	return rv.Elem().Interface(), true
+}
