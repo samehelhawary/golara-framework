@@ -248,3 +248,12 @@ func TestParse(t *testing.T) {
 		}
 	}
 }
+
+func TestHasClock(t *testing.T) {
+	if HasClock(context.Background()) || HasClock(nil) { //nolint:staticcheck // a nil context is handled
+		t.Error("HasClock without a clock = true")
+	}
+	if !HasClock(WithClock(context.Background(), System())) {
+		t.Error("HasClock after WithClock = false")
+	}
+}

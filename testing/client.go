@@ -457,7 +457,8 @@ func (a *App) do(method, target string, body []byte, headers map[string]string, 
 }
 
 func (a *App) requestContext() context.Context {
-	ctx := chrono.WithClock(context.Background(), a.clock)
+	// The application clock reads the fake clock in config app.timezone.
+	ctx := chrono.WithClock(context.Background(), a.App.Clock())
 	for _, fn := range a.client.ctxFns {
 		ctx = fn(ctx)
 	}

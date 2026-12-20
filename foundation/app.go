@@ -317,6 +317,10 @@ func WithApp(ctx context.Context, app *App) context.Context {
 		// database of the application in their context.
 		ctx = database.WithManager(ctx, app.db)
 	}
+	if app != nil && app.clock != nil && !chrono.HasClock(ctx) {
+		// chrono.Now(ctx) reads the application clock, in app.timezone.
+		ctx = chrono.WithClock(ctx, app.clock)
+	}
 	return context.WithValue(ctx, appKey{}, app)
 }
 
