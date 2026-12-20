@@ -115,7 +115,9 @@ func (m *Manager) lastRestart(ctx context.Context) string {
 	}
 	v, ok, err := c.Get(ctx, RestartKey)
 	if err != nil {
-		m.report(ctx, err)
+		if ctx.Err() == nil { // not the worker being stopped
+			m.report(ctx, err)
+		}
 		return ""
 	}
 	if !ok {

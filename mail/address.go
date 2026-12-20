@@ -100,7 +100,7 @@ func Addresses(recipients ...any) ([]Address, error) {
 			}
 			out = append(out, more...)
 		default:
-			return nil, fmt.Errorf("%w: %T", ErrInvalidRecipient, r)
+			return nil, fmt.Errorf("%w: %T (use an address, or give the type a MailAddress() mail.Address method)", ErrInvalidRecipient, r)
 		}
 	}
 	return out, nil

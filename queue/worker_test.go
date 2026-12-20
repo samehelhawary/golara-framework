@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/samehelhawary/golara-framework/cache"
 	"github.com/samehelhawary/golara-framework/events"
 )
 
@@ -330,6 +331,65 @@ func TestWorkerPopErrors(t *testing.T) {
 	if err := NewWorker(m, WorkerOptions{Connection: "missing"}).RunNextJob(context.Background()); err == nil {
 		t.Error("missing connection")
 	}
+}
+
+// stoppingStore is a cache whose reads are interrupted by the worker being
+// stopped, once armed.
+type stoppingStore struct {
+	*cache.Memory
+	stop func()
+	key  string
+}
+
+func (s *stoppingStore) Get(ctx context.Context, key string) ([]byte, bool, error) {
+	if strings.HasPrefix(key, s.key) {
+		s.stop()
+		return nil, false, ctx.Err()
+	}
+	return s.Memory.Get(ctx, key)
+}
+
+type stoppingDriver struct {
+	*MemoryDriver
+	stop func()
+}
+
+func (d stoppingDriver) Pop(ctx context.Context, _ string) (RawJob, error) {
+	d.stop()
+	return nil, ctx.Err()
+}
+
+// Stopping a worker interrupts what it is reading at that moment. That is
+// not an error to report, nor a restart signal.
+func TestWorkerStopIsNotAnError(t *testing.T) {
+	run := func(t *testing.T, key string, pop bool) {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		store := &stoppingStore{Memory: cache.NewMemory(), stop: cancel, key: "no such key"}
+		var reported []error
+		m := NewManager(Config{Connections: map[string]map[string]any{"c": {"driver": "c"}}}, WithEvents(events.New()),
+			WithCache(func() (cache.LockStore, error) { return store, nil }),
+			WithReporter(func(_ context.Context, err error) { reported = append(reported, err) }))
+		m.Extend("c", func(DriverConfig) (Driver, error) {
+			if pop {
+				return stoppingDriver{NewMemoryDriver(nil), cancel}, nil
+			}
+			return NewMemoryDriver(nil), nil
+		})
+		if err := m.Restart(ctx); err != nil { // an earlier restart signal
+			t.Fatal(err)
+		}
+		w := NewWorker(m, WorkerOptions{Connection: "c"})
+		w.Sleep = func(context.Context, time.Duration) {}
+		w.IsDownForMaintenance = func() bool { store.key = key; return false } // the worker has started
+		reason, err := w.Run(ctx)
+		if err != nil || reason != StopInterrupted || len(reported) != 0 {
+			t.Errorf("reason %q, err %v, reported %v", reason, err, reported)
+		}
+	}
+	t.Run("restart signal", func(t *testing.T) { run(t, RestartKey, false) })
+	t.Run("paused queues", func(t *testing.T) { run(t, PausedAllKey, false) })
+	t.Run("pop", func(t *testing.T) { run(t, "no such key", true) })
 }
 
 // Source: QueueWorkerTest::testWorkerPicksJobUsingCustomCallbacks

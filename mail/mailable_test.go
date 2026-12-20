@@ -116,6 +116,9 @@ func TestMailInvalidRecipient(t *testing.T) {
 	if !errors.Is(m.Err(), ErrInvalidRecipient) {
 		t.Fatalf("Err = %v", m.Err())
 	}
+	if !strings.Contains(m.Err().Error(), "MailAddress()") {
+		t.Errorf("the error does not say what to do: %v", m.Err())
+	}
 	if err := m.build(context.Background(), NewMessage(), nil); !errors.Is(err, ErrInvalidRecipient) {
 		t.Errorf("build = %v", err)
 	}

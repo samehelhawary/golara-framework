@@ -55,7 +55,7 @@ type User struct {
 
 - `AuthIdentifier`, `AuthPassword`, `RememberToken` and their companions implement `auth.Authenticatable`. The session guard stores `AuthIdentifier()` in the session and compares a login attempt with `AuthPassword()`.
 - `HasVerifiedEmail`, `MarkEmailAsVerified` and `EmailForVerification` implement `auth.MustVerifyEmail`. A model with these three methods is sent a verification mail when it registers and is stopped by the `verified` middleware until it follows the link.
-- `EmailForPasswordReset` lets the password broker mail a reset link, and `RouteNotificationFor` sends mail notifications to the user's address.
+- `EmailForPasswordReset` lets the password broker mail a reset link, `RouteNotificationFor` sends mail notifications to the user's address, and `MailAddress` lets you write `mail.To(user)`.
 
 The file ends with two compile-time assertions (`var _ auth.Authenticatable = (*User)(nil)` and the same for `auth.MustVerifyEmail`), so removing a method by accident fails the build instead of silently turning a feature off.
 

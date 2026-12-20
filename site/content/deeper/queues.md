@@ -147,7 +147,13 @@ The optional argument is the connection; without it the worker uses the default 
 
 The flags that take seconds accept fractions (`--sleep=0.5`). A worker that exits because of `--max-jobs`, `--max-time` or `--memory` finishes the job in hand first; the process supervisor then starts a new one.
 
-`queue:listen` is an alias of `queue:work`. Laravel's listener starts a new process per job to pick up code changes; a compiled worker cannot, so in development restart the worker after you change a job.
+`queue:listen` is an alias of `queue:work`. Laravel's listener starts a new process per job to pick up code changes; a compiled worker cannot. In development, let `golara serve` rebuild and restart the worker when you change a file:
+
+```sh
+golara serve ./cmd/app --watch -- queue:work
+```
+
+It gives the jobs that are running five seconds to finish before it starts the new worker. [`golara dock`](../getting-started/dock.md#a-queue-worker-and-the-scheduler) shows the same in a container.
 
 Each job runs in a [container](container.md) scope of its own, and work a job defers with `concurrency.Defer` runs once that attempt is over. While the application is in maintenance mode the worker sleeps instead of popping, unless `--force` is given.
 

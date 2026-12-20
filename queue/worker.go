@@ -255,6 +255,9 @@ func (w *Worker) loop(ctx, jobCtx context.Context, conn *Connection) {
 		}
 		job, err := w.next(ctx, conn)
 		if err != nil {
+			if ctx.Err() != nil {
+				return // stopped during the pop
+			}
 			w.m.report(ctx, err)
 			if !w.opts.KeepRunningOnLostConnection && database.IsLostConnection(err) {
 				w.stopWith(StopLostConnection)
@@ -589,7 +592,9 @@ func (w *Worker) queueShouldRestart(ctx context.Context) bool {
 	if !Restartable() {
 		return false
 	}
-	return w.m.lastRestart(ctx) != w.lastRestartStamp
+	last := w.m.lastRestart(ctx)
+	// A worker being stopped could not read the signal.
+	return ctx.Err() == nil && last != w.lastRestartStamp
 }
 
 // pausedQueues returns the worker's paused queues and dispatches
@@ -604,7 +609,9 @@ func (w *Worker) pausedQueues(ctx context.Context, connection string) map[string
 	}
 	paused, err := w.m.PausedQueues(ctx, connection, w.opts.Queues)
 	if err != nil {
-		w.m.report(ctx, err)
+		if ctx.Err() == nil { // not the worker being stopped
+			w.m.report(ctx, err)
+		}
 		return nil
 	}
 	now := make(map[string]bool, len(paused))

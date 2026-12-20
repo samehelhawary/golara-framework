@@ -8,6 +8,7 @@ import (
 
 	"github.com/samehelhawary/golara-framework/auth"
 	"github.com/samehelhawary/golara-framework/database/strata"
+	"github.com/samehelhawary/golara-framework/mail"
 	"github.com/samehelhawary/golara-framework/notify"
 	"github.com/samehelhawary/golara-framework/support/chrono"
 )
@@ -70,6 +71,9 @@ func (u *User) EmailForVerification() string { return u.Email }
 // EmailForPasswordReset is the address password reset links go to.
 func (u *User) EmailForPasswordReset() string { return u.Email }
 
+// MailAddress is where mail.To(user) sends mail.
+func (u *User) MailAddress() mail.Address { return mail.Addr(u.Email, u.Name) }
+
 // RouteNotificationFor routes notifications: mail goes to the user's
 // email address.
 func (u *User) RouteNotificationFor(_ context.Context, channel string, _ notify.Notification) any {
@@ -82,4 +86,5 @@ func (u *User) RouteNotificationFor(_ context.Context, channel string, _ notify.
 var (
 	_ auth.Authenticatable = (*User)(nil)
 	_ auth.MustVerifyEmail = (*User)(nil)
+	_ mail.Recipient       = (*User)(nil)
 )

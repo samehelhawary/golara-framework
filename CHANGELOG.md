@@ -4,6 +4,27 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Added
+
+- The `User` model of new applications has a `MailAddress` method, so
+  `mail.To(user)` works. The "invalid recipient" error names the method
+  to add. Existing applications: add
+  `func (u *User) MailAddress() mail.Address { return mail.Addr(u.Email, u.Name) }`.
+
+### Fixed
+
+- `golara serve` passes `SIGTERM` on to the application and waits for
+  it, up to five seconds. `golara dock stop` and `restart` killed a
+  queue worker in the middle of a job, which then failed with "attempted
+  too many times". Existing applications: the fix is in the golara tool
+  inside the dock image. Require the new version in `go.mod`, set
+  `GOLARA_VERSION` in `compose.yaml` to it, and run
+  `golara dock up -d --build`.
+- A queue worker that is stopped no longer reports the cache or queue
+  read it was in the middle of as a "context canceled" error.
+
 ## v1.7.2 (2026-12-20)
 
 ### Changed

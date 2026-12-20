@@ -8,6 +8,8 @@ golara serve --watch
 
 `golara serve` compiles the Katana templates in `resources/views`, builds the application's main package and runs it. With `--watch` it polls the project for changed Go files, templates and `go.mod`; on a change it regenerates the views, rebuilds and restarts the application. A build that fails leaves the running application in place and prints the compiler errors. A change to `.env` (or `.env.staging` and the like, but not `.env.example`) in the watched directory restarts the application without a build, because it reads its settings when it starts.
 
+The arguments after `--` name the console command to run, `serve` without any, so `golara serve ./cmd/app --watch -- queue:work` keeps a queue worker up to date in the same way. On Ctrl+C or `SIGTERM`, and before each restart, the application gets up to five seconds to finish its requests and jobs (on Windows it is ended at once).
+
 To serve the application in Docker, next to its database and other services, see the [Docker development environment](dock.md).
 
 <!-- starter-layout -->

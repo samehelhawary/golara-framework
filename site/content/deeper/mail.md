@@ -47,7 +47,7 @@ func ship(c *http.Ctx) error {
 
 `Send` returns a `*mail.SentMessage` (the message as sent, its Message-ID and envelope). `Cc` and `Bcc` add copy recipients, and `Locale("fr")` renders the mail in another locale.
 
-A recipient is an address string (`"dana@example.com"` or `"Dana <dana@example.com>"`), a `mail.Address`, a slice of either, or any value with a `MailAddress() mail.Address` method. Give your user model that method and pass the user itself:
+A recipient is an address string (`"dana@example.com"` or `"Dana <dana@example.com>"`), a `mail.Address`, a slice of either, or any value with a `MailAddress() mail.Address` method. The `User` model of a new application has that method; give it to any other model you send mail to, and pass the model itself:
 
 ```go group=mail
 type User struct {

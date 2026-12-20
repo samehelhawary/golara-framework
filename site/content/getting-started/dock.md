@@ -105,6 +105,27 @@ golara dock up -d
 
 `dock:add` adds the service, its volume and a `depends_on` entry for `app` to `compose.yaml`, and sets its `.env` values. It edits the layout `dock:install` writes; if you changed `compose.yaml` so much that it cannot find the `services:` and `volumes:` sections, it says so and you add the service by hand.
 
+## A queue worker and the scheduler
+
+`compose.yaml` is yours, so add the processes your application needs. A service that extends `app` uses its image, volumes and settings; only the command differs, and the ports, which `app` already has:
+
+```yaml
+services:
+  worker:
+    extends: app
+    command: ["golara", "serve", "./cmd/app", "--watch", "--", "queue:work"]
+    ports: !reset []
+
+  scheduler:
+    extends: app
+    command: ["golara", "serve", "./cmd/app", "--watch", "--", "schedule:work"]
+    ports: !reset []
+```
+
+Put them beside `app`, under the `services:` that is there, then run `golara dock up -d`. `golara dock logs -f worker` follows the jobs. Both restart when you change the code, like the application, and `dock:add` leaves them in place.
+
+`golara dock stop` and `restart` let a running job finish, for up to five seconds. A job that takes longer is cut off and attempted again after the queue's `retry_after`, if it has [tries](../deeper/queues.md#retries-backoff-and-timeouts) left.
+
 ## Changing the database
 
 An application has one database service, so `dock:add mysql` refuses when there is a `pgsql`. Write the environment again with the services you want:
@@ -131,6 +152,8 @@ FORWARD_REDIS_PORT=56379
 ```
 
 Then run `golara dock up -d` again. The application and the services still talk to each other on the standard ports inside Docker, so `DB_PORT` stays 5432.
+
+When you change `APP_PORT`, change `APP_URL` too, to `http://localhost:8081` here. Links made during a request use the address of that request, but a queue worker or the scheduler has no request: the links in the mail they send start with `APP_URL`.
 
 ## Files on Linux
 
