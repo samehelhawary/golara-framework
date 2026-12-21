@@ -4,6 +4,17 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.21 (2026-12-21)
+
+### Fixed
+
+- queue: on SQLite, the database queue's first pop no longer waits 5
+  seconds. It read the database version to choose its lock, through a
+  pooled connection; in tests on an in-memory database the only
+  connection is in the test's transaction, so the read waited for its
+  timeout. SQLite and SQL Server take the same lock in every version,
+  and their version is no longer read.
+
 ## v1.7.20 (2026-12-21)
 
 ### Fixed

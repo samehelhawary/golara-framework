@@ -144,7 +144,15 @@ func (d *DatabaseDriver) insert(ctx context.Context, queue string, payload []byt
 // skips locked rows where the database has one, a plain lock otherwise.
 func (d *DatabaseDriver) lockForPopping(c *database.Connection) any {
 	d.lockOnce.Do(func() {
-		d.lock = popLock(c.DriverName(), c.ServerVersion())
+		driver, version := c.DriverName(), ""
+		// Only MySQL, MariaDB, Vitess and PostgreSQL pick their lock by
+		// version. Reading it takes a pooled connection, which on an
+		// in-memory SQLite database (one connection) may be held by a
+		// transaction: the read would wait for it, in vain.
+		if driver != "sqlite" && driver != "sqlsrv" {
+			version = c.ServerVersion()
+		}
+		d.lock = popLock(driver, version)
 	})
 	return d.lock
 }
