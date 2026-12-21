@@ -2,7 +2,7 @@ module github.com/samehelhawary/golara-framework/contrib/apitokens
 
 go 1.27
 
-require github.com/samehelhawary/golara-framework v1.7.26
+require github.com/samehelhawary/golara-framework v1.7.27
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
