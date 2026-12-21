@@ -4,6 +4,17 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.28 (2026-12-21)
+
+### Fixed
+
+- database: `Connection.Ping` inside a transaction of its context, or on a
+  pinned connection, now pings through it. It took a connection from the
+  pool, which has none free while an in-memory SQLite database's only
+  connection holds a test transaction: a health check (the health-check
+  recipe) in a test with `RefreshDatabase` waited until its timeout and
+  answered 503.
+
 ## v1.7.27 (2026-12-21)
 
 ### Fixed

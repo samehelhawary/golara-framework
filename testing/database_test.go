@@ -96,6 +96,19 @@ func dbRoutes(r *routing.Router) {
 		}
 		return c.NoContent(201)
 	})
+	// A health check pings the database (the health-check recipe).
+	r.Get("/ping", func(c *http.Ctx) error {
+		conn, err := foundation.FromContext(c).DB().Connection()
+		if err != nil {
+			return err
+		}
+		ctx, cancel := context.WithTimeout(c, time.Second)
+		defer cancel()
+		if err := conn.Ping(ctx); err != nil {
+			return err
+		}
+		return c.NoContent(204)
+	})
 }
 
 // dbApp boots an app whose default connection is the SQLite database at
@@ -126,6 +139,15 @@ func TestRefreshDatabaseRollsBackEachTest(t *stdtesting.T) {
 	// After both tests the committed database is empty.
 	app := dbApp(t, path)
 	app.AssertDatabaseEmpty("db_posts")
+}
+
+// A request that pings the database inside the test transaction gets an
+// answer: on an in-memory database the transaction holds the only
+// connection of the pool, and the ping used to wait for it.
+func TestPingInsideRefreshDatabase(t *stdtesting.T) {
+	app := dbApp(t, ":memory:", RefreshDatabase())
+	app.Get("/ping").AssertNoContent()
+	app.Post("/posts", map[string]any{"title": "After the ping"}).AssertCreated()
 }
 
 func TestRefreshDatabaseInMemoryAndSeed(t *stdtesting.T) {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func count(ctx context.Context, t *testing.T, c *Connection) int64 {
@@ -347,5 +348,26 @@ func TestTestTransaction(t *testing.T) {
 	}
 	if count(context.Background(), t, c) != 0 {
 		t.Errorf("rolling back the test transaction kept the row")
+	}
+}
+
+// Ping inside a transaction goes through it. An in-memory SQLite database
+// has a pool of one connection, which the open transaction holds: a ping
+// from the pool waited for it until the context's deadline, so a health
+// check in a test with RefreshDatabase always failed.
+func TestPingInsideATransaction(t *testing.T) {
+	c := memoryConn(t)
+	ctx, err := c.BeginTestTransaction(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.Rollback(ctx, 0) }()
+	ping, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	if err := c.Ping(ping); err != nil {
+		t.Fatalf("ping in the transaction: %v", err)
+	}
+	if err := c.Insert(ctx, "insert into users (name) values ('a')"); err != nil {
+		t.Fatalf("the transaction after the ping: %v", err)
 	}
 }

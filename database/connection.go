@@ -172,8 +172,18 @@ func (c *Connection) Reconnect(ctx context.Context) error {
 	return c.Ping(ctx)
 }
 
-// Ping verifies a connection to the write pool can be made.
+// Ping verifies a connection to the write pool can be made. Inside a
+// transaction of ctx, or on a pinned connection, it pings through that
+// instead: the pool may have no free connection while they are open, as
+// an in-memory SQLite database in a test transaction (RefreshDatabase).
 func (c *Connection) Ping(ctx context.Context) error {
+	if tx := c.currentTx(ctx); tx != nil {
+		var one int
+		return tx.QueryRowContext(ctx, "SELECT 1").Scan(&one)
+	}
+	if p := c.pinned(ctx); p != nil {
+		return p.PingContext(ctx)
+	}
 	w, err := c.Writer()
 	if err != nil {
 		return err
