@@ -18,6 +18,11 @@ import (
 // default: the port bridge:start-ssr and createServer use.
 const DefaultSSRURL = "http://127.0.0.1:13714"
 
+// DefaultSSRTimeout is how long a page waits for its render when SSR.Timeout
+// is zero. While the server is down or restarting, each first visit waits
+// this long before the client renders the page: BRIDGE_SSR_TIMEOUT sets it.
+const DefaultSSRTimeout = 3 * time.Second
+
 // SSR configures server-side rendering: the first visit of a page gets
 // its HTML from a Node server that renders the frontend components
 // (createServer of @golara/bridge/server), so the page shows before its
@@ -30,7 +35,7 @@ type SSR struct {
 	// URL is the server's address, such as DefaultSSRURL; "" turns
 	// server-side rendering off.
 	URL string
-	// Timeout bounds a render; 3 seconds when zero.
+	// Timeout bounds a render; DefaultSSRTimeout when zero.
 	Timeout time.Duration
 	// Client sends the render requests; a client without its own
 	// timeout when nil.
@@ -57,7 +62,7 @@ const maxSSRResponse = 16 << 20
 func (s SSR) render(ctx context.Context, page []byte) (ssrResult, error) {
 	timeout := s.Timeout
 	if timeout <= 0 {
-		timeout = 3 * time.Second
+		timeout = DefaultSSRTimeout
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

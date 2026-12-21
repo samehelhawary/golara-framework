@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/samehelhawary/golara-framework/bridge"
 )
@@ -28,9 +29,20 @@ func TestBridgeSSRConfiguration(t *testing.T) {
 	mustCreate(t, Configure(UseBasePath(t.TempDir())).
 		WithEnvLookup(bridgeEnv(map[string]string{"BRIDGE_SSR_ENABLED": "true", "BRIDGE_SSR_URL": "http://ssr:13714"})))
 	ssr := bridge.Default().Config().SSR
-	if ssr.URL != "http://ssr:13714" || ssr.Report == nil {
+	if ssr.URL != "http://ssr:13714" || ssr.Report == nil || ssr.Timeout != bridge.DefaultSSRTimeout {
 		t.Errorf("BRIDGE_SSR_ENABLED=true: %+v", ssr)
 	}
+
+	// BRIDGE_SSR_TIMEOUT bounds the wait for a render.
+	for value, want := range map[string]time.Duration{"500ms": 500 * time.Millisecond, "2": 2 * time.Second} {
+		bridge.SetDefault(old)
+		mustCreate(t, Configure(UseBasePath(t.TempDir())).
+			WithEnvLookup(bridgeEnv(map[string]string{"BRIDGE_SSR_ENABLED": "true", "BRIDGE_SSR_TIMEOUT": value})))
+		if got := bridge.Default().Config().SSR.Timeout; got != want {
+			t.Errorf("BRIDGE_SSR_TIMEOUT=%s: timeout %v, want %v", value, got, want)
+		}
+	}
+	bridge.SetDefault(old)
 
 	// A Bridge the application configured itself keeps its own server.
 	bridge.SetDefault(bridge.New(bridge.Config{RootView: "spa", SSR: bridge.SSR{URL: "http://mine:1"}}))

@@ -4,6 +4,17 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.29 (2026-12-21)
+
+### Added
+
+- foundation: `BRIDGE_SSR_TIMEOUT` (the `bridge.ssr.timeout` setting) bounds
+  how long a first visit waits for its server-side render, as `500ms` or a
+  number of seconds; 3 seconds by default, as before
+  (`bridge.DefaultSSRTimeout`). While the SSR server is down or
+  restarting, such as during a deploy, each first visit waited the full 3
+  seconds before the client rendered the page.
+
 ## v1.7.28 (2026-12-21)
 
 ### Fixed
