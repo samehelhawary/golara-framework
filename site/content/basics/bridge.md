@@ -60,7 +60,7 @@ A page's own props win over shared ones, and `bridge.Share` wins over `Config.Sh
 
 Every page has an `errors` prop: the validation errors of the request that redirected to it, with the first message of each field. A form posts with the client, and a failed validation redirects back as it does for any form. The page that follows shows the messages from `errors`, and the client keeps the form's state.
 
-When a page has several forms, the client names an error bag (the `X-Bridge-Error-Bag` header), and `errors` holds that bag's messages under its name. The controller flashes them with `WithErrors(errs, "createPost")`.
+When a page has several forms, give each form an error bag (`errorBag` in the client, which sends the `X-Bridge-Error-Bag` header), and `errors` holds that form's messages under its name, so the other forms don't show them. The server needs nothing more: the errors of a form request, flashed into the default bag, come under the name the form gave. A controller can also flash them under the name itself, with `WithErrors(errs, "createPost")`.
 
 ### Lazy, optional and always props
 
