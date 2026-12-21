@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/coder/websocket v1.8.16
 	github.com/redis/go-redis/v9 v9.24.1
-	github.com/samehelhawary/golara-framework v1.7.16
+	github.com/samehelhawary/golara-framework v1.7.17
 )
 
 require (
