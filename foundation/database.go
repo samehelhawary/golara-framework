@@ -109,7 +109,7 @@ func (a *App) registerDatabase() error {
 	// database, and SESSION_DRIVER=database stores sessions in it.
 	validation.SetPresenceVerifier(dbrule.NewVerifier(a.db))
 	if a.sessions != nil {
-		dbsession.Register(a.sessions, a.db)
+		dbsession.Register(a.sessions, a.db, dbsession.WithUserResolver(a.sessionUserID))
 	}
 	// Encrypted model casts use the application encrypter (the source
 	// framework's Model::encryptUsing); without APP_KEY it is nil and they

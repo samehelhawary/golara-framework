@@ -4,6 +4,14 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.11 (2026-12-21)
+
+### Fixed
+
+- The `database` session driver left `user_id` empty: the `sessions`
+  table now gets the id of the user signed in on the default guard, and
+  loses it again when they sign out, as in the source framework.
+
 ## v1.7.10 (2026-12-21)
 
 ### Fixed

@@ -50,6 +50,26 @@ func AuthModel[T any](a *App, name string) {
 	a.Auth().Model(name, func(h auth.Hasher) auth.UserProvider { return authprovider.New[T](h) })
 }
 
+// sessionUserID is the user_id the database session driver stores: the
+// id of the user signed in on the request's default guard, nil for a
+// guest, as the source framework's DatabaseSessionHandler stores
+// Auth::id().
+func (a *App) sessionUserID(ctx context.Context) any {
+	m := a.Auth()
+	if m == nil {
+		return nil
+	}
+	c, ok := m.RequestFrom(ctx)
+	if !ok {
+		return nil
+	}
+	g, err := m.Guard(c)
+	if err != nil {
+		return nil
+	}
+	return g.ID()
+}
+
 var errNoHasher = errors.New("foundation: no password hasher is registered")
 
 // registerAuth builds the auth manager and password brokers from the
