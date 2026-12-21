@@ -321,6 +321,18 @@ func WithApp(ctx context.Context, app *App) context.Context {
 		// chrono.Now(ctx) reads the application clock, in app.timezone.
 		ctx = chrono.WithClock(ctx, app.clock)
 	}
+	// events.Dispatch, bus.Dispatch and the broadcast functions use the
+	// application of their context, not the default one: with tests in
+	// parallel, the default is whichever application booted last.
+	if app != nil && app.events != nil {
+		ctx = events.WithDispatcher(ctx, app.events)
+	}
+	if app != nil && app.bus != nil {
+		ctx = bus.WithDispatcher(ctx, app.bus)
+	}
+	if app != nil && app.broadcast != nil {
+		ctx = broadcast.WithManager(ctx, app.broadcast)
+	}
 	return context.WithValue(ctx, appKey{}, app)
 }
 

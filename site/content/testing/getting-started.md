@@ -149,7 +149,7 @@ func TestProfile(t *testing.T) {
 }
 ```
 
-Requests, `app.Context()` and console commands carry their application, so code that asks for the application or one of its services through the context finds the right one. What is shared is the process:
+Requests, `app.Context()` and console commands carry their application, so code that asks for the application or one of its services through the context finds the right one. That includes the package functions that use a service of the application: `events.Dispatch`, `bus.Dispatch` and the broadcast functions reach the application of their context. What is shared is the process:
 
 | Process-wide state | Consequence |
 |---|---|

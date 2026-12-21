@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 	"testing/fstest"
@@ -273,11 +274,25 @@ func BenchmarkChoice(b *testing.B) {
 // Windows) is a missing line, not a load error.
 func TestKeyThatIsNotAFileNameIsNotALoadError(t *testing.T) {
 	var loadErrs []error
-	tr := MustNew(NewFileLoader(DefaultLang(), os.DirFS(t.TempDir())), "en",
+	dir := t.TempDir()
+	// The locale's folder is there, as in an application with group files:
+	// without it, any name is a missing path.
+	if err := os.Mkdir(filepath.Join(dir, "en"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tr := MustNew(NewFileLoader(DefaultLang(), os.DirFS(dir)), "en",
 		WithLoadErrorHandler(func(err error) { loadErrs = append(loadErrs, err) }))
 	const key = "(and :count more errors)"
 	if got := tr.Get(context.Background(), key, Args{"count": 2}); got != "(and 2 more errors)" {
 		t.Errorf("Get = %q", got)
+	}
+	// Windows refuses these in file names with another error than the
+	// colon's ("The filename, directory name, or volume label syntax is
+	// incorrect.").
+	for _, key := range []string{"What happened?", "Two * three", "A <b> tag", `Say "hi"`, "This | that"} {
+		if got := tr.Get(context.Background(), key, nil); got != key {
+			t.Errorf("Get(%q) = %q", key, got)
+		}
 	}
 	if len(loadErrs) != 0 {
 		t.Errorf("load errors: %v", loadErrs)

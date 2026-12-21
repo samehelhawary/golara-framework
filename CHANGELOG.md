@@ -4,6 +4,24 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.27 (2026-12-21)
+
+### Fixed
+
+- foundation: a context that carries an application (the requests and
+  `Context()` of a test application, console commands, queued jobs) now
+  carries its events dispatcher, job bus and broadcast manager too, so
+  `events.Dispatch`, `bus.Dispatch` and the broadcast functions reach
+  that application. In tests that run in parallel they used the default
+  application, which is whichever one booted last: an event dispatched
+  by a request went to another test's application, past `FakeEvents`.
+- translation: on Windows, a key with a character that a file name can't
+  have, such as `__("What happened?")`, no longer logs a load error. The
+  loader looked for a group file named after the key, and Windows answers
+  "The filename, directory name, or volume label syntax is incorrect."
+  instead of "not found" when the locale's folder exists. Such a name is
+  now a missing file, as a colon already was.
+
 ## v1.7.26 (2026-12-21)
 
 ### Fixed

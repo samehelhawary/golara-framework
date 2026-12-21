@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 )
 
 // Loader reads language lines, the source framework's Translation\Loader.
@@ -144,11 +146,21 @@ func unsafeSegment(v string, allowSlashes bool) bool {
 }
 
 // noSuchFile reports whether err means the file is not there. A name the
-// file system rejects (fs.ErrInvalid: a key such as "(and :count more
-// errors)" has a colon, which Windows does not allow) cannot name a file
-// either.
+// file system rejects cannot name a file either: fs.ErrInvalid (a key such
+// as "(and :count more errors)" has a colon, which os.DirFS refuses on
+// Windows), and Windows' own ERROR_INVALID_NAME for the other characters
+// it does not allow, such as "?" in "What happened?".
 func noSuchFile(err error) bool {
-	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrInvalid)
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrInvalid) || invalidWindowsName(err)
+}
+
+// errorInvalidName is ERROR_INVALID_NAME: "The filename, directory name,
+// or volume label syntax is incorrect."
+const errorInvalidName = 123
+
+func invalidWindowsName(err error) bool {
+	var errno syscall.Errno
+	return runtime.GOOS == "windows" && errors.As(err, &errno) && errno == errorInvalidName
 }
 
 // loadPaths merges name from every root, later roots winning
