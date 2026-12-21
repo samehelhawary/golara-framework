@@ -91,8 +91,12 @@ func authRoutes(r *routing.Router) {
 
 // authApp boots an application with a users table on SQLite; provider is
 // "database" or "strata".
-func authApp(t *testing.T, provider string) (*App, string) {
+func authApp(t *testing.T, provider string, sessionDriver ...string) (*App, string) {
 	t.Helper()
+	driver := "file"
+	if len(sessionDriver) > 0 {
+		driver = sessionDriver[0]
+	}
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "db.sqlite"), nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -112,7 +116,7 @@ func authApp(t *testing.T, provider string) (*App, string) {
 					"api": map[string]any{"driver": "token", "provider": "users", "hash": true},
 				},
 				"auth.timebox_duration": 0,
-				"session.driver":        "file",
+				"session.driver":        driver,
 			})
 		}).
 		WithRouting(authRoutes))

@@ -15,7 +15,7 @@ The `session` configuration section is read from these variables:
 | `SESSION_COOKIE` | `golara_session` | The cookie name |
 | `SESSION_DOMAIN`, `SESSION_PATH`, `SESSION_SECURE_COOKIE`, `SESSION_SAME_SITE` | | Cookie attributes |
 
-The `file` driver stores sessions in `storage/framework/sessions`. With several servers, use `database` (a `sessions` table: `go run ./cmd/app make:session-table`, then migrate) or `redis`.
+The `file` driver stores sessions in `storage/framework/sessions`. With several servers, use `database` (a `sessions` table: `go run ./cmd/app make:session-table`, then migrate) or `redis`. Each row of the `sessions` table also has the `user_id` of the signed-in user (empty for a guest), the IP address, the browser's user agent and the time of the last request, so you can list a user's sessions or end them.
 
 ## Using the session
 
