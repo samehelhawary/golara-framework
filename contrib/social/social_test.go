@@ -216,6 +216,19 @@ func TestFake(t *testing.T) {
 	app.Get("/auth/github/redirect").AssertStatus(500)
 }
 
+// A faked service needs none of its settings: an OpenID Connect provider
+// without an issuer, say.
+func TestFakeNeedsNoSettings(t *testing.T) {
+	app := newApp(t, nil)
+	social.SetDefault(social.New(social.Config{Services: map[string]social.ServiceConfig{
+		"oidc": {Driver: "oidc", ClientID: "app", Label: "Company account"},
+	}}))
+	social.Fake(t, &social.User{Provider: "oidc", ID: "grace", Email: "grace@example.com", EmailVerified: true})
+	loc := app.Get("/auth/oidc/redirect").AssertRedirect().Header().Get("Location")
+	u, _ := url.Parse(loc)
+	app.Get(u.RequestURI()).AssertOk().AssertJSONPath("id", "grace")
+}
+
 func TestConfigFrom(t *testing.T) {
 	env := map[string]string{"GOOGLE_CLIENT_ID": "g", "MICROSOFT_CLIENT_ID": "m", "MICROSOFT_TENANT": "organizations", "OIDC_LABEL": "Okta"}
 	cfg := social.ConfigFrom(nil, func(k string) (string, bool) { v, ok := env[k]; return v, ok })

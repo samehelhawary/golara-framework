@@ -135,7 +135,7 @@ r.Get("/auth/{provider}/callback", func(c *http.Ctx) error {
 
 ## Testing
 
-`social.Fake` skips the service: the redirect goes straight to the callback, which returns the user you give it.
+`social.Fake` skips the service: the redirect goes straight to the callback, which returns the user you give it. A faked service needs none of its settings, so tests run without the service's client id or `OIDC_ISSUER`.
 
 ```go ignore
 func TestSignInWithGitHub(t *testing.T) {

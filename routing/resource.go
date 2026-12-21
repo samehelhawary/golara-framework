@@ -103,6 +103,8 @@ type PendingResource struct {
 	destroyable  bool
 	middleware   []any
 	excluded     []string
+	actionMW     []actionMiddleware
+	actionExcl   []actionMiddleware
 	wheres       map[string]string
 	bindings     map[string]string
 	trashed      []string
@@ -252,6 +254,45 @@ func (p *PendingResource) Middleware(entries ...any) *PendingResource {
 func (p *PendingResource) WithoutMiddleware(names ...string) *PendingResource {
 	p.mutable().excluded = append(p.excluded, names...)
 	return p
+}
+
+// MiddlewareFor adds middleware to some of the resource's routes, the
+// source's middlewareFor: actions is one action ("store") or a []string of
+// them.
+//
+//	r.Resource("tickets", TicketController{}).MiddlewareFor("store", "throttle:tickets")
+func (p *PendingResource) MiddlewareFor(actions any, entries ...any) *PendingResource {
+	mustValidEntries(entries)
+	p.mutable().actionMW = append(p.actionMW, actionMiddleware{actions: actionList("MiddlewareFor", actions), entries: entries})
+	return p
+}
+
+// WithoutMiddlewareFor removes middleware from some of the resource's
+// routes, the source's withoutMiddlewareFor: actions is one action or a
+// []string of them.
+func (p *PendingResource) WithoutMiddlewareFor(actions any, names ...string) *PendingResource {
+	p.mutable().actionExcl = append(p.actionExcl, actionMiddleware{actions: actionList("WithoutMiddlewareFor", actions), names: names})
+	return p
+}
+
+// actionMiddleware is middleware added to (entries) or removed from
+// (names) some actions of a resource.
+type actionMiddleware struct {
+	actions []string
+	entries []any
+	names   []string
+}
+
+// actionList reads the actions argument of MiddlewareFor: a string or a
+// []string.
+func actionList(method string, actions any) []string {
+	switch a := actions.(type) {
+	case string:
+		return []string{a}
+	case []string:
+		return a
+	}
+	panic(fmt.Sprintf("routing: %s takes an action or a []string of actions, not %T", method, actions))
 }
 
 // Where constrains a parameter on every route of the resource.
@@ -490,7 +531,17 @@ func (p *PendingResource) register(name string) {
 				rt.middleware = append(rt.middleware, cm.Middleware)
 			}
 		}
+		for _, am := range p.actionMW {
+			if slices.Contains(am.actions, action) {
+				rt.middleware = append(rt.middleware, am.entries...)
+			}
+		}
 		rt.excluded = append(rt.excluded, p.excluded...)
+		for _, am := range p.actionExcl {
+			if slices.Contains(am.actions, action) {
+				rt.excluded = append(rt.excluded, am.names...)
+			}
+		}
 		for k, v := range p.wheres {
 			rt.Where(k, v)
 		}
