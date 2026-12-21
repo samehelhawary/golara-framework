@@ -167,7 +167,7 @@ func (c *Ctx) ensureBody() {
 		c.readJSONBody()
 	case mediaType == "multipart/form-data":
 		c.R.Body = stdhttp.MaxBytesReader(c.W, c.R.Body, c.maxBody())
-		if err := c.R.ParseMultipartForm(maxMemory.Load()); err != nil {
+		if err := parseMultipart(c.R, maxMemory.Load()); err != nil {
 			c.state.parseErr = bodyError(err, "Malformed multipart form data.")
 			return
 		}
