@@ -111,7 +111,24 @@ func (AppServiceProvider) Boot(ctx context.Context, app *foundation.App) error {
 }
 ```
 
-Do not call `m.Store` or `m.Repository` inside the factory: the manager is building a store at that moment, and the call never returns.
+The manager builds a store without holding its lock, so a factory may call `m.Store` for another store of the configuration, for example to wrap it:
+
+```go group=store
+// Counting wraps another store; it would count the reads in Get and Many.
+type Counting struct{ cache.LockStore }
+
+func registerCounting(app *foundation.App) {
+	app.Cache().Extend("counting", func(m *cache.Manager, name string, cfg map[string]any) (cache.LockStore, error) {
+		inner, err := m.Store(cfg["store"].(string)) // "redis", say
+		if err != nil {
+			return nil, err
+		}
+		return &Counting{LockStore: inner}, nil
+	})
+}
+```
+
+It must not ask for its own name, which would build the same store again without end. A wrapper that embeds `cache.LockStore` gets only that interface's methods: if the store inside has tags, implement `TagSet` too and pass the call on, or `Tags` fails with `cache.ErrTagsNotSupported`.
 
 Then name a store with that driver in `config/config.go`:
 
