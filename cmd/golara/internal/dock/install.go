@@ -198,6 +198,13 @@ var (
 	replaceRe = regexp.MustCompile(`(?m)^\s*(?:replace\s+)?` + regexp.QuoteMeta(FrameworkModule) + `(?:\s+v\S+)?\s+=>`)
 )
 
+// FrameworkVersion returns the framework version the go.mod in dir
+// requires, or "latest" when it names none (or replaces the framework).
+func FrameworkVersion(dir string) string {
+	v, _ := frameworkVersion(dir)
+	return v
+}
+
 // frameworkVersion returns the framework version the application's
 // go.mod requires, for the golara tool in the image, and a warning when
 // it cannot be used.

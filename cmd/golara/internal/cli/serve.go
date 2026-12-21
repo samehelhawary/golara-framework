@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/samehelhawary/golara-framework/cmd/golara/internal/dock"
 	"github.com/samehelhawary/golara-framework/internal/gen/katana/compiler"
 )
 
@@ -160,6 +162,9 @@ func genViews(cfg serveConfig) error {
 	if st, err := os.Stat(cfg.views); err != nil || !st.IsDir() {
 		return nil
 	}
+	if err := compilerTooOld(cfg.root); err != nil {
+		return err
+	}
 	files, err := compiler.Generate(compiler.Options{Dir: cfg.views, LineDirectives: cfg.lines})
 	if err != nil {
 		return err
@@ -295,4 +300,51 @@ func (l *lockedWriter) Write(p []byte) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.w.Write(p)
+}
+
+// compilerTooOld stops a golara older than the framework the application
+// in dir requires from writing its views: views of a newer framework can
+// need its newer compiler, and the old one would overwrite the generated
+// files with code that does not build. The usual case is a running golara
+// dock of an older checkout while the files are switched to a newer one.
+func compilerTooOld(dir string) error {
+	cli, app := currentInfo().Version, dock.FrameworkVersion(dir)
+	if !olderRelease(cli, app) {
+		return nil
+	}
+	return fmt.Errorf("not regenerated: this golara is %s and the application requires the framework at %s; "+
+		"install golara %s (in golara dock: golara dock build)", cli, app, app)
+}
+
+// olderRelease reports whether release a (vX.Y.Z) is older than release
+// b. Anything else, such as a development build, a pre-release or a
+// pseudo-version, is not compared.
+func olderRelease(a, b string) bool {
+	pa, oka := releaseParts(a)
+	pb, okb := releaseParts(b)
+	if !oka || !okb {
+		return false
+	}
+	for i := range pa {
+		if pa[i] != pb[i] {
+			return pa[i] < pb[i]
+		}
+	}
+	return false
+}
+
+func releaseParts(v string) ([3]int, bool) {
+	var p [3]int
+	f := strings.Split(strings.TrimPrefix(v, "v"), ".")
+	if !strings.HasPrefix(v, "v") || len(f) != 3 {
+		return p, false
+	}
+	for i, s := range f {
+		n, err := strconv.Atoi(s)
+		if err != nil || n < 0 {
+			return p, false
+		}
+		p[i] = n
+	}
+	return p, true
 }

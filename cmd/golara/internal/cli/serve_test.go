@@ -217,3 +217,50 @@ func TestServeCommandArgs(t *testing.T) {
 		t.Error("two packages accepted")
 	}
 }
+
+// A golara older than the framework the application requires leaves its
+// views alone: they may need the newer compiler, and a running golara dock
+// of an older checkout would otherwise rewrite them when the files switch.
+func TestGenViewsSkipsAnOlderGolara(t *testing.T) {
+	dir := t.TempDir()
+	views := filepath.Join(dir, "resources", "views")
+	if err := os.MkdirAll(views, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(views, "home.katana.html"), []byte("hi"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gomod := "module app\n\ngo 1.27\n\nrequire github.com/samehelhawary/golara-framework v1.7.30\n"
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := serveConfig{root: dir, views: views, lines: true}
+	generated := func() bool {
+		entries, _ := os.ReadDir(views)
+		for _, e := range entries {
+			if strings.HasSuffix(e.Name(), ".go") {
+				return true
+			}
+		}
+		return false
+	}
+
+	setBuild(t, "v1.7.29", "", "", nil)
+	err := genViews(cfg)
+	if err == nil || !strings.Contains(err.Error(), "this golara is v1.7.29") || !strings.Contains(err.Error(), "v1.7.30") {
+		t.Fatalf("older golara: %v", err)
+	}
+	if generated() {
+		t.Fatal("an older golara wrote the views")
+	}
+
+	for _, v := range []string{"v1.7.30", "v1.8.0", "(devel)", "v1.7.31-0.20261221120000-abcdef123456"} {
+		setBuild(t, v, "", "", nil)
+		if err := genViews(cfg); err != nil {
+			t.Errorf("golara %s: %v", v, err)
+		}
+	}
+	if !generated() {
+		t.Error("the views were not generated")
+	}
+}
