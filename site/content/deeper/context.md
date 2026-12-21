@@ -43,6 +43,8 @@ func readData(ctx context.Context) {
 }
 ```
 
+`Value[T]` returns false when the key is missing or holds another type. Whole numbers are the exception: they convert between Go's integer types when they fit. A queued job restores the numbers of its dispatcher's context as `int`, so a value added as an `int64`, such as a tenant id, still reads with `Value[int64]` in the job.
+
 `Push` appends to a list (a "stack"), `Increment` and `Decrement` change counters, and `Remember` computes a value once.
 
 ## Cancellation

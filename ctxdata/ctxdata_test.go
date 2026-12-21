@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"math"
 	"testing"
 )
 
@@ -413,5 +414,46 @@ func BenchmarkAdd(b *testing.B) {
 	ctx := AddMany(bg, map[string]any{"a": 1, "b": 2, "c": 3})
 	for b.Loop() {
 		_ = Add(ctx, "request_id", "r")
+	}
+}
+
+// A whole number reads as any integer type it fits in: a queued job
+// restores its dispatcher's numbers as int, and the code that added an
+// int64 still reads it with Value[int64].
+func TestValueConvertsWholeNumbers(t *testing.T) {
+	ctx := Add(context.Background(), "shop_id", 2)
+	if v, ok := Value[int64](ctx, "shop_id"); !ok || v != 2 {
+		t.Fatalf("Value[int64] of int 2 = %v, %v", v, ok)
+	}
+	ctx = AddMany(ctx, map[string]any{"big": int64(math.MaxInt64), "neg": int32(-5), "small": uint8(7), "name": "harbour"})
+	if v, ok := Value[int](ctx, "big"); !ok || v != math.MaxInt {
+		t.Errorf("Value[int] of MaxInt64 = %v, %v", v, ok)
+	}
+	if v, ok := Value[int8](ctx, "neg"); !ok || v != -5 {
+		t.Errorf("Value[int8] of -5 = %v, %v", v, ok)
+	}
+	if v, ok := Value[uint64](ctx, "small"); !ok || v != 7 {
+		t.Errorf("Value[uint64] of uint8 7 = %v, %v", v, ok)
+	}
+	for name, ok := range map[string]bool{
+		"too big for int8": func() bool { _, ok := Value[int8](ctx, "big"); return ok }(),
+		"negative uint":    func() bool { _, ok := Value[uint](ctx, "neg"); return ok }(),
+		"string to int":    func() bool { _, ok := Value[int](ctx, "name"); return ok }(),
+		"int to string":    func() bool { _, ok := Value[string](ctx, "small"); return ok }(),
+		"int to float":     func() bool { _, ok := Value[float64](ctx, "small"); return ok }(),
+		"missing":          func() bool { _, ok := Value[int64](ctx, "nothing"); return ok }(),
+	} {
+		if ok {
+			t.Errorf("%s: converted", name)
+		}
+	}
+	if v, ok := Value[int64](Add(ctx, "min", int64(math.MinInt64)), "min"); !ok || v != math.MinInt64 {
+		t.Errorf("Value[int64] of MinInt64 = %v, %v", v, ok)
+	}
+	if v, ok := Value[int8](Add(ctx, "min8", -128), "min8"); !ok || v != -128 {
+		t.Errorf("Value[int8] of -128 = %v, %v", v, ok)
+	}
+	if _, ok := Value[int8](Add(ctx, "under", -129), "under"); ok {
+		t.Error("Value[int8] of -129 converted")
 	}
 }

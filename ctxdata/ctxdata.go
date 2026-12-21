@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"slices"
 	"sort"
 )
@@ -175,11 +176,112 @@ func Get(ctx context.Context, key string) (any, bool) { return get(load(ctx).vis
 func GetHidden(ctx context.Context, key string) (any, bool) { return get(load(ctx).hid, key) }
 
 // Value returns the value for key as a T. It returns false when the key is
-// missing or holds another type.
+// missing or holds another type. A whole number converts between Go's
+// integer types when it fits: a queued job restores the numbers of its
+// dispatcher's context as int, so a value added as an int64 is still read
+// with Value[int64] in the job.
 func Value[T any](ctx context.Context, key string) (T, bool) {
 	v, ok := Get(ctx, key)
-	t, ok2 := v.(T)
-	return t, ok && ok2
+	if !ok {
+		var zero T
+		return zero, false
+	}
+	if t, ok := v.(T); ok {
+		return t, true
+	}
+	return convertWhole[T](v)
+}
+
+// convertWhole converts a whole number of any integer type to the integer
+// type T, when T is one and the number fits in it.
+func convertWhole[T any](v any) (T, bool) {
+	var zero T
+	n, neg, ok := wholeNumber(v)
+	if !ok {
+		return zero, false
+	}
+	var out any
+	switch any(zero).(type) {
+	case int:
+		out, ok = fitSigned[int](n, neg, math.MinInt, math.MaxInt)
+	case int8:
+		out, ok = fitSigned[int8](n, neg, math.MinInt8, math.MaxInt8)
+	case int16:
+		out, ok = fitSigned[int16](n, neg, math.MinInt16, math.MaxInt16)
+	case int32:
+		out, ok = fitSigned[int32](n, neg, math.MinInt32, math.MaxInt32)
+	case int64:
+		out, ok = fitSigned[int64](n, neg, math.MinInt64, math.MaxInt64)
+	case uint:
+		out, ok = fitUnsigned[uint](n, neg, math.MaxUint)
+	case uint8:
+		out, ok = fitUnsigned[uint8](n, neg, math.MaxUint8)
+	case uint16:
+		out, ok = fitUnsigned[uint16](n, neg, math.MaxUint16)
+	case uint32:
+		out, ok = fitUnsigned[uint32](n, neg, math.MaxUint32)
+	case uint64:
+		out, ok = fitUnsigned[uint64](n, neg, math.MaxUint64)
+	default:
+		return zero, false
+	}
+	if !ok {
+		return zero, false
+	}
+	return out.(T), true
+}
+
+// wholeNumber splits an integer of any type into its magnitude and sign.
+func wholeNumber(v any) (n uint64, neg bool, ok bool) {
+	signed := func(x int64) (uint64, bool, bool) {
+		if x < 0 {
+			return uint64(-(x + 1)) + 1, true, true
+		}
+		return uint64(x), false, true
+	}
+	switch x := v.(type) {
+	case int:
+		return signed(int64(x))
+	case int8:
+		return signed(int64(x))
+	case int16:
+		return signed(int64(x))
+	case int32:
+		return signed(int64(x))
+	case int64:
+		return signed(x)
+	case uint:
+		return uint64(x), false, true
+	case uint8:
+		return uint64(x), false, true
+	case uint16:
+		return uint64(x), false, true
+	case uint32:
+		return uint64(x), false, true
+	case uint64:
+		return x, false, true
+	}
+	return 0, false, false
+}
+
+func fitSigned[T int | int8 | int16 | int32 | int64](n uint64, neg bool, minimum int64, maximum int64) (T, bool) {
+	if neg {
+		if n > uint64(-(minimum+1))+1 {
+			return 0, false
+		}
+		return T(-int64(n-1) - 1), true
+	}
+	if n > uint64(maximum) {
+		return 0, false
+	}
+	return T(n), true
+}
+
+func fitUnsigned[T uint | uint8 | uint16 | uint32 | uint64](n uint64, neg bool, maximum uint64) (T, bool) {
+	if neg || n > maximum {
+		return 0, false
+	}
+	return T(n), true
 }
 
 // Has reports whether key is set. A key set to nil counts as set.

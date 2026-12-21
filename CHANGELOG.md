@@ -4,6 +4,16 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.26 (2026-12-21)
+
+### Fixed
+
+- ctxdata: `Value[T]` converts a whole number between Go's integer types
+  when it fits. A queued job restores its dispatcher's context with
+  numbers as `int`, so a value added as an `int64` (a tenant id, as in the
+  "Scope every query to the current tenant" recipe) read back as missing
+  in the job, and the job's queries found nothing.
+
 ## v1.7.25 (2026-12-21)
 
 ### Fixed
