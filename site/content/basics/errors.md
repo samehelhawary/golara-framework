@@ -37,7 +37,7 @@ Framework errors already carry their status: a model not found is 404, a failed 
 By default an error is rendered:
 
 - as JSON (`{"message": "..."}`) when the request wants JSON;
-- otherwise as an HTML page. When a view named `errors.<status>` (`resources/views/errors/404.katana.html`), `errors.4xx` or `errors.5xx` exists, it is rendered with the props `status`, `message` and `error`. Otherwise a minimal built-in page is used.
+- otherwise as an HTML page. When a view named `errors.<status>` (`resources/views/errors/404.katana.html`), `errors.4xx` or `errors.5xx` exists, it is rendered with the props `status`, `message` and `error`. Otherwise a minimal built-in page is used. The view may use `route()` and the other URL helpers even for errors of the global middleware, which come before any route matched, such as a body over the post size limit (413) or maintenance (503). If the view itself fails, the built-in page is used.
 
 An error with an HTTP status shows its message. Any other error is a 500 with the message "Server Error", so internal details never reach the client, unless `APP_DEBUG` is on: then the error type, message and stack trace are shown.
 

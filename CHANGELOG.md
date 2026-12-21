@@ -4,6 +4,16 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.15 (2026-12-21)
+
+### Fixed
+
+- An error page of a global middleware, rendered before any route
+  matched (a body over the post size limit, maintenance), fell back to
+  the built-in page when its view used `route()`: the route names were
+  not known yet. Views now use the application's router until a route
+  matches.
+
 ## v1.7.14 (2026-12-21)
 
 ### Fixed

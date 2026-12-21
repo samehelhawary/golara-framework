@@ -41,3 +41,39 @@ func TestKernelErrorViews(t *testing.T) {
 		t.Errorf("404 = %d %q", w.Code, w.Body.String())
 	}
 }
+
+type headersPage struct{}
+
+func init() {
+	view.Register(view.Typed(view.Binding[headersPage]{
+		Name: "errors.431", // a status no other test of this package renders
+		Func: func(w *katana.Writer, _ headersPage) error {
+			w.Raw(`<a href="`)
+			katana.Escape(w, katana.Route(w, "home"))
+			w.Raw(`">Home</a>`)
+			return nil
+		},
+		FromMap: func(map[string]any) (headersPage, error) { return headersPage{}, nil },
+	}))
+}
+
+// An error of the global middleware, before any route matched (a body too
+// large, maintenance), renders its page with route() working: the view
+// uses the application's router.
+func TestGlobalMiddlewareErrorPagesKnowTheRoutes(t *testing.T) {
+	app, _ := webApp(t, map[string]string{"APP_KEY": testAppKey}, func(r *routing.Router) {
+		r.Get("/", func(c *http.Ctx) error { return c.String(200, "home") }).As("home")
+	}, func(m *Middleware) {
+		m.Append(func(next http.Handler) http.Handler {
+			return func(c *http.Ctx) error {
+				if c.R.URL.Path == "/huge-headers" {
+					return errors.Abort(431)
+				}
+				return next(c)
+			}
+		})
+	})
+	if w := do(app, "GET", "/huge-headers"); w.Code != 431 || w.Body.String() != `<a href="http://example.com">Home</a>` {
+		t.Errorf("431 = %d %q", w.Code, w.Body.String())
+	}
+}
