@@ -4,6 +4,17 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.14 (2026-12-21)
+
+### Fixed
+
+- A request body over the post size limit answered 413 and closed the
+  connection with the body unread, so a browser still sending it, such as
+  a form with large photos, showed a network error instead of the 413
+  page. The body is now read and discarded first, as PHP does past
+  `post_max_size`, up to `middleware.PostSizeDrain` (64 MiB) past the
+  limit.
+
 ## v1.7.13 (2026-12-21)
 
 ### Fixed
