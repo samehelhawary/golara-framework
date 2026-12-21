@@ -25,13 +25,20 @@ func init() {
 
 type viewURLs struct{}
 
-// url returns the URL generator for the view w renders.
+// url returns the URL generator for the view w renders: that of the
+// request's route; before a route matched, such as on the error page of a
+// global middleware (a body too large, maintenance), the application's
+// router with the request.
 func (viewURLs) url(w *katana.Writer) (routing.URL, bool) {
-	if c, ok := katana.RequestOf(w).(*http.Ctx); ok && c != nil {
+	c, _ := katana.RequestOf(w).(*http.Ctx)
+	if c != nil && routing.CurrentRoute(c) != nil {
 		return routing.URLFor(c), true
 	}
 	if a := FromContext(w.Context()); a != nil && a.router != nil {
-		return a.router.URL().For(nil), true
+		return a.router.URL().For(c), true
+	}
+	if c != nil {
+		return routing.URLFor(c), true
 	}
 	return routing.URL{}, false
 }
