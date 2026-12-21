@@ -88,6 +88,36 @@ func TestFormatWithDifferentLocale(t *testing.T) {
 	})
 }
 
+// Locales that CLDR writes in their own digits get them with their
+// separators, never 0-9 with Arabic separators.
+func TestFormatWithNativeDigits(t *testing.T) {
+	runStr(t, []strCase{
+		{"ar", func() string { return Format(1234567.5, Locale("ar")) }, "١٬٢٣٤٬٥٦٧٫٥"},
+		{"ar int", func() string { return Format(12, Locale("ar")) }, "١٢"},
+		{"ar negative", func() string { return Format(-3.25, Locale("ar")) }, "-٣٫٢٥"},
+		{"fa", func() string { return Format(1234, Locale("fa")) }, "۱٬۲۳۴"},
+		{"bn", func() string { return Format(1234567, Locale("bn")) }, "১২,৩৪,৫৬৭"},
+		{"ar percentage", func() string { return Percentage(25, Locale("ar")) }, "٢٥%"},
+		{"ar currency", func() string { return Currency(49.9, In("EUR"), Locale("ar")) }, "€٤٩٫٩٠"},
+		{"ar file size", func() string { return FileSize(2048, Locale("ar")) }, "٢ KB"},
+		{"ar abbreviate", func() string { return Abbreviate(1500000, Precision(1), Locale("ar")) }, "١٫٥M"},
+		{"ar zero", func() string { return Abbreviate(0, Locale("ar")) }, "٠"},
+		{"ar ordinal", func() string { return Ordinal(3, Locale("ar")) }, "٣rd"},
+		{"ar-EG, Latin in CLDR", func() string { return Format(1234.5, Locale("ar_EG")) }, "1,234.5"},
+	})
+	for in, want := range map[string]float64{"١٬٢٣٤٫٥": 1234.5, "1٬234٫5": 1234.5, "-٣": -3} {
+		if got, err := Parse(in, Locale("ar")); err != nil || got != want {
+			t.Errorf("Parse(%q) = %v, %v; want %v", in, got, err, want)
+		}
+	}
+	if got, err := ParseInt("۱٬۲۳۴", Locale("fa")); err != nil || got != 1234 {
+		t.Errorf("ParseInt = %v, %v", got, err)
+	}
+	if _, err := Parse("١٢", Locale("en")); err == nil {
+		t.Error("en parsed Arabic digits")
+	}
+}
+
 // Source: SupportNumberTest::testFormatWithAppLocale
 func TestFormatWithAppLocale(t *testing.T) {
 	if got := Format(123456789); got != "123,456,789" {
