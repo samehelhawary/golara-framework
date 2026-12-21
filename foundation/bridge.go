@@ -28,6 +28,8 @@ func defaultBridgeConfig(e *env.Env) map[string]any {
 			"enabled": e.Bool("BRIDGE_SSR_ENABLED", false),
 			"url":     e.String("BRIDGE_SSR_URL", bridge.DefaultSSRURL),
 			"bundle":  e.String("BRIDGE_SSR_BUNDLE", filepath.Join("bootstrap", "ssr", "ssr.js")),
+			// How long a page waits for its render: "500ms", or seconds.
+			"timeout": e.Duration("BRIDGE_SSR_TIMEOUT", bridge.DefaultSSRTimeout),
 		},
 	}
 }
@@ -44,8 +46,9 @@ func (a *App) configureBridgeSSR() {
 		return
 	}
 	cfg.SSR = bridge.SSR{
-		URL:    config.Get(a.config, "bridge.ssr.url", bridge.DefaultSSRURL),
-		Report: func(c *http.Ctx, err error) { a.handler.Report(c, err) },
+		URL:     config.Get(a.config, "bridge.ssr.url", bridge.DefaultSSRURL),
+		Timeout: config.Get(a.config, "bridge.ssr.timeout", bridge.DefaultSSRTimeout),
+		Report:  func(c *http.Ctx, err error) { a.handler.Report(c, err) },
 	}
 	bridge.SetDefault(bridge.New(cfg))
 }

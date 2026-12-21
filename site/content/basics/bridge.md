@@ -330,6 +330,7 @@ When the server is down, slow or fails to render a page, the application does no
 | `BRIDGE_SSR_ENABLED` | `false` | Sends first visits to the server |
 | `BRIDGE_SSR_URL` | `http://127.0.0.1:13714` | The server's address; its port is the one `bridge:start-ssr` listens on |
 | `BRIDGE_SSR_BUNDLE` | `bootstrap/ssr/ssr.js` | The bundle `bridge:start-ssr` runs |
+| `BRIDGE_SSR_TIMEOUT` | `3s` | How long a first visit waits for its render, as `500ms` or a number of seconds. While the server is down or restarting, as during a deploy, each first visit waits this long before the client renders the page |
 
 A `Bridge` built with `bridge.New` sets `Config.SSR` itself. Timeout is 3 seconds when left at zero:
 
