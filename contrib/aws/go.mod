@@ -12,7 +12,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sesv2 v1.81.0
 	github.com/aws/aws-sdk-go-v2/service/sqs v1.54.1
 	github.com/aws/smithy-go v1.29.0
-	github.com/samehelhawary/golara-framework v1.7.22
+	github.com/samehelhawary/golara-framework v1.7.23
 )
 
 require (
