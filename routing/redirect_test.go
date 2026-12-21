@@ -233,12 +233,27 @@ func TestRedirectErrors(t *testing.T) {
 		e.g.Redirect(e.c).To("x").WithInput(),
 		e.g.Redirect(e.c).To("x").WithErrors(nil),
 		e.g.Redirect(e.c).Intended(),
-		e.g.Redirect(e.c).Guest("login"),
 	} {
 		if !errors.Is(rr.Send(), ErrNoSession) {
 			t.Fatal("want ErrNoSession")
 		}
 	}
+	eq(t, "", IntendedURL(e.c))
+}
+
+// A guest on a route without a session, such as an API route called
+// without "Accept: application/json", is sent to the login page; there is
+// no session to remember the URL in, so it is not remembered.
+func TestGuestRedirectWithoutASession(t *testing.T) {
+	e := newRedirectEnv(t, "GET", "http://foo.com/api/tickets")
+	httpKit.SetSession(e.c, nil)
+	if err := e.g.Redirect(e.c).Guest("/login").Send(); err != nil {
+		t.Fatalf("Send: %v", err)
+	}
+	if e.w.Code != 302 {
+		t.Fatalf("status %d, want 302", e.w.Code)
+	}
+	eq(t, "http://foo.com/login", e.w.Header().Get("Location"))
 	eq(t, "", IntendedURL(e.c))
 }
 

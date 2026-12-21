@@ -4,6 +4,16 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.22 (2026-12-21)
+
+### Fixed
+
+- routing: `Redirect(c).Guest(path)` on a request without a session now
+  redirects, without remembering the URL, as the source framework does.
+  It failed with `ErrNoSession`, so an API route behind `auth`, called
+  without a token and without `Accept: application/json`, answered 500
+  instead of sending the client to the login page.
+
 ## v1.7.21 (2026-12-21)
 
 ### Fixed

@@ -89,7 +89,7 @@ func Routes(r *routing.Router) {
 }
 ```
 
-A guest is redirected to the `login` route (or gets 401 for JSON requests). Change the target with `m.RedirectGuestsTo(...)` in the middleware configuration.
+A guest is redirected to the `login` route (or gets 401 for JSON requests). Change the target with `m.RedirectGuestsTo(...)` in the middleware configuration. A request without a session, such as one to an API route that does not ask for JSON, is redirected too, without the page it asked for being remembered for after the login. API clients should send `Accept: application/json`, or the application can render JSON for its API routes with `http.ShouldRenderJSONWhen` (see [Errors](../basics/errors.md)).
 
 To authenticate API clients with personal access tokens (several per user, with abilities and expiry dates), use the `contrib/apitokens` module described in [API tokens](api-tokens.md).
 
