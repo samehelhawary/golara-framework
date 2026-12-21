@@ -83,13 +83,13 @@ func (d *Driver) load(b []byte) (*vips.ImageRef, error) {
 
 // Process implements image.Driver.
 func (d *Driver) Process(ctx context.Context, contents []byte, p image.Pipeline) ([]byte, error) {
-	ref, err := d.load(contents)
+	ref, steps, err := d.loadFor(contents, p.Transformations)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { ref.Close() }()
 	original := ref.Format()
-	for _, t := range p.Transformations {
+	for _, t := range steps {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -119,12 +119,94 @@ func (d *Driver) Process(ctx context.Context, contents []byte, p image.Pipeline)
 	return export(ref, format, p.Output.QualityOrDefault())
 }
 
+// loadFor loads contents for the steps and returns the steps left to
+// apply. When the steps start with a thumbnail step (Cover, Scale, or
+// Resize to a fixed size), alone or after Orient, libvips makes the
+// thumbnail while it decodes: it decodes a JPEG at 1/2, 1/4 or 1/8 of its
+// size, and WebP at any scale, instead of decoding every pixel and
+// resizing them, which is several times faster for photos. That thumbnail
+// also turns the image upright, so the fast path is taken only after
+// Orient, or when the image has no orientation to apply. A handler
+// registered for the step keeps it on the usual path.
+func (d *Driver) loadFor(contents []byte, steps []image.Transformation) (*vips.ImageRef, []image.Transformation, error) {
+	ref, err := d.load(contents) // reads the header only, and checks the size
+	if err != nil {
+		return nil, nil, err
+	}
+	i := 0
+	if len(steps) > 0 {
+		if _, ok := steps[0].(image.Orient); ok {
+			i = 1
+		}
+	}
+	if i >= len(steps) || (i == 0 && ref.Orientation() > 1) {
+		return ref, steps, nil
+	}
+	if _, custom := d.For(steps[i]); custom {
+		return ref, steps, nil
+	}
+	w, h, crop, size, ok := thumbnailStep(steps[i])
+	if !ok {
+		return ref, steps, nil
+	}
+	thumb, err := vips.LoadThumbnailFromBuffer(contents, w, h, crop, size, nil)
+	if err != nil {
+		return ref, steps, nil // the usual path reports what is wrong
+	}
+	ref.Close()
+	return thumb, steps[i+1:], nil
+}
+
+// thumbnail resizes ref with libvips' thumbnail, without turning it
+// upright, which libvips does by default: as in the pure driver, that is
+// what Orient is for. The orientation stays for a later Orient.
+func thumbnail(ref *vips.ImageRef, w, h int, crop vips.Interesting, size vips.Size) error {
+	o := ref.Orientation()
+	if o > 1 {
+		if err := ref.RemoveOrientation(); err != nil {
+			return err
+		}
+	}
+	if err := ref.ThumbnailWithSize(w, h, crop, size); err != nil {
+		return err
+	}
+	if o > 1 {
+		return ref.SetOrientation(o)
+	}
+	return nil
+}
+
+// thumbnailStep is t as the arguments of a libvips thumbnail, when it is
+// one: what apply does with thumbnail.
+func thumbnailStep(t image.Transformation) (w, h int, crop vips.Interesting, size vips.Size, ok bool) {
+	switch t := t.(type) {
+	case image.Cover:
+		return t.Width, t.Height, vips.InterestingCentre, vips.SizeBoth, true
+	case image.Scale:
+		w, h := t.Width, t.Height
+		if w <= 0 {
+			w = maxCoord
+		}
+		if h <= 0 {
+			h = maxCoord
+		}
+		return w, h, vips.InterestingNone, vips.SizeDown, true
+	case image.Resize:
+		// A dimension of 0 keeps the image's own, which is known only
+		// after decoding and turning it.
+		if t.Width > 0 && t.Height > 0 {
+			return t.Width, t.Height, vips.InterestingNone, vips.SizeForce, true
+		}
+	}
+	return 0, 0, 0, 0, false
+}
+
 func apply(ref *vips.ImageRef, t image.Transformation) error {
 	switch t := t.(type) {
 	case image.Orient:
 		return ref.AutoRotate()
 	case image.Cover:
-		return ref.ThumbnailWithSize(t.Width, t.Height, vips.InterestingCentre, vips.SizeBoth)
+		return thumbnail(ref, t.Width, t.Height, vips.InterestingCentre, vips.SizeBoth)
 	case image.Contain:
 		bg, err := background(ref, t.Background)
 		if err != nil {
@@ -155,7 +237,7 @@ func apply(ref *vips.ImageRef, t image.Transformation) error {
 		if h <= 0 {
 			h = ref.Height()
 		}
-		return ref.ThumbnailWithSize(w, h, vips.InterestingNone, vips.SizeForce)
+		return thumbnail(ref, w, h, vips.InterestingNone, vips.SizeForce)
 	case image.Rotate:
 		return rotate(ref, t)
 	case image.Scale:
@@ -166,7 +248,7 @@ func apply(ref *vips.ImageRef, t image.Transformation) error {
 		if h <= 0 {
 			h = maxCoord
 		}
-		return ref.ThumbnailWithSize(w, h, vips.InterestingNone, vips.SizeDown)
+		return thumbnail(ref, w, h, vips.InterestingNone, vips.SizeDown)
 	case image.Blur:
 		if t.Amount == 0 {
 			return nil

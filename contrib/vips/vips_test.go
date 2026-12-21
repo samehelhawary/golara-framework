@@ -285,3 +285,64 @@ func TestMoreBranches(t *testing.T) {
 		t.Errorf("new ref width = %d", w)
 	}
 }
+
+// withOrientation adds an EXIF block with the orientation tag to a JPEG,
+// as a camera does.
+func withOrientation(jpg []byte, o uint16) []byte {
+	tiff := []byte{'I', 'I', 42, 0, 8, 0, 0, 0, // little endian, first IFD at 8
+		1, 0, // one entry
+		0x12, 0x01, 3, 0, 1, 0, 0, 0, byte(o), byte(o >> 8), 0, 0, // 0x0112 SHORT, count 1
+		0, 0, 0, 0} // no next IFD
+	app1 := append([]byte("Exif\x00\x00"), tiff...)
+	seg := append([]byte{0xFF, 0xE1, byte((len(app1) + 2) >> 8), byte(len(app1) + 2)}, app1...)
+	return append(append(append([]byte{}, jpg[:2]...), seg...), jpg[2:]...)
+}
+
+// corner is the colour at the top left of an image.
+func corner(t *testing.T, b []byte) color.NRGBA {
+	t.Helper()
+	img, _, err := stdimage.Decode(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return color.NRGBAModel.Convert(img.At(2, 2)).(color.NRGBA)
+}
+
+// A thumbnail step at the start, alone or after Orient, is made while the
+// image is decoded. The result is the one of the usual path: the same
+// size, and upright only when Orient asks for it.
+func TestThumbnailWhileDecoding(t *testing.T) {
+	d := driver(t)
+	// Stored 400x200, shown 200x400: the camera was turned (orientation 6,
+	// "turn it 90 degrees clockwise"). The stored top left is red 0, green 0;
+	// the bottom left (red 0, green 255) is the top left once upright.
+	photo := withOrientation(fakeJPEG(t, 400, 200), 6)
+	cases := []struct {
+		name         string
+		steps        []image.Transformation
+		wantW, wantH int
+		upright      bool
+	}{
+		{"orient and cover", []image.Transformation{image.Orient{}, image.Cover{Width: 50, Height: 50}}, 50, 50, true},
+		{"orient and scale", []image.Transformation{image.Orient{}, image.Scale{Width: 100}}, 100, 200, true},
+		{"orient and resize", []image.Transformation{image.Orient{}, image.Resize{Width: 60, Height: 30}}, 60, 30, true},
+		{"orient, scale and grayscale", []image.Transformation{image.Orient{}, image.Scale{Height: 100}, image.Grayscale{}}, 50, 100, true},
+		{"cover without orient", []image.Transformation{image.Cover{Width: 50, Height: 50}}, 50, 50, false},
+		{"scale without orient", []image.Transformation{image.Scale{Width: 100}}, 100, 50, false},
+		{"orient alone", []image.Transformation{image.Orient{}}, 200, 400, true},
+	}
+	for _, c := range cases {
+		out := process(t, d, photo, pipe(c.steps...))
+		if w, h := size(t, d, out); w != c.wantW || h != c.wantH {
+			t.Errorf("%s: %dx%d, want %dx%d", c.name, w, h, c.wantW, c.wantH)
+		}
+		if px := corner(t, out); (px.G > 128) != c.upright {
+			t.Errorf("%s: top left is %v, upright %v", c.name, px, c.upright)
+		}
+	}
+	// Without an orientation the step is made while decoding too.
+	out := process(t, d, fakeJPEG(t, 400, 200), pipe(image.Cover{Width: 40, Height: 40}))
+	if w, h := size(t, d, out); w != 40 || h != 40 {
+		t.Errorf("plain cover: %dx%d", w, h)
+	}
+}
