@@ -40,3 +40,25 @@ func TestViewHelpers(t *testing.T) {
 		t.Errorf("a package function should shadow the helper:\n%s", src)
 	}
 }
+
+// The helpers work in the props given in braces to @extends and @include
+// too, as in a translated title.
+func TestViewHelpersInDataProps(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "layout"+Suffix), "@props(title string)\n<title>{{ title }}</title>@yield(\"content\")")
+	write(t, filepath.Join(dir, "row"+Suffix), "@props(label string)\n{{ label }}")
+	write(t, filepath.Join(dir, "page"+Suffix), `@extends("layout", {title: __("Send a ticket")})
+@section("content")@include("row", {label: config("app.name")})@endsection`)
+	files, err := Generate(Options{Dir: dir, Package: "views"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var src string
+	for _, f := range files {
+		if strings.Contains(f.Name, "page") {
+			src = string(f.Source)
+		}
+	}
+	contains(t, src, `translation.T(w.Context(), "Send a ticket")`, `katana.Config(w, "app.name")`,
+		`"github.com/samehelhawary/golara-framework/translation"`)
+}

@@ -4,6 +4,15 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.25 (2026-12-21)
+
+### Fixed
+
+- katana: the view helpers (`__`, `trans_choice`, `route`, `config` and
+  the others) work in the props given in braces to `@extends`,
+  `@include` and the like, as in `@extends("layouts.site", {title:
+  __("Send a ticket")})`. The build used to fail with `undefined: __`.
+
 ## v1.7.24 (2026-12-21)
 
 ### Fixed
