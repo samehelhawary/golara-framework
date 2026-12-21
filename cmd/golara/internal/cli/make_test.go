@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestMakeCommandsRunWithoutAnApp(t *testing.T) {
@@ -133,5 +134,26 @@ func TestModuleRootFallsBackToDir(t *testing.T) {
 	dir := t.TempDir()
 	if got := moduleRoot(dir); got != dir && !strings.HasPrefix(dir, got) {
 		t.Errorf("moduleRoot(%s) = %s", dir, got)
+	}
+}
+
+// golara make:migration names migrations in the application's timezone,
+// as the application's own make:migration does: APP_TIMEZONE of the
+// environment or of .env, else UTC; never the machine's local time.
+func TestGeneratorsUseTheAppTimezone(t *testing.T) {
+	t.Setenv("APP_TIMEZONE", "")
+	dir := t.TempDir()
+	if got := appLocation(dir); got != time.UTC {
+		t.Errorf("no .env: %v", got)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("APP_NAME=Shop\nAPP_TIMEZONE=\"Pacific/Kiritimati\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := targetAt(dir).Now().Location().String(); got != "Pacific/Kiritimati" {
+		t.Errorf(".env: %v", got)
+	}
+	t.Setenv("APP_TIMEZONE", "Europe/Paris")
+	if got := appLocation(dir).String(); got != "Europe/Paris" {
+		t.Errorf("environment: %v", got)
 	}
 }

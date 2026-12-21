@@ -191,3 +191,22 @@ func TestSnakeName(t *testing.T) {
 	eq(t, SnakeName(" CreateFoo "), "create_foo")
 	eq(t, SnakeName("create_foo"), "create_foo")
 }
+
+// Without a clock, migrations are dated in UTC, not in the machine's
+// local time.
+func TestCreatorDatesInUTCWithoutAClock(t *testing.T) {
+	dir := t.TempDir()
+	before := time.Now().UTC().Truncate(time.Second)
+	p, err := (&Creator{}).Create("create_bar", dir, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := time.Now().UTC()
+	at, err := time.ParseInLocation("2006_01_02_150405", filepath.Base(p)[:17], time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at.Before(before) || at.After(after) {
+		t.Errorf("dated %v, want between %v and %v", at, before, after)
+	}
+}

@@ -154,7 +154,17 @@ func (b *Builder) bootMaintenance(a *App) error {
 // scaffoldTarget is where the make:* generators write: the application's
 // base, database and resources paths.
 func (a *App) scaffoldTarget() scaffold.Target {
-	return scaffold.Target{Base: a.BasePath(), Database: a.DatabasePath(), Resources: a.ResourcePath()}
+	return scaffold.Target{Base: a.BasePath(), Database: a.DatabasePath(), Resources: a.ResourcePath(), Now: a.migrationNow}
+}
+
+// migrationNow dates new migrations: the application clock, in
+// app.timezone, as the source framework names them with date() in the
+// application's timezone. Without a clock, UTC.
+func (a *App) migrationNow() time.Time {
+	if a != nil && a.clock != nil {
+		return a.clock.Now()
+	}
+	return time.Now().UTC()
 }
 
 func frameworkCommands(a *App) []console.Command {

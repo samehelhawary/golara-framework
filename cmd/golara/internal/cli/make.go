@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -71,10 +72,10 @@ func runGenerator(cmd *cobra.Command, name string, args []string) error {
 		switch {
 		case strings.HasPrefix(a, "--base-path="):
 			base := strings.TrimPrefix(a, "--base-path=")
-			target = func() scaffold.Target { return scaffold.Target{Base: base} }
+			target = func() scaffold.Target { return targetAt(base) }
 		case a == "--base-path" && i+1 < len(args):
 			base := args[i+1]
-			target = func() scaffold.Target { return scaffold.Target{Base: base} }
+			target = func() scaffold.Target { return targetAt(base) }
 			i++
 		default:
 			rest = append(rest, a)
@@ -95,9 +96,35 @@ func runGenerator(cmd *cobra.Command, name string, args []string) error {
 func appTarget() scaffold.Target {
 	wd, err := os.Getwd()
 	if err != nil {
-		return scaffold.Target{Base: "."}
+		return targetAt(".")
 	}
-	return scaffold.Target{Base: moduleRoot(wd)}
+	return targetAt(moduleRoot(wd))
+}
+
+// targetAt is the application at base. New migrations are dated in its
+// timezone, as the application's own make:migration dates them: the
+// APP_TIMEZONE of the environment or of base/.env, else UTC.
+func targetAt(base string) scaffold.Target {
+	loc := appLocation(base)
+	return scaffold.Target{Base: base, Now: func() time.Time { return time.Now().In(loc) }}
+}
+
+// appLocation is the timezone the application at base runs in.
+func appLocation(base string) *time.Location {
+	tz := os.Getenv("APP_TIMEZONE")
+	if tz == "" {
+		if b, err := os.ReadFile(filepath.Join(base, ".env")); err == nil {
+			for _, line := range strings.Split(string(b), "\n") {
+				if v, ok := strings.CutPrefix(strings.TrimSpace(line), "APP_TIMEZONE="); ok {
+					tz = strings.Trim(strings.TrimSpace(v), `"'`)
+				}
+			}
+		}
+	}
+	if loc, err := time.LoadLocation(tz); err == nil && tz != "" {
+		return loc
+	}
+	return time.UTC
 }
 
 // moduleRoot returns the nearest directory at or above dir with a go.mod,

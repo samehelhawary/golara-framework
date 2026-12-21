@@ -126,7 +126,7 @@ func (c *makeNotificationsTableCommand) Handle(_ context.Context, io *console.IO
 	if err := os.WriteFile(filepath.Join(stubs, "migration.create.stub"), []byte(notificationsTableStub), 0o600); err != nil {
 		return err
 	}
-	creator := &migrate.Creator{CustomStubPath: stubs}
+	creator := &migrate.Creator{CustomStubPath: stubs, Now: c.app.migrationNow}
 	if _, err := creator.Create("create_notifications_table", dir, migrate.CreateOptions{Table: "notifications", Create: true}); err != nil {
 		return console.Fail("%s", err.Error())
 	}

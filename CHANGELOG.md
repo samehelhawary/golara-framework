@@ -4,6 +4,18 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.16 (2026-12-21)
+
+### Fixed
+
+- New migrations were dated in the machine's local time, while the
+  source framework dates them in the application's timezone. A migration
+  made with `golara make:migration` on a computer east of UTC sorted
+  after one made later inside `golara dock`, which runs in UTC, so a
+  fresh database ran them in the wrong order. `make:migration`, the
+  `make:*-table` commands and `golara make:migration` now use the
+  application's timezone (`APP_TIMEZONE`, else UTC).
+
 ## v1.7.15 (2026-12-21)
 
 ### Fixed
