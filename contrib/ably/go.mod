@@ -2,7 +2,7 @@ module github.com/samehelhawary/golara-framework/contrib/ably
 
 go 1.27
 
-require github.com/samehelhawary/golara-framework v1.7.20
+require github.com/samehelhawary/golara-framework v1.7.21
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
