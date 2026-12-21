@@ -256,14 +256,21 @@ func splitList(s string) map[string]bool {
 }
 
 // errorsOf returns the validation errors the previous request flashed:
-// the first message of each field of the default bag, or of the bag the
-// X-Bridge-Error-Bag header names, nested under its name.
+// the first message of each field of the default bag or, when the
+// X-Bridge-Error-Bag header names a bag, nested under its name. That bag
+// is the one the server flashed under the name or, as in the source
+// framework, the default bag: a form request without a bag of its own
+// flashes there.
 func errorsOf(c *http.Ctx) map[string]any {
 	out := map[string]any{}
 	v, _ := c.Get(httpkit.ViewErrorsKey{})
 	bags, _ := v.(middleware.ErrorBags)
 	if bag := c.Header(HeaderErrorBag); bag != "" {
-		out[bag] = firstMessages(bags[bag])
+		messages := bags[bag]
+		if len(messages) == 0 {
+			messages = bags["default"]
+		}
+		out[bag] = firstMessages(messages)
 		return out
 	}
 	for k, m := range firstMessages(bags["default"]) {

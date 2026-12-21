@@ -51,6 +51,10 @@ func routes(r *routing.Router) {
 			return routing.Redirect(c).To("/posts").
 				WithErrors(map[string][]string{"title": {"The title is required.", "Too short."}}).Send()
 		})
+		r.Post("/comments", func(c *http.Ctx) error {
+			return routing.Redirect(c).To("/posts").
+				WithErrors(map[string][]string{"body": {"Write a comment."}}, "createComment").Send()
+		})
 		r.Put("/posts/1", func(c *http.Ctx) error { return routing.Redirect(c).To("/posts").Send() })
 		r.Post("/away", func(c *http.Ctx) error { return bridge.Location(c, "https://example.com/pay") })
 	}, routing.Middleware("web", bridge.Middleware))
@@ -223,10 +227,19 @@ func TestValidationErrorsAreShared(t *testing.T) {
 		t.Errorf("errors = %v", errs)
 	}
 
+	// A bag the client names gets the default bag's errors, as a form
+	// request without a bag of its own flashes them there.
 	app.Post("/posts", nil, visit)
 	p = page(t, app.Get("/posts", with(map[string]string{"X-Bridge-Error-Bag": "createPost"})))
-	if errs := p.Props["errors"].(map[string]any); errs["createPost"] == nil {
-		t.Errorf("errors = %v", errs)
+	if bag, _ := p.Props["errors"].(map[string]any)["createPost"].(map[string]any); bag["title"] != "The title is required." {
+		t.Errorf("errors = %v", p.Props["errors"])
+	}
+
+	// A bag the server flashed under the name is that bag.
+	app.Post("/comments", nil, visit)
+	p = page(t, app.Get("/posts", with(map[string]string{"X-Bridge-Error-Bag": "createComment"})))
+	if bag, _ := p.Props["errors"].(map[string]any)["createComment"].(map[string]any); bag["body"] != "Write a comment." || len(bag) != 1 {
+		t.Errorf("errors = %v", p.Props["errors"])
 	}
 }
 

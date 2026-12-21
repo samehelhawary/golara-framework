@@ -4,6 +4,17 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.23 (2026-12-21)
+
+### Fixed
+
+- bridge: a form that names an error bag (`errorBag` in the client, the
+  `X-Bridge-Error-Bag` header) now gets the default bag's errors under
+  that name, as in the source framework, when the server flashed no bag
+  of that name. A form request without a bag of its own flashes into the
+  default bag, so its errors never reached such a form: the page got an
+  empty bag.
+
 ## v1.7.22 (2026-12-21)
 
 ### Fixed
