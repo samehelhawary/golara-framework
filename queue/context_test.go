@@ -256,3 +256,21 @@ func TestContextTravelsWithJobs(t *testing.T) {
 		t.Errorf("bad context: %v", err)
 	}
 }
+
+// A whole number of the dispatching context comes back as int, the type
+// ctxdata keeps numbers in, and still reads as the int64 it was added as:
+// a tenant id set as an int64 reaches the job.
+func TestContextNumbersKeepTheirType(t *testing.T) {
+	ctx := ctxdata.Add(context.Background(), "shop_id", int64(2))
+	data, _, err := DecodeContext(json.RawMessage(contextField(ctx, t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored := ctxdata.Import(context.Background(), data, nil)
+	if v, ok := ctxdata.Get(restored, "shop_id"); !ok || v != 2 {
+		t.Fatalf("restored %#v, %v", v, ok)
+	}
+	if v, ok := ctxdata.Value[int64](restored, "shop_id"); !ok || v != 2 {
+		t.Errorf("Value[int64] in the job = %v, %v", v, ok)
+	}
+}
