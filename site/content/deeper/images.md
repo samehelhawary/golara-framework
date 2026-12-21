@@ -202,6 +202,8 @@ b.Booting(func(app *foundation.App) error {
 })
 ```
 
+The `vips` driver is also the faster one for photos. When a chain starts with `Cover`, `Scale` or `Resize`, alone or after `Orient`, it makes that step while it decodes the image: a JPEG is decoded at a fraction of its size instead of in full. A 12-megapixel phone photo becomes a 96-pixel avatar (`Orient().Cover(96, 96)`) in about 65 ms, against about 350 ms with `pure`. As with `pure`, only `Orient` turns a photo upright.
+
 `img.Using("vips")` picks a driver for one image, and `app.Images().Extend(name, factory)` registers a driver of your own, a type that implements `image.Driver`.
 
 ### Custom transformations

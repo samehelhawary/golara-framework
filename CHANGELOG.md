@@ -4,6 +4,20 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.17 (2026-12-21)
+
+### Fixed
+
+- contrib/vips: a chain that starts with `Cover`, `Scale` or `Resize`,
+  alone or after `Orient`, is made while the image is decoded, with
+  libvips' thumbnail of the encoded bytes. A JPEG was decoded in full
+  first, so the vips driver was slower than the pure Go one for photos:
+  a 12-megapixel phone photo to a 96-pixel avatar took 499 ms against 355
+  ms; it now takes 64 ms.
+- contrib/vips: `Cover`, `Scale` and `Resize` turned a photo upright by
+  its EXIF orientation, without `Orient`. Like the pure driver, they now
+  leave that to `Orient`.
+
 ## v1.7.16 (2026-12-21)
 
 ### Fixed
