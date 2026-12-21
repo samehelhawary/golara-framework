@@ -316,3 +316,34 @@ func TestResourceOptionsAndDispatch(t *testing.T) {
 		p.Only("index")
 	}()
 }
+
+func TestResourceMiddlewareForSomeActions(t *testing.T) {
+	var log []string
+	r := New()
+	r.AliasMiddleware("throttle", recorder(&log, "throttle"))
+	r.AliasMiddleware("auth", recorder(&log, "auth"))
+	r.Resource("tickets", fullController{}).
+		Middleware("auth").
+		MiddlewareFor("store", "throttle").
+		WithoutMiddlewareFor([]string{"create", "store"}, "auth")
+
+	for _, c := range []struct{ method, uri, want string }{
+		{"GET", "/tickets", "[auth]"},
+		{"GET", "/tickets/create", "[]"},
+		{"POST", "/tickets", "[throttle]"},
+		{"GET", "/tickets/1", "[auth]"},
+	} {
+		log = nil
+		serve(t, r, c.method, c.uri)
+		if got := fmt.Sprint(log); got != c.want {
+			t.Errorf("%s %s: middleware %s, want %s", c.method, c.uri, got, c.want)
+		}
+	}
+
+	defer func() {
+		if recover() == nil {
+			t.Error("MiddlewareFor with a number did not panic")
+		}
+	}()
+	New().Resource("tickets", fullController{}).MiddlewareFor(1, "auth")
+}

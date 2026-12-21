@@ -205,7 +205,18 @@ type VideoController struct{ PhotoController }
 | PUT/PATCH | `/photos/{photo}` | Update | photos.update |
 | DELETE | `/photos/{photo}` | Destroy | photos.destroy |
 
-`APIResource` leaves out `create` and `edit`. Options: `Only`, `Except`, `Names`, `Parameters`, `Shallow`, `Middleware`, `WithTrashed`. Nested resources use a dot: `r.Resource("photos.comments", ...)` registers `/photos/{photo}/comments/{comment}`. `Singleton` registers a resource without an index or key (`/profile`). See [Controllers](controllers.md).
+`APIResource` leaves out `create` and `edit`. Options: `Only`, `Except`, `Names`, `Parameters`, `Shallow`, `Middleware`, `WithTrashed`. `MiddlewareFor` and `WithoutMiddlewareFor` add or remove middleware on some actions only, as Laravel's `middlewareFor`; the first argument is one action or a `[]string`:
+
+```go group=resource
+func GalleryRoutes(r *routing.Router) {
+	r.Resource("photos", PhotoController{}).
+		Middleware("auth").
+		MiddlewareFor("store", "throttle:uploads").
+		WithoutMiddlewareFor([]string{"index", "show"}, "auth")
+}
+```
+
+Here anyone may look at the photos; the other pages need a signed-in user, who may upload as often as the `uploads` limiter allows. Nested resources use a dot: `r.Resource("photos.comments", ...)` registers `/photos/{photo}/comments/{comment}`. `Singleton` registers a resource without an index or key (`/profile`). See [Controllers](controllers.md).
 
 ## Fallback and health routes
 

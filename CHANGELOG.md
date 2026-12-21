@@ -4,6 +4,20 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.12 (2026-12-21)
+
+### Added
+
+- `MiddlewareFor` and `WithoutMiddlewareFor` on resources, the source
+  framework's `middlewareFor` and `withoutMiddlewareFor`: middleware for
+  some actions only, such as a rate limit on `store`.
+
+### Fixed
+
+- `social.Fake` built the real driver of the faked service, so faking an
+  OpenID Connect provider failed without `OIDC_ISSUER`. A faked service
+  now needs none of its settings.
+
 ## v1.7.11 (2026-12-21)
 
 ### Fixed

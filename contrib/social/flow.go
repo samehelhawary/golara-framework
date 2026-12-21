@@ -99,9 +99,7 @@ func (m *Manager) Redirect(c *http.Ctx, provider string, opts ...RedirectOption)
 	callback := m.callbackURL(c, provider)
 	var target string
 	if _, ok := m.fake(provider); ok {
-		if _, _, err := m.driver(provider); err != nil {
-			return err
-		}
+		// A faked service needs no settings: its driver is never built.
 		target = withQuery(callback, url.Values{"code": {"fake"}, "state": {state}})
 	} else {
 		cfg, err := m.oauth(c, provider, callback, o.scopes)
