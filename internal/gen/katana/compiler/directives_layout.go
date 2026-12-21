@@ -246,6 +246,7 @@ func (e *emitter) dataArg(a arg) (*dataArg, error) {
 			return nil, &Error{Pos: a.pos, Msg: "data sets " + id.Name + " twice"}
 		}
 		seen[id.Name] = true
+		e.rewriteHelpers(kv.Value)
 		out.keys = append(out.keys, keyed{name: id.Name, expr: printNode(kv.Value), pos: e.t.posAt(a.pos, int(id.Pos())-1-len(pre))})
 	}
 	return out, nil

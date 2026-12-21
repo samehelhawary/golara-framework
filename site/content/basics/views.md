@@ -172,6 +172,8 @@ A page extends it, passing its props, and fills its sections:
 @endpush
 ```
 
+The values in braces are expressions, as anywhere in a template, so they may call the view helpers: `@extends("layouts.app", {title: __("Posts")})` gives the layout a translated title.
+
 `@parent` inside a section includes the layout's own content; `@show` ends a section and yields it at once. `@include("shared.errors")` renders another view in place; `@each("posts.item", posts, "post")` renders one per item.
 
 ## Components
