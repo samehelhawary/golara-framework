@@ -232,3 +232,34 @@ func TestDatabaseDriverConnectionErrors(t *testing.T) {
 		t.Error("delete or release")
 	}
 }
+
+// SQLite's pop lock is the same in every version, so the driver does not
+// read the version. In tests on an in-memory database, the one connection
+// is often inside the test's transaction: reading the version through
+// the pool waited for it, 5 seconds, on the first pop.
+func TestPopLockOnSQLiteReadsNoVersion(t *testing.T) {
+	cfg, err := database.ParseConnectionConfig("sqlite", map[string]any{"driver": "sqlite", "database": ":memory:"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := database.NewManager(database.Config{Default: "sqlite", Connections: map[string]database.ConnectionConfig{"sqlite": cfg}})
+	t.Cleanup(func() { _ = m.Close() })
+	conn, err := m.Connection()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := &DatabaseDriver{}
+	err = conn.Transaction(context.Background(), func(context.Context) error {
+		start := time.Now()
+		if got := d.lockForPopping(conn); got != true {
+			t.Errorf("lock %v, want true", got)
+		}
+		if took := time.Since(start); took > time.Second {
+			t.Errorf("the lock took %s", took)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
