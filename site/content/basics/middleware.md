@@ -206,7 +206,7 @@ func (UserController) Middleware() []routing.ControllerMiddleware {
 | `m.ValidateCSRFTokens("stripe/*")` | Exclude paths from CSRF checks |
 | `m.EncryptCookies("theme")` | Leave cookies unencrypted |
 | `m.TrimStrings("password")` | Leave input fields untrimmed |
-| `m.MaxPostSize(16 << 20)` | The request body limit |
+| `m.MaxPostSize(16 << 20)` | The request body limit (8 MiB by default). A larger body gets the 413 page; it is read first, up to `middleware.PostSizeDrain` (64 MiB) past the limit, so a browser still sending it shows the page instead of a network error |
 | `m.PreventRequestsDuringMaintenance("api/*")` | Paths that work during maintenance |
 | `m.RedirectGuestsTo(fn)`, `m.RedirectUsersTo(fn)` | Where `auth` and `guest` redirect |
 | `m.ThrottleAPI()` | Add `throttle:api` to the `api` group |

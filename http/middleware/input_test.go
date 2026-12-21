@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"fmt"
+	"io"
 	stdhttp "net/http"
 	"net/http/httptest"
 	"strings"
@@ -92,6 +93,47 @@ func TestValidatePostSize(t *testing.T) {
 	if got := run(t, ValidatePostSize(0), ok, formPost("a=0123456789")).Code; got != 200 {
 		t.Errorf("disabled: %d", got)
 	}
+}
+
+// countingBody is a request body that counts the bytes read from it.
+type countingBody struct {
+	r    io.Reader
+	read int64
+}
+
+func (b *countingBody) Read(p []byte) (int, error) {
+	n, err := b.r.Read(p)
+	b.read += int64(n)
+	return n, err
+}
+
+func (*countingBody) Close() error { return nil }
+
+// A body over the limit is read before the 413, so a browser still sending
+// it gets the page instead of a closed connection; one far over is not.
+func TestValidatePostSizeReadsTheBodyFirst(t *testing.T) {
+	for _, c := range []struct {
+		size     int64
+		wantRead bool
+	}{{100, true}, {10 + PostSizeDrain + 1, false}} {
+		body := &countingBody{r: io.LimitReader(zeros{}, c.size)}
+		r := formPost("")
+		r.Body, r.ContentLength = body, c.size
+		if got := run(t, ValidatePostSize(10), ok, r).Code; got != 413 {
+			t.Errorf("%d bytes: %d", c.size, got)
+		}
+		if read := body.read == c.size; read != c.wantRead {
+			t.Errorf("%d bytes: read %d", c.size, body.read)
+		}
+	}
+}
+
+// zeros is an endless reader of zero bytes.
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) {
+	clear(p)
+	return len(p), nil
 }
 
 func TestParseSize(t *testing.T) {

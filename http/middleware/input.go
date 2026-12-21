@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"fmt"
+	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -66,6 +67,13 @@ func ConvertEmptyStringsToNull(skips ...func(c *http.Ctx) bool) http.Middleware 
 	}
 }
 
+// PostSizeDrain is how many bytes past the limit ValidatePostSize reads and
+// discards before it answers 413. A browser that is still sending the body
+// when the server closes the connection shows a network error instead of
+// the 413 page, so the body is read first, as PHP reads it past
+// post_max_size. A larger body is not read: its connection closes.
+const PostSizeDrain = 64 << 20
+
 // ValidatePostSize returns middleware that rejects requests whose declared
 // Content-Length exceeds limit bytes with a 413, and caps the body read
 // at limit for requests that do not declare a length. A limit of zero or
@@ -77,6 +85,9 @@ func ValidatePostSize(limit int64) http.Middleware {
 		}
 		return func(c *http.Ctx) error {
 			if c.R.ContentLength > limit {
+				if c.R.Body != nil && c.R.ContentLength <= limit+PostSizeDrain {
+					_, _ = io.Copy(io.Discard, c.R.Body)
+				}
 				return errors.HTTP(413, "The POST data is too large.")
 			}
 			c.SetMaxBodyBytes(limit)
