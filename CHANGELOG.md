@@ -4,6 +4,16 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.20 (2026-12-21)
+
+### Fixed
+
+- workflow: a resume could be lost, leaving its run waiting for good. A
+  `Resume` that read the run while it was still advancing, and saved its
+  payload just after the run suspended on that wait and looked for
+  resumes, did not wake the run: it went by the status it had read
+  before. It now reads the status again after saving the payload.
+
 ## v1.7.19 (2026-12-21)
 
 ### Fixed

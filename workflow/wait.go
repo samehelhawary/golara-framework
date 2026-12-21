@@ -204,7 +204,16 @@ func (m *Manager) resume(ctx context.Context, rec RunRecord, steps []StepRecord,
 	// Wake the run if it waits. A run that is advancing checks again
 	// for resumes when it suspends on a wait; one that has not got to
 	// the wait finds the resume there.
-	if rec.Status == StatusWaiting {
+	//
+	// The status is read again, now that the resume is saved: rec was
+	// read before, and the run may have suspended in between, after
+	// its check found nothing. Either this read sees it waiting, or the
+	// run suspends after the resume was saved and its check finds it.
+	now, ok, err := m.store.Run(ctx, rec.ID)
+	if err != nil || !ok {
+		return err
+	}
+	if now.Status == StatusWaiting {
 		return m.dispatch(ctx, Dispatch{RunID: rec.ID, Connection: rec.Connection, Queue: rec.Queue})
 	}
 	return nil
