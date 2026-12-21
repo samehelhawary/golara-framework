@@ -4,6 +4,16 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.18 (2026-12-21)
+
+### Fixed
+
+- http: a file input left empty is no input. Browsers send it as a part
+  with an empty file name and no content, which Go's multipart reader
+  made a text field "", so a `files.*` file rule refused a form sent
+  without files ("The files.0 field must be a file."). Such parts are now
+  dropped, as the source framework does.
+
 ## v1.7.17 (2026-12-21)
 
 ### Fixed

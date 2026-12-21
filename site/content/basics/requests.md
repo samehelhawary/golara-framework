@@ -133,6 +133,8 @@ func upload(c *http.Ctx) error {
 }
 ```
 
+A file input left empty is no input at all: browsers send it as an empty part without a file name, which Golara drops, so `c.HasFile` is false and the field is missing from `c.All()`. A rule such as `files.*` therefore checks only the files that were chosen.
+
 `c.FormFiles("photos")` returns every file of a multiple upload. See [File storage](../deeper/filesystem.md).
 
 ## Trusted proxies
