@@ -4,6 +4,16 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.19 (2026-12-21)
+
+### Fixed
+
+- bus: with `gtest.FakeBus`, a batch made with the package's `NewBatch`
+  inside `bus.Chain` reached `ChainedBatchWhere` without its jobs, so a
+  test of `b.Jobs()` or `b.HasJobs` failed although the chain was right.
+  Such a batch has no dispatcher until the chain is dispatched; it now
+  takes the chain's.
+
 ## v1.7.18 (2026-12-21)
 
 ### Fixed
