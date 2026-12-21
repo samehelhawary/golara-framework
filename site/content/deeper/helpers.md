@@ -101,12 +101,13 @@ For longer pipelines over a slice, use a [collection](collections.md).
 
 ## number: numbers for people
 
-`number` formats numbers with locale-aware separators. Options are passed as values after the number.
+`number` formats numbers with locale-aware separators, and in the locale's own digits where CLDR uses them (Arabic, Persian, Bengali, Marathi...). Options are passed as values after the number.
 
 ```go
 number.Format(100000.123)                         // "100,000.123"
 number.Format(100000.123, number.Precision(2))    // "100,000.12"
 number.Format(100000.123, number.Locale("de"))    // "100.000,123"
+number.Format(1234.5, number.Locale("ar"))        // "١٬٢٣٤٫٥"
 number.Currency(1000)                             // "$1,000.00"
 number.Currency(1000, number.In("EUR"))           // "€1,000.00"
 number.Currency(1000, number.In("EUR"), number.Locale("de")) // "1.000,00 €"
@@ -149,7 +150,7 @@ price, err := number.Parse("1,234.56") // 1234.56
 if err != nil {
 	return err
 }
-total, err := number.ParseFloat("1.234,56", number.Locale("de")) // 1234.56
+total, err := number.ParseFloat("1.234,56", number.Locale("de")) // 1234.56; "١٬٢٣٤٫٥٦" with Locale("ar")
 if err != nil {
 	return err
 }

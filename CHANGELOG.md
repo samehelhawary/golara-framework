@@ -4,6 +4,16 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.24 (2026-12-21)
+
+### Fixed
+
+- number: locales that CLDR writes in their own digits (`ar`, `fa`, `bn`,
+  `mr`, `ne`, `my`...) are formatted in those digits, as `١٬٢٣٤٫٥` for
+  `ar`. They used to get the digits 0-9 with the locale's separators, as
+  `1٬234٫5`. `Parse` and `ParseInt` accept the locale's digits as well as
+  0-9.
+
 ## v1.7.23 (2026-12-21)
 
 ### Fixed

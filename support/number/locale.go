@@ -29,6 +29,7 @@ type localeData struct {
 	percent  string // separator placed before the percent sign
 	curAfter bool   // currency symbol follows the amount
 	curSpace string // separator between a leading symbol and the amount
+	zero     rune   // the locale's own zero, such as '٠' in Arabic; 0 for '0'
 
 	mu         sync.RWMutex
 	currencies map[string]currencyData
@@ -132,6 +133,11 @@ func build(name string) *localeData {
 		ld.group = ""
 		ld.decimal = seps[0]
 	}
+	// CLDR writes some locales in their own digits (Arabic, Persian,
+	// Bengali, Marathi...): their separators go with them, not with 0-9.
+	if r, _ := utf8.DecodeRuneInString(message.NewPrinter(tag).Sprint(xnumber.Decimal(0))); r != '0' && unicode.IsDigit(r) {
+		ld.zero = r
+	}
 	if g, ok := groupOverride[ld.base]; ok {
 		ld.group = g
 	}
@@ -141,6 +147,34 @@ func build(name string) *localeData {
 		ld.curSpace = nbsp
 	}
 	return ld
+}
+
+// native writes the ASCII digits of b in the locale's own digits.
+func (ld *localeData) native(b []byte) []byte {
+	if ld.zero == 0 {
+		return b
+	}
+	out := make([]byte, 0, len(b)*2)
+	for _, c := range b {
+		if c >= '0' && c <= '9' {
+			out = utf8.AppendRune(out, ld.zero+rune(c-'0'))
+		} else {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// digit returns the value of the locale's own digit at the start of s.
+func (ld *localeData) digit(s string) (byte, int, bool) {
+	if ld.zero == 0 {
+		return 0, 0, false
+	}
+	r, size := utf8.DecodeRuneInString(s)
+	if r < ld.zero || r > ld.zero+9 {
+		return 0, 0, false
+	}
+	return byte('0' + r - ld.zero), size, true
 }
 
 // currency returns the symbol and default fraction digits of an ISO 4217

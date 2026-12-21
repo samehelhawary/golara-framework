@@ -345,8 +345,9 @@ func appendGrouped(dst, digits []byte, ld *localeData) []byte {
 func Format[T Real](n T, opts ...Option) string {
 	s := collect(opts)
 	minF, maxF := s.fraction(0, 3)
+	ld := s.localeData()
 	var buf [64]byte
-	return string(appendReal(buf[:0], n, minF, maxF, s.localeData()))
+	return string(ld.native(appendReal(buf[:0], n, minF, maxF, ld)))
 }
 
 // Percentage formats n (already a percentage, so 10 means 10%) with a
@@ -362,7 +363,7 @@ func Percentage[T Real](n T, opts ...Option) string {
 	} else {
 		b = appendScaled(buf[:0], float64(n)/100, 2, minF, maxF, ld)
 	}
-	b = append(b, ld.percent...)
+	b = append(ld.native(b), ld.percent...)
 	b = append(b, '%')
 	return string(b)
 }
@@ -383,7 +384,7 @@ func Currency[T Real](n T, opts ...Option) string {
 		frac = s.precision
 	}
 	var num [64]byte
-	digits := appendReal(num[:0], n, frac, frac, ld)
+	digits := ld.native(appendReal(num[:0], n, frac, frac, ld))
 	neg := len(digits) > 0 && digits[0] == '-'
 	if neg {
 		digits = digits[1:]
@@ -421,7 +422,7 @@ func FileSize[T Real](bytes T, opts ...Option) string {
 		}
 	}
 	var buf [64]byte
-	b := appendFloat(buf[:0], x, minF, maxF, ld)
+	b := ld.native(appendFloat(buf[:0], x, minF, maxF, ld))
 	b = append(b, ' ')
 	b = append(b, sizeUnits[i]...)
 	return string(b)
@@ -451,7 +452,7 @@ func summarize(x float64, s *settings, units []string) string {
 	minF, maxF := s.fraction(0, 0)
 	format := func(v float64) string {
 		var buf [64]byte
-		return string(appendFloat(buf[:0], v, minF, maxF, ld))
+		return string(ld.native(appendFloat(buf[:0], v, minF, maxF, ld)))
 	}
 	switch {
 	case math.IsInf(x, 0) || math.IsNaN(x):
@@ -460,7 +461,7 @@ func summarize(x float64, s *settings, units []string) string {
 		if s.precision > 0 {
 			return format(0)
 		}
-		return "0"
+		return string(ld.native([]byte("0")))
 	case x < 0:
 		summary := summarize(-x, s, units)
 		if summary == summarize(0, s, units) {
@@ -518,7 +519,8 @@ func Pairs[T Real](to, by, start, offset T) ([][2]T, error) {
 var ErrSyntax = errors.New("number: invalid number syntax")
 
 // Parse parses a localized number such as "1,234.56" (or "1.234,56" with
-// Locale("de")).
+// Locale("de"), "١٬٢٣٤٫٥٦" with Locale("ar")). The digits 0-9 are accepted
+// in every locale.
 func Parse(s string, opts ...Option) (float64, error) {
 	st := collect(opts)
 	return parseFloat(s, st.localeData())
@@ -580,6 +582,11 @@ func normalize(s string, ld *localeData) (string, bool) {
 			b.WriteByte('.')
 			i += len(ld.decimal)
 		default:
+			if d, size, ok := ld.digit(s[i:]); ok {
+				b.WriteByte(d)
+				i += size
+				continue
+			}
 			c := s[i]
 			if (c < '0' || c > '9') && c != '-' && c != '+' {
 				return "", false
