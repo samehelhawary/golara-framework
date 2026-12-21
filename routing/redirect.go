@@ -23,7 +23,7 @@ const SessionErrorsKey = "errors"
 const sessionIntendedKey = "url.intended"
 
 // ErrNoSession is returned by RedirectResponse.Send when a method that
-// needs the session (With, WithInput, WithErrors, Guest, Intended) was used
+// needs the session (With, WithInput, WithErrors, Intended) was used
 // on a request without one.
 var ErrNoSession = stderrors.New("routing: the redirect needs a session, but the request has none (is the start-session middleware on this route?)")
 
@@ -132,8 +132,13 @@ func (r *RedirectResponse) Refresh() *RedirectResponse { return r.To(r.c.Path())
 
 // Guest redirects to path, remembering the current URL (or, for requests
 // that are not plain page visits, the previous URL) so Intended can return
-// to it after login.
+// to it after login. A request without a session, such as one to a route
+// of the stateless "api" group, is redirected without it: there is
+// nowhere to remember the URL, as in the source framework.
 func (r *RedirectResponse) Guest(path string) *RedirectResponse {
+	if r.c.Session() == nil {
+		return r.To(path)
+	}
 	var intended string
 	if r.c.Method() == stdhttp.MethodGet && r.c.Route() != nil && !r.c.ExpectsJSON() {
 		intended = r.u.Full()
@@ -142,9 +147,6 @@ func (r *RedirectResponse) Guest(path string) *RedirectResponse {
 	}
 	if intended != "" {
 		SetIntendedURL(r.c, intended)
-		if r.c.Session() == nil {
-			r.fail(ErrNoSession)
-		}
 	}
 	return r.To(path)
 }
