@@ -4,6 +4,17 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.27 (2026-12-21)
+
+### Fixed
+
+- translation: on Windows, a key with a character that a file name can't
+  have, such as `__("What happened?")`, no longer logs a load error. The
+  loader looked for a group file named after the key, and Windows answers
+  "The filename, directory name, or volume label syntax is incorrect."
+  instead of "not found" when the locale's folder exists. Such a name is
+  now a missing file, as a colon already was.
+
 ## v1.7.26 (2026-12-21)
 
 ### Fixed
