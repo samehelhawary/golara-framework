@@ -525,10 +525,13 @@ func (c *ChainedBatch) Handle(ctx context.Context) error {
 	return err
 }
 
-// toPendingBatch rebuilds the pending batch from the stored jobs.
+// toPendingBatch rebuilds the pending batch from the stored jobs. A batch
+// that was not encoded (one a fake recorded) is used as it was built; one
+// made with the package's NewBatch has no dispatcher yet and takes d.
 func (c *ChainedBatch) toPendingBatch(d *Dispatcher) (*PendingBatch, error) {
-	if c.pending != nil && c.pending.d == d {
+	if c.pending != nil && (c.pending.d == d || c.pending.d == nil) {
 		cp := *c.pending
+		cp.d = d
 		cp.items = append([]batchItem(nil), c.pending.items...)
 		cp.opts.Connection, cp.opts.Queue = c.BatchOptions.Connection, c.BatchOptions.Queue
 		return &cp, nil

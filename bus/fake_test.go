@@ -231,8 +231,14 @@ func TestBusFakeAssertChained(t *testing.T) {
 	must(t, d.Chain(note{Text: "first"}, otherJob{N: 1}, otherJob{N: 2}).OnQueue("cq").Dispatch(ctx))
 	must(t, d.Chain(otherJob{N: 9}, d.Batch(note{Text: "in"}, otherJob{N: 3}).Name("nested")).Dispatch(ctx))
 	must(t, Dispatch(ctx, note{Text: "alone"}))
+	// A batch made with the package's NewBatch has no dispatcher yet: the
+	// chain's dispatcher dispatches it.
+	must(t, Chain(otherJob{N: 8}, NewBatch(note{Text: "pkg"}, otherJob{N: 4}).Name("package")).Dispatch(ctx))
 
 	rec.passes(func() {
+		f.AssertChained(rec, otherJob{N: 8}, ChainedBatchWhere(func(b *PendingBatchFake) bool {
+			return b.Name() == "package" && len(b.Jobs()) == 2 && b.HasJobs(note{Text: "pkg"}, otherJob{N: 4})
+		}))
 		f.AssertChained(rec, note{Text: "first"}, otherJob{N: 1}, otherJob{N: 2})
 		f.AssertChained(rec, JobOf[note](), JobOf[otherJob](), JobOf[otherJob]())
 		f.AssertChained(rec, JobWhere(func(n note) bool { return n.Text == "first" }), JobWhere(func(j otherJob) bool { return j.N == 1 }), otherJob{N: 2})
