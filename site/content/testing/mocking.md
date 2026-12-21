@@ -201,6 +201,22 @@ app.Post("/orders/1/ship", nil)
 bus.AssertDispatched[ProcessShipment](t, fake) // PrintLabel ran for real
 ```
 
+### Work on the deferred connection
+
+Without a fake, a job pushed on the `deferred` connection runs after the response, in tests as in the application: when `app.Post` returns, it may not have run yet. The same goes for a mail or a notification sent through that connection, such as a channel that `ViaConnections` puts on `deferred`. Wait for the deferred work before asserting what it did:
+
+```go
+app := gtest.NewApp(t, bootstrap.App)
+mails := gtest.FakeMail(app)
+
+app.Post("/orders/1/ship", nil).AssertNoContent()
+
+if err := app.WaitDeferred(context.Background()); err != nil {
+	t.Fatal(err)
+}
+mails.AssertSentCount(t, 1)
+```
+
 ## Mail
 
 `gtest.FakeMail(app)` records mail instead of sending it; see [Mail](../deeper/mail.md#testing). `mail.Sent[T](fake)` returns the sent mailables of type `T` and `mail.Queued[T](fake)` the queued ones; both take an optional predicate to narrow the result.

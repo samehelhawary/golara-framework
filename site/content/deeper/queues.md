@@ -15,7 +15,7 @@ These connections are configured out of the box, under `queue.connections`:
 | `sync` | `sync` | runs the job at once, in the dispatching goroutine, and returns its error. No worker is needed, and the job runs once: `Tries` and `Backoff` are not applied. |
 | `database` | `database` | stores jobs in a table of the application's database |
 | `redis` | `redis` | stores jobs in Redis lists and sorted sets |
-| `deferred` | `deferred` | runs the job after the response has been sent, in the web process |
+| `deferred` | `deferred` | runs the job after the response has been sent, in the web process (a test waits for it with `app.WaitDeferred`) |
 | `background` | `background` | runs the job at once on its own goroutine; errors are reported, not returned |
 | `failover` | `failover` | pushes to the first of several connections that accepts the job |
 | `null` | `null` | drops every job. It always exists, without configuration. |

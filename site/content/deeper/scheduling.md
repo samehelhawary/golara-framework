@@ -103,6 +103,16 @@ func locked(s *schedule.Schedule) {
 }
 ```
 
+Both locks are named after the task. A command or a program has a name of its own, but a function given to `s.Call` or a job does not: give it one with `Name` (the same as `Describe`) before `WithoutOverlapping` or `OnOneServer`, or the schedule panics when it is built, with "a scheduled event name is required to prevent overlapping", as the source framework does:
+
+```go
+func lockedCall(s *schedule.Schedule) {
+	s.Call(func(ctx context.Context) error {
+		return pruneTokens(ctx)
+	}).Name("prune-tokens").EveryMinute().WithoutOverlapping().OnOneServer()
+}
+```
+
 `RunInBackground()` starts a command or program without waiting, so tasks due at the same minute do not wait for each other.
 
 ## Output and hooks
