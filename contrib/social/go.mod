@@ -3,7 +3,7 @@ module github.com/samehelhawary/golara-framework/contrib/social
 go 1.27
 
 require (
-	github.com/samehelhawary/golara-framework v1.7.21
+	github.com/samehelhawary/golara-framework v1.7.22
 	golang.org/x/oauth2 v0.38.0
 )
 
