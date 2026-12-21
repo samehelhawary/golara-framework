@@ -4,6 +4,15 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.13 (2026-12-21)
+
+### Fixed
+
+- `@error("files.*")` and the error bag's `Has`, `Get` and `First` did
+  not match the fields of a list (`files.0`, `files.1`): a `*` now
+  matches them, as in the source framework, so one line under a multiple
+  file input shows the message of any file.
+
 ## v1.7.12 (2026-12-21)
 
 ### Added

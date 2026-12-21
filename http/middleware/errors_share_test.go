@@ -134,3 +134,26 @@ func TestViewsReadRequestState(t *testing.T) {
 		t.Error("a missing bag")
 	}
 }
+
+// "files.*" finds the messages of files.0, files.1, ..., as @error and
+// $errors->first() do in the source framework.
+func TestErrorBagWildcards(t *testing.T) {
+	b := ErrorBag{
+		"files":   {"Send at most 3 files."},
+		"files.1": {"The second file is too big."},
+		"files.0": {"The first file is not a photo."},
+		"name":    {"Tell us your name."},
+	}
+	if !b.Has("files.*") || b.Has("photos.*") || !b.Has("files") {
+		t.Error("Has with a wildcard")
+	}
+	if got := b.First("files.*"); got != "The first file is not a photo." {
+		t.Errorf("First(files.*) = %q", got)
+	}
+	if got := b.Get("files.*"); len(got) != 2 || got[1] != "The second file is too big." {
+		t.Errorf("Get(files.*) = %q", got)
+	}
+	if got := b.Get("*"); len(got) != 4 {
+		t.Errorf("Get(*) = %q", got)
+	}
+}

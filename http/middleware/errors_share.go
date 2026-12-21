@@ -2,25 +2,47 @@ package middleware
 
 import (
 	"sort"
+	"strings"
 
 	"github.com/samehelhawary/golara-framework/http"
 	"github.com/samehelhawary/golara-framework/internal/httpkit"
 	"github.com/samehelhawary/golara-framework/katana"
 	"github.com/samehelhawary/golara-framework/routing"
+	"github.com/samehelhawary/golara-framework/support/str"
 )
 
 // ErrorBag holds one bag of validation messages, by field.
 type ErrorBag map[string][]string
 
-// Has reports whether field has a message.
-func (b ErrorBag) Has(field string) bool { return len(b[field]) > 0 }
+// Has reports whether field has a message. A field with "*" wildcards,
+// such as "files.*", matches every field it fits ("files.0", "files.1"),
+// as in the source framework.
+func (b ErrorBag) Has(field string) bool { return len(b.Get(field)) > 0 }
 
-// Get returns field's messages.
-func (b ErrorBag) Get(field string) []string { return b[field] }
+// Get returns field's messages; with "*" wildcards, those of every field
+// it fits, ordered by field name.
+func (b ErrorBag) Get(field string) []string {
+	if !strings.Contains(field, "*") {
+		return b[field]
+	}
+	fields := make([]string, 0, len(b))
+	for f := range b {
+		if str.Is(field, f) {
+			fields = append(fields, f)
+		}
+	}
+	sort.Strings(fields)
+	var out []string
+	for _, f := range fields {
+		out = append(out, b[f]...)
+	}
+	return out
+}
 
-// First returns field's first message, or "".
+// First returns field's first message, or "". A field with "*" wildcards
+// returns the first message of the fields it fits.
 func (b ErrorBag) First(field string) string {
-	if m := b[field]; len(m) > 0 {
+	if m := b.Get(field); len(m) > 0 {
 		return m[0]
 	}
 	return ""

@@ -237,7 +237,7 @@ func pageTitle(w *katana.Writer, title string) string {
 - `@csrf` writes the [CSRF](csrf.md) token field.
 - `@method` writes the `_method` field.
 - `katana.Old` reads the input flashed after a failed validation, with a default.
-- `@error` renders when the field has a validation error, with `message` in scope.
+- `@error` renders when the field has a validation error, with `message` in scope. A `*` matches the fields of a list: `@error("files.*")` renders for `files.0`, `files.1` and so on, with the first of their messages.
 
 ## Authentication and authorization
 
