@@ -174,7 +174,7 @@ func (c *makeQueueFailedTableCommand) Handle(_ context.Context, io *console.IO) 
 	if err := os.WriteFile(filepath.Join(stubs, "migration.create.stub"), []byte(failedQueueTableStub), 0o600); err != nil {
 		return err
 	}
-	creator := &migrate.Creator{CustomStubPath: stubs}
+	creator := &migrate.Creator{CustomStubPath: stubs, Now: c.app.migrationNow}
 	if _, err := creator.Create("create_"+table+"_table", dir, migrate.CreateOptions{Table: table, Create: true}); err != nil {
 		return console.Fail("%s", err.Error())
 	}

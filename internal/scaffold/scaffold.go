@@ -33,7 +33,7 @@ type Target struct {
 	Database string
 	// Resources is the resources directory; "" is Base/resources.
 	Resources string
-	// Now dates new migrations; nil is time.Now.
+	// Now dates new migrations; nil is the current time in UTC.
 	Now func() time.Time
 }
 

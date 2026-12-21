@@ -243,7 +243,7 @@ func (c *makeCacheTableCommand) Handle(_ context.Context, io *console.IO) error 
 	if err := os.WriteFile(filepath.Join(stubs, "migration.create.stub"), []byte(cacheTableStub), 0o600); err != nil {
 		return err
 	}
-	creator := &migrate.Creator{CustomStubPath: stubs}
+	creator := &migrate.Creator{CustomStubPath: stubs, Now: c.app.migrationNow}
 	if _, err := creator.Create("create_cache_table", dir, migrate.CreateOptions{Table: "cache", Create: true}); err != nil {
 		return console.Fail("%s", err.Error())
 	}

@@ -34,7 +34,10 @@ type Creator struct {
 	// migration.create.stub and migration.update.stub replace the built-in
 	// stubs when present.
 	CustomStubPath string
-	// Now returns the time used for the date prefix; nil is time.Now.
+	// Now returns the time used for the date prefix: the application's
+	// clock, in its timezone. nil is the current time in UTC, the default
+	// timezone; never the machine's local time, or migrations made on a
+	// laptop and in a container would sort in the wrong order.
 	Now func() time.Time
 
 	postCreate []func(table, path string)
@@ -130,7 +133,7 @@ func populateStub(stub, migration, table string) string {
 }
 
 func (c *Creator) datePrefix(dir string) string {
-	now := time.Now
+	now := func() time.Time { return time.Now().UTC() }
 	if c.Now != nil {
 		now = c.Now
 	}

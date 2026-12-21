@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	gomysql "github.com/go-sql-driver/mysql"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -18,6 +19,7 @@ import (
 	"github.com/samehelhawary/golara-framework/database"
 	"github.com/samehelhawary/golara-framework/database/migrate"
 	"github.com/samehelhawary/golara-framework/database/schema"
+	"github.com/samehelhawary/golara-framework/support/chrono"
 )
 
 // testMigrations is a registry like the source framework's
@@ -584,5 +586,24 @@ func TestMigrateCommandsAreListed(t *testing.T) {
 	wantCode(t, code, 0, out)
 	if m, _ := filepath.Glob(a.DatabasePath("migrations", "*_create_planes_table.go")); len(m) != 1 {
 		t.Errorf("prompted name not used:\n%s", out)
+	}
+}
+
+// New migrations are named in the application's timezone, whatever the
+// machine's own zone is, so that migrations made on a laptop and in a
+// container sort in the order they were made. The table commands too.
+func TestMigrationsAreNamedInTheAppTimezone(t *testing.T) {
+	clock := chrono.NewFake(time.Date(2026, 12, 21, 5, 21, 35, 0, time.UTC))
+	a, _ := migrateApp(t, testMigrations(), map[string]string{"APP_TIMEZONE": "Pacific/Kiritimati"}, // UTC+14
+		func(b *Builder) { b.WithClock(clock) })
+	for _, line := range []string{"make:migration add_disk_to_attachments_table", "make:cache-table"} {
+		out, code := call(t, a, line)
+		wantCode(t, code, 0, out)
+	}
+	for _, name := range []string{"2026_12_21_192135_add_disk_to_attachments_table.go", "2026_12_21_192136_create_cache_table.go"} {
+		if _, err := os.Stat(a.DatabasePath("migrations", name)); err != nil {
+			m, _ := filepath.Glob(a.DatabasePath("migrations", "*"))
+			t.Errorf("want %s, have %v", name, m)
+		}
 	}
 }

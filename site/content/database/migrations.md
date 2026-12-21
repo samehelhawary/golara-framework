@@ -12,7 +12,7 @@ golara make:migration add_published_at_to_posts_table
 golara make:migration backfill_slugs --table=posts
 ```
 
-`make:migration` writes `database/migrations/<date>_<name>.go`. The date prefix (`2026_12_09_153000_`) orders the migrations. The table is guessed from the name: `create_posts_table` writes a file that creates `posts`, and a name ending in `_to_posts_table`, `_from_posts_table` or `_in_posts_table` one that alters it. Any other name gives empty `up` and `down` steps.
+`make:migration` writes `database/migrations/<date>_<name>.go`. The date prefix (`2026_12_09_153000_`) orders the migrations. It is the time in the application's timezone (`APP_TIMEZONE`, UTC by default), never the machine's own, so migrations made on your computer and inside `golara dock` keep the order you made them in. The table is guessed from the name: `create_posts_table` writes a file that creates `posts`, and a name ending in `_to_posts_table`, `_from_posts_table` or `_in_posts_table` one that alters it. Any other name gives empty `up` and `down` steps.
 
 | Flag | Meaning |
 |---|---|
