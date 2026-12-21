@@ -7,6 +7,7 @@ import (
 	stdhttp "net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -228,6 +229,60 @@ func TestAResumeDuringTheAdvanceWakesTheRun(t *testing.T) {
 	if store.resume != nil {
 		t.Fatal(store.resume)
 	}
+	if info := e.find(id); info.Status != workflow.StatusCompleted {
+		t.Fatalf("the resume was lost: %+v", info.RunRecord)
+	}
+}
+
+// lateStore lets a resume read the run while it advances, and save its
+// payload only after the advance suspended on the wait and looked for
+// resumes: the resume's copy of the run says running, but the run waits.
+type lateStore struct {
+	*workflow.Memory
+	m          func() *workflow.Manager
+	start      sync.Once
+	released   bool // by the advance, as waiting: only the advance's goroutine uses it
+	saved      sync.Once
+	read, save chan struct{}
+	done       chan error
+}
+
+func (s *lateStore) Release(ctx context.Context, id, owner string, u workflow.RunUpdate) (bool, error) {
+	if u.Status == workflow.StatusWaiting {
+		s.start.Do(func() {
+			go func() { s.done <- s.m().Resume(context.Background(), id, "approval", Decision{Approved: true}) }()
+			<-s.read // the resume has read the run, running
+		})
+		s.released = true
+	}
+	return s.Memory.Release(ctx, id, owner, u)
+}
+
+func (s *lateStore) AddResume(ctx context.Context, id, name string, payload json.RawMessage, now time.Time) (bool, error) {
+	close(s.read)
+	<-s.save
+	return s.Memory.AddResume(ctx, id, name, payload, now)
+}
+
+func (s *lateStore) Resume(ctx context.Context, id, name string) (json.RawMessage, bool, error) {
+	p, ok, err := s.Memory.Resume(ctx, id, name)
+	if s.released {
+		s.saved.Do(func() { close(s.save) }) // the advance looked again, and found nothing yet
+	}
+	return p, ok, err
+}
+
+func TestAResumeSavedAfterTheRunSuspendedWakesIt(t *testing.T) {
+	var e *env
+	store := &lateStore{Memory: workflow.NewMemory(), m: func() *workflow.Manager { return e.m },
+		read: make(chan struct{}), save: make(chan struct{}), done: make(chan error, 1)}
+	e = newEnvWith(t, store)
+	id, _ := workflow.Start(e.ctx, Approval{Doc: "d5"})
+	e.run()
+	if err := <-store.done; err != nil {
+		t.Fatal(err)
+	}
+	e.run()
 	if info := e.find(id); info.Status != workflow.StatusCompleted {
 		t.Fatalf("the resume was lost: %+v", info.RunRecord)
 	}
