@@ -3,7 +3,7 @@ module github.com/samehelhawary/golara-framework/contrib/otel
 go 1.27
 
 require (
-	github.com/samehelhawary/golara-framework v1.7.15
+	github.com/samehelhawary/golara-framework v1.7.16
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.48.0
