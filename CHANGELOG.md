@@ -4,6 +4,17 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.30 (2026-12-21)
+
+### Fixed
+
+- `golara serve` no longer regenerates the views when it is older than
+  the framework version the application's `go.mod` requires: it prints
+  why and keeps the running application. A running `golara dock` of an
+  older checkout rewrote the views of a newer one with its old compiler
+  when the files were switched under it, and the next build failed
+  (`undefined: __` for a view helper the newer compiler rewrites).
+
 ## v1.7.29 (2026-12-21)
 
 ### Added
