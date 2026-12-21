@@ -54,7 +54,7 @@ func createUser(ctx context.Context, token string) (Created, error) {
 
 - The body is sent as JSON by default; `AsForm()` sends a form and `AsMultipart()` with `Attach(...)` uploads files.
 - Headers: `WithHeader`, `WithHeaders`, `WithToken`, `WithBasicAuth`, `WithDigestAuth`, `WithUserAgent`.
-- `Retry(times, sleep)` retries failed connections and server errors; `Throw()` on the request returns an error for failed responses directly from `Post`.
+- `Retry(times, sleep)` retries failed connections and server errors; `Throw()` on the request returns an error for failed responses directly from `Post`. With `Retry`, a failed response also comes back as a `*client.RequestError` once no more attempts are made, including one that `client.RetryWhen` declined to retry, such as a 404; the response is returned beside the error. Add `client.RetryThrow(false)` to get it as a plain response instead, as Laravel's `retry(..., throw: false)` does.
 - `Sink(w)` writes the body to a writer, and `Stream` reads it as it arrives.
 
 ## Concurrent requests

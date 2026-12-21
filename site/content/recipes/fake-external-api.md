@@ -50,7 +50,7 @@ func (s Rates) Rate(ctx context.Context, from, to string) (float64, error) {
 }
 ```
 
-`RetryWhen` limits the retries to failed connections, timeouts and 5xx answers: a 4xx means the request itself is wrong, and sending it again does not help. When the attempts run out, the last failure comes back as the error. The errors are wrapped with `%w`, so callers can still test them with `errors.As` and `errors.Is`.
+`RetryWhen` limits the retries to failed connections, timeouts and 5xx answers: a 4xx means the request itself is wrong, and sending it again does not help. When the attempts run out, the last failure comes back as the error, and so does a 4xx that `RetryWhen` declined to retry. An API whose 404 means "no such record" rather than a failure reads it with `client.RetryThrow(false)` added to `Retry`, then checks `resp.NotFound()` before `resp.Throw()`. The errors are wrapped with `%w`, so callers can still test them with `errors.As` and `errors.Is`.
 
 Build the service from configuration, such as `services.rates.url` and `services.rates.token`, where the application uses it. Always pass on the context you were given: the test fakes travel in it.
 
