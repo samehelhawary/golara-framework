@@ -4,6 +4,16 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.31 (2026-12-25)
+
+### Fixed
+
+- A new application passes `golangci-lint run` with its default linters.
+  The generated `cmd/app/main.go` dropped the errors of its
+  `fmt.Fprint` calls without a word (errcheck), and `resources/views`
+  reported `routeIs` unused in the stacks whose views don't call it
+  (unused). Every `golara new` stack was checked.
+
 ## v1.7.30 (2026-12-21)
 
 ### Fixed

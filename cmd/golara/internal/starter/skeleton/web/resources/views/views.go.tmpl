@@ -26,8 +26,9 @@ func ctxOf(w *katana.Writer) *http.Ctx {
 }
 
 // routeIs reports whether the current route has one of the names (the
-// source framework's request()->routeIs()).
-func routeIs(w *katana.Writer, names ...string) bool {
+// source framework's request()->routeIs()). It is there for the views
+// even when none uses it yet.
+func routeIs(w *katana.Writer, names ...string) bool { //nolint:unused // a helper for the views
 	c := ctxOf(w)
 	if c == nil {
 		return false
