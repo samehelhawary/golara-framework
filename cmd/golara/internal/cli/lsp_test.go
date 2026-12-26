@@ -1,7 +1,10 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -27,8 +30,17 @@ func TestLspDirectives(t *testing.T) {
 	}
 }
 
-func TestLspWithoutFlagFails(t *testing.T) {
-	if _, err := runErr("lsp"); err == nil {
-		t.Fatal("want an error until the server exists")
+func TestLspServesStdio(t *testing.T) {
+	var out bytes.Buffer
+	root := NewRootCmd(&out)
+	body := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}`
+	exit := `{"jsonrpc":"2.0","method":"exit"}`
+	root.SetIn(strings.NewReader(fmt.Sprintf("Content-Length: %d\r\n\r\n%s", len(body), body) + fmt.Sprintf("Content-Length: %d\r\n\r\n%s", len(exit), exit)))
+	root.SetArgs([]string{"lsp", "--stdio"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `"hoverProvider":true`) {
+		t.Fatalf("no initialize reply: %s", out.String())
 	}
 }
