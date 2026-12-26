@@ -15,6 +15,7 @@ import (
 
 // client drives a Server over pipes, as an editor would.
 type client struct {
+	srv  *Server
 	t    *testing.T
 	in   *io.PipeWriter
 	conn *conn
@@ -31,7 +32,7 @@ func startServer(t *testing.T) *client {
 	sr, cw := io.Pipe() // client → server
 	srv := NewServer(sr, sw)
 	srv.Delay = 0
-	c := &client{t: t, in: cw, conn: newConn(cr, cw), done: make(chan error, 1)}
+	c := &client{srv: srv, t: t, in: cw, conn: newConn(cr, cw), done: make(chan error, 1)}
 	c.cond = sync.NewCond(&c.mu)
 	go func() { c.done <- srv.Run(context.Background()); _ = sw.Close() }()
 	go func() {

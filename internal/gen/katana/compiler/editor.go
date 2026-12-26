@@ -60,3 +60,7 @@ func ComponentTemplates(name string) []string {
 // AttributeName returns the attribute that sets a prop on a component
 // tag: userId is set by user-id (the compiler also takes userId).
 func AttributeName(prop string) string { return kebab(prop) }
+
+// GeneratedFile returns the name of the Go file golara gen views writes
+// for a view, in the views root: ideas.show → zz_ideas_show.katana.go.
+func GeneratedFile(view string) string { return fileName(view) }

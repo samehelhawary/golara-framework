@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/samehelhawary/golara-framework/internal/gen/katana/compiler"
 )
@@ -39,6 +40,7 @@ const (
 	kindKeyword  = 14
 	kindFile     = 17
 	kindModule   = 9
+	kindValue    = 12
 	snippet      = 2
 )
 
@@ -57,26 +59,46 @@ var (
 
 func (s *Server) complete(p positionParams) any {
 	d := s.doc(p.TextDocument.URI)
-	if d == nil || !strings.HasSuffix(d.path, compiler.Suffix) {
+	if d == nil {
 		return nil
 	}
+	katana := strings.HasSuffix(d.path, compiler.Suffix)
 	starts := lineStarts(d.text)
 	off := offsetOf(d.text, starts, p.Position)
 	lineStart := starts[min(p.Position.Line, len(starts)-1)]
 	before := d.text[lineStart:off]
-	dir, hasViews := viewsDir(d.path)
+	dir, hasViews := viewsFor(d.path)
 	// replace returns the edit range from n bytes before the cursor.
 	replace := func(n int) Range {
 		return Range{Start: positionOf(d.text, starts, off-n), End: p.Position}
 	}
 	var items []CompletionItem
 	switch {
-	case hasViews && viewString.MatchString(before):
-		typed := viewString.FindStringSubmatch(before)[1]
+	case routeString.MatchString(before):
+		typed := routeString.FindStringSubmatch(before)[1]
+		root, ok := appRoot(d.path)
+		if !ok {
+			break
+		}
+		r := replace(len(typed))
+		for _, rt := range s.routes(root, 3*time.Second) {
+			items = append(items, CompletionItem{
+				Label: rt.Name, Kind: kindValue, Detail: rt.Method + " " + rt.URI,
+				Documentation: &markup{Kind: "markdown", Value: "`" + rt.Method + " " + rt.URI + "` → `" + rt.Action + "`"},
+				TextEdit:      &textEdit{Range: r, NewText: rt.Name}, FilterText: rt.Name,
+			})
+		}
+	case hasViews && (katana && viewString.MatchString(before) || !katana && goViewString.MatchString(before)):
+		re := viewString
+		if !katana {
+			re = goViewString
+		}
+		typed := re.FindStringSubmatch(before)[1]
 		r := replace(len(typed))
 		for _, v := range s.views(dir) {
 			items = append(items, CompletionItem{Label: v.view, Kind: kindFile, Detail: v.rel, TextEdit: &textEdit{Range: r, NewText: v.view}, FilterText: v.view})
 		}
+	case !katana:
 	case hasViews && componentName.MatchString(before):
 		typed := componentName.FindStringSubmatch(before)[1]
 		r := replace(len(typed))

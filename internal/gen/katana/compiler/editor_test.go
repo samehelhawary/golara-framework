@@ -51,6 +51,9 @@ func TestComponentTemplatesMatchTheCompiler(t *testing.T) {
 			t.Errorf("%s → %q", rel, name)
 		}
 	}
+	if GeneratedFile("ideas.show") != "zz_ideas_show.katana.go" {
+		t.Error("GeneratedFile")
+	}
 	if AttributeName("userId") != "user-id" || AttributeName("title") != "title" {
 		t.Error("AttributeName")
 	}

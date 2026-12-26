@@ -21,15 +21,24 @@ type Server struct {
 	// Delay is how long the server waits after the last change before it
 	// checks the views again; tests set 0.
 	Delay time.Duration
+	// ListRoutes lists an application's named routes; tests replace it.
+	ListRoutes func(ctx context.Context, root string) ([]Route, error)
+
+	ctx  context.Context
+	apps map[string]*appRoutes // by application root
 
 	mu          sync.Mutex
 	docs        map[string]*document // by URI
 	initialized bool
 	shutdown    bool
-	timers      map[string]*time.Timer // by views directory
-	published   map[string][]string    // views directory → URIs with diagnostics
-	checking    map[string]*sync.Mutex // one check at a time per views directory
-	wg          sync.WaitGroup
+	// runApp allows running the application (route:list); the client
+	// turns it off with initializationOptions.runApp false, as VS Code
+	// does for a workspace it does not trust.
+	runApp    bool
+	timers    map[string]*time.Timer // by views directory
+	published map[string][]string    // views directory → URIs with diagnostics
+	checking  map[string]*sync.Mutex // one check at a time per views directory
+	wg        sync.WaitGroup
 }
 
 type document struct {
@@ -40,7 +49,8 @@ type document struct {
 // NewServer returns a server that reads requests from r and writes to w.
 func NewServer(r io.Reader, w io.Writer) *Server {
 	return &Server{
-		c: newConn(r, w), Delay: 200 * time.Millisecond,
+		c: newConn(r, w), Delay: 200 * time.Millisecond, ListRoutes: ListRoutes,
+		ctx: context.Background(), apps: map[string]*appRoutes{},
 		docs: map[string]*document{}, timers: map[string]*time.Timer{},
 		published: map[string][]string{}, checking: map[string]*sync.Mutex{},
 	}
@@ -51,7 +61,10 @@ var errExit = errors.New("exit")
 
 // Run serves until the client sends exit, the input ends or ctx is done.
 func (s *Server) Run(ctx context.Context) error {
+	ctx, cancel := context.WithCancel(ctx)
+	s.ctx = ctx
 	defer s.wg.Wait()
+	defer cancel()
 	msgs := make(chan *message)
 	errs := make(chan error, 1)
 	go func() {
@@ -134,8 +147,15 @@ func decode(m *message, v any) *rpcError {
 func (s *Server) dispatch(m *message) (any, *rpcError) {
 	switch m.Method {
 	case "initialize":
+		var p struct {
+			InitializationOptions struct {
+				RunApp *bool `json:"runApp"`
+			} `json:"initializationOptions"`
+		}
+		_ = json.Unmarshal(m.Params, &p)
 		s.mu.Lock()
 		s.initialized = true
+		s.runApp = p.InitializationOptions.RunApp == nil || *p.InitializationOptions.RunApp
 		s.mu.Unlock()
 		return map[string]any{
 			"capabilities": map[string]any{
@@ -143,7 +163,8 @@ func (s *Server) dispatch(m *message) (any, *rpcError) {
 				"completionProvider": map[string]any{
 					"triggerCharacters": []string{"@", "-", ":", `"`, "'", " "},
 				},
-				"hoverProvider": true,
+				"hoverProvider":      true,
+				"definitionProvider": true,
 			},
 			"serverInfo": map[string]any{"name": "golara lsp"},
 		}, nil
@@ -170,6 +191,15 @@ func (s *Server) dispatch(m *message) (any, *rpcError) {
 		s.docs[td.URI] = &document{uri: td.URI, path: path, text: td.Text, version: td.Version, languageID: td.LanguageID}
 		s.mu.Unlock()
 		s.schedule(path)
+		if root, ok := appRoot(path); ok {
+			a := s.appRoutes(root)
+			a.mu.Lock()
+			first := a.routes == nil && !a.loading
+			a.mu.Unlock()
+			if first {
+				s.loadRoutes(root)
+			}
+		}
 		return nil, nil
 	case "textDocument/didChange":
 		var p struct {
@@ -220,8 +250,28 @@ func (s *Server) dispatch(m *message) (any, *rpcError) {
 		s.mu.Unlock()
 		if d != nil {
 			s.schedule(d.path)
+			// A saved Go file of the application may change its routes.
+			if m.Method == "textDocument/didSave" && strings.HasSuffix(d.path, ".go") {
+				if root, ok := appRoot(d.path); ok {
+					s.loadRoutes(root)
+				}
+			}
 		}
 		return nil, nil
+	case "textDocument/definition":
+		var p positionParams
+		if err := decode(m, &p); err != nil {
+			return nil, err
+		}
+		return s.definition(p), nil
+	case "golara/generatedFile":
+		var p struct {
+			URI string `json:"uri"`
+		}
+		if err := decode(m, &p); err != nil {
+			return nil, err
+		}
+		return s.generatedFile(p.URI), nil
 	case "textDocument/completion":
 		var p positionParams
 		if err := decode(m, &p); err != nil {
