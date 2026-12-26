@@ -28,6 +28,10 @@ type Options struct {
 	// Namespace registers the views as namespace::name (the source
 	// framework's package view namespaces, such as pagination::tailwind).
 	Namespace string
+	// Overlay replaces the contents of templates, by path relative to
+	// Dir with / separators: an editor's unsaved buffers. A path that is
+	// not on disk adds a template.
+	Overlay map[string][]byte
 }
 
 // File is one generated view.
@@ -42,6 +46,25 @@ type File struct {
 // Generate compiles every *.katana.html under opts.Dir; it reports
 // clashing view names and the first template error.
 func Generate(opts Options) ([]File, error) {
+	return generate(opts, nil)
+}
+
+// Check compiles like Generate but does not stop at the first broken
+// template: it returns the error of every template that fails (most are
+// *Error, with the position), and any error that stops it altogether.
+// A template that does not parse still counts as a view, with no props,
+// so the templates that use it are checked too.
+func Check(opts Options) []error {
+	var errs []error
+	if _, err := generate(opts, func(err error) { errs = append(errs, err) }); err != nil {
+		errs = append(errs, err)
+	}
+	return errs
+}
+
+// generate is Generate; with report, an error of one template is
+// reported and that template skipped instead of ending the run.
+func generate(opts Options, report func(error)) ([]File, error) {
 	if opts.Dir == "" {
 		opts.Dir = "."
 	}
@@ -75,6 +98,14 @@ func Generate(opts Options) ([]File, error) {
 	if err != nil {
 		return nil, err
 	}
+	for rel := range opts.Overlay {
+		if !strings.HasSuffix(rel, Suffix) {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(opts.Dir, filepath.FromSlash(rel))); errors.Is(err, fs.ErrNotExist) {
+			rels = append(rels, rel)
+		}
+	}
 	sort.Strings(rels)
 	decls := declaredNames(opts.Dir)
 	types, dirs, err := readGoTypes(opts.Dir)
@@ -99,16 +130,25 @@ func Generate(opts Options) ([]File, error) {
 			}
 			owner[id] = rel
 		}
-		src, err := os.ReadFile(filepath.Join(opts.Dir, filepath.FromSlash(rel)))
-		if err != nil {
-			return nil, err
+		src, ok := opts.Overlay[rel]
+		if !ok {
+			if src, err = os.ReadFile(filepath.Join(opts.Dir, filepath.FromSlash(rel))); err != nil {
+				return nil, err
+			}
 		}
 		t, err := parse(rel, src, custom)
-		if err != nil {
-			return nil, err
+		if err == nil {
+			views[view], err = infoOf(t, view, fn, types)
 		}
-		if views[view], err = infoOf(t, view, fn, types); err != nil {
-			return nil, err
+		if err != nil {
+			if report == nil {
+				return nil, err
+			}
+			report(err)
+			if views[view], err = infoOf(&Template{File: rel}, view, fn, types); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		parsed = append(parsed, t)
 		files = append(files, f)
@@ -124,7 +164,10 @@ func Generate(opts Options) ([]File, error) {
 		f.Source, err = Compile(parsed[i], CompileOptions{View: f.View, Func: f.Func, Package: pkg, LineDirectives: opts.LineDirectives,
 			Namespace: opts.Namespace, views: views, types: types, aware: aware, decls: decls})
 		if err != nil {
-			return nil, err
+			if report == nil {
+				return nil, err
+			}
+			report(err)
 		}
 	}
 	return files, nil
