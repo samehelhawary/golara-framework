@@ -48,6 +48,10 @@ type Route struct {
 	withTrashed   bool
 	fallback      bool
 	params        []string // every parameter name in the template, in order
+	// defFile and defLine are where the route was registered: the first
+	// caller outside this package.
+	defFile string
+	defLine int
 
 	// Filled by Compile.
 	chain       http.Handler
@@ -79,6 +83,12 @@ func (rt *Route) DomainPattern() string { return rt.domain }
 // Action describes the route's handler for listings such as route:list: a
 // function name, "Controller@method" for resource routes, or "Closure".
 func (rt *Route) Action() string { return rt.action }
+
+// Definition returns where the route was registered: the file and line
+// of the first call outside the routing package, such as r.Get in
+// routes/web.go, or r.Resource for the routes of a resource. The file is
+// "" when it is unknown.
+func (rt *Route) Definition() (file string, line int) { return rt.defFile, rt.defLine }
 
 // Handler returns the route's handler without middleware.
 func (rt *Route) Handler() http.Handler { return rt.handler }

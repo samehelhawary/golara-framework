@@ -110,6 +110,9 @@ type PendingResource struct {
 	trashed      []string
 	withTrashed  bool
 	done         bool
+	// defFile and defLine are where Resource (or its kin) was called.
+	defFile string
+	defLine int
 }
 
 // Resource registers the conventional routes for a resource controller:
@@ -161,6 +164,7 @@ func (r *Router) APISingleton(name string, ctrl any) *PendingResource {
 func (r *Router) pendingResource(name string, ctrl any, singleton, api bool) *PendingResource {
 	r.mustNotBeCompiled()
 	p := &PendingResource{router: r, name: name, ctrl: ctrl, attrs: r.current(), singleton: singleton, api: api}
+	p.defFile, p.defLine = callerOutsideRouting()
 	r.pending = append(r.pending, p)
 	return p
 }
@@ -522,6 +526,7 @@ func (p *PendingResource) register(name string) {
 		}
 
 		rt := r.addRoute(methods, uri, h, nil)
+		rt.defFile, rt.defLine = p.defFile, p.defLine
 		rt.As(p.routeName(resName, action))
 		rt.action = fmt.Sprintf("%T@%s", p.ctrl, action)
 		rt.middleware = append(rt.middleware, p.middleware...)

@@ -248,6 +248,10 @@ func TestRouteListFiltersAndJSON(t *testing.T) {
 	if !strings.Contains(out, `"uri":"/posts/{post}"`) || !strings.Contains(out, `"domain":null`) {
 		t.Errorf("JSON shape: %s", out)
 	}
+	// The definition is where the route was registered: routeListApp.
+	if !strings.Contains(out, `http_test.go:179"`) {
+		t.Errorf("definition: %s", out)
+	}
 
 	out, code := runCommand(t, app, "route:list", "--name=nothing")
 	if code != 1 || !strings.Contains(out, "doesn't have any routes") {
