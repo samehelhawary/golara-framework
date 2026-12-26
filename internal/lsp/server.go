@@ -130,6 +130,23 @@ func (s *Server) handle(m *message) error {
 	case down && isRequest:
 		return s.c.reply(m.ID, nil, &rpcError{Code: -32600, Message: "shut down"})
 	}
+	if m.Method == "golara/routes" && isRequest {
+		// It can wait for a build of the application: answer later.
+		var p struct {
+			URI     string `json:"uri"`
+			Refresh bool   `json:"refresh"`
+		}
+		if rerr := decode(m, &p); rerr != nil {
+			return s.c.reply(m.ID, nil, rerr)
+		}
+		s.wg.Add(1)
+		go func() {
+			defer s.wg.Done()
+			result, rerr := s.routesRequest(p.URI, p.Refresh)
+			_ = s.c.reply(m.ID, result, rerr)
+		}()
+		return nil
+	}
 	result, rerr := s.dispatch(m)
 	if !isRequest {
 		return nil
@@ -194,7 +211,7 @@ func (s *Server) dispatch(m *message) (any, *rpcError) {
 		if root, ok := appRoot(path); ok {
 			a := s.appRoutes(root)
 			a.mu.Lock()
-			first := a.routes == nil && !a.loading
+			first := !a.tried
 			a.mu.Unlock()
 			if first {
 				s.loadRoutes(root)

@@ -33,7 +33,8 @@ func TestListRoutesRunsTheApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(routes) != 2 || routes[0] != (Route{Name: "home", Method: "GET|HEAD", URI: "/", Action: "Closure", Definition: "routes/web.go:4"}) || routes[1].Definition != "" {
+	if len(routes) != 3 || routes[0] != (Route{Name: "home", Method: "GET|HEAD", URI: "/", Action: "Closure", Definition: "routes/web.go:4"}) ||
+		routes[1].Name != "" || routes[1].URI != "/x" || routes[2].Definition != "" {
 		t.Fatalf("routes = %+v", routes)
 	}
 	write("cmd/app/main.go", "package main\n\nimport \"os\"\n\nfunc main() { os.Stderr.WriteString(\"no APP_KEY\"); os.Exit(1) }\n")

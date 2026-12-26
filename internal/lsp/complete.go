@@ -82,6 +82,9 @@ func (s *Server) complete(p positionParams) any {
 		}
 		r := replace(len(typed))
 		for _, rt := range s.routes(root, 3*time.Second) {
+			if rt.Name == "" {
+				continue
+			}
 			items = append(items, CompletionItem{
 				Label: rt.Name, Kind: kindValue, Detail: rt.Method + " " + rt.URI,
 				Documentation: &markup{Kind: "markdown", Value: "`" + rt.Method + " " + rt.URI + "` → `" + rt.Action + "`"},

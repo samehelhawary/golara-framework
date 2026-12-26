@@ -25,8 +25,8 @@ type Route struct {
 	Definition string `json:"definition,omitempty"` // file:line, relative to the app root or absolute
 }
 
-// ListRoutes runs the application's route:list --json in its root. A
-// field of Server so tests can replace it.
+// ListRoutes runs the application's route:list --json in its root and
+// returns its routes, named or not. Server.ListRoutes defaults to it.
 func ListRoutes(ctx context.Context, root string) ([]Route, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
@@ -58,10 +58,10 @@ func ListRoutes(ctx context.Context, root string) ([]Route, error) {
 	}
 	var routes []Route
 	for _, r := range rows {
-		if r.Name == nil || *r.Name == "" {
-			continue
+		rt := Route{Method: r.Method, URI: r.URI, Action: r.Action}
+		if r.Name != nil {
+			rt.Name = *r.Name
 		}
-		rt := Route{Name: *r.Name, Method: r.Method, URI: r.URI, Action: r.Action}
 		if r.Definition != nil {
 			rt.Definition = *r.Definition
 		}
@@ -78,9 +78,12 @@ const frameworkModule = "github.com/samehelhawary/golara-framework"
 type appRoutes struct {
 	mu      sync.Mutex
 	routes  []Route
+	err     error // of the last load
+	tried   bool  // a load was started
 	loading bool
-	again   bool // a reload was asked for while loading
-	loaded  chan struct{}
+	again   bool          // a reload was asked for while loading
+	loaded  chan struct{} // closed when the first load ends
+	idle    chan struct{} // closed when the loads in progress end
 }
 
 // appRoot returns the directory of the go.mod above path, and whether
@@ -130,7 +133,8 @@ func (s *Server) loadRoutes(root string) {
 		a.mu.Unlock()
 		return
 	}
-	a.loading = true
+	a.loading, a.tried = true, true
+	a.idle = make(chan struct{})
 	a.mu.Unlock()
 	s.wg.Add(1)
 	go func() {
@@ -138,6 +142,7 @@ func (s *Server) loadRoutes(root string) {
 		for {
 			routes, err := s.ListRoutes(s.ctx, root)
 			a.mu.Lock()
+			a.err = err
 			if err != nil {
 				_ = s.c.notify("window/logMessage", map[string]any{"type": 2, "message": err.Error()})
 			} else {
@@ -150,6 +155,7 @@ func (s *Server) loadRoutes(root string) {
 			}
 			if !a.again || s.ctx.Err() != nil {
 				a.loading = false
+				close(a.idle)
 				a.mu.Unlock()
 				return
 			}
@@ -178,22 +184,12 @@ func (s *Server) routes(root string, wait time.Duration) []Route {
 // resource ("ideas").
 func routeLocation(root string, routes []Route, name string) (string, int, bool) {
 	for _, r := range routes {
-		if r.Name != name || r.Definition == "" {
+		if r.Name != name {
 			continue
 		}
-		i := strings.LastIndex(r.Definition, ":")
-		if i < 0 {
-			continue
+		if file, line, ok := definitionOf(root, r); ok {
+			return file, line, true
 		}
-		line, err := strconv.Atoi(r.Definition[i+1:])
-		if err != nil {
-			continue
-		}
-		file := filepath.FromSlash(r.Definition[:i])
-		if !filepath.IsAbs(file) {
-			file = filepath.Join(root, file)
-		}
-		return file, line, true
 	}
 	files, _ := filepath.Glob(filepath.Join(root, "routes", "*.go"))
 	find := func(re *regexp.Regexp) (string, int, bool) {
@@ -216,4 +212,98 @@ func routeLocation(root string, routes []Route, name string) (string, int, bool)
 		return find(regexp.MustCompile(`Resources?\w*\(\s*"` + regexp.QuoteMeta(res) + `"`))
 	}
 	return "", 0, false
+}
+
+// definitionOf parses a route's definition, file:line.
+func definitionOf(root string, r Route) (string, int, bool) {
+	i := strings.LastIndex(r.Definition, ":")
+	if i <= 0 {
+		return "", 0, false
+	}
+	line, err := strconv.Atoi(r.Definition[i+1:])
+	if err != nil {
+		return "", 0, false
+	}
+	file := filepath.FromSlash(r.Definition[:i])
+	if !filepath.IsAbs(file) {
+		file = filepath.Join(root, file)
+	}
+	return file, line, true
+}
+
+// RouteRow is a route as golara/routes answers it, with where it is
+// declared when that is known.
+type RouteRow struct {
+	Route
+	File string `json:"file,omitempty"` // a file URI
+	Line int    `json:"line,omitempty"` // 1-based
+}
+
+// routesRequest answers golara/routes: the routes of the application
+// around uri (a folder or a file in it), reloaded first when refresh
+// is set. It waits for the load, so it runs outside the message loop.
+func (s *Server) routesRequest(uri string, refresh bool) (any, *rpcError) {
+	path, ok := uriToPath(uri)
+	if !ok {
+		return nil, &rpcError{Code: codeInvalidParams, Message: "not a file URI: " + uri}
+	}
+	if isDir(path) {
+		path = filepath.Join(path, "go.mod")
+	}
+	answer := func(root string, rows []RouteRow, msg string) any {
+		if rows == nil {
+			rows = []RouteRow{}
+		}
+		out := map[string]any{"root": root, "routes": rows}
+		if msg != "" {
+			out["error"] = msg
+		}
+		return out
+	}
+	root, ok := appRoot(path)
+	if !ok {
+		return answer("", nil, "not a Golara application (a go.mod requiring "+frameworkModule+", and cmd/app)"), nil
+	}
+	s.mu.Lock()
+	run := s.runApp
+	s.mu.Unlock()
+	if !run {
+		return answer(root, nil, "the workspace is not trusted, so the application is not run"), nil
+	}
+	a := s.appRoutes(root)
+	a.mu.Lock()
+	load := refresh || !a.tried
+	a.mu.Unlock()
+	if load {
+		s.loadRoutes(root)
+	}
+	a.mu.Lock()
+	idle := a.idle
+	a.mu.Unlock()
+	if idle != nil {
+		select {
+		case <-idle:
+		case <-s.ctx.Done():
+		}
+	}
+	a.mu.Lock()
+	routes, err := a.routes, a.err
+	a.mu.Unlock()
+	rows := make([]RouteRow, 0, len(routes))
+	for _, r := range routes {
+		row := RouteRow{Route: r}
+		if f, l, ok := definitionOf(root, r); ok {
+			row.File, row.Line = pathToURI(f), l
+		} else if r.Name != "" {
+			if f, l, ok := routeLocation(root, nil, r.Name); ok {
+				row.File, row.Line = pathToURI(f), l
+			}
+		}
+		rows = append(rows, row)
+	}
+	msg := ""
+	if err != nil {
+		msg = err.Error()
+	}
+	return answer(root, rows, msg), nil
 }

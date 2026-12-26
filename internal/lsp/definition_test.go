@@ -166,3 +166,36 @@ func TestRunAppOff(t *testing.T) {
 	default:
 	}
 }
+
+func TestRoutesRequest(t *testing.T) {
+	root, _ := fullApp(t)
+	c := startApp(t, []Route{
+		{Name: "home", Method: "GET|HEAD", URI: "/", Action: "Closure", Definition: "routes/web.go:4"},
+		{Name: "ideas.show", Method: "GET|HEAD", URI: "/ideas/{idea}", Action: "IdeaController@show"},
+		{Method: "POST", URI: "/x", Action: "Closure"},
+	})
+	var res struct {
+		Root   string
+		Routes []RouteRow
+		Error  string
+	}
+	if err := json.Unmarshal(c.request("golara/routes", map[string]any{"uri": pathToURI(root)}), &res); err != nil {
+		t.Fatal(err)
+	}
+	if res.Error != "" || len(res.Routes) != 3 || !samePath(res.Root, root) {
+		t.Fatalf("%+v", res)
+	}
+	for _, r := range res.Routes[:2] {
+		got, _ := uriToPath(r.File)
+		if !samePath(got, filepath.Join(root, "routes", "web.go")) || r.Line == 0 {
+			t.Errorf("%s at %s:%d", r.Name, got, r.Line)
+		}
+	}
+	if res.Routes[2].File != "" {
+		t.Errorf("an unnamed route without a definition: %+v", res.Routes[2])
+	}
+	// Elsewhere: no application.
+	if err := json.Unmarshal(c.request("golara/routes", map[string]any{"uri": pathToURI(t.TempDir())}), &res); err != nil || res.Error == "" {
+		t.Errorf("no app: %+v %v", res, err)
+	}
+}
