@@ -148,6 +148,10 @@ func (s *Server) complete(p positionParams) any {
 				SortText: sortDirective(di),
 			})
 		}
+	// A space, which triggers the attributes of a component tag, does not
+	// open the names in scope at each space of an expression.
+	case katana && (p.Context == nil || p.Context.TriggerCharacter != " "):
+		items = s.completeGo(d, off, s.typesWait)
 	}
 	if items == nil {
 		return nil

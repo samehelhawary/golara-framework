@@ -23,9 +23,16 @@ type Server struct {
 	Delay time.Duration
 	// ListRoutes lists an application's named routes; tests replace it.
 	ListRoutes func(ctx context.Context, root string) ([]Route, error)
+	// ListExports finds the export data of packages for typed
+	// completion; tests replace it.
+	ListExports func(ctx context.Context, root string, pkgs []string) (map[string]string, error)
 
-	ctx  context.Context
-	apps map[string]*appRoutes // by application root
+	ctx   context.Context
+	apps  map[string]*appRoutes // by application root
+	types map[string]*typeEnv   // by module root, guarded by mu
+	// typesWait is how long a completion waits for the export data of
+	// the views' imports the first time.
+	typesWait time.Duration
 
 	mu          sync.Mutex
 	docs        map[string]*document // by URI
@@ -49,8 +56,8 @@ type document struct {
 // NewServer returns a server that reads requests from r and writes to w.
 func NewServer(r io.Reader, w io.Writer) *Server {
 	return &Server{
-		c: newConn(r, w), Delay: 200 * time.Millisecond, ListRoutes: ListRoutes,
-		ctx: context.Background(), apps: map[string]*appRoutes{},
+		c: newConn(r, w), Delay: 200 * time.Millisecond, ListRoutes: ListRoutes, ListExports: ListExports,
+		ctx: context.Background(), apps: map[string]*appRoutes{}, types: map[string]*typeEnv{}, typesWait: 5 * time.Second,
 		docs: map[string]*document{}, timers: map[string]*time.Timer{},
 		published: map[string][]string{}, checking: map[string]*sync.Mutex{},
 	}
@@ -178,7 +185,7 @@ func (s *Server) dispatch(m *message) (any, *rpcError) {
 			"capabilities": map[string]any{
 				"textDocumentSync": map[string]any{"openClose": true, "change": 1, "save": map[string]any{"includeText": false}},
 				"completionProvider": map[string]any{
-					"triggerCharacters": []string{"@", "-", ":", `"`, "'", " "},
+					"triggerCharacters": []string{"@", "-", ":", `"`, "'", " ", "."},
 				},
 				"hoverProvider":      true,
 				"definitionProvider": true,
@@ -272,6 +279,9 @@ func (s *Server) dispatch(m *message) (any, *rpcError) {
 				if root, ok := appRoot(d.path); ok {
 					s.loadRoutes(root)
 				}
+				if root, ok := moduleRoot(filepath.Dir(d.path)); ok {
+					s.forgetTypes(root)
+				}
 			}
 		}
 		return nil, nil
@@ -308,6 +318,10 @@ func (s *Server) dispatch(m *message) (any, *rpcError) {
 type positionParams struct {
 	TextDocument struct{ URI string } `json:"textDocument"`
 	Position     Position             `json:"position"`
+	// Context is a completion's: the character that triggered it.
+	Context *struct {
+		TriggerCharacter string `json:"triggerCharacter"`
+	} `json:"context"`
 }
 
 // viewsDir returns the views root a template belongs to: the closest
@@ -367,15 +381,14 @@ func (s *Server) check(dir string) {
 		s.checking[dir] = lock
 	}
 	overlay := map[string][]byte{}
-	open := map[string]*document{} // relative path → document
+	// The open documents by relative path, their text copied: a change
+	// replaces it while the views are checked.
+	open := map[string]document{}
 	for _, d := range s.docs {
-		rel, err := filepath.Rel(dir, d.path)
-		if err != nil || strings.HasPrefix(rel, "..") || !strings.HasSuffix(d.path, compiler.Suffix) {
-			continue
+		if rel, ok := relativeTemplate(dir, d.path); ok {
+			overlay[rel] = []byte(d.text)
+			open[rel] = *d
 		}
-		rel = filepath.ToSlash(rel)
-		overlay[rel] = []byte(d.text)
-		open[rel] = d
 	}
 	s.mu.Unlock()
 	lock.Lock()
@@ -390,7 +403,7 @@ func (s *Server) check(dir string) {
 		}
 		rel := filepath.ToSlash(e.Pos.File)
 		uri, text := "", ""
-		if d := open[rel]; d != nil {
+		if d, ok := open[rel]; ok {
 			uri, text = d.uri, d.text
 		} else {
 			path := filepath.Join(dir, filepath.FromSlash(rel))

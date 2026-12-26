@@ -1,6 +1,9 @@
 package compiler
 
-import "strings"
+import (
+	"sort"
+	"strings"
+)
 
 // Prop is a prop a template declares with @props, for tools such as
 // editors: its template name, Go type and default expression ("" when
@@ -64,3 +67,35 @@ func AttributeName(prop string) string { return kebab(prop) }
 // GeneratedFile returns the name of the Go file golara gen views writes
 // for a view, in the views root: ideas.show → zz_ideas_show.katana.go.
 func GeneratedFile(view string) string { return fileName(view) }
+
+// CompileViews compiles like Generate for tools such as editors: it does not
+// stop at a broken template, returning the views that compiled (a view
+// whose Go did not compile has no Source) and the errors, as Check does.
+func CompileViews(opts Options) ([]File, []error) {
+	var errs []error
+	files, err := generate(opts, func(err error) { errs = append(errs, err) })
+	if err != nil {
+		errs = append(errs, err)
+	}
+	return files, errs
+}
+
+// Helper is a view helper a template calls by name, such as route, and
+// the runtime function it calls, such as katana.Route.
+type Helper struct {
+	Name, Func string
+}
+
+// Helpers returns the view helpers, sorted by name.
+func Helpers() []Helper {
+	out := make([]Helper, 0, len(helpers))
+	for name, h := range helpers {
+		base := "katana"
+		if h.pkg == translationImport {
+			base = "translation"
+		}
+		out = append(out, Helper{Name: name, Func: base + "." + h.name})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
