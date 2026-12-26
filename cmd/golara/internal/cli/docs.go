@@ -26,6 +26,7 @@ var findDocs = moduleDocs
 
 func newDocsCmd() *cobra.Command {
 	var search string
+	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "docs [page]",
 		Short: "Read the framework's documentation",
@@ -33,7 +34,8 @@ func newDocsCmd() *cobra.Command {
 			"(its path, such as basics/routing, or its last part, such as routing), or the pages " +
 			"that match --search. In an application, the pages are those of the framework version " +
 			"its go.mod requires, read from the Go module cache; elsewhere, those of this golara " +
-			"version. Coding agents use it to read the docs of the version they write code for.",
+			"version. Coding agents use it to read the docs of the version they write code for. " +
+			"With --json it prints the same as JSON, with the file of each page, for editors.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir, version, err := findDocs()
@@ -41,6 +43,9 @@ func newDocsCmd() *cobra.Command {
 				return err
 			}
 			out := cmd.OutOrStdout()
+			if asJSON {
+				return docsJSON(out, dir, version, search, args)
+			}
 			switch {
 			case search != "":
 				return searchDocs(out, dir, search)
@@ -52,6 +57,7 @@ func newDocsCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVarP(&search, "search", "s", "", "list the pages that contain every word, with the matching lines")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print JSON: the pages, a page, or the search results, each with its file")
 	return cmd
 }
 
@@ -233,13 +239,20 @@ func printDoc(out io.Writer, dir, query string) error {
 // bestLines returns up to n lines of text that best match a search:
 // those with the whole phrase first, then those with the most words,
 // in the order of the page.
-func bestLines(text, phrase string, words []string, n int) []string {
+func bestLines(text, phrase string, words []string, n int) []docLine {
 	type line struct {
-		text       string
-		score, pos int
+		text, heading string
+		score, pos    int
 	}
 	var ls []line
+	heading, fence := "", false
 	for i, l := range strings.Split(text, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), "```") {
+			fence = !fence
+		}
+		if h, ok := strings.CutPrefix(l, "#"); ok && !fence {
+			heading = strings.TrimSpace(strings.TrimLeft(h, "#"))
+		}
 		ll := strings.ToLower(l)
 		score := 0
 		for _, w := range words {
@@ -253,42 +266,52 @@ func bestLines(text, phrase string, words []string, n int) []string {
 		if strings.Contains(ll, phrase) {
 			score += len(words)
 		}
-		ls = append(ls, line{strings.TrimSpace(l), score, i})
+		ls = append(ls, line{strings.TrimSpace(l), heading, score, i})
 	}
 	sort.SliceStable(ls, func(i, j int) bool { return ls[i].score > ls[j].score })
 	ls = ls[:min(n, len(ls))]
 	sort.Slice(ls, func(i, j int) bool { return ls[i].pos < ls[j].pos })
-	out := make([]string, len(ls))
+	out := make([]docLine, len(ls))
 	for i, l := range ls {
-		out[i] = l.text
+		out[i] = docLine{Text: l.text, Line: l.pos + 1, Heading: l.heading}
 	}
 	return out
 }
 
-// searchDocs lists the pages that contain every word of query (case
+// docHit is a page that matches a search, with its best lines.
+type docHit struct {
+	page  docPage
+	score int
+	lines []docLine
+}
+
+// docLine is a line of a page: its text, its number (from 1) and the
+// heading of the section it is in.
+type docLine struct {
+	Text    string `json:"text"`
+	Line    int    `json:"line"`
+	Heading string `json:"heading,omitempty"`
+}
+
+// findDocHits returns the pages that contain every word of query (case
 // ignored), the most matches first, with up to three matching lines.
-func searchDocs(out io.Writer, dir, query string) error {
+func findDocHits(dir, query string) ([]docHit, error) {
 	words := strings.Fields(strings.ToLower(query))
 	if len(words) == 0 {
-		return errors.New("golara docs: --search needs a word")
+		return nil, errors.New("golara docs: --search needs a word")
 	}
 	pages, _, err := docPages(dir)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	type hit struct {
-		page  docPage
-		score int
-		lines []string
-	}
-	var hits []hit
+	var hits []docHit
 	for _, p := range pages {
 		b, err := os.ReadFile(filepath.Join(dir, "site", "content", filepath.FromSlash(p.Name)+".md"))
 		if err != nil {
-			return err
+			return nil, err
 		}
 		text := strings.ToLower(string(b))
-		h := hit{page: p}
+		h := docHit{page: p}
 		for _, w := range words {
 			n := strings.Count(text, w)
 			if n == 0 {
@@ -324,19 +347,85 @@ func searchDocs(out io.Writer, dir, query string) error {
 		h.lines = bestLines(string(b), phrase, words, 3)
 		hits = append(hits, h)
 	}
+	sort.SliceStable(hits, func(i, j int) bool { return hits[i].score > hits[j].score })
+	return hits, nil
+}
+
+// searchDocs prints the pages that match a search.
+func searchDocs(out io.Writer, dir, query string) error {
+	hits, err := findDocHits(dir, query)
+	if err != nil {
+		return err
+	}
 	if len(hits) == 0 {
 		fmt.Fprintf(out, "No page contains %q.\n", query)
 		return nil
 	}
-	sort.SliceStable(hits, func(i, j int) bool { return hits[i].score > hits[j].score })
 	for _, h := range hits {
 		fmt.Fprintf(out, "%s  %s\n", h.page.Name, h.page.Title)
 		for _, l := range h.lines {
-			if len(l) > 160 {
-				l = l[:157] + "..."
+			t := l.Text
+			if len(t) > 160 {
+				t = t[:157] + "..."
 			}
-			fmt.Fprintf(out, "    %s\n", l)
+			fmt.Fprintf(out, "    %s\n", t)
 		}
 	}
 	return nil
+}
+
+// docsJSON prints the page list, a page or the search results as JSON.
+func docsJSON(out io.Writer, dir, version, search string, args []string) error {
+	file := func(name string) string {
+		return filepath.Join(dir, "site", "content", filepath.FromSlash(name)+".md")
+	}
+	var v any
+	switch {
+	case search != "":
+		hits, err := findDocHits(dir, search)
+		if err != nil {
+			return err
+		}
+		type result struct {
+			Name  string    `json:"name"`
+			Title string    `json:"title"`
+			File  string    `json:"file"`
+			Score int       `json:"score"`
+			Lines []docLine `json:"lines"`
+		}
+		results := make([]result, 0, len(hits))
+		for _, h := range hits {
+			results = append(results, result{h.page.Name, h.page.Title, file(h.page.Name), h.score, h.lines})
+		}
+		v = map[string]any{"version": version, "query": search, "results": results}
+	case len(args) == 1:
+		name, err := lookupDoc(dir, args[0])
+		if err != nil {
+			return err
+		}
+		b, err := os.ReadFile(file(name))
+		if err != nil {
+			return err
+		}
+		v = map[string]any{"version": version, "name": name, "title": docTitle(file(name)), "file": file(name), "markdown": string(b)}
+	default:
+		pages, sections, err := docPages(dir)
+		if err != nil {
+			return err
+		}
+		type page struct {
+			Name    string `json:"name"`
+			Title   string `json:"title"`
+			Section string `json:"section"`
+			File    string `json:"file"`
+		}
+		list := make([]page, len(pages))
+		for i, p := range pages {
+			list[i] = page{p.Name, p.Title, sections[i], file(p.Name)}
+		}
+		v = map[string]any{"version": version, "pages": list}
+	}
+	enc := json.NewEncoder(out)
+	enc.SetEscapeHTML(false)
+	return enc.Encode(v)
 }
