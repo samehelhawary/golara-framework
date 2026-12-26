@@ -1,6 +1,9 @@
 package lsp
 
 import (
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -44,5 +47,32 @@ func TestDirectiveDoc(t *testing.T) {
 	}
 	if d, ok := lookupDirective("EndIf"); !ok || d.Name != "endif" {
 		t.Errorf("lookup ignoring case: %+v %v", d, ok)
+	}
+}
+
+// The directive reference lists every directive of the table, and gives
+// each one that opens something (a block or an inline directive) a
+// heading of its own, which editors link to.
+func TestReferenceListsEveryDirective(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", "site", "content", "basics", "katana-directives.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(src)
+	var headings strings.Builder
+	for _, l := range strings.Split(page, "\n") {
+		if strings.HasPrefix(l, "### ") {
+			headings.WriteString(l + "\n")
+		}
+	}
+	for _, d := range compiler.Directives() {
+		re := regexp.MustCompile(`@` + d.Name + `\b`)
+		if !re.MatchString(page) {
+			t.Errorf("the reference does not mention @%s", d.Name)
+			continue
+		}
+		if (d.Kind == "block" || d.Kind == "inline") && !re.MatchString(headings.String()) {
+			t.Errorf("@%s has no heading in the reference", d.Name)
+		}
 	}
 }

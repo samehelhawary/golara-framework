@@ -6,6 +6,8 @@ var posts []string
 
 Katana is Golara's template language: Laravel's Blade syntax, with Go expressions. Templates are compiled into Go code by `golara gen views` (and by `golara serve`, which runs it for you), so a template with a type error fails `go build` instead of a request.
 
+This page explains how templates work; the [directive reference](katana-directives.md) lists every directive.
+
 ## Writing a view
 
 Templates live under `resources/views` with the extension `.katana.html`. A view's name is its path with dots: `resources/views/posts/index.katana.html` is `posts.index`.

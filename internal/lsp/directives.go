@@ -99,7 +99,7 @@ func directiveDoc(d compiler.DirectiveInfo) string {
 	if len(d.Branches) > 0 {
 		b.WriteString("\nBranches: @" + strings.Join(d.Branches, ", @") + "\n")
 	}
-	b.WriteString("\n`golara docs views` has the details.")
+	b.WriteString("\n`golara docs katana-directives` lists every directive.")
 	return b.String()
 }
 
