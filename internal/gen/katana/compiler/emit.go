@@ -168,6 +168,8 @@ type emitter struct {
 	text    strings.Builder // pending static text
 	textPos Pos
 	footer  strings.Builder // code run after the body (@extends)
+	// isolated is set while @includeIsolated is emitted.
+	isolated bool
 }
 
 // printf writes Go code.

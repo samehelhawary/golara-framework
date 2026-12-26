@@ -62,3 +62,28 @@ func TestViewHelpersInDataProps(t *testing.T) {
 	contains(t, src, `translation.T(w.Context(), "Send a ticket")`, `katana.Config(w, "app.name")`,
 		`"github.com/samehelhawary/golara-framework/translation"`)
 }
+
+// @include passes the props the included view shares with the template
+// (same name and type); @includeIsolated passes only the data given.
+func TestIncludeIsolated(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "row"+Suffix), "@props(title string = \"x\", n int = 0)\n{{ title }}")
+	write(t, filepath.Join(dir, "page"+Suffix), "@props(title string, n int)\n@include(\"row\")\n@includeIsolated(\"row\")\n@includeIsolated(\"row\", {n: 2})")
+	files, err := Generate(Options{Dir: dir, Package: "views"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var src string
+	for _, f := range files {
+		if f.View == "page" {
+			src = string(f.Source)
+		}
+	}
+	if got := strings.Count(src, ".Title = d.Title"); got != 1 {
+		t.Errorf("d.Title passed %d times, want once (by @include):\n%s", got, src)
+	}
+	if got := strings.Count(src, ".N = d.N"); got != 1 {
+		t.Errorf("d.N passed %d times, want once:\n%s", got, src)
+	}
+	contains(t, src, ".N = 2")
+}
