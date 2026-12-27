@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -87,5 +88,60 @@ func TestDocsSearch(t *testing.T) {
 	}
 	if out := run(t, "docs", "-s", "zebra"); out != `No page contains "zebra".` {
 		t.Errorf("no match: %q", out)
+	}
+}
+
+func TestDocsJSON(t *testing.T) {
+	fakeDocs(t)
+	var list struct {
+		Version string
+		Pages   []struct{ Name, Title, Section, File string }
+	}
+	out, err := runErr("docs", "--json")
+	if err != nil || json.Unmarshal([]byte(out), &list) != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if list.Version != "v9.9.9" || len(list.Pages) != 5 || list.Pages[1].Name != "basics/routing" ||
+		list.Pages[1].Section != "Basics: The basics" || !strings.HasSuffix(filepath.ToSlash(list.Pages[1].File), "site/content/basics/routing.md") {
+		t.Errorf("list: %+v", list)
+	}
+
+	var page struct{ Name, Title, File, Markdown string }
+	out, err = runErr("docs", "routing", "--json")
+	if err != nil || json.Unmarshal([]byte(out), &page) != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if page.Name != "basics/routing" || page.Title != "Routing" || !strings.HasPrefix(page.Markdown, "# Routing") {
+		t.Errorf("page: %+v", page)
+	}
+	if _, err := os.Stat(page.File); err != nil {
+		t.Errorf("page file: %v", err)
+	}
+
+	var found struct {
+		Query   string
+		Results []struct {
+			Name  string
+			Lines []struct {
+				Text    string
+				Line    int
+				Heading string
+			}
+		}
+	}
+	out, err = runErr("docs", "--search", "model binding", "--json")
+	if err != nil || json.Unmarshal([]byte(out), &found) != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if len(found.Results) == 0 || found.Results[0].Name != "basics/routing" {
+		t.Fatalf("search: %+v", found)
+	}
+	l := found.Results[0].Lines[0]
+	if l.Line != 5 || l.Heading != "Route model binding" {
+		t.Errorf("best line: %+v", l)
+	}
+	out, err = runErr("docs", "--search", "nothing-like-this", "--json")
+	if err != nil || !strings.Contains(out, `"results":[]`) {
+		t.Errorf("no result: %v %s", err, out)
 	}
 }

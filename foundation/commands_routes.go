@@ -51,6 +51,10 @@ type routeRow struct {
 	Path *string `json:"path"`
 	// Vendor reports a route whose handler is defined in a dependency.
 	Vendor bool `json:"vendor"`
+	// Definition is where the route was registered (file:line, relative
+	// to the base path when it is inside it), such as routes/web.go:31;
+	// null when unknown. Editors jump to it from a route name.
+	Definition *string `json:"definition"`
 }
 
 func (c *routeListCommand) Handle(_ context.Context, io *console.IO) error {
@@ -100,6 +104,10 @@ func (c *routeListCommand) rows(io *console.IO) []routeRow {
 			row.Path = &path
 		}
 		row.Vendor = file != "" && !framework && c.isVendorFile(file)
+		if f, l := rt.Definition(); f != "" {
+			def := c.relativePath(f) + ":" + strconv.Itoa(l)
+			row.Definition = &def
+		}
 		if row.Middleware == nil {
 			row.Middleware = []string{}
 		}

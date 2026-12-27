@@ -36,6 +36,7 @@ basics/requests.md
 basics/responses.md
 basics/views.md
 basics/katana-runtime.md
+basics/katana-directives.md
 basics/assets.md
 basics/bridge.md
 basics/validation.md

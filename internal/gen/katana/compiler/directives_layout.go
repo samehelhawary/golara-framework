@@ -338,7 +338,7 @@ func (e *emitter) staticCall(v *viewInfo, data *dataArg) (string, error) {
 			sets = append(sets, set{field, k.expr})
 		}
 	}
-	if v.known {
+	if v.known && !e.isolated {
 		for _, p := range e.props {
 			if tp := v.prop(p.Name); tp != nil && !given[p.Name] && tp.Type == p.Type {
 				sets = append(sets, set{tp.Field, "d." + p.Field})
@@ -401,7 +401,11 @@ func emitInclude(e *emitter, d *Directive) error {
 	if err != nil {
 		return err
 	}
+	// @includeIsolated passes only the data given, not the props the
+	// view shares with this one.
+	e.isolated = d.Name == "includeIsolated"
 	code, err := e.viewCall(a[0], data, d.Name == "includeIf")
+	e.isolated = false
 	if err != nil {
 		return err
 	}

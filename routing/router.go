@@ -223,6 +223,7 @@ func (r *Router) addRoute(methods []string, uri string, h http.Handler, local *g
 		wheres:     maps.Clone(attrs.wheres),
 		domain:     attrs.domain,
 	}
+	rt.defFile, rt.defLine = callerOutsideRouting()
 	if attrs.scopeBindings != nil {
 		v := *attrs.scopeBindings
 		rt.scopeBindings = &v
