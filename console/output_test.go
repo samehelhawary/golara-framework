@@ -123,6 +123,16 @@ func TestDecorationDetection(t *testing.T) {
 	if IsTerminal(f) {
 		t.Error("regular file reported as terminal")
 	}
+	// The null device is a character device, but not a terminal: input
+	// from </dev/null (NUL on Windows) must not be asked questions.
+	null, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer null.Close()
+	if IsTerminal(null) {
+		t.Error(os.DevNull + " reported as terminal")
+	}
 	t.Setenv("COLUMNS", "120")
 	if TerminalWidth() != 120 {
 		t.Error("COLUMNS ignored")

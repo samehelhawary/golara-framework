@@ -4,6 +4,19 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.33 (2026-12-27)
+
+### Fixed
+
+- `golara new app --auth` with its input from the null device
+  (`</dev/null`, `<NUL` on Windows), as scripts and CI jobs run it, took
+  the input for a terminal: it asked which stack to install, read nothing
+  and stopped with "aborted, no answer given". It now installs the default
+  stack, as `--help` says. The null device is a character device, like a
+  terminal, so a terminal is now detected by asking the operating system
+  for its terminal attributes; `golara dock`, colored output and `tinker`
+  use the same check.
+
 ## v1.7.32 (2026-12-27)
 
 ### Added

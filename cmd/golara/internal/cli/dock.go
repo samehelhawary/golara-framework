@@ -16,6 +16,7 @@ import (
 
 	"github.com/samehelhawary/golara-framework/cmd/golara/internal/dock"
 	"github.com/samehelhawary/golara-framework/config/env"
+	"github.com/samehelhawary/golara-framework/console"
 )
 
 // exitError carries the exit code of a command golara ran, whose output
@@ -163,14 +164,7 @@ func dockEnv(environ []string) []string {
 }
 
 // isTerminal reports whether r is a terminal; tests replace it.
-var isTerminal = func(r io.Reader) bool {
-	f, ok := r.(*os.File)
-	if !ok {
-		return false
-	}
-	st, err := f.Stat()
-	return err == nil && st.Mode()&os.ModeCharDevice != 0
-}
+var isTerminal = func(r io.Reader) bool { return console.IsTerminal(r) }
 
 func runDock(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, args []string) error {
 	wd, err := os.Getwd()
