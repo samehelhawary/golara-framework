@@ -91,14 +91,15 @@ func (o *Output) raw(s string) {
 	}
 }
 
-// IsTerminal reports whether w is a character device, such as a terminal.
+// IsTerminal reports whether w is a terminal. It asks the operating system
+// (terminal_*.go), so the null device (/dev/null, NUL), a character device
+// too, is not one.
 func IsTerminal(w any) bool {
 	f, ok := w.(*os.File)
-	if !ok {
+	if !ok || f == nil {
 		return false
 	}
-	st, err := f.Stat()
-	return err == nil && st.Mode()&os.ModeCharDevice != 0
+	return isTerminalFd(f.Fd())
 }
 
 // detectDecoration reports whether w should get ANSI colors: it must be a

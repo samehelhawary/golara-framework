@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 )
@@ -64,5 +65,27 @@ func TestChooseStack(t *testing.T) {
 				t.Errorf("asked without a terminal:\n%s", out.String())
 			}
 		})
+	}
+}
+
+// TestNullDeviceIsNoTerminal: "golara new app --auth </dev/null" (NUL on
+// Windows) takes the default stack instead of asking and failing, because
+// the null device, though a character device, is no terminal.
+func TestNullDeviceIsNoTerminal(t *testing.T) {
+	null, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer null.Close()
+	if isTerminal(null) {
+		t.Fatal(os.DevNull + " taken for a terminal")
+	}
+	var out bytes.Buffer
+	c, err := chooseStack(null, &out, isTerminal(null), stacksFor(false), askStack, false, false, "katana")
+	if err != nil || c.Stack != "katana" {
+		t.Fatalf("got %+v, %v; want the katana stack\n%s", c, err, out.String())
+	}
+	if out.Len() > 0 {
+		t.Errorf("asked anyway:\n%s", out.String())
 	}
 }
