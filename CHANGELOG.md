@@ -4,6 +4,33 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## v1.7.32 (2026-12-27)
+
+### Added
+
+- `golara lsp`, a language server for Katana templates, used by the
+  Golara extension for VS Code and any editor that speaks LSP. It
+  reports template errors while you type, completes directives,
+  components and their props, view and route names, and the Go code
+  inside `{{ }}` and directive arguments from its types (fields,
+  methods, package members, the names in scope). It explains a
+  directive on hover, and goes to the definition of a view, a
+  component or a route name. `golara lsp --directives` prints the
+  directive table as JSON.
+- `route:list --json` gives each route's definition: the file and line
+  that registered it.
+- `golara docs --json`: the pages, a page and search results, for
+  editors.
+- The Katana directive reference (`golara docs katana-directives`):
+  every directive with an example.
+- The Katana compiler reports every broken template at once instead of
+  stopping at the first.
+
+### Fixed
+
+- `@includeIsolated` passed the parent view's data on, as `@include`
+  does. It now passes only the data it is given.
+
 ## v1.7.31 (2026-12-25)
 
 ### Fixed
