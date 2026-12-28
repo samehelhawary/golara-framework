@@ -9,6 +9,7 @@
 [![CI](https://github.com/samehelhawary/golara-framework/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/samehelhawary/golara-framework/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/samehelhawary/golara-framework)](https://github.com/samehelhawary/golara-framework/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Sponsor](https://img.shields.io/github/sponsors/samehelhawary?label=Sponsor&logo=GitHub)](https://github.com/sponsors/samehelhawary)
 
 **A batteries-included Go web framework modelled on Laravel: generics instead of reflection, templates compiled to Go, one fast binary.**
 
@@ -160,6 +161,10 @@ docker compose up -d postgres redis # integration services
 Integration tests run only when their service is configured through environment variables (for example `GOLARA_REDIS_URL`, or `GOLARA_DB_INTEGRATION=1` for the databases). `docker-compose.yml` defines every service the tests use: PostgreSQL, MySQL, MariaDB, SQL Server, Redis (standalone, cluster and Sentinel), Memcached, Beanstalkd, S3, SFTP, FTP, Mailpit, DynamoDB and SQS. The comments next to each service give the matching variable.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions and quality gates.
+
+## Sponsoring
+
+Golara is built and maintained in the open. If it saves you time, you can support its development through [GitHub Sponsors](https://github.com/sponsors/samehelhawary).
 
 ## License
 
