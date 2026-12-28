@@ -67,3 +67,15 @@ func TestRouteListPathsAndVendor(t *testing.T) {
 		t.Errorf("handlerSource(nil) = %q", f)
 	}
 }
+
+func TestShortPathDropsTheModuleCache(t *testing.T) {
+	for in, want := range map[string]string{
+		"C:/Users/someone/go/pkg/mod/github.com/samehelhawary/golara-framework@v1.7.33/filesystem/routes.go:40": "github.com/samehelhawary/golara-framework@v1.7.33/filesystem/routes.go:40",
+		"/home/someone/go/pkg/mod/example.com/m@v1.0.0/x.go:3":                                                  "example.com/m@v1.0.0/x.go:3",
+		"routes/web.go:12": "routes/web.go:12",
+	} {
+		if got := shortPath(in); got != want {
+			t.Errorf("shortPath(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
