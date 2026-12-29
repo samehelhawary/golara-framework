@@ -3,6 +3,7 @@
 /.env.production
 /bin/
 /storage/*.key
+/storage/framework/tinker_history
 /public/storage
 *.exe
 *.test

@@ -289,6 +289,17 @@ func (c *routeListCommand) isVendorFile(file string) bool {
 	return strings.HasPrefix(f, vendor)
 }
 
+// shortPath shows a file in the Go module cache from its module path on
+// (github.com/…@v1.2.3/file.go), as the source shows vendor/…: the cache
+// is under the user's home folder, and its full path says nothing more.
+// Only the table is shortened; --json keeps the path editors open.
+func shortPath(p string) string {
+	if i := strings.LastIndex(p, "/pkg/mod/"); i >= 0 {
+		return p[i+len("/pkg/mod/"):]
+	}
+	return p
+}
+
 // closureRe matches the names Go gives anonymous functions (pkg.fn.func1).
 var closureRe = regexp.MustCompile(`\.func\d+(\.\d+)*$`)
 
@@ -329,7 +340,7 @@ func (c *routeListCommand) printCLI(io *console.IO, rows []routeRow) {
 			// where the closure is defined.
 			action = ""
 			if r.Path != nil {
-				action = *r.Path
+				action = shortPath(*r.Path)
 			}
 		}
 		if r.Name != nil {

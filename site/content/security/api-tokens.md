@@ -25,7 +25,7 @@ func Builder() *foundation.Builder {
 }
 ```
 
-`golara make:tokens-table` writes the table's migration into `database/migrations`, as `make:cache-table` does for the cache table. If you prefer not to own the file, register the migration the module ships instead:
+With the commands registered, `go run ./cmd/app make:tokens-table` (`golara dock app make:tokens-table` in a golara dock project) writes the table's migration into `database/migrations`, as `make:cache-table` does for the cache table. It is a command of the application, from `apitokens.Commands()`, so the `golara` tool itself has no `make:tokens-table`. If you prefer not to own the file, register the migration the module ships instead:
 
 ```go ignore
 migrate.Register(apitokens.MigrationName, apitokens.CreateTable, apitokens.DropTable)

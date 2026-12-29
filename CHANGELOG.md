@@ -4,6 +4,18 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Fixed
+
+- `route:list` showed a closure route defined in a dependency, such as the
+  `storage/{path}` routes, with its full path in the Go module cache, which
+  is under the user's home folder and so shows the user name. The table now
+  shows it from the module path on (`github.com/…@v1.7.33/…`), as Laravel
+  shows `vendor/…`; `--json` still has the full path.
+- `golara new` apps now ignore `storage/framework/tinker_history` in
+  `.gitignore`, so a `tinker` session no longer leaves an untracked file.
+
 ## v1.7.33 (2026-12-27)
 
 ### Fixed
