@@ -13,6 +13,8 @@ change the API.
   is under the user's home folder and so shows the user name. The table now
   shows it from the module path on (`github.com/…@v1.7.33/…`), as Laravel
   shows `vendor/…`; `--json` still has the full path.
+- `golara new` apps now ignore `storage/framework/tinker_history` in
+  `.gitignore`, so a `tinker` session no longer leaves an untracked file.
 
 ## v1.7.33 (2026-12-27)
 
