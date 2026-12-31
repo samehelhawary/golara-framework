@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/beanstalkd/go-beanstalk v0.2.0
-	github.com/samehelhawary/golara-framework v1.7.34
+	github.com/samehelhawary/golara-framework v1.7.35
 )
 
 require (
