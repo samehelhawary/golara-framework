@@ -89,7 +89,12 @@ func (s *Server) definition(p positionParams) any {
 	if content, before, ok := stringAt(l, col); ok && nameLike.MatchString(content) {
 		if routeCall.MatchString(before) {
 			if root, ok := appRoot(d.path); ok || root != "" {
-				if f, ln, found := routeLocation(root, s.routes(root, 0), content); found {
+				routes, listed := s.routesAt(root, 0)
+				f, ln, found, stale := routeLocation(root, routes, listed, content)
+				if !stale.IsZero() {
+					s.reloadIfChanged(root, stale)
+				}
+				if found {
 					return at(f, ln)
 				}
 			}

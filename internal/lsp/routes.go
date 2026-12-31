@@ -78,8 +78,10 @@ const frameworkModule = "github.com/samehelhawary/golara-framework"
 type appRoutes struct {
 	mu      sync.Mutex
 	routes  []Route
-	err     error // of the last load
-	tried   bool  // a load was started
+	at      time.Time // when the load that listed routes started
+	running time.Time // when the load in progress started
+	err     error     // of the last load
+	tried   bool      // a load was started
 	loading bool
 	again   bool          // a reload was asked for while loading
 	loaded  chan struct{} // closed when the first load ends
@@ -140,13 +142,17 @@ func (s *Server) loadRoutes(root string) {
 	go func() {
 		defer s.wg.Done()
 		for {
+			a.mu.Lock()
+			start := time.Now()
+			a.running = start
+			a.mu.Unlock()
 			routes, err := s.ListRoutes(s.ctx, root)
 			a.mu.Lock()
 			a.err = err
 			if err != nil {
 				_ = s.c.notify("window/logMessage", map[string]any{"type": 2, "message": err.Error()})
 			} else {
-				a.routes = routes
+				a.routes, a.at = routes, start
 			}
 			select {
 			case <-a.loaded:
@@ -168,6 +174,12 @@ func (s *Server) loadRoutes(root string) {
 // routes returns an application's routes, waiting up to wait for the
 // first load.
 func (s *Server) routes(root string, wait time.Duration) []Route {
+	routes, _ := s.routesAt(root, wait)
+	return routes
+}
+
+// routesAt is routes, with when the load that listed them started.
+func (s *Server) routesAt(root string, wait time.Duration) ([]Route, time.Time) {
 	a := s.appRoutes(root)
 	select {
 	case <-a.loaded:
@@ -175,22 +187,65 @@ func (s *Server) routes(root string, wait time.Duration) []Route {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return append([]Route(nil), a.routes...)
+	return append([]Route(nil), a.routes...), a.at
+}
+
+// reloadIfChanged reloads an application's routes after a file of it
+// changed at mod, unless a load started since: a load started after
+// the change already sees it.
+func (s *Server) reloadIfChanged(root string, mod time.Time) {
+	a := s.appRoutes(root)
+	a.mu.Lock()
+	since := a.at
+	if a.loading {
+		since = a.running
+	}
+	tried := a.tried
+	a.mu.Unlock()
+	if !tried || !since.After(mod) {
+		s.loadRoutes(root)
+	}
+}
+
+// changedSince returns when the file was modified, and whether that
+// is after t: then a line number route:list gave for it at t may be out
+// of date.
+func changedSince(file string, t time.Time) (time.Time, bool) {
+	st, err := os.Stat(file)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return st.ModTime(), st.ModTime().After(t)
 }
 
 // routeLocation returns where a route is declared: its definition from
-// route:list, else the first routes/*.go line naming it in quotes, else
-// for a resource route (ideas.show) the line that registers the
-// resource ("ideas").
-func routeLocation(root string, routes []Route, name string) (string, int, bool) {
+// route:list, listed at the time at, else the first routes/*.go line
+// naming it in quotes, else for a resource route (ideas.show) the line
+// that registers the resource ("ideas"). A definition in a file that
+// changed after at is not used, and stale reports it: the file was
+// edited outside the editor, or saved while they were being listed, so
+// its lines may have moved; stale is then when it was modified.
+func routeLocation(root string, routes []Route, at time.Time, name string) (file string, line int, ok bool, stale time.Time) {
 	for _, r := range routes {
 		if r.Name != name {
 			continue
 		}
-		if file, line, ok := definitionOf(root, r); ok {
-			return file, line, true
+		if f, l, ok := definitionOf(root, r); ok {
+			if mod, changed := changedSince(f, at); changed {
+				stale = mod
+				continue
+			}
+			return f, l, true, time.Time{}
 		}
 	}
+	file, line, ok = routeSearch(root, name)
+	return file, line, ok, stale
+}
+
+// routeSearch finds a route by reading the routes files: the first
+// routes/*.go line naming it in quotes, else for a resource route
+// (ideas.show) the line that registers the resource ("ideas").
+func routeSearch(root, name string) (string, int, bool) {
 	files, _ := filepath.Glob(filepath.Join(root, "routes", "*.go"))
 	find := func(re *regexp.Regexp) (string, int, bool) {
 		for _, f := range files {
@@ -295,7 +350,7 @@ func (s *Server) routesRequest(uri string, refresh bool) (any, *rpcError) {
 		if f, l, ok := definitionOf(root, r); ok {
 			row.File, row.Line = pathToURI(f), l
 		} else if r.Name != "" {
-			if f, l, ok := routeLocation(root, nil, r.Name); ok {
+			if f, l, ok := routeSearch(root, r.Name); ok {
 				row.File, row.Line = pathToURI(f), l
 			}
 		}

@@ -192,7 +192,51 @@ func (s *Server) dispatch(m *message) (any, *rpcError) {
 			},
 			"serverInfo": map[string]any{"name": "golara lsp"},
 		}, nil
-	case "initialized", "$/cancelRequest", "$/setTrace", "workspace/didChangeConfiguration", "workspace/didChangeWatchedFiles":
+	case "initialized", "$/cancelRequest", "$/setTrace", "workspace/didChangeConfiguration":
+		return nil, nil
+	case "workspace/didChangeWatchedFiles":
+		// Go files changed on disk, maybe outside the editor (a git
+		// checkout, a script, a generator): the routes and the types of
+		// their application may have changed.
+		var p struct {
+			Changes []struct {
+				URI string `json:"uri"`
+			} `json:"changes"`
+		}
+		if err := decode(m, &p); err != nil {
+			return nil, err
+		}
+		apps, modules := map[string]time.Time{}, map[string]bool{}
+		for _, ch := range p.Changes {
+			path, ok := uriToPath(ch.URI)
+			base := filepath.Base(path)
+			if !ok || (!strings.HasSuffix(base, ".go") && base != "go.mod") {
+				continue
+			}
+			if root, ok := moduleRoot(filepath.Dir(path)); ok {
+				modules[root] = true
+			}
+			// Generated files (zz_*) do not declare routes; golara gen
+			// views writes many of them at each template save.
+			if strings.HasPrefix(base, "zz_") {
+				continue
+			}
+			if root, ok := appRoot(path); ok {
+				mod := time.Now()
+				if st, err := os.Stat(path); err == nil {
+					mod = st.ModTime()
+				}
+				if mod.After(apps[root]) {
+					apps[root] = mod
+				}
+			}
+		}
+		for root := range modules {
+			s.forgetTypes(root)
+		}
+		for root, mod := range apps {
+			s.reloadIfChanged(root, mod)
+		}
 		return nil, nil
 	case "shutdown":
 		s.mu.Lock()

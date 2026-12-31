@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 // fullApp writes an application: go.mod, cmd/app, routes and views.
@@ -197,5 +200,102 @@ func TestRoutesRequest(t *testing.T) {
 	// Elsewhere: no application.
 	if err := json.Unmarshal(c.request("golara/routes", map[string]any{"uri": pathToURI(t.TempDir())}), &res); err != nil || res.Error == "" {
 		t.Errorf("no app: %+v %v", res, err)
+	}
+}
+
+// TestRoutesFileChangedOutsideTheEditor: routes/web.go changes on disk
+// with no save in the editor (a git checkout, a script). A definition
+// never answers with a line route:list gave before the change, and a
+// watched-file notice for it reloads the routes.
+func TestRoutesFileChangedOutsideTheEditor(t *testing.T) {
+	root, _ := fullApp(t)
+	web := filepath.Join(root, "routes", "web.go")
+	var mu sync.Mutex
+	loads := 0
+	c := startServer(t)
+	// Like route:list: the line of the route named home, read from the file.
+	c.srv.ListRoutes = func(context.Context, string) ([]Route, error) {
+		src, err := os.ReadFile(web)
+		if err != nil {
+			return nil, err
+		}
+		line := 1 + strings.Count(string(src[:strings.Index(string(src), `As("home")`)]), "\n")
+		mu.Lock()
+		loads++
+		mu.Unlock()
+		return []Route{{Name: "home", Method: "GET|HEAD", URI: "/", Action: "Closure", Definition: "routes/web.go:" + strconv.Itoa(line)}}, nil
+	}
+	c.initialize()
+	count := func() int { mu.Lock(); defer mu.Unlock(); return loads }
+	idle := func() {
+		t.Helper()
+		var res struct{ Routes []RouteRow }
+		if err := json.Unmarshal(c.request("golara/routes", map[string]any{"uri": pathToURI(root)}), &res); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctrlPath := filepath.Join(root, "app", "http", "controllers", "idea.go")
+	src, _ := os.ReadFile(ctrlPath)
+	ctrl := c.open(ctrlPath, string(src))
+	idle()
+	home := func() int {
+		t.Helper()
+		locs := locations(t, c.request("textDocument/definition", map[string]any{"textDocument": map[string]any{"uri": ctrl}, "position": map[string]any{"line": 7, "character": 31}}))
+		if len(locs) != 1 {
+			t.Fatalf("Route(\"home\"): %+v", locs)
+		}
+		return locs[0].Range.Start.Line + 1
+	}
+	if got := home(); got != 4 {
+		t.Fatalf("before the change: line %d, want 4", got)
+	}
+	// Two lines above the route, written on disk after the load, and
+	// before the next one.
+	write := func(name, body string) {
+		t.Helper()
+		time.Sleep(50 * time.Millisecond)
+		if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(name)), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	write("routes/web.go", "package routes\n\nfunc Web(r *routing.Router) {\n\tr.Get(\"/a\", h)\n\tr.Get(\"/b\", h)\n\tr.Get(\"/\", h).As(\"home\")\n}\n")
+	before := count()
+	if got := home(); got != 6 {
+		t.Errorf("after the change: line %d, want 6, read from the file", got)
+	}
+	idle()
+	if count() != before+1 {
+		t.Errorf("a stale definition reloads the routes: %d loads, want %d", count(), before+1)
+	}
+	if got := home(); got != 6 {
+		t.Errorf("after the reload: line %d, want 6", got)
+	}
+
+	// A watched-file notice: a Go file of the app reloads the routes, a
+	// generated one does not, and a change older than the last load does not.
+	notice := func(name string) {
+		c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": []map[string]any{{"uri": pathToURI(filepath.Join(root, filepath.FromSlash(name))), "type": 2}}})
+		idle()
+	}
+	before = count()
+	write("resources/views/zz_ideas_index.katana.go", "package views\n\n// regenerated\n")
+	notice("resources/views/zz_ideas_index.katana.go")
+	if count() != before {
+		t.Errorf("a generated file reloaded the routes")
+	}
+	write("routes/web.go", "package routes\n\nfunc Web(r *routing.Router) {\n\tr.Get(\"/\", h).As(\"home\")\n}\n")
+	notice("routes/web.go")
+	if count() != before+1 {
+		t.Errorf("a changed routes file: %d loads, want %d", count(), before+1)
+	}
+	if got := home(); got != 4 {
+		t.Errorf("after the notice: line %d, want 4", got)
+	}
+	c.request("golara/routes", map[string]any{"uri": pathToURI(root), "refresh": true}) // a load later than the file
+	before = count()
+	notice("routes/web.go")
+	if count() != before {
+		t.Errorf("a change older than the last load reloaded the routes")
 	}
 }

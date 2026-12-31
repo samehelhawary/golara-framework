@@ -4,6 +4,20 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Fixed
+
+- `golara lsp`: after `routes/web.go` changed on disk without a save in the
+  editor (a git checkout, a script, another editor), go to definition of a
+  route name went to the line the route had before, until the language
+  server restarted. A route's line from `route:list` is no longer used when
+  its file changed after the routes were listed: the line is read from the
+  file and the routes are listed again. The server also reloads the routes
+  and the types when the editor reports changed Go files
+  (`workspace/didChangeWatchedFiles`); generated `zz_*` files reload only
+  the types.
+
 ## v1.7.34 (2026-12-29)
 
 ### Fixed
