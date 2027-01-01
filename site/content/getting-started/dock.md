@@ -160,6 +160,17 @@ Then run `golara dock up -d` again. The application and the services still talk 
 
 When you change `APP_PORT`, change `APP_URL` too, to `http://localhost:8081` here. Links made during a request use the address of that request, but a queue worker or the scheduler has no request: the links in the mail they send start with `APP_URL`.
 
+## Upgrading the framework
+
+The image installs the golara tool of the framework version your `go.mod` requires: `dock:install` writes it as the `GOLARA_VERSION` build argument of `compose.yaml`. After an upgrade, such as `golara dock go get -u github.com/samehelhawary/golara-framework` or a contrib module that needs a newer framework, the tool in the container is older than the framework, and the watcher stops regenerating the views until you rebuild the image:
+
+```sh
+golara dock build          # sets GOLARA_VERSION to the version in go.mod, then builds
+golara dock up -d          # recreates the containers from the new image
+```
+
+`golara dock build` updates `GOLARA_VERSION` first and says so (`compose.yaml: GOLARA_VERSION v1.7.33 -> v1.7.35`). Commit the change with `go.mod`, so the next person's image matches.
+
 ## Files on Linux
 
 On Linux the container writes into your project as your own user: `golara dock` passes your user and group ids to the image build (`DOCK_UID`, `DOCK_GID`), and the image runs as a user with those ids. If you build the image another way, set them yourself, or files the container creates (generated code, `storage/logs`) belong to user 1000. Docker Desktop on macOS and Windows maps ownership itself.

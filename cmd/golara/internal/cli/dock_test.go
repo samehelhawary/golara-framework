@@ -159,3 +159,38 @@ func TestDockEnvAddsIDs(t *testing.T) {
 		t.Errorf("env = %q", got)
 	}
 }
+
+func TestDockBuildFollowsTheFrameworkVersion(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"go.mod":       "module shop\n\nrequire github.com/samehelhawary/golara-framework v1.3.0\n",
+		"compose.yaml": "services:\n  app:\n    build:\n      args:\n        GOLARA_VERSION: v1.2.4\n",
+	}
+	for f, s := range files {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(dir)
+	var calls [][]string
+	oldExec := dockExec
+	t.Cleanup(func() { dockExec = oldExec })
+	dockExec = func(_ context.Context, _ string, args []string, _ io.Reader, _, _ io.Writer) error {
+		calls = append(calls, args)
+		return nil
+	}
+
+	out, err := runCLI(t, "dock", "build", "app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(calls[0], []string{"compose", "build", "app"}) {
+		t.Errorf("build ran %q", calls)
+	}
+	if !strings.Contains(out, "GOLARA_VERSION v1.2.4 -> v1.3.0") {
+		t.Errorf("out = %q", out)
+	}
+	if c, _ := os.ReadFile(filepath.Join(dir, "compose.yaml")); !strings.Contains(string(c), "GOLARA_VERSION: v1.3.0\n") {
+		t.Errorf("compose.yaml:\n%s", c)
+	}
+}

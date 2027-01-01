@@ -313,7 +313,7 @@ func compilerTooOld(dir string) error {
 		return nil
 	}
 	return fmt.Errorf("not regenerated: this golara is %s and the application requires the framework at %s; "+
-		"install golara %s (in golara dock: golara dock build)", cli, app, app)
+		"install golara %s (in golara dock: golara dock build, then golara dock up -d)", cli, app, app)
 }
 
 // olderRelease reports whether release a (vX.Y.Z) is older than release

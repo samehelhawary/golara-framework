@@ -4,6 +4,21 @@ All notable changes to Golara are listed here. Versions follow
 [semantic versioning](https://semver.org/); until 1.0 a minor version may
 change the API.
 
+## Unreleased
+
+### Fixed
+
+- `golara dock build` after a framework upgrade: the image installs the
+  golara tool of the `GOLARA_VERSION` build argument that `dock:install`
+  wrote into `compose.yaml`, so after `go get` moved the framework to a
+  newer version the rebuilt image kept the old tool, and the watcher kept
+  printing `not regenerated: this golara is v1.7.33 and the application
+  requires the framework at v1.7.35` although it told you to run
+  `golara dock build`. `golara dock build` now sets `GOLARA_VERSION` to the
+  version in `go.mod` first and prints the change. The watcher's message
+  adds `golara dock up -d`, which recreates the containers from the new
+  image, and the dock page has a section on upgrading the framework.
+
 ## v1.7.35 (2026-12-31)
 
 ### Fixed

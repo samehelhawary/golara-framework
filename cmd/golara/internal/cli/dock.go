@@ -183,6 +183,17 @@ func runDock(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer, arg
 	if _, err := os.Stat(filepath.Join(dir, dock.ComposeFile)); err != nil {
 		return fmt.Errorf("no %s in %s: run golara dock:install first", dock.ComposeFile, dir)
 	}
+	if len(args) > 0 && args[0] == "build" {
+		// The image installs the golara tool of GOLARA_VERSION: follow an
+		// upgrade of the framework in go.mod.
+		from, to, err := dock.SyncVersion(dir)
+		if err != nil {
+			return err
+		}
+		if from != "" {
+			fmt.Fprintf(stderr, "%s: GOLARA_VERSION %s -> %s, the framework version in go.mod\n", dock.ComposeFile, from, to)
+		}
+	}
 	if c.Exec != "" {
 		var ps strings.Builder
 		if err := dockExec(ctx, dir, []string{"compose", "ps", "--status", "running", "-q", c.Exec}, nil, &ps, io.Discard); err != nil || strings.TrimSpace(ps.String()) == "" {
